@@ -55,12 +55,8 @@ public partial class SwordArms : Node
             * Sword.WasPose.InterpolateWith(Sword.Pose, (float)Engine.GetPhysicsInterpolationFraction());
         float weight = Mathf.SmoothStep(0f, 1f, _up);
 
-        // The wrist gives part of the way toward the blade, and the blade turns in the hand for the rest
-        Vector3 way = -blade.Basis.Z, thumb = blade.Basis.Y, forearm = (blade.Origin - Shoulder(1)).Normalized();
-        Vector3 aim = forearm.Slerp(way, forearm.Dot(way) < -0.98f ? 0f : 0.45f).Normalized();
-        Vector3 up = thumb - aim * thumb.Dot(aim);
-        up = up.LengthSquared() > 0.01f ? up.Normalized() : aim.Cross(blade.Basis.X).Normalized();
-        var hand = new Basis(aim.Cross(up), up, -aim);
+        var hand = TwoHands.Hand(blade, Shoulder(1));
+        Vector3 way = -blade.Basis.Z, aim = -hand.Z, up = hand.Y;
         Ik.Right = new HandIK.Hand { Target = blade.Origin - aim * 0.09f, Weight = weight, Aim = aim, Up = up, AimWeight = weight, Reach = 0.17f, Joint = Vector3.Down + body.GlobalBasis.X * 0.7f };
         Mesh.Transform = _inHand * new Transform3D(Basis.Identity.Slerp(hand.Transposed() * blade.Basis, weight), Vector3.Zero);
 

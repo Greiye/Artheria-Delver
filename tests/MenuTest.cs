@@ -115,8 +115,6 @@ public partial class MenuTest : Node
         Check("D-pad goes on to the bow", bench.At == Station.Bow, bench.At.ToString());
         for (int i = 0; i < 4; i++) await Pad(JoyButton.LeftShoulder, 1);
         double limbs = bench.Bow.Length;
-        Now<Workshop>().Fight(); await Wait(2);
-        Check("A bow stays here for now", Now<Workshop>() != null, bench.Message);
         await Pad(JoyButton.DpadRight); await Wait(4);
         Check("Then to the range", bench.At == Station.Range, bench.At.ToString());
         float yaw = bench.Range.Yaw;
@@ -131,7 +129,16 @@ public partial class MenuTest : Node
         await Pad(JoyButton.Start); await Wait(2);
         Check("Pause leaves the range first", Now<Workshop>() != null && bench.At == Station.Bow);
         Check("The bow is kept", WeaponBench.Newest(CraftedWeapons.Folder, 9, WeaponBench.BowEnding).Count() == 1);
-        bench.Hold(made);
+        // Straight to the fight with the bow, and back for the knife
+        string bowId = bench.Bow.Id; Now<Workshop>().Fight();
+        await Until(() => tree.CurrentScene?.SceneFilePath == StartMenu.Map); await Wait(30);
+        var archer = tree.CurrentScene.GetNode<DemoPlayer>("Player"); int strung = tree.CurrentScene.GetNode<CraftedWeapons>("CraftedWeapons").Bows.Keys.First(b => b.Id == bowId).Shots;
+        Check("The bow is in hand on the range", archer.Weapons.Current == Slot.Bow && archer.Weapons.Item.Id.EndsWith("#" + bowId), archer.Weapons.Item?.Name);
+        Send(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true }); await Wait(2); Send(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false }); await Wait(50);
+        StartMenu.Go(tree, "crafting"); await Until(() => Now<Workshop>() != null); await Wait(2); bench = Now<Workshop>().Bench;
+        Check("And comes back worn by the shot", bench.Bows.Append(bench.Bow).Any(b => b?.Id == bowId && b.Shots == strung + 1), $"{strung} shots before");
+        bench.Go(Station.Bench); made = bench.Weapons.First(w => w.Id == made.Id); hammer = bench.Weapons.First(w => w.Id == hammer.Id); staff = bench.Weapons.First(w => w.Id == staff.Id); club = bench.Weapons.First(w => w.Id == club.Id);
+        bench.Hold(made); bench.Go(Station.Bind); await Wait(2);
 
         Now<Workshop>().Fight();
         await Until(() => tree.CurrentScene?.SceneFilePath == StartMenu.Map);
@@ -140,14 +147,14 @@ public partial class MenuTest : Node
         var weapons = hero.Weapons;
         var crafted = tree.CurrentScene.GetNode<CraftedWeapons>("CraftedWeapons");
         Check("The knife is in hand on the range", weapons.Item?.Made != null && weapons.Item.Id == "knife#" + made.Id && weapons.Current == Slot.Knife, weapons.Item?.Name);
-        Check("All four are carried", weapons.Items.Count(i => i.Made != null) == 4, string.Join(", ", weapons.Items.Select(i => i.Name)));
+        Check("All four and the bow are carried", weapons.Items.Count(i => i.Made != null) == 5, string.Join(", ", weapons.Items.Select(i => i.Name)));
         foreach (var (w, i) in crafted.Carried)
         {
             var s = w.Measure();
             GD.Print($"      {i.Name}: {s.Mass:F2} kg, head at {s.Speed:F1} m/s, swing {i.Made.Swing:F0}, reach {i.Made.Reach:F2} m, pace {i.Made.Pace:F2}, {((ArrayMesh)i.Made.Mesh).SurfaceGetArrayLen(0) / 3} triangles");
             Check($"{i.Name}: has its real weight", Mathf.Abs(hero.Familiarity.WeightOf(i.Id) - (float)s.Mass) < 0.001f);
             Aabb box = i.Made.Mesh.GetAabb();
-            Check($"{i.Name}: held by the grip, pointing forward", box.Position.Z < -0.1f && box.End.Z is > 0.02f and < 0.12f, $"{box.Position.Z:F2} to {box.End.Z:F2}");
+            Check($"{i.Name}: held by the grip, pointing forward", box.Position.Z < -0.1f && (i.Made.Long is { } both ? Mathf.Abs(box.End.Z - both.Butt) < 0.03f && Mathf.Abs(-box.Position.Z - both.Tip) < 0.03f : box.End.Z is > 0.02f and < 0.12f), $"{box.Position.Z:F2} to {box.End.Z:F2}");
         }
 
         // Someone to hit, just ahead
@@ -178,7 +185,7 @@ public partial class MenuTest : Node
         Check("The hammer hits with its own weight", weapons.Current == Slot.Hammer && Mathf.Abs(dealt - swing) < 0.5f, $"{dealt:F1} of {swing:F1}");
 
         var pole = crafted.Carried.First(c => c.Key.Id == staff.Id);
-        swing = pole.Value.Made.Swing; dealt = await Blows(pole.Value, 1);
+        swing = pole.Value.Made.Swing * pole.Value.Made.Long.Moves[0].Damage; dealt = await Blows(pole.Value, 1);
         Check("The staff hits, and reaches further than the hammer", Mathf.Abs(dealt - swing) < 0.5f && pole.Value.Made.Reach > stone.Value.Made.Reach + 0.5f, $"{dealt:F1} of {swing:F1}, {pole.Value.Made.Reach:F2} m against {stone.Value.Made.Reach:F2} m");
 
         // Thrown, it is the same knife in the air, and there is only one of it
@@ -203,7 +210,7 @@ public partial class MenuTest : Node
         bench = Now<Workshop>().Bench;
         var again = bench.Weapons.Find(w => w.Id == made.Id);
         Check("Back at the bench it is as worn as the fight left it", again?.Hits == worn && bench.Weapons.Find(w => w.Id == hammer.Id) is { } h && (h.Snapped || h.HeadOff), $"{again?.Hits} blows");
-        Check("The bow is back too", bench.Bow != null && bench.Bow.Length == limbs && bench.Bow.Shots == 1 && bench.At == Station.Bench, $"{bench.Bow?.Length:F2} m");
+        Check("The bow is back too", bench.Bow != null && bench.Bow.Length == limbs && bench.Bow.Shots == 2 && bench.At == Station.Bench, $"{bench.Bow?.Length:F2} m");
         Check("Bench and fight share one familiarity", Mathf.Abs(bench.Practice.Level(made.Id) - StartMenu.Practice.Level("knife#" + made.Id)) < 1e-6 && bench.Practice.Level(made.Id) > 0.5, $"{bench.Practice.Level(made.Id):F2}");
         // A new handle keeps the knife, but the hands notice
         bench.Hold(again); bench.TakeApart(); bench.Handle = Recipes.Handle("hickory", 41, 0.12, 0.0135); bench.Bind(0.9);

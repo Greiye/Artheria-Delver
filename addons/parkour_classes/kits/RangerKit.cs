@@ -30,7 +30,13 @@ public class RangerKit : ClassKit
     private readonly List<Projectile> _spentHeads = new();
     private Node3D _line;
     private int _now;
-    private float _draw, _perch, _fletch;
+    private float _draw, _pull, _perch, _fletch;
+
+    // A bow of their own. It then has the draw, the damage and the string. The arrows and the perch stay the Ranger's
+    public ParkourWeapons.WeaponItem Bow { get; set; }
+    private ParkourWeapons.MadeBow Own => Bow?.Made?.Bow;
+    private ParkourWeapons.WeaponFamiliarity Known => Own == null ? null : Host.Weapons?.Familiarity;
+    public override string WeaponInHand => Bow?.Id ?? base.WeaponInHand;
 
     public Arrow Nocked => (Arrow)_now;
     public int Left(Arrow arrow) => _left[(int)arrow];
@@ -66,7 +72,7 @@ public class RangerKit : ClassKit
         PadLayer.Of("+LB", "while LB is held", (PadSlot.X, Names[0]), (PadSlot.Y, Names[1]), (PadSlot.B, Names[2]), (PadSlot.RB, Names[3])),
     ];
     public override string SheetNote => "Piton arrows are holds and line arrows are zip lines, for anyone.";
-    public override string Status => $"{Names[_now]} {_left[_now]}/{Most[_now]}{(_draw > 0f ? $"   Draw {_draw * 100f:0}%" : "")}{(Perched ? "   PERCHED" : "")}";
+    public override string Status => $"{Names[_now]} {_left[_now]}/{Most[_now]}{(_draw > 0f ? $"   Draw {_draw * 100f:0}%" : "")}{(Perched ? "   PERCHED" : "")}{(Own?.Strung() == false ? "   The string has worn through" : "")}";
 
     public override void Equip() { for (int i = 0; i < 4; i++) _left[i] = Most[i]; }
     public override void Exit() => (_draw, _perch) = (0f, 0f);
@@ -95,10 +101,11 @@ public class RangerKit : ClassKit
 
         if (Held("ranger_draw"))
         {
-            _draw = Mathf.Min(1f, _draw + dt / (motor.FreeToAct && Self.Body.IsOnFloor() ? DrawTime : DrawTimeMoving));
+            if (Own is { } own) _draw = own.Strung() ? own.After(_pull += dt / (Known?.Time(Bow.Id) ?? 1f) * (motor.FreeToAct && Self.Body.IsOnFloor() ? 1f : DrawTime / DrawTimeMoving), motor.IsCrouching || motor.IsHanging) : 0f;
+            else _draw = Mathf.Min(1f, _draw + dt / (motor.FreeToAct && Self.Body.IsOnFloor() ? DrawTime : DrawTimeMoving));
             Host.StayInCombat();
         }
-        else _draw = 0f;
+        else _draw = _pull = 0f;
         if (Pressed("ranger_loose")) { Loose(); return; }
         if (!Host.CanAct) return;
         if (Pressed("ranger_shove")) { _draw = 0f; Striker.Begin(Shove); }
@@ -114,10 +121,12 @@ public class RangerKit : ClassKit
     private void Loose()
     {
         var arrow = Nocked;
-        if (_left[_now] <= 0) { Host.Recover(0.15f); return; }
+        if (_left[_now] <= 0 || Own?.Strung() == false) { Host.Recover(0.15f); return; }
         _left[_now]--;
-        float draw = _draw, damage = Mathf.Lerp(8f, 26f, draw) * (Perched ? PerchMult : 1f);
-        _draw = 0f;
+        var (speed, full) = Own?.Power(_draw) ?? (ArrowSpeed, Mathf.Lerp(8f, 26f, _draw));
+        float draw = _draw, damage = full * (Perched ? PerchMult : 1f) * (Known?.Damage(Bow.Id) ?? 1f);
+        _draw = _pull = 0f;
+        Own?.Shot();
         Host.StayInCombat();
         Host.Recover(0.22f);
         HitInfo hit = arrow switch
@@ -126,13 +135,14 @@ public class RangerKit : ClassKit
             Arrow.Blunt => new() { Damage = 3f, Poise = 35f, Knockback = 6f + 8f * draw, Stun = 0.3f, Ranged = true },
             _ => new() { Damage = damage * 0.4f, Poise = 6f, Ranged = true },
         };
-        Vector3 from = Host.Chest + Self.Facing * 0.35f, way = (Host.AimPoint(from, ArrowSpeed, ArrowGravity) - from).Normalized();
+        Vector3 from = Host.Chest + Self.Facing * 0.35f, way = (Host.AimPoint(from, speed, ArrowGravity) - from).Normalized();
         Host.Sound("swing", from, -2f, 1.5f);
         Projectile.Fire(new Projectile
         {
-            Source = Self, Velocity = way * ArrowSpeed, Gravity = ArrowGravity, Hit = hit, Sticks = true, Trail = Perched ? CombatFx.Gold : arrow == Arrow.Broadhead ? null : Paints[_now],
+            Source = Self, Velocity = way * speed, Gravity = ArrowGravity, Hit = hit, Sticks = true, Trail = Perched ? CombatFx.Gold : arrow == Arrow.Broadhead ? null : Paints[_now],
             Struck = (_, foe, result) =>
             {
+                Known?.Earn(Bow.Id, ParkourWeapons.ParkourWeapons.ThrowXp, result == HitResult.Hit);
                 Host.Sound(result == HitResult.Hit ? "cut" : "clang", Area.Middle(foe), -2f);
                 // Nothing under the feet to brace on
                 if (arrow == Arrow.Blunt && result == HitResult.Hit && !foe.Body.IsOnFloor()) (foe.Floored, foe.Stunned) = (1.4f, 1.4f);

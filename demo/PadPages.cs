@@ -4,12 +4,12 @@ using Godot;
 using ParkourClasses;
 using ParkourMovement;
 
-// The demo's gamepad sheet: moving about, climbing and going limp, the sword, and each class. In the pause menu, and printed as docs/gamepad-sheet.html.
+// The demo's gamepad sheet: moving about, climbing and going limp, the sword, crafted staffs and bows, and each class. In the pause menu, and printed as docs/gamepad-sheet.html.
 public static class PadPages
 {
     public const string PrintedAt = "res://docs/gamepad-sheet.html";
 
-    public static PadPage[] All() => [OnFoot(), Climbing(), Swordplay(), .. DemoPlayer.ClassNames.Select(DemoPlayer.KitNamed).Where(k => k != null).Select(Described)];
+    public static PadPage[] All() => [OnFoot(), Climbing(), Swordplay(), Crafted(), .. DemoPlayer.ClassNames.Select(DemoPlayer.KitNamed).Where(k => k != null).Select(Described)];
 
     public static string Printed() => PadSheetHtml.Write("Gamepad reference", All(), MoveList.All.Append(PauseMenu.SlowMove).Concat(ParkourWeapons.ParkourWeapons.Moves));
 
@@ -30,7 +30,7 @@ public static class PadPages
             ("forward", "Move: tilt to walk or run"), ("look_up", "Look"), ("jump", "Jump, vault, climb"), ("slide", "Crouch, slide at a run. Hold: prone"),
             ("dash", "Dash. Hold: lunge"), ("freerun", "Free-running on or off"), ("flip", "Flip: back, round-off, side"),
             ("ragdoll", "Hold: go limp"), ("sprint_toggle", "Sprint"), ("camera_view", "Camera view"), ("aim", "Aim"), ("attack", "Shoot, slash, throw"),
-            ("weapon_next", "Pistol, knives, hammer, none"), ("slowmo", "Slow motion"), ("reset", "Hold: start over"), ("pause", "Pause menu"));
+            ("weapon_next", "Pistol, knives, hammer, crafted ones, none"), ("slowmo", "Slow motion"), ("reset", "Hold: start over"), ("pause", "Pause menu"));
         plain = plain with { Lines = [.. plain.Lines, (PadPart.R3, "With a class: lock on, draw weapons")] };
         if (photo is { } p && record is { } r) plain = plain with { Lines = [.. plain.Lines, (p, "Photo"), (r, "Record")] };
         return new("On foot", "Without a class, or with one before weapons are drawn. A class has no pistol, and R3 draws its weapons.",
@@ -50,6 +50,17 @@ public static class PadPages
                 (ClassController.SteerAction, "Hold: steer the blade"), (ClassController.SwingAction, "Swing down from the right")),
             PadLayer.Bound("Steer", "holding {sword_steer}", ("look_up", "Put the blade anywhere. In the way it blocks, moving into a cut it parries, near the hilt it catches"), (ClassController.SwingAction, "Swing from there. In the middle: thrust")),
             PadLayer.Bound("Bound", "blades locked or caught", (ClassController.SwingAction, "Mash: push, or pull free"), (ClassController.BreakAction, "Shove free, or disarm a caught blade")),
+        ]);
+    }
+
+    private static PadPage Crafted()
+    {
+        DemoPlayer.BindBow();
+        return new("Staff and bow", "Made at the crafting bench, for fighting without a class. They go on the back while the hands climb, hang or roll.",
+        [
+            PadLayer.Bound("Staff", "or a long club, in both hands", ("weapon_next", "Next weapon"), ("attack", "The next of its moves: spin, thrust, sweep"), ("aim", "Hold, then attack: thrust, or swing the hardest"), ("slide", "Crouched, attack sweeps the legs")),
+            PadLayer.Bound("Bow", "in hand", ("aim", "Hold: draw. Let go: ease the string back"), ("attack", "Loose. Without drawing first: a quick shot, or hold to draw"), ("weapon_next", "While drawing: the other arrow, broadhead or blunt"),
+                ("slide", "Crouched, only a short bow draws all the way")),
         ]);
     }
 

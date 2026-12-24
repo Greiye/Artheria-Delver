@@ -27,6 +27,7 @@ public partial class DemoPlayer : CharacterBody3D
     [Export] public float ModelHeight { get; set; } = 2.79f; // height of the imported model, feet at its origin
 
     public event Action Jumped;
+    public event Action Restarted;      // back at the start, with everything restocked
 
     public string Task { get; set; } = ""; // what to try at the current test station
 
@@ -90,6 +91,8 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.Lunged += () => Flash("Lunge");
         Weapons.Fired += () => Camera.AddPitch(0.012f * (Weapons.Familiarity?.Kick(Weapons.IdInHand) ?? 1f));
         Weapons.Slashed += kind => Flash(kind == 3 ? "Stab" : "Slash");
+        Weapons.SwungLong += move => Flash(move.Name);
+        Weapons.Loosed += () => Flash("Loosed");
         Weapons.KnifeThrown += () => Flash("Knife throw");
         Weapons.KnifeTaken += () => Flash("Knife back");
         Motor.WallKicked += () => Flash("Wall jump");
@@ -194,6 +197,7 @@ public partial class DemoPlayer : CharacterBody3D
             Motor.StayDown = true;
             Motor.StartRagdoll(-GlobalBasis.X * 2f);
         };
+        BindBow();
         Weapons.Items.Add(WeaponItem.Own(Weapon.Hammer));
         Familiarity.SkillSpeed = Classes.SkillSpeed;
         // The demo has no weapon mods yet: the pause menu changes these weights, and how many parts are new
@@ -215,6 +219,9 @@ public partial class DemoPlayer : CharacterBody3D
     }
 
     public SwordArms SwordArms { get; private set; }
+
+    // For a crafted bow. On the pad the next-weapon button gets to it
+    public static void BindBow() => PadLayout.Register("bow", key: Key.Key5);
 
     // Getting used to weapons. Kept through respawns, changes of class and the start menu, gone on quitting
     public WeaponFamiliarity Familiarity { get; } = StartMenu.Practice ?? new();
@@ -269,8 +276,8 @@ public partial class DemoPlayer : CharacterBody3D
         PadSlot.B => Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing ? "Let go" : Motor.IsProne ? "Rise to a crouch" : Motor.IsCrouching ? "Stand, prone (hold)" : IsSprinting || Velocity.Length() > 3.5f ? "Slide" : "Crouch, prone",
         PadSlot.RB => Motor.IsCrouching ? "" : Input.IsActionPressed("left") || Input.IsActionPressed("right") ? "Side aerial" : new Vector2(Velocity.X, Velocity.Z).Length() > 2.5f ? "Round-off" : "Backflip",
         PadSlot.L3 => Motor.UseStamina ? $"Sprint ({Motor.SprintLasts:0} s)" : "Sprint",
-        PadSlot.LT => Weapons.Current == Weapon.Hammer ? "" : Weapons.Current != Weapon.None ? "Aim" : _usingPad ? "Weapon: D-pad right" : "Weapon: 1, 2, 3",
-        PadSlot.RT => Weapons.Current switch { Weapon.Pistol => "Shoot", Weapon.Knife => Weapons.IsAiming ? "Throw" : "Slash", Weapon.Hammer => "Swing", _ => "" },
+        PadSlot.LT => Weapons.Current == Weapon.Bow ? "Draw (hold)" : Weapons.Long is { } both ? (Array.Exists(both.Moves, m => m.Point) ? "Thrust (hold)" : "Hard swing (hold)") : Weapons.Current == Weapon.Hammer ? "" : Weapons.Current != Weapon.None ? "Aim" : _usingPad ? "Weapon: D-pad right" : "Weapon: 1, 2, 3, 5",
+        PadSlot.RT => Weapons.Current switch { Weapon.Pistol => "Shoot", Weapon.Knife => Weapons.IsAiming ? "Throw" : "Slash", Weapon.Bow => Weapons.IsAiming ? "Loose" : "Quick shot", Weapon.Hammer => "Swing", _ => "" },
         _ => "",
     };
 
@@ -287,8 +294,10 @@ public partial class DemoPlayer : CharacterBody3D
 
     private string StateNow() => Motor.IsRagdolling ? "limp" : Motor.IsLimbClimbing ? "limb climbing" : Motor.IsSupine ? "prone, face up" : Motor.IsProne ? "prone" : Motor.IsTakingCover ? Motor.IsLowCover ? "behind cover" : "against the wall" : Motor.IsCrouching ? "crouched" : Weapons.Current switch
     {
-        Weapon.Pistol => $"pistol {Weapons.Ammo}/{Weapons.MagazineSize}", Weapon.Knife => Weapons.InfiniteKnives ? "knives" : $"knives {Weapons.Knives}", Weapon.Hammer => "hammer", _ => "unarmed",
+        Weapon.Pistol => $"pistol {Weapons.Ammo}/{Weapons.MagazineSize}", Weapon.Knife => Weapons.InfiniteKnives ? "knives" : $"knives {Weapons.Knives}", Weapon.Hammer => Weapons.Item.Made != null ? Weapons.Item.Name.ToLowerInvariant() : "hammer", Weapon.Bow => ArrowsNow(), _ => "unarmed",
     };
+
+    private string ArrowsNow() => GetParent().GetNodeOrNull<CraftedWeapons>("CraftedWeapons") is { } made ? $"{made.Nocked.Name.ToLowerInvariant()} {made.Quiver[made.Nocked.Id]}" : "bow";
 
     // A fighter's blows, whoever throws them
     private void Hear(Striker striker, Combatant fighter)
@@ -359,6 +368,7 @@ public partial class DemoPlayer : CharacterBody3D
     public void UseClass(string name)
     {
         Classes.Use(KitNamed(name));
+        if (Classes.Kit is RangerKit ranger) ranger.Bow = Weapons.Pick(Weapon.Bow);     // one made at the bench, if there is any
         CombatDummy.Dress(Visual, Classes.Kit?.Definition.Shirt);
         if (Classes.Kit is not GrapplerKit grappler) return;
         grappler.Hold.Taken += () => HitSounds.Play("seize", GlobalPosition + Vector3.Up * 1.2f);
@@ -597,6 +607,7 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.StandDown();
         Classes.Self.Restore();
         _push = Vector3.Zero;
+        Restarted?.Invoke();
     }
 
     private void UpdateHud(float dt)
@@ -621,7 +632,7 @@ public partial class DemoPlayer : CharacterBody3D
             (Motor.IsOnPipe ? Say("On pipe: forward and back move, {jump} climbs on top, or leaps while moving, {slide} drops") : "") +
             (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
             (Motor.IsRagdolling ? Say("Limp: {slide} tuck, {jump} spread, hold {ragdoll} to stay limp, let go to recover. {limb_left_hand}, {limb_right_hand}, {limb_left_leg}, {limb_right_leg} move one limb; a hand grabs what it reaches") : "") +
-            (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : $"{Weapons.Ammo} / {Weapons.MagazineSize}")}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Knife ? $"{(Weapons.Item.Made != null ? Weapons.Item.Name : Weapons.Item.Taken ? "Taken knife" : "Knives")} {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Hammer ? $"{Weapons.Item.Name}   {FamiliarityText(WeaponInHand)}\n" : "") +
+            (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : $"{Weapons.Ammo} / {Weapons.MagazineSize}")}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Knife ? $"{(Weapons.Item.Made != null ? Weapons.Item.Name : Weapons.Item.Taken ? "Taken knife" : "Knives")} {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current is Weapon.Hammer or Weapon.Bow ? $"{Weapons.Item.Name}{(Weapons.Current == Weapon.Bow ? ", " + ArrowsNow() : "")}   {FamiliarityText(WeaponInHand)}\n" : "") +
             (Classes.Kit != null && UseFamiliarity ? $"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n" : "") +
             (SlowMotion.IsSlow ? "SLOW MOTION\n" : "") +
             $"Momentum {new string('|', Mathf.RoundToInt(Motor.Momentum * 20f))}\n" +
@@ -630,7 +641,7 @@ public partial class DemoPlayer : CharacterBody3D
         Pad.UsingPad = _usingPad;
         _help.Text = _usingPad
             ? "D-pad right weapon or sword, left slow motion, up photo, down record\nBack camera, hold it to start over, Start pause, moves and test stations"
-            : (Classes.Kit == null ? "WASD move, Alt walk, Z prone, 1 pistol, 2 knife, 3 hammer, X slow motion, [ / ] agility\n" : "4 sword or the class's own weapons\n") + "R reset, Esc pause, moves and test stations\nT camera, P photo, V record, H hide this";
+            : (Classes.Kit == null ? "WASD move, Alt walk, Z prone, 1 pistol, 2 knife, 3 hammer, 5 crafted bow, X slow motion, [ / ] agility\n" : "4 sword or the class's own weapons\n") + "R reset, Esc pause, moves and test stations\nT camera, P photo, V record, H hide this";
     }
 
     private string Say(string text) => MoveList.Fill(text, _usingPad) + "\n";

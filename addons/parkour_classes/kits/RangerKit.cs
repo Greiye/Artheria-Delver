@@ -85,6 +85,13 @@ public class RangerKit : ClassKit
         if (GodotObject.IsInstanceValid(_line)) _line.QueueFree();
     }
 
+    protected override string WhyNot(string action) => action switch
+    {
+        "ranger_kickoff" => Wait("Kick off", "kick off"),
+        "ranger_read" => Wait("Read the ground", "read"),
+        _ => "",
+    };
+
     public override void Tick(float dt, Vector3 wishDir)
     {
         _now = Choose("ranger_arrow", _now, 4, dt);
@@ -121,7 +128,8 @@ public class RangerKit : ClassKit
     private void Loose()
     {
         var arrow = Nocked;
-        if (_left[_now] <= 0 || Own?.Strung() == false) { Host.Recover(0.15f); return; }
+        if (_left[_now] <= 0) { Host.Say($"No {arrow.ToString().ToLower()} arrows left"); Host.Recover(0.15f); return; }
+        if (Own?.Strung() == false) { Host.Say("The string has worn through. Fit a new one at the bench"); Host.Recover(0.15f); return; }
         _left[_now]--;
         var (speed, full) = Own?.Power(_draw) ?? (ArrowSpeed, Mathf.Lerp(8f, 26f, _draw));
         float draw = _draw, damage = full * (Perched ? PerchMult : 1f) * (Known?.Damage(Bow.Id) ?? 1f);
@@ -182,6 +190,7 @@ public class RangerKit : ClassKit
         if (near.DistanceTo(far) > LineReach || Mathf.Abs(near.Y - far.Y) < near.DistanceTo(far) * 0.08f)
         {
             _left[(int)Arrow.Line]++;
+            Host.Say(near.DistanceTo(far) > LineReach ? "Too far for a line" : "Too level for a line");
             CombatFx.Burst(Self.Body.GetParent(), far, CombatFx.Blood, 10);
             return;
         }

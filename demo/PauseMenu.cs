@@ -56,7 +56,6 @@ public partial class PauseMenu : CanvasLayer
 
     public override void _Ready()
     {
-        OptionsStore.IsolateForTests(GetTree().CurrentScene?.SceneFilePath);
         Layer = 50;
         ProcessMode = ProcessModeEnum.Always;
         Visible = false;
@@ -100,7 +99,7 @@ public partial class PauseMenu : CanvasLayer
         _resume.FocusEntered += () => ShowGroup(-1);
         ClassPicker = new OptionButton { TooltipText = "Class" };
         foreach (var name in DemoPlayer.ClassNames) ClassPicker.AddItem(name == "None" ? "No class" : name);
-        ClassPicker.ItemSelected += i => { Player.UseClass(DemoPlayer.ClassNames[(int)i]); OptionsStore.Save("class"); Refresh(); };
+        ClassPicker.ItemSelected += i => { Player.UseClass(DemoPlayer.ClassNames[(int)i]); OptionsStore.Save(); Refresh(); };
         OptionsStore.Register("class", () => Player.Classes.Kit?.Definition.Name ?? "None", v => Player.UseClass(v.AsString()));
         ClassPicker.FocusEntered += () => ShowGroup(-1);
         _sync.Add(() => ClassPicker.Select(Mathf.Max(0, System.Array.IndexOf(DemoPlayer.ClassNames, Player.Classes.Kit?.Definition.Name))));
@@ -319,6 +318,9 @@ public partial class PauseMenu : CanvasLayer
         Toggle(screen, "Moves panel without a class", () => Player.Pad.AlwaysShown, on => Player.Pad.AlwaysShown = on);
         Toggle(screen, "Pad labels: B at the bottom", () => PadButtons.NintendoStyle, on => PadButtons.NintendoStyle = on);
         Toggle(screen, "Meters on screen", () => Player.MetersOnScreen, on => Player.MetersOnScreen = on);
+        Slide(screen, () => $"Chapter trap damage: {Chapter1Rules.TrapDamageScale * 100f:0}%", 25, 150, 5, () => Chapter1Rules.TrapDamageScale * 100f, v => Chapter1Rules.TrapDamageScale = (float)v / 100f);
+        Slide(screen, () => $"Slow-time assist: {Chapter1Rules.SlowTimeAssist * 100f:0}%", 50, 250, 10, () => Chapter1Rules.SlowTimeAssist * 100f, v => Chapter1Rules.SlowTimeAssist = (float)v / 100f);
+        Slide(screen, () => $"Subtitle text size: {Chapter1Rules.TextScale * 100f:0}%", 80, 160, 10, () => Chapter1Rules.TextScale * 100f, v => Chapter1Rules.TextScale = (float)v / 100f);
 
         var sound = Group(left, "Sound");
         Toggle(sound, "Movement sounds", () => animator.Sounds.Enabled, on => animator.Sounds.Enabled = on);
@@ -636,9 +638,8 @@ public partial class PauseMenu : CanvasLayer
     private void Toggle(Container group, string text, System.Func<bool> now, System.Action<bool> set, bool persist = true)
     {
         var button = new CheckButton { Text = text };
-        string key = persist ? OptionKey(text) : null;
-        button.Toggled += on => { set(on); if (persist) OptionsStore.Save(key); Refresh(); };
-        if (persist) OptionsStore.Register(key, () => now(), v => set(v.AsBool()));
+        button.Toggled += on => { set(on); if (persist) OptionsStore.Save(); Refresh(); };
+        if (persist) OptionsStore.Register(OptionKey(text), () => now(), v => set(v.AsBool()));
         _sync.Add(() => button.SetPressedNoSignal(now()));
         group.AddChild(button);
     }
@@ -646,9 +647,8 @@ public partial class PauseMenu : CanvasLayer
     private HSlider Slide(Container group, System.Func<string> text, double min, double max, double step, System.Func<double> now, System.Action<double> set, bool persist = true)
     {
         var slider = new HSlider { MinValue = min, MaxValue = max, Step = step, SizeFlagsVertical = Control.SizeFlags.Fill };
-        string key = persist ? OptionKey(text()) : null;
-        slider.ValueChanged += value => { set(value); if (persist) OptionsStore.Save(key); Refresh(); };
-        if (persist) OptionsStore.Register(key, () => now(), v => set(Mathf.Clamp(v.AsDouble(), min, max)));
+        slider.ValueChanged += value => { set(value); if (persist) OptionsStore.Save(); Refresh(); };
+        if (persist) OptionsStore.Register(OptionKey(text()), () => now(), v => set(Mathf.Clamp(v.AsDouble(), min, max)));
         _sync.Add(() => slider.SetValueNoSignal(now()));
         return Row(SlideTarget(group, text), text, slider);
     }
@@ -657,9 +657,8 @@ public partial class PauseMenu : CanvasLayer
     {
         var choice = new OptionButton();
         foreach (var name in names) choice.AddItem(name);
-        string key = persist ? OptionKey(text()) : null;
-        choice.ItemSelected += i => { set((int)i); if (persist) OptionsStore.Save(key); Refresh(); };
-        if (persist) OptionsStore.Register(key, () => now(), v => { int i = v.AsInt32(); if (i >= 0 && i < names.Length) set(i); });
+        choice.ItemSelected += i => { set((int)i); if (persist) OptionsStore.Save(); Refresh(); };
+        if (persist) OptionsStore.Register(OptionKey(text()), () => now(), v => { int i = v.AsInt32(); if (i >= 0 && i < names.Length) set(i); });
         _sync.Add(() => choice.Select(now()));
         return Row(group, text, choice);
     }

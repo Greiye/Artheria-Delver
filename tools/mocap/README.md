@@ -1,5 +1,12 @@
 # Mocap boxing pipeline
 
+> STATUS 2026-12-26: PARKED / EXPERIMENTAL. Michael: video-mocap result
+> "just not good" — retain reusable system/assets, use free motion assets
+> for now, revisit later. Primary boxing motion = free CMU fighter clips
+> on soldier.glb (box_jab/cross/hook/uppercut/stance; see
+> demo/mocap/CREDITS.md). Pipeline/curves/PhysicsBag/comparison tooling
+> retained; Shift+1-4 in demo scene plays parked mocap curves.
+
 Video of boxing (bag/shadow) -> pose landmarks -> segmented punches -> keyframe
 curves the game plays (`demo/mocap/curves.json`, `MocapCurves.cs`).
 

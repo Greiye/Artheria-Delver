@@ -96,6 +96,14 @@ public partial class MocapBoxingTest : Node
             Check("Bag hangs high/long", bag.BagHeight >= 1.7f && bag.TopY > 1.95f && bag.BottomY < 0.45f,
                 $"h {bag.BagHeight:0.00} top {bag.TopY:0.00} bottom {bag.BottomY:0.00}");
             Check("Play jab", boxer.PlayPunch("jab") && boxer.LastPlayed == "jab");
+            // Free motion primary: CMU clips present, mocap parked path intact.
+            Check("Free clips primary", boxer.UseFreeMotion
+                && boxer.Anim.HasAnimation("box_jab") && boxer.Anim.HasAnimation("box_cross")
+                && boxer.Anim.HasAnimation("box_hook") && boxer.Anim.HasAnimation("box_uppercut")
+                && boxer.Anim.HasAnimation("box_stance"));
+            Check("Free buildup", boxer.BuildupSeconds("cross") > 0.2f && boxer.BuildupSeconds("cross") < 0.8f,
+                $"{boxer.BuildupSeconds("cross"):0.00}s");
+            Check("Parked mocap plays", boxer.PlayMocapPunch("jab"));
 
             // Physics bag: a cross at contact must swing the bag measurably,
             // then it settles (damping) instead of spinning forever.

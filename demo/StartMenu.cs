@@ -62,7 +62,9 @@ public partial class StartMenu : Control
         Practice ??= new();
         Enter(tree, module.Scene);
         if (module.Arrive == null) return;
-        void There() { tree.SceneChanged -= There; module.Arrive(tree.CurrentScene); }
+        // Deferred past the pause menu's deferred options Apply, so arriving somewhere
+        // (limb climbing on, the arena class picked) wins over the saved options
+        void There() { tree.SceneChanged -= There; Callable.From(() => module.Arrive(tree.CurrentScene)).CallDeferred(); }
         tree.SceneChanged += There;
     }
 

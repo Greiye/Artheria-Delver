@@ -375,30 +375,33 @@ public partial class ButtonMapTest : Node
     private async Task Pad(JoyButton button)
     {
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = true });
-        await Frames(2);
+        await ProcessFrames(2);
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = false });
-        await Frames(2);
+        await ProcessFrames(2);
     }
 
-    private async Task Axis(JoyAxis axis, float value) { Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = value }); await Frames(2); }
+    private async Task Axis(JoyAxis axis, float value) { Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = value }); await ProcessFrames(2); }
 
     private async Task Tap(Key key)
     {
         Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true });
-        await Frames(2);
+        await ProcessFrames(2);
         Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = false });
-        await Frames(2);
+        await ProcessFrames(2);
     }
 
     private async Task Mouse(MouseButton button)
     {
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = true });
-        await Frames(2);
+        await ProcessFrames(2);
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = false });
-        await Frames(2);
+        await ProcessFrames(2);
     }
 
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+
+    // Input events dispatch on process frames; headless physics can outrun them, so picks wait here
+    private async Task ProcessFrames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
 
     private void Check(string what, bool ok, string detail = "")
     {

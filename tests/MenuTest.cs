@@ -54,6 +54,7 @@ public partial class MenuTest : Node
             var menu = Now<StartMenu>();
             await Wait(3);
             for (int i = 0; i < n; i++) await Pad(JoyButton.DpadDown);
+            await Until(() => menu.GetViewport().GuiGetFocusOwner()?.Name == module.Id, 60);   // focus can land a frame late under load
             var lit = menu.GetViewport().GuiGetFocusOwner();
             Check($"{module.Title}: {n} down on the pad", lit?.Name == module.Id, lit?.Name);
             await Pad(JoyButton.A);
@@ -112,6 +113,7 @@ public partial class MenuTest : Node
         Check("Each weapon has its own file", WeaponBench.Newest(CraftedWeapons.Folder, 9).Count() == 4);
         // A bow, shot on the range beside the bench
         await Pad(JoyButton.DpadRight);
+        await Until(() => bench.At == Station.Bow, 60);
         Check("D-pad goes on to the bow", bench.At == Station.Bow, bench.At.ToString());
         for (int i = 0; i < 4; i++) await Pad(JoyButton.LeftShoulder, 1);
         double limbs = bench.Bow.Length;

@@ -16,6 +16,7 @@ public partial class StartMenu : Control
     public static readonly Module[] Modules =
     [
         new("tutorial", "Tutorial", "Eight short lessons: moving, the three modes, climbing, fighting and weapons.", Map, map => { Crafted(map); map.AddChild(new Tutorial { Name = "Tutorial", Player = map.GetNode<DemoPlayer>("Player") }); }),
+        new("chapter1", Chapter1.Title, "Class picked for the arena, tavern fight, haggle for loan gear, then the delve: artifact, guardian, gold, collapse.", Map, map => { Crafted(map); var player = map.GetNode<DemoPlayer>("Player"); player.UseClass(ArenaClass); Chapter1.Open(player); }),
         Place("campaign", TavernCampaign.Title, "Through the tavern, waves of enemies in the back room, then the boss. Beat him to win. You play as the class picked for the arena.", TavernCampaign.Title, player => player.UseClass(ArenaClass)),
         Place("parkour", "Parkour course", "Run, vault, wall-run and flip through the test course. The pause menu has every station.", "Walk, run, sprint"),
         Place("climbing", "Climbing wall", "Move one hand or foot at a time up the wall.", "Limb climbing", player => player.Motor.LimbClimbing = true),

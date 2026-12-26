@@ -93,15 +93,17 @@ public static class ButtonMap
     public static void Reset() => Restore(new Dictionary<string, InputEvent[]>());
 
     // Every action back to the buttons it came with, then the given ones laid over them. Actions
-    // not named keep their defaults; names that aren't actions are ignored. For a game keeping
-    // bindings between runs: BindingCodes out, FromCode back in.
+    // not named keep their defaults; names that aren't actions are ignored. An action named with
+    // no buttons keeps its defaults too: the reserved menu buttons (Escape, Start) never parse
+    // back through FromCode, so a saved pause action arrives empty and must not lose its buttons.
+    // For a game keeping bindings between runs: BindingCodes out, FromCode back in.
     public static void Restore(IReadOnlyDictionary<string, InputEvent[]> saved)
     {
         Notice();
         foreach (string action in Actions.ToArray())
         {
             InputMap.ActionEraseEvents(action);
-            foreach (var e in saved.TryGetValue(action, out var events) ? events : _defaults[action])
+            foreach (var e in saved.TryGetValue(action, out var events) && events.Length > 0 ? events : _defaults[action])
                 InputMap.ActionAddEvent(action, Fresh(e));
         }
         Changed(Actions.ToArray());

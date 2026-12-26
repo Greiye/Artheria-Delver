@@ -388,16 +388,20 @@ public partial class BuildingTest : Node
         Check("Shimmies round the tower's rim", hung && Motor.IsHanging && turned > 30f, $"{turned:0} degrees round");
     }
 
-    // Walls all round and a roof over every station of the test hall (the campaign has a site of its own and starts in the street), and the way from hall to hall is open
+    // Walls all round and a roof over every station of the test hall (the campaign has a site of its own and starts in the street;
+    // the stat yard's four stations stand outdoors on their own slab south of the hall, by design), and the way from hall to hall is open
     private async Task Indoors()
     {
         await Frames(1);
         var space = _player.GetWorld3D().DirectSpaceState;
         bool Hits(Vector3 from, Vector3 to) => space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to)).Count > 0;
-        var hall = TestStations.All.Where(s => s.Position != TavernCampaign.Start).ToArray();
+        var yard = TestYard.Stations();
+        var hall = TestStations.All.Where(s => s.Position != TavernCampaign.Start && !yard.Any(y => y.Title == s.Title)).ToArray();
         var outside = hall.Where(s => !Hits(s.Position + Vector3.Up * 2f, s.Position + Vector3.Up * 30f)
             || new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back }.Any(d => !Hits(s.Position + Vector3.Up, s.Position + Vector3.Up + d * 200f))).Select(s => s.Title).ToArray();
-        Check("Every station is indoors", outside.Length == 0, outside.Length == 0 ? $"{hall.Length} stations" : string.Join(", ", outside));
+        Check("Every hall station is indoors", outside.Length == 0, outside.Length == 0 ? $"{hall.Length} stations" : string.Join(", ", outside));
+        var roofed = yard.Where(s => Hits(s.Position + Vector3.Up * 2f, s.Position + Vector3.Up * 30f)).Select(s => s.Title).ToArray();
+        Check("The stat yard stations are outdoors", roofed.Length == 0, roofed.Length == 0 ? $"{yard.Length} stations" : string.Join(", ", roofed));
         await Place(new Vector3(-30f, 0.05f, -41f), 8, 0f);
         Input.ActionPress("forward");
         await Until(() => At.Z < -46f, 200);

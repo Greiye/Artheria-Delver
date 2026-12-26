@@ -14,15 +14,24 @@ public static class OptionsStore
     public static string File = "user://options.cfg";
     public const int Schema = 1;
 
-    private sealed record Entry(string Key, Func<Variant> Get, Action<Variant> Set, Variant Default);
+    private sealed class Entry(string key, Func<Variant> get, Action<Variant> set, Variant @default)
+    {
+        public string Key = key;
+        public Func<Variant> Get = get;
+        public Action<Variant> Set = set;
+        public Variant Default = @default;
+    }
     private static readonly List<Entry> _entries = new();
 
     public static string[] Keys => [.. _entries.Select(e => e.Key)];
 
-    // Called once per option row as the menu is built; the value it has then is its default
+    // Called once per option row as the menu is built; the value it has then is its default.
+    // The menu is rebuilt on every scene change, so a key seen again is the same row in a new
+    // scene: point it at the new scene's closures, keeping the first default it ever had.
     public static void Register(string key, Func<Variant> get, Action<Variant> set)
     {
-        if (_entries.Any(e => e.Key == key)) { GD.PushWarning($"OptionsStore: duplicate key {key}, keeping the first"); return; }
+        var entry = _entries.FirstOrDefault(e => e.Key == key);
+        if (entry != null) { entry.Get = get; entry.Set = set; return; }
         _entries.Add(new Entry(key, get, set, get()));
     }
 

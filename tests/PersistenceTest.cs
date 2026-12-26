@@ -98,6 +98,10 @@ public partial class PersistenceTest : Node
         Check("Reset puts the usual button back", ButtonMap.Name("dash", false) == dashWas, ButtonMap.Name("dash", false));
         OptionsStore.ApplyBindings();
         Check("Binding round-trip", ButtonMap.Name("dash", false) == "F", ButtonMap.Name("dash", false));
+        // The reserved menu buttons never parse back from a saved code; pause must keep them anyway
+        Check("Pause keeps Escape and Start through a round-trip",
+            ButtonMap.BindingCodes("pause").Contains("key Escape") && ButtonMap.BindingCodes("pause").Contains("button Start"),
+            string.Join(", ", ButtonMap.BindingCodes("pause")));
 
         // Steal jump's key: the swap moves jump onto dash's old one, and both are kept
         var jumpKey = ButtonMap.Of("jump", false).OfType<InputEventKey>().First();
@@ -120,5 +124,11 @@ public partial class PersistenceTest : Node
         reset.EmitSignal(Button.SignalName.Pressed);
         Check("Reset row: back to defaults", !_player.MetersOnScreen);
         Check("Reset row: the file says so too", !(bool)Saved().GetValue("options", "camera-and-screen.meters-on-screen", true));
+        // The menu rebuilds on scene change: re-registering a key must reach the new scene's row
+        bool reached = false;
+        OptionsStore.Register("camera-and-screen.meters-on-screen", () => _player.MetersOnScreen, v => reached = v.AsBool());
+        Row("Meters on screen").SetPressed(true);
+        OptionsStore.Apply();
+        Check("Rebuilt menu: saved value reaches the new row", reached);
     }
 }

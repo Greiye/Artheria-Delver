@@ -56,6 +56,10 @@ public partial class Chapter1Test : Node
         Check("Haggle great at Cha 14", chapter.Tier == Chapter1Rules.Tier.Great);
         var tavern = map.GetNodeOrNull<TavernCampaign>("TavernCampaign");
         Check("Win overlay suppressed in chapter flow", tavern is { SuppressEndScreen: true, EndScreenShown: false });
+        int cards = 0; bool ratedEnabled = false, dialogue = false, plate = false;
+        void Walk(Node n) { foreach (var c in n.GetChildren()) { if (c.Name.ToString().StartsWith("HaggleCard")) { cards++; if (c is Button b && b.Name == "HaggleCardGreat" && !b.Disabled) ratedEnabled = true; } if (c.Name == "DialogueBox") dialogue = true; if (c.Name == "Nameplate") plate = true; Walk(c); } }
+        Walk(chapter);
+        Check("VN haggle: 3 cards, rated enabled, dialogue+nameplate", cards == 3 && ratedEnabled && dialogue && plate, $"cards {cards}");
         chapter.StartDungeon();
         await Frames(5);
         Check("Floor 1, cap 1.00, slow-time locked", chapter.Now == Chapter1.Phase.Floor1

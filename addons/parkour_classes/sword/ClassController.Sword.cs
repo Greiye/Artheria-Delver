@@ -128,13 +128,13 @@ public partial class ClassController
     }
     private bool _worn;
 
-    private float SwordPace => !Sword.Drawn ? 1f : Sword.Other != null ? 0.15f : Sword.IsBusy || Sword.Steering ? 0.6f : 1f;
+    private float SwordPace => !Sword.Drawn ? 1f : Sword.Other != null ? 0.15f : Sword.IsBusy ? CombatControls.RootScale : Sword.Steering ? 0.35f : 1f;
 
     // What the sword has a button for, or null when it hasn't
     public string SwordLabel(PadSlot slot) => VerbOn(slot) switch
     {
         null => null,
-        PadSlot.LT => "Hold: steer the blade",
+        PadSlot.LT => "Hold: steer the Spectrum Blade",
         PadSlot.B => Sword.IsCaught ? "" : Sword.HasCaught ? "Disarm" : "Shove free",
         _ => Sword.IsLocked ? "Mash: push" : Sword.IsCaught ? "Mash: pull free" : Sword.Steering ? "Swing from there" : "Swing",
     };

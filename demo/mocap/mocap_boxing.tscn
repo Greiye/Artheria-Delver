@@ -1,0 +1,55 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://demo/mocap/MocapBoxer.cs" id="1_boxer"]
+
+[sub_resource type="Environment" id="env"]
+background_mode = 1
+background_color = Color(0.08, 0.09, 0.12, 1)
+ambient_light_energy = 0.7
+
+[sub_resource type="StandardMaterial3D" id="floor_mat"]
+albedo_color = Color(0.16, 0.17, 0.2, 1)
+
+[sub_resource type="BoxMesh" id="floor_mesh"]
+material = SubResource("floor_mat")
+size = Vector3(8, 0.1, 8)
+
+[sub_resource type="StandardMaterial3D" id="bag_mat"]
+albedo_color = Color(0.45, 0.12, 0.12, 1)
+
+[sub_resource type="CylinderMesh" id="bag_mesh"]
+material = SubResource("bag_mat")
+top_radius = 0.28
+bottom_radius = 0.28
+height = 1.5
+
+[node name="MocapBoxing" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.25, 0.433, 0, 0.866, 0.5, -0.5, -0.433, 0.75, 0, 4, 0)
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0)
+mesh = SubResource("floor_mesh")
+
+[node name="Bag" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 1.05, 0.45)
+mesh = SubResource("bag_mesh")
+
+[node name="Boxer" type="Node3D" parent="."]
+transform = Transform3D(0.423, 0, 0.906, 0, 1, 0, -0.906, 0, 0.423, -0.3, 0, 0)
+script = ExtResource("1_boxer")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(0.776, 0.106, -0.622, 0, 0.986, 0.167, 0.631, -0.13, 0.765, -2.6, 1.7, 3.6)
+fov = 50.0
+
+[node name="Label" type="Label" parent="."]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 700.0
+offset_bottom = 40.0
+text = "Mocap boxing — 1 jab  2 cross  3 hook  4 uppercut"

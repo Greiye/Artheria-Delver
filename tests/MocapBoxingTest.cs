@@ -93,6 +93,8 @@ public partial class MocapBoxingTest : Node
             var bag = scene.GetNode<PhysicsBag>("Bag");
             Check("Boxer clips built", boxer.Anim.HasAnimation("mocap_jab") && boxer.Anim.HasAnimation("mocap_cross") && boxer.Anim.HasAnimation("mocap_guard_bounce"));
             Check("Bag wired", boxer.Bag == bag && bag.Mass >= 20f, $"mass {bag.Mass}");
+            Check("Bag hangs high/long", bag.BagHeight >= 1.7f && bag.TopY > 1.95f && bag.BottomY < 0.45f,
+                $"h {bag.BagHeight:0.00} top {bag.TopY:0.00} bottom {bag.BottomY:0.00}");
             Check("Play jab", boxer.PlayPunch("jab") && boxer.LastPlayed == "jab");
 
             // Physics bag: a cross at contact must swing the bag measurably,

@@ -9,8 +9,14 @@ using Godot;
 // or flipping; linear damping gives the slow heavy decay.
 public partial class PhysicsBag : RigidBody3D
 {
-    public Vector3 AnchorPoint = new(0.36f, 2.55f, 0.31f);
-    public float BagRadius = 0.28f, BagHeight = 1.5f;
+    // Real heavy-bag proportions vs the 1.8 m character: 1.75 m body hung
+    // high (top ~2.20 m, above head height; bottom ~0.45 m), anchor/mount
+    // raised so the chain reads. Fist height (~1.55 m) lands upper-middle
+    // of the bag, not on the top cap.
+    public Vector3 AnchorPoint = new(0.50f, 2.95f, 0.38f);
+    public float BagRadius = 0.24f, BagHeight = 1.75f;
+    public float TopY => GlobalPosition.Y + BagHeight / 2f;
+    public float BottomY => GlobalPosition.Y - BagHeight / 2f;
     public float MaxSwing;          // largest centre displacement seen (tests/capture)
     public int Strikes;
     private Vector3 _rest;
@@ -105,8 +111,9 @@ public partial class PhysicsBag : RigidBody3D
             "cross" => 1.25f, "hook" => 1.15f, "uppercut" => 1.0f, _ => 0.75f,
         };
         float impulse = Mass * 0.16f * typeFactor * Mathf.Clamp(wristSpeed, 0.6f, 3.2f);
+        // Contact at fist height: upper-middle of the longer bag.
         Vector3 contact = GlobalPosition - direction.Normalized() * BagRadius
-                          + Vector3.Up * 0.25f;
+                          + Vector3.Up * 0.37f;
         ApplyImpulse(direction.Normalized() * impulse, contact - GlobalPosition);
         Strikes++;
     }

@@ -15,6 +15,8 @@ public partial class StartMenu : Control
 
     public static readonly Module[] Modules =
     [
+        new("tutorial", "Tutorial", "Eight short lessons: moving, the three modes, climbing, fighting and weapons.", Map, map => { Crafted(map); map.AddChild(new Tutorial { Name = "Tutorial", Player = map.GetNode<DemoPlayer>("Player") }); }),
+        new("chapter1", Chapter1.Title, "Class picked for the arena, tavern fight, haggle for loan gear, then the delve: artifact, guardian, gold, collapse.", Map, map => { Crafted(map); var player = map.GetNode<DemoPlayer>("Player"); player.UseClass(ArenaClass); Chapter1.Open(player); }),
         Place("campaign", TavernCampaign.Title, "Through the tavern, waves of enemies in the back room, then the boss. Beat him to win. You play as the class picked for the arena.", TavernCampaign.Title, player => player.UseClass(ArenaClass)),
         Place("parkour", "Parkour course", "Run, vault, wall-run and flip through the test course. The pause menu has every station.", "Walk, run, sprint"),
         Place("climbing", "Climbing wall", "Move one hand or foot at a time up the wall.", "Limb climbing", player => player.Motor.LimbClimbing = true),
@@ -29,6 +31,8 @@ public partial class StartMenu : Control
     public static WeaponFamiliarity Practice { get; private set; }     // kept from one module to the next. Null when a scene is run by itself
     public static string ArenaClass = "Fighter";
     public static string InHand;        // the crafted weapon to arrive at the range with
+
+    private static string Credits => $"Parkour Movement v{ProjectSettings.GetSetting("application/config/version", "0.0.0")}\nAftab Sedehi — game tester\nAnimations, sounds, models and code by others: see the CREDITS.md files and THIRD_PARTY.md.";
 
     private static bool _started;
 
@@ -59,7 +63,9 @@ public partial class StartMenu : Control
         Practice ??= new();
         Enter(tree, module.Scene);
         if (module.Arrive == null) return;
-        void There() { tree.SceneChanged -= There; module.Arrive(tree.CurrentScene); }
+        // Deferred past the pause menu's deferred options Apply, so arriving somewhere
+        // (limb climbing on, the arena class picked) wins over the saved options
+        void There() { tree.SceneChanged -= There; Callable.From(() => module.Arrive(tree.CurrentScene)).CallDeferred(); }
         tree.SceneChanged += There;
     }
 
@@ -79,7 +85,7 @@ public partial class StartMenu : Control
         MenuSounds.Hear(this);
         if (_started) return;
         _started = true;
-        PadButtons.NintendoStyle = true;    // as the map has it
+        PadButtons.NintendoStyle = false;    // as the map has it
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             // The map loads the building itself
@@ -128,12 +134,20 @@ public partial class StartMenu : Control
             picker.ItemSelected += i => ArenaClass = DemoPlayer.ClassNames[i + 1];
             row.AddChild(picker);
         }
+        var credits = Entry("Credits", Credits, "");
+        credits.Pressed += () => _blurb.Text = Credits;
+        _list.AddChild(credits);
         var quit = Entry("Quit", "", "");
         quit.Pressed += () => GetTree().Quit();
         _list.AddChild(quit);
         // Down goes entry by entry. Left to itself it goes to the class list, which is as wide as its longest name.
-        var entries = Modules.Select(m => (Button)_list.FindChild(m.Id, true, false)).Append(quit).ToArray();
-        for (int i = 1; i < entries.Length; i++) (entries[i - 1].FocusNeighborBottom, entries[i].FocusNeighborTop) = (entries[i - 1].GetPathTo(entries[i]), entries[i].GetPathTo(entries[i - 1]));
+        var entries = Modules.Select(m => (Button)_list.FindChild(m.Id, true, false)).Append(credits).Append(quit).ToArray();
+        for (int i = 0; i < entries.Length; i++)
+        {
+            var next = entries[(i + 1) % entries.Length];   // down from Quit wraps to the top, up from the top to Quit
+            entries[i].FocusNeighborBottom = entries[i].GetPathTo(next);
+            next.FocusNeighborTop = next.GetPathTo(entries[i]);
+        }
         _list.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
         _list.AddChild(_blurb = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(0f, 72f), VerticalAlignment = VerticalAlignment.Bottom });
         first.GrabFocus();

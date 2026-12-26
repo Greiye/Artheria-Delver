@@ -77,12 +77,12 @@ public partial class ClassController : Node
 
     private bool Able => Self.IsAlive && Self.Stunned <= 0f && Self.HeldBy == null;
     public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy && Disarmed <= 0f;
-    public bool CanDodge => KitHasButtons && Able && !Self.Crawling && Sword.State is not (SwordState.WindUp or SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded);
+    public bool CanDodge => KitHasButtons && Able && !Self.Crawling && Sword.State is not (SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded || CombatTempo.Cancellable(Striker.Current));   // a dodge gives up a melee wind-up, or the sword's, before it lands
 
     // An attack out of a wall run, a slide, a hang
     public bool CanActMoving => TriggersLive && !Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && Disarmed <= 0f;
 
-    public bool BlocksJump => Self.Stunned > 0f || Self.Crawling || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || Sword.Other != null || (Kit?.BlocksJump ?? false);
+    public bool BlocksJump => Self.Stunned > 0f || Self.Crawling || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || Sword.Other != null || (Kit?.BlocksJump ?? false) || (Pad == null && FacesView);      // the player doesn't hop about in a fight
     public float MoveScale => !Able ? 0f : Kit == null ? (Shover?.MoveScale ?? 1f) * Self.Wounds.Pace
         : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Avoiding != Avoid.None ? 0f : Striker.IsBusy && !Striker.HasLanded && CombatTempo.Weight > 0f ? 0.5f : Striker.IsBusy || _recover > 0f ? 0.35f : 1f) * (Self.Guarding ? 0.5f : 1f) * SwordPace;
 
@@ -116,6 +116,8 @@ public partial class ClassController : Node
         Striker.Aim = strike => ZoneFor(false, strike.Left);
         ReadySword();
         ReadyContext();
+        PadLayout.ActionOf(PadSlot.A);
+        Striker.Landed += (_, _, _) => _leapLeft = 0f;
     }
 
     // Null goes back to plain parkour.
@@ -247,7 +249,8 @@ public partial class ClassController : Node
         Kit.Advance(dt);
         string slide = SlideButton();
         if (slide != null) { Kit.Forget(PadSlot.RB); Striker.Cancel(); Self.Guarding = false; }
-        if (InCombat) Kit.Tick(dt, wishDir);
+        Leap(dt);
+        if (InCombat && !Duck()) Kit.Tick(dt, wishDir);
         Self.HeadShift = (Kit.Lean + AvoidLean).Head(Self.Facing);
         TickSword(dt);
         Striker.Tick(dt);
@@ -364,9 +367,17 @@ public partial class ClassController : Node
     }
 
     // Weapons away, back to traversal
+    // What putting this class's own things away looks like
+    internal string AwayClip => SwordOut ? "sword_away" : Kit?.Prop switch
+    {
+        KitProp.Bow => "bow_away", KitProp.Staff => "staff_away", KitProp.Shield => "shield_away", KitProp.Pistol => "pistol_away",
+        KitProp.Hatchet or KitProp.Sticks => "hammer_away", KitProp.None => null, _ => "instrument_away",
+    };
+
     public void StandDown()
     {
         if (!InCombat) return;
+        if (AwayClip is { } away) Perform(away, 0.5f);
         InCombat = KitHasButtons = false;
         Target = null;
         _recover = 0f;

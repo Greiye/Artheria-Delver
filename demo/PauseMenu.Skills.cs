@@ -9,7 +9,7 @@ public partial class PauseMenu
     public Dictionary<PadSlot, OptionButton> SkillPickers { get; } = new();
     public OptionButton SkillTypes { get; private set; }
 
-    private static readonly PadSlot[] SkillSlots = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.RB, PadSlot.LB, PadSlot.LT, PadSlot.RT, PadSlot.L3];
+    private static readonly PadSlot[] SkillSlots = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.RB, PadSlot.LB, PadSlot.LT, PadSlot.RT, PadSlot.L3, PadSlot.A];
     private readonly Dictionary<PadSlot, List<Skill>> _offered = new();     // by line of the list. Null leaves the button empty
     private PadSlot _asked = PadSlot.X;
 
@@ -18,7 +18,7 @@ public partial class PauseMenu
         var page = Group(left, "Skills");
         IGrouping<string, Skill>[] types = [.. SkillBook.ByType(DemoPlayer.Skills.Value)];
         int type = 0;
-        SkillTypes = Choice(page, () => "Show skills of", [.. types.Select(t => t.Key)], () => type, i => type = i);
+        SkillTypes = Choice(page, () => "Show skills of", [.. types.Select(t => t.Key)], () => type, i => type = i, persist: false);   // which page of the list, not an option
         foreach (var slot in SkillSlots)
         {
             var picker = Row(page, () => PadLayout.Name(slot, _usingPad), new OptionButton { FitToLongestItem = false, ClipText = true });
@@ -49,7 +49,7 @@ public partial class PauseMenu
         void Add(Skill skill, string text) { picker.AddItem(text); list.Add(skill); }
         picker.Clear();
         picker.Disabled = Player.Loadout == null;
-        string empty = slot == PadSlot.L3 ? "Sprint" : "Nothing";
+        string empty = slot == PadSlot.L3 ? "Sprint" : slot == PadSlot.A ? "Duck" : "Nothing";
         Add(now, now == null ? empty : $"{now.Name} ({now.Class})");
         if (now != null) Add(null, empty);
         foreach (var of in skills.GroupBy(s => s.Class))

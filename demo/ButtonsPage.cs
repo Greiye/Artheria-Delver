@@ -16,8 +16,8 @@ public partial class ButtonsPage : VBoxContainer
     private static readonly Line[] Lines =
     [
         One("Moving", "Forward", "forward"), One("Moving", "Backward", "backward"), One("Moving", "Left", "left"), One("Moving", "Right", "right"),
-        One("Moving", "Jump, vault, climb", "jump"), new("Moving", "Sprint", "sprint", "sprint_toggle"), One("Moving", "Walk", "walk"),
-        One("Moving", "Dash", "dash", Parkour), One("Moving", "Crouch, slide, let go", "slide", Climb), One("Moving", "Flip", "flip", Parkour), One("Moving", "Free-running", "freerun", Parkour),
+        One("Moving", "Jump, vault, climb", "jump", Climb), new("Moving", "Sprint", "sprint", "sprint_toggle"), One("Moving", "Walk", "walk"),
+        One("Moving", "Dash", "dash", Parkour), One("Moving", "Crouch, slide, let go", "slide", Climb), One("Moving", "Flip", "flip", Parkour), One("Moving", "Mode: default, parkour, free-running", "freerun", Parkour), One("Moving", "Reload", DemoPlayer.ReloadAction, ButtonUse.Plain),
         One("Moving", "Go limp", "ragdoll", Climb), One("Moving", "Prone", "prone", Parkour), One("Moving", "Use a health kit", DemoPlayer.HealAction),
         One("Camera and screen", "Look up", "look_up"), One("Camera and screen", "Look down", "look_down"), One("Camera and screen", "Look left", "look_left"), One("Camera and screen", "Look right", "look_right"),
         One("Camera and screen", "Change the view", "camera_view"), One("Camera and screen", "Start over", "reset"), One("Camera and screen", "Slow motion", "slowmo"),
@@ -133,10 +133,11 @@ public partial class ButtonsPage : VBoxContainer
         var rows = _cells.Keys.Chunk(2).ToArray();
         void Link(Control c, Control up, Control down, Control left, Control right)
             => (c.FocusNeighborTop, c.FocusNeighborBottom, c.FocusNeighborLeft, c.FocusNeighborRight) = (c.GetPathTo(up), c.GetPathTo(down), c.GetPathTo(left), c.GetPathTo(right));
-        Link(_reset, _reset, rows[0][0], entry, _reset);
+        // Wrap: up from the reset lands on the last line, down from the last line back on the reset
+        Link(_reset, rows[^1][0], rows[0][0], entry, _reset);
         for (int i = 0; i < rows.Length; i++)
             for (int side = 0; side < 2; side++)
-                Link(rows[i][side], i == 0 ? _reset : rows[i - 1][side], rows[Mathf.Min(i + 1, rows.Length - 1)][side], side == 0 ? entry : rows[i][0], rows[i][1]);
+                Link(rows[i][side], i == 0 ? _reset : rows[i - 1][side], i == rows.Length - 1 ? _reset : rows[i + 1][side], side == 0 ? entry : rows[i][0], rows[i][1]);
     }
 
     private void Listen(Button cell)

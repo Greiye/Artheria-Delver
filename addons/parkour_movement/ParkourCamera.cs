@@ -118,9 +118,32 @@ public partial class ParkourCamera : Node3D
     }
 
     public float Pitch => _pitch;
-    public void AddPitch(float radians) => _pitch += radians;
+    // Looking down against a recoil counts toward its return, so the view never ends up below where the shot was aimed
+    public void AddPitch(float radians)
+    {
+        _pitch += radians;
+        if (radians < 0f) _recoil = Mathf.Max(0f, _recoil + radians);
+    }
 
-    public void ResetPitch() => _pitch = 0f;
+    [Export] public float RecoilReturns { get; set; } = 0.8f;       // share of a shot's kick that settles back
+    [Export] public float RecoilTime { get; set; } = 0.25f;         // seconds until nearly all of that has
+    private float _recoil;
+
+    // The kick of a shot, radians up
+    public void Kick(float radians)
+    {
+        _pitch += radians;
+        _recoil += radians * RecoilReturns;
+    }
+
+    private void Settling(float dt)
+    {
+        float back = _recoil * (1f - Mathf.Exp(-3f / Mathf.Max(RecoilTime, 0.01f) * dt));
+        _recoil -= back;
+        _pitch -= back;
+    }
+
+    public void ResetPitch() => _pitch = _recoil = 0f;
 
     public override void _Process(double delta)
     {
@@ -130,8 +153,9 @@ public partial class ParkourCamera : Node3D
         _now = Pose.Lerp(_from, PoseFor(_target), _t * _t * (3f - 2f * _t));
 
         _pitch = Mathf.Clamp(_pitch, _now.MinPitch, _now.MaxPitch);
+        Settling(dt);
         UpdateSway(dt);
-        Rotation = new Vector3(Mathf.Clamp(_pitch + Sway.Y, -Steepest, Steepest), -Sway.X, 0f);
+        Rotation = new Vector3(Mathf.Clamp(_pitch + Sway.Y, -Steepest, Steepest), -Sway.X + (Smoother?.YawOffset ?? 0f), 0f);
 
         // Only a close camera follows the body down, so it doesn't end up in the ceiling of a low gap
         float low = Motor is { IsSliding: true } or { IsRolling: true } or { IsFallen: true } or { IsRagdolling: true } ? 0.9f
@@ -144,14 +168,15 @@ public partial class ParkourCamera : Node3D
         RideBody(dt, inside);
 
         // Pull the shoulder offset in when a wall is beside the body
-        float side = ClearSide(_now.Side);
+        Shut(dt);
+        float side = ClearSide(Mathf.Lerp(_now.Side, Mathf.Min(_now.Side, IndoorSide), Enclosed));
         _side = side < _side ? side : Mathf.Lerp(_side, side, 1f - Mathf.Exp(-8f * dt));
         Arm.Position = Vector3.Right * _side;
-        Arm.SpringLength = _now.Distance;
+        Arm.SpringLength = Mathf.Lerp(_now.Distance, Mathf.Min(_now.Distance, IndoorDistance), Enclosed);
         // Momentum widens the view a little
         _rush = Mathf.Lerp(_rush, SpeedEffects ? Motor?.Momentum ?? 0f : 0f, 1f - Mathf.Exp(-3f * dt));
-        _sprint = Mathf.Lerp(_sprint, Sprinting && SpeedEffects ? 1f : 0f, 1f - Mathf.Exp(-5f * dt));
-        _aim = Mathf.Lerp(_aim, Aiming ? 1f : 0f, 1f - Mathf.Exp(-12f * dt));
+        _sprint = Mathf.Lerp(_sprint, Sprinting && SpeedEffects ? 1f - Enclosed : 0f, 1f - Mathf.Exp(-5f * dt));
+        _aim = Mathf.Lerp(_aim, Aiming ? 1f : 0f, 1f - Mathf.Exp(-9f * dt));
         Camera.Fov = _now.Fov + MomentumFov * _rush + SprintFov * _sprint - AimZoom * _aim;
         _lens.Set(SprintLens * _sprint);
         _knock = Mathf.MoveToward(_knock, 0f, dt * 3.5f);
@@ -164,13 +189,41 @@ public partial class ParkourCamera : Node3D
         Hide(inside > 0.5f && !inverted ? Hidden.Head : inverted || Arm.GetHitLength() < 0.7f ? Hidden.Everything : Hidden.Nothing);
     }
 
+    [Export] public float IndoorDistance { get; set; } = 2.2f;      // how far back the camera stays in a small room
+    [Export] public float IndoorSide { get; set; } = 0.3f;
+    [Export] public float IndoorEase { get; set; } = 0.4f;          // seconds, so that a doorway doesn't make it jump
+    public float Enclosed { get; private set; }                     // 0 in the open, 1 in a small room
+
+    private float _shut;
+    private int _nextRay;
+    private PhysicsRayQueryParameters3D _ray;   // reused: Create() + exclude array per ray was ~1.4 KB/frame
+
+    private Godot.Collections.Dictionary Cast(Vector3 from, Vector3 to)
+    {
+        _ray ??= new PhysicsRayQueryParameters3D { Exclude = new Godot.Collections.Array<Rid> { Body.GetRid() } };
+        (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, WorldMask);
+        return GetWorld3D().DirectSpaceState.IntersectRay(_ray);
+    }
+    private readonly bool[] _near = new bool[5];
+
+    // A low ceiling overhead and walls round about. One ray a frame is enough for something that changes this slowly
+    private void Shut(float dt)
+    {
+        Vector3 from = Body.GlobalPosition + Vector3.Up * 1.5f, way = _nextRay == 4 ? Vector3.Up : Vector3.Forward.Rotated(Vector3.Up, _nextRay * Mathf.Pi * 0.5f);
+        using var hit = Cast(from, from + way * (_nextRay == 4 ? 2.5f : 4.5f));
+        _near[_nextRay] = hit.Count > 0;
+        _nextRay = (_nextRay + 1) % 5;
+        int walls = 0;
+        for (int i = 0; i < 4; i++) if (_near[i]) walls++;
+        _shut = _near[4] ? Mathf.Clamp((walls - 1) / 2f, 0f, 1f) : 0f;
+        Enclosed = Mathf.MoveToward(Enclosed, _shut, dt / Mathf.Max(IndoorEase, 0.01f));
+    }
+
     private float ClearSide(float wanted)
     {
         if (wanted <= 0.01f) return wanted;
         Vector3 from = GlobalPosition;
-        using var query = PhysicsRayQueryParameters3D.Create(
-            from, from + GlobalBasis.X.Normalized() * (wanted + 0.25f), WorldMask, new Godot.Collections.Array<Rid> { Body.GetRid() });
-        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        using var hit = Cast(from, from + GlobalBasis.X.Normalized() * (wanted + 0.25f));
         return hit.Count == 0 ? wanted : Mathf.Clamp(from.DistanceTo(hit["position"].AsVector3()) - 0.25f, 0f, wanted);
     }
 
@@ -215,8 +268,7 @@ public partial class ParkourCamera : Node3D
         Vector3 from = Body.GlobalPosition with { Y = eye.Y }, way = eye - from;
         if (way.Length() < 0.01f) return eye;
         const float margin = 0.12f;
-        using var query = PhysicsRayQueryParameters3D.Create(from, eye + way.Normalized() * margin, WorldMask, new Godot.Collections.Array<Rid> { Body.GetRid() });
-        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        using var hit = Cast(from, eye + way.Normalized() * margin);
         return hit.Count == 0 ? eye : from + way.Normalized() * Mathf.Max(from.DistanceTo(hit["position"].AsVector3()) - margin, 0f);
     }
 

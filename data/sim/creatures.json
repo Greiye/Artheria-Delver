@@ -1,0 +1,5 @@
+[
+  {"id":"creature:ghoul","speed":3.2,"sense_radius":18,"fear_of_noise":0.4},
+  {"id":"creature:rat","speed":2.0,"sense_radius":8,"fear_of_noise":1.5},
+  {"id":"creature:delver","speed":4.0,"sense_radius":25,"fear_of_noise":0.1}
+]

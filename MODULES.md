@@ -25,6 +25,7 @@ forbidden. `demo/` may reference every addon; addons must never reference
 | `addons/building_module` | `BuildingModule` | — | BuildingModule `.building.json` reader |
 | `addons/capture_tool` | `CaptureTool` | — | photo / clip capture |
 | `addons/parkour_movement` | `ParkourMovement` | — | agility-rated parkour motor |
+| `addons/parkour_sim` | `ParkourSim` | — (core plain C#, no Godot) | simulation core + bridge |
 | `addons/parkour_weapons` | `ParkourWeapons` | parkour_movement | carried weapons, familiarity |
 | `addons/weapon_crafting` | `WeaponCrafting` | parkour_weapons (`WeaponFamiliarity` only) | crafting bench + pure core |
 | `addons/parkour_classes` | `ParkourClasses` | parkour_movement, parkour_weapons, agent_ai | classes, combat, enemies/allies |

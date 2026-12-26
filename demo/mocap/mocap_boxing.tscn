@@ -1,0 +1,56 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://demo/mocap/MocapBoxer.cs" id="1_boxer"]
+[ext_resource type="Script" path="res://demo/mocap/PhysicsBag.cs" id="2_bag"]
+
+[sub_resource type="Environment" id="env"]
+background_mode = 1
+background_color = Color(0.08, 0.09, 0.12, 1)
+ambient_light_energy = 0.7
+
+[sub_resource type="BoxShape3D" id="floor_shape"]
+size = Vector3(8, 0.1, 8)
+
+[sub_resource type="StandardMaterial3D" id="floor_mat"]
+albedo_color = Color(0.16, 0.17, 0.2, 1)
+
+[sub_resource type="BoxMesh" id="floor_mesh"]
+material = SubResource("floor_mat")
+size = Vector3(8, 0.1, 8)
+
+[node name="MocapBoxing" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.25, 0.433, 0, 0.866, 0.5, -0.5, -0.433, 0.75, 0, 4, 0)
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0)
+mesh = SubResource("floor_mesh")
+
+[node name="FloorBody" type="StaticBody3D" parent="."]
+
+[node name="FloorShape" type="CollisionShape3D" parent="FloorBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0)
+shape = SubResource("floor_shape")
+
+[node name="Bag" type="RigidBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.50, 1.32, 0.38)
+script = ExtResource("2_bag")
+
+[node name="Boxer" type="Node3D" parent="."]
+transform = Transform3D(0.423, 0, 0.906, 0, 1, 0, -0.906, 0, 0.423, -0.3, 0, 0)
+script = ExtResource("1_boxer")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(0.776, 0.106, -0.622, 0, 0.986, 0.167, 0.631, -0.13, 0.765, -3.0, 1.9, 4.1)
+fov = 50.0
+
+[node name="Label" type="Label" parent="."]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 700.0
+offset_bottom = 40.0
+text = "Mocap boxing — 1 jab  2 cross  3 hook  4 uppercut (real timing, physics bag)"

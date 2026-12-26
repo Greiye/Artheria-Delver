@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://ccxfridd2dmev"
+path="res://.godot/imported/chapter01_tavern.dialogue-6a9eb35068686502bd78ef383eb62474.tres"
+
+[deps]
+
+source_file="res://dialogue/act1/chapter01_tavern.dialogue"
+dest_files=["res://.godot/imported/chapter01_tavern.dialogue-6a9eb35068686502bd78ef383eb62474.tres"]
+
+[params]
+
+defaults=true

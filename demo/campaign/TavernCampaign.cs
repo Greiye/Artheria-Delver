@@ -4,7 +4,6 @@ using System.Linq;
 using BuildingModule;
 using Godot;
 using ParkourClasses;
-using ParkourDialogue;
 
 // The first campaign: through the tavern, waves of enemies in the back room, then the landlord in his hall. Beat him to win.
 // The rooms and every place in them come from tools/tavern.mjs. It is built when someone goes there and taken down when they leave.
@@ -29,6 +28,8 @@ public partial class TavernCampaign : Node3D
     public int Beaten { get; private set; }
     public float Time { get; private set; }
     public PropSpots Things { get; private set; }                   // the furniture and bottles to fight with
+    public bool SuppressEndScreen { get; set; }                     // Chapter 1: haggle follows the win, no "You win" overlay
+    public bool EndScreenShown => _screen is { Ended: true };
 
     private const float Floor = 0.5f, Away = 90f, Rest = 3f, BossSize = 1.3f;
     private static readonly Color Lamplight = new(1f, 0.72f, 0.42f), Brown = new(0.2f, 0.13f, 0.08f);
@@ -80,24 +81,6 @@ public partial class TavernCampaign : Node3D
             var patron = new CombatDummy { Shirt = shirts[i % shirts.Length], Pants = Brown, Position = At(guest), Rotation = new(0f, Mathf.DegToRad(guest.Number("yaw") + 180f), 0f) };
             patron.Combatant.Team = Player.Classes.Self.Team;       // no part of the fight
             AddChild(patron);
-            if (i == 0)   // Mira, hireling: Talk pauses the world; Charisma 12 haggles her down
-            {
-                var service = new DialogueService { Name = "DialogueService", Hud = Player.Hud, InDanger = () => Now != Part.Tavern };
-                AddChild(service);
-                patron.AddChild(new Talkable
-                {
-                    Name = "Talkable", Player = Player, Service = service,
-                    ResourcePath = "res://dialogue/act1/chapter01_tavern.dialogue", Cue = "start",
-                    Prompt = "[E] Talk to Mira",
-                    SyncState = state =>
-                    {
-                        var s = Player.Classes.Self.Stats;
-                        (state.Strength, state.Endurance, state.Wisdom, state.Charisma, state.Intellect, state.Willpower) =
-                            (s.Strength, s.Endurance, s.Wisdom, s.Charisma, s.Intellect, s.Willpower);
-                        state.Agility = Player.Motor.Row.Rating;
-                    },
-                });
-            }
         }
         AddChild(_screen = new CampaignScreen());
         _screen.Again += () => { Restart(); Player.GoTo(Start, Mathf.Pi, Player.Motor.Row.Rating); };
@@ -309,7 +292,7 @@ public partial class TavernCampaign : Node3D
         Now = Part.Won;
         foreach (var foe in _foes) if (foe.Combatant.IsAlive) { foe.Combatant.Yielded = ForGood; }
         Task("won");
-        _screen.Win($"{BossName} is down and {TavernName} is yours.", Time, Beaten, Falls);
+        if (!SuppressEndScreen) _screen.Win($"{BossName} is down and {TavernName} is yours.", Time, Beaten, Falls);
     }
 
     private void Clear()

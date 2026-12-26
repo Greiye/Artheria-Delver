@@ -54,6 +54,8 @@ public partial class Chapter1Test : Node
         Check("Starts at tavern phase", chapter.Now == Chapter1.Phase.Tavern, $"{chapter.Now}");
         chapter.BeginHaggle();
         Check("Haggle great at Cha 14", chapter.Tier == Chapter1Rules.Tier.Great);
+        var tavern = map.GetNodeOrNull<TavernCampaign>("TavernCampaign");
+        Check("Win overlay suppressed in chapter flow", tavern is { SuppressEndScreen: true, EndScreenShown: false });
         chapter.StartDungeon();
         await Frames(5);
         Check("Floor 1, cap 1.00, slow-time locked", chapter.Now == Chapter1.Phase.Floor1
@@ -67,9 +69,17 @@ public partial class Chapter1Test : Node
         player.GlobalPosition = Chapter1.Site + new Vector3(0, -11f, 55);
         await Frames(10);
         Check("Golem phase", chapter.Now == Chapter1.Phase.Golem, $"{chapter.Now}");
+        bool RayBlocked()
+        {
+            var q = PhysicsRayQueryParameters3D.Create(Chapter1.Site + new Vector3(4, -10, 64), Chapter1.Site + new Vector3(14, -10, 64));
+            return chapter.GetWorld3D().DirectSpaceState.IntersectRay(q).Count > 0;
+        }
+        Check("Gold opening sealed by fake wall before golem", RayBlocked());
         player.GlobalPosition = Chapter1.Site + new Vector3(0, -8.4f, 64.6f);
         for (int i = 0; i < 4; i++) { chapter.DrainCore(); await Frames(2); }
+        await Frames(3);
         Check("Core drained -> gold opens", chapter.Core == 0f && chapter.Now == Chapter1.Phase.Gold, $"{chapter.Now}");
+        Check("Gold opening passable after golem (no east wall)", !RayBlocked());
         player.GlobalPosition = Chapter1.Site + new Vector3(14, -11f, 64);
         await Frames(10);
         Check("Gold taken -> Floor 3", chapter.Gold == 500 && chapter.Now == Chapter1.Phase.Floor3, $"{chapter.Gold} {chapter.Now}");

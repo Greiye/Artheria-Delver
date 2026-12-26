@@ -34,6 +34,7 @@ public partial class Chapter1 : Node3D
     private OmniLight3D _goldGlow;
     private readonly List<Node3D> _sealDoors = [];
     private readonly List<ClassEnemy> _sentinels = [];
+    private readonly List<ClassEnemy> _foes = [];   // spawned foes parent to the map; freed with the chapter
     private float _collapse, _slowCharge = 1f, _golemTick;
     private int _floorLoot, _pushes;
     private bool _dead, _goldTaken;
@@ -55,6 +56,7 @@ public partial class Chapter1 : Node3D
         BuildDungeon();
         BuildUi();
         _tavern = TavernCampaign.Open(Player);
+        _tavern.SuppressEndScreen = true;   // haggle replaces the win overlay
         Player.GoTo(TavernCampaign.Start, Mathf.Pi, Player.Motor.Row.Rating);
         Say("Chapter 1", "Fight through the tavern. The boss is watching, delver.");
         Player.Task = Title + ": beat the tavern";
@@ -113,7 +115,9 @@ public partial class Chapter1 : Node3D
 
         // Floor 2: darker, y -12, z 4..74. Traps telegraphed by their models + labels.
         Box(new(0, -12.5f, 39), new(16, 1, 72), dark, "Floor2");
-        Box(new(-8, -9, 39), new(1, 7, 72), dark); Box(new(8, -9, 39), new(1, 7, 72), dark);
+        Box(new(-8, -9, 39), new(1, 7, 72), dark);
+        // East wall in two segments: gap z 60..68 is the gold-room opening (fake wall covers it).
+        Box(new(8, -9, 31.5f), new(1, 7, 57), dark); Box(new(8, -9, 71.5f), new(1, 7, 7), dark);
         Prop("floor2-spike-pit.glb", new(0, -11.9f, 16));
         Prop("floor2-scythe.glb", new(-3, -12, 24));
         Prop("floor2-dart-wall.glb", new(6.5f, -12, 32), -Mathf.Pi / 2);
@@ -172,6 +176,12 @@ public partial class Chapter1 : Node3D
     }
 
     private void Say(string big, string small) => _banner.Text = big + "\n" + small;
+
+    public override void _ExitTree()
+    {
+        foreach (var foe in _foes) if (IsInstanceValid(foe)) foe.QueueFree();
+        _foes.Clear();
+    }
 
     // ---------- flow ----------
     public override void _PhysicsProcess(double delta)
@@ -263,21 +273,51 @@ public partial class Chapter1 : Node3D
     public void BeginHaggle()
     {
         Now = Phase.Haggle;
+        _banner.Text = "";
         Tier = Chapter1Rules.Haggle(Self.Stats.Charisma);
         ShowHaggle($"\"Impressive, delver. Fetch my treasure and I'll lend you gear.\"\n" +
                    $"(It hums like a battery. He knows.)\nCharisma {Self.Stats.Charisma}: " +
                    $"10+ = torch+rope, 14+ = +grapple. You rate: {Tier}.");
     }
 
+    private VBoxContainer Panel(string name)
+    {
+        var root = new Control { Name = name + "Center" };
+        root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var dim = new ColorRect { Color = new(0.03f, 0.03f, 0.04f, 0.78f), MouseFilter = Control.MouseFilterEnum.Ignore };
+        dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        root.AddChild(dim);
+        var center = new CenterContainer();
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        root.AddChild(center);
+        var box = new VBoxContainer { Name = name, CustomMinimumSize = new(640f, 0f) };
+        box.AddThemeConstantOverride("separation", 10);
+        center.AddChild(box);
+        _ui.AddChild(root);
+        return box;
+    }
+
+    private static Label Wrapped(string text, int size)
+    {
+        var label = new Label { Text = text, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new(640f, 0f) };
+        label.AddThemeFontSizeOverride("font_size", size);
+        return label;
+    }
+
+    private static void ClosePanel(VBoxContainer box)
+    {
+        var root = box.GetParent().GetParent();
+        root.GetParent().RemoveChild(root);   // gone this frame: overlays never stack
+        root.QueueFree();
+    }
+
     private void ShowHaggle(string text)
     {
-        var box = new VBoxContainer { Name = "Haggle" };
-        box.SetAnchorsPreset(Control.LayoutPreset.Center);
-        var label = new Label { Text = text, HorizontalAlignment = HorizontalAlignment.Center };
-        label.AddThemeFontSizeOverride("font_size", 24);
+        var box = Panel("Haggle");
+        var label = Wrapped(text, 24);
         box.AddChild(label);
         var accept = new Button { Text = "Accept the loan" };
-        accept.Pressed += () => { box.QueueFree(); StartDungeon(); };
+        accept.Pressed += () => { ClosePanel(box); StartDungeon(); };
         box.AddChild(accept);
         if (_pushes < 1)
         {
@@ -286,12 +326,13 @@ public partial class Chapter1 : Node3D
             {
                 _pushes++;
                 Tier = Chapter1Rules.Push(Self.Stats.Charisma, Tier);
-                box.QueueFree();
+                ClosePanel(box);
                 ShowHaggle($"He narrows his eyes. New terms rate: {Tier}.");
             };
             box.AddChild(push);
         }
-        _ui.AddChild(box);
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        accept.GrabFocus();
     }
 
     public void StartDungeon()
@@ -332,6 +373,7 @@ public partial class Chapter1 : Node3D
         foreach (var (kind, at) in new[] { ("Fighter", new Vector3(-4, -11.8f, 21)), ("Fighter", new Vector3(4, -11.8f, 29)), ("Fighter", new Vector3(0, -11.8f, 39)) })
         {
             var foe = Player.MakeFoe(kind, GlobalPosition + at, squad, Mathf.Pi);
+            _foes.Add(foe);
             foe.Brain.Notice(Self);
         }
         Verbs.Add("fight");
@@ -347,6 +389,7 @@ public partial class Chapter1 : Node3D
             _golemTick = 8f;
             var squad = new EnemySquad(new EnemyTuning { GetUp = false, Sight = 30f }) { Spares = Player.OffLimits };
             var foe = Player.MakeFoe("Fighter", GlobalPosition + new Vector3(-5, -11.8f, 56), squad, Mathf.Pi);
+            _foes.Add(foe);
             foe.Brain.Notice(Self);
             _sentinels.Add(foe);
             Say("Sentinels wake", "The guardian calls its little brothers.");
@@ -399,20 +442,13 @@ public partial class Chapter1 : Node3D
         Now = Phase.Done;
         Self.StaminaCap = 1f;
         Verbs.Add("escape");
-        var box = new VBoxContainer { Name = "Recap" };
-        box.SetAnchorsPreset(Control.LayoutPreset.Center);
-        var label = new Label
-        {
-            Text = "Back at the tavern, he counts the gold twice.\n\"You knew it was a battery.\"\nHe smiles. \"To be continued.\"\n\n" +
-                   Chapter1Rules.Recap(Time, Gold, Deaths, Tier, Verbs),
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        label.AddThemeFontSizeOverride("font_size", 26);
-        box.AddChild(label);
+        var box = Panel("Recap");
+        box.AddChild(Wrapped("Back at the tavern, he counts the gold twice.\n\"You knew it was a battery.\"\nHe smiles. \"To be continued.\"\n\n" +
+                   Chapter1Rules.Recap(Time, Gold, Deaths, Tier, Verbs), 26));
         var again = new Button { Text = "Main menu" };
         again.Pressed += () => StartMenu.Back(GetTree());
         box.AddChild(again);
-        _ui.AddChild(box);
+        Input.MouseMode = Input.MouseModeEnum.Visible;
         Player.Task = Title + ": complete";
     }
 }

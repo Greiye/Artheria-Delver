@@ -54,6 +54,7 @@ public partial class Chapter1 : Node3D
     {
         BuildDungeon();
         BuildUi();
+        SystemsReady();
         _tavern = TavernCampaign.Open(Player);
         _tavern.SuppressEndScreen = true;   // haggle replaces the win overlay
         Player.GoTo(TavernCampaign.Start, Mathf.Pi, Player.Motor.Row.Rating);
@@ -170,7 +171,7 @@ public partial class Chapter1 : Node3D
         AddChild(_ui);
         _banner = new Label { HorizontalAlignment = HorizontalAlignment.Center };
         _banner.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-        _banner.AddThemeFontSizeOverride("font_size", 28);
+        _banner.AddThemeFontSizeOverride("font_size", (int)(28 * Chapter1Rules.TextScale));
         _ui.AddChild(_banner);
     }
 
@@ -219,6 +220,7 @@ public partial class Chapter1 : Node3D
                 break;
         }
         Traps(dt);
+        SystemsTick(dt);
         SlowTime(dt);
         DeathWatch();
     }
@@ -233,7 +235,7 @@ public partial class Chapter1 : Node3D
                 || (Mathf.Abs(At.Z - 32f) < 1.2f && At.X > 2f);                // dart side
         if (!hit) return;
         _trapCooldown = 1.2f;
-        var (stam, hp) = Chapter1Rules.TrapHit(Self.Stamina);
+        var (stam, hp) = Chapter1Rules.TrapHit(Self.Stamina, Chapter1Rules.TrapPower(30f));
         Self.Stamina -= stam;
         if (hp > 0f) Self.Take(new HitInfo { Damage = hp, Unblockable = true });
         Say("Trap!", "Stamina first, blood second. Watch the telegraphs.");
@@ -244,7 +246,7 @@ public partial class Chapter1 : Node3D
         if (!HasArtifact) return;
         if (Player.SlowMotion.IsSlow)
         {
-            _slowCharge -= dt / 6f;                       // 6 s of slow-time per charge
+            _slowCharge -= dt / (6f * Chapter1Rules.SlowTimeAssist);                       // 6 s of slow-time per charge
             Self.Stamina = Mathf.Max(0f, Self.Stamina - dt * 8f);
             if (_slowCharge <= 0f) { _slowCharge = 0f; Player.SlowMotion.IsSlow = false; }
         }
@@ -404,6 +406,21 @@ public partial class Chapter1 : Node3D
         var dim = new ColorRect { Color = new Color(0.10f, 0.05f, 0.02f, 0.16f), MouseFilter = Control.MouseFilterEnum.Ignore };
         Place(dim, 0f, 0f, 1f, 1f);
         root.AddChild(dim);
+        // Animated WebM portrait (VP9 alpha; static PNG fallback if stream fails).
+        var portrait = new VideoStreamPlayer { Name = "BanditPortrait", Loop = true, Expand = true, MouseFilter = Control.MouseFilterEnum.Ignore };
+        Place(portrait, 0.02f, 0.04f, 0.42f, 0.80f);
+        var stream = GD.Load<VideoStream>("res://demo/chapter1/portraits/bandit-smirk.webm");
+        if (stream != null) { portrait.Stream = stream; root.AddChild(portrait); portrait.Play(); }
+        else
+        {
+            // This Godot build has no WebM loader (verified 2026-12-26): animated
+            // alpha-PNG idle frames (same breathing loop as the .webm) are the fallback.
+            var anim = new AnimatedTexture { Frames = 8, SpeedScale = 0.45f };
+            for (int i = 0; i < 8; i++) { anim.SetFrameTexture(i, GD.Load<Texture2D>($"res://demo/chapter1/portraits/bandit-idle-{i}.png")); anim.SetFrameDuration(i, 0.4f); }
+            var still = new TextureRect { Name = "BanditPortrait", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore, Texture = anim };
+            Place(still, 0.02f, 0.04f, 0.42f, 0.80f);
+            root.AddChild(still);
+        }
         _ui.AddChild(root);
         return root;
     }
@@ -432,7 +449,7 @@ public partial class Chapter1 : Node3D
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         rich.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
-        rich.AddThemeFontSizeOverride("normal_font_size", 18);
+        rich.AddThemeFontSizeOverride("normal_font_size", (int)(18 * Chapter1Rules.TextScale));
         rich.AddThemeFontSizeOverride("bold_font_size", 18);
         rich.AddThemeFontSizeOverride("italics_font_size", 18);
         rich.AddThemeColorOverride("default_color", Ink);
@@ -442,9 +459,9 @@ public partial class Chapter1 : Node3D
 
     // One loan option card: item GLBs in a small viewport over a warm backdrop,
     // label bottom-right (ref image 1). Rated tier highlighted, above-rating locked.
-    private Button VnCard(Chapter1Rules.Tier cardTier, string label, string[] items, float top)
+    private Button VnCard(Chapter1Rules.Tier cardTier, string label, string[] items, float top, bool neutral = false)
     {
-        bool locked = cardTier > Tier, rated = cardTier == Tier;
+        bool locked = !neutral && cardTier > Tier, rated = !neutral && cardTier == Tier;
         var card = new Button { Name = "HaggleCard" + cardTier, Disabled = locked, Text = "" };
         Place(card, 0.535f, top, 0.865f, top + 0.190f);
         var border = rated ? new Color(0.85f, 0.60f, 0.10f) : new Color(0.40f, 0.28f, 0.18f);
@@ -474,7 +491,7 @@ public partial class Chapter1 : Node3D
         container.AddChild(view);
         card.AddChild(container);
         string need = cardTier == Chapter1Rules.Tier.Pass ? "Cha 10+" : "Cha 14+";
-        var status = VnLabel(locked ? $"Locked {need.Replace("Cha ", "")}" : rated ? "YOUR RATE" : "Take less", 14,
+        var status = VnLabel(neutral ? "Choose" : locked ? $"Locked {need.Replace("Cha ", "")}" : rated ? "YOUR RATE" : "Take less", 14,
             locked ? new Color(0.45f, 0.42f, 0.38f) : rated ? new Color(0.20f, 0.50f, 0.18f) : new Color(0.45f, 0.35f, 0.25f));
         Place(status, 0.04f, 0.70f, 0.32f, 0.97f);
         card.AddChild(status);
@@ -610,7 +627,7 @@ public partial class Chapter1 : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (e is InputEventKey { Pressed: true, Keycode: Key.E } && Now == Phase.Golem) DrainCore();
+        if (e is InputEventKey { Pressed: true } key && !SystemsInput(key) && key.Keycode == Key.E && Now == Phase.Golem) DrainCore();
     }
 
     // Core drain: must be up on the core ledge. Refills slow-time charge.
@@ -628,6 +645,7 @@ public partial class Chapter1 : Node3D
     private void GolemDown()
     {
         _golem.Rotation = new Vector3(Mathf.Pi / 2, 0, 0);
+        GolemCrumble();
         _goldWall.Visible = false;
         _goldWall.QueueFree();
         _goldGlow.LightEnergy = 2.2f;                     // artifact-glow/dust tell (light stub)
@@ -643,6 +661,11 @@ public partial class Chapter1 : Node3D
         Self.StaminaCap = 1f;
         Verbs.Add("escape");
         _banner.Text = "";
+        ShowHub();
+    }
+
+    private void ShowRecap()
+    {
         var root = VnRoot("Recap");
         VnDialogue(root, "Back at the tavern, he counts the gold twice.\n\"You knew it was a battery.\" He smiles. \"To be continued.\"\n" +
                    Chapter1Rules.Recap(Time, Gold, Deaths, Tier, Verbs));

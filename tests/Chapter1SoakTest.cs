@@ -118,7 +118,7 @@ public partial class Chapter1SoakTest : Node
             player.GlobalPosition = Chapter1.Site + new Vector3(0, 0.5f, 112);
             await Frames(8);
             Check($"run{run} done cap restored", chapter.Now == Chapter1.Phase.Done && self.StaminaCap == 1f, $"{chapter.Now} cap {self.StaminaCap}");
-            Check($"run{run} one recap overlay", CountNamed(chapter, "RecapCenter") == 1);
+            Check($"run{run} one hub overlay", CountNamed(chapter, "HubCenter") == 1);
             Check($"run{run} deaths counted", chapter.Deaths == 1, $"{chapter.Deaths}");
 
             int foes = 0;

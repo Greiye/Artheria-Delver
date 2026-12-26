@@ -38,13 +38,51 @@ public partial class Chapter1 : Node3D
     private int _floorLoot, _pushes;
     private bool _dead, _goldTaken;
 
-    public static Chapter1 Open(DemoPlayer player)
+    public int Part { get; private set; }   // 0 full chapter, 1 Tavern, 2 Dungeon, 3 Belly, 4 Escape
+    public static readonly string[] PartTitles =
+        ["Chapter 1: The Delve", "Part 1: Tavern", "Part 2: Dungeon", "Part 3: The Dungeon Belly", "Part 4: Dungeon Escape"];
+
+    public static Chapter1 Open(DemoPlayer player, int part = 0)
     {
         var map = player.GetParent();
         if (map.GetNodeOrNull<Chapter1>("Chapter1") is { } old) return old;
-        var chapter = new Chapter1 { Name = "Chapter1", Player = player, Position = Site };
+        var chapter = new Chapter1 { Name = "Chapter1", Player = player, Position = Site, Part = part };
         map.AddChild(chapter);
         return chapter;
+    }
+
+    // Menu part starts: skipping defaults = great haggle loan, artifact from Part 3.
+    private void StartPart()
+    {
+        if (Part <= 1) return; // full flow / Part 1 tavern only (end screen shows)
+        Tier = Chapter1Rules.Tier.Great;
+        if (Part == 2) { StartDungeon(); return; }
+        Loan = Chapter1Rules.Loan(Tier);
+        HasArtifact = true;
+        _artifact.Visible = false;
+        Player.SlowMotion.Allowed = true;
+        Verbs.AddRange(["explore", "slow-time", "fight"]);
+        if (Part == 3)
+        {
+            Now = Phase.Floor2;
+            Self.StaminaCap = Chapter1Rules.StaminaCap(2);
+            Player.GoTo(GlobalPosition + new Vector3(0, -11.5f, 8), Mathf.Pi, Player.Motor.Row.Rating);
+            Player.Checkpoint(GlobalPosition + new Vector3(0, -11.5f, 8), Mathf.Pi);
+            SpawnFoes();
+            Say("Part 3: The Dungeon Belly", "Monsters, traps, guardian ahead. Loan: torch, rope, grapple.");
+            Player.Task = PartTitles[3] + ": reach the guardian";
+        }
+        else
+        {
+            Now = Phase.Floor3;
+            Gold = 500; _goldTaken = true; _collapse = 0f;
+            _goldWall.Visible = false;
+            Self.StaminaCap = Chapter1Rules.StaminaCap(3);
+            Player.GoTo(GlobalPosition + new Vector3(0, -11.5f, 74), Mathf.Pi, Player.Motor.Row.Rating);
+            Player.Checkpoint(GlobalPosition + new Vector3(0, -11.5f, 74), Mathf.Pi);
+            Say("Part 4: Dungeon Escape", "Gold taken. The way up is collapsing.");
+            Player.Task = PartTitles[4] + ": escape";
+        }
     }
 
     private Combatant Self => Player.Classes.Self;
@@ -55,11 +93,12 @@ public partial class Chapter1 : Node3D
         BuildDungeon();
         BuildUi();
         SystemsReady();
+        if (Part >= 2) { StartPart(); return; }
         _tavern = TavernCampaign.Open(Player);
-        _tavern.SuppressEndScreen = true;   // haggle replaces the win overlay
+        _tavern.SuppressEndScreen = Part == 0;   // full flow: haggle replaces win overlay; Part 1 only: win screen ends it
         Player.GoTo(TavernCampaign.Start, Mathf.Pi, Player.Motor.Row.Rating);
-        Say("Chapter 1", "Fight through the tavern. The boss is watching, delver.");
-        Player.Task = Title + ": beat the tavern";
+        Say(PartTitles[Part], "Fight through the tavern. The boss is watching, delver.");
+        Player.Task = PartTitles[Part] + ": beat the tavern";
     }
 
     // ---------- construction: greybox floors/walls + GLB props ----------
@@ -85,13 +124,20 @@ public partial class Chapter1 : Node3D
         return node;
     }
 
+    // Physical sign board, not floating text.
     private void Label(string text, Vector3 at, Color color)
     {
-        AddChild(new Label3D
+        var root = new Node3D { Name = "Sign", Position = at with { Y = at.Y - 1.2f } };
+        var wood = Paint(new Color(0.42f, 0.30f, 0.18f));
+        root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.12f, 1.6f, 0.12f), Material = wood }, Position = new Vector3(0f, -0.4f, 0f) });
+        root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(2.6f, 0.9f, 0.08f), Material = Paint(new Color(0.24f, 0.18f, 0.12f)) }, Position = new Vector3(0f, 0.6f, 0f) });
+        root.AddChild(new Label3D
         {
-            Text = text, Position = at, PixelSize = 0.008f, FontSize = 64,
-            OutlineSize = 8, Modulate = color, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            Text = text, Position = new Vector3(0f, 0.6f, 0.06f),
+            PixelSize = 0.005f, FontSize = 48, Width = 500f, AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            HorizontalAlignment = HorizontalAlignment.Center, Modulate = color,
         });
+        AddChild(root);
     }
 
     private void BuildDungeon()
@@ -190,7 +236,7 @@ public partial class Chapter1 : Node3D
         if (Now != Phase.Done) Time += dt;
         switch (Now)
         {
-            case Phase.Tavern when _tavern is { Now: TavernCampaign.Part.Won }:
+            case Phase.Tavern when Part == 0 && _tavern is { Now: TavernCampaign.Part.Won }:
                 BeginHaggle();
                 break;
             case Phase.Floor1 when !HasArtifact && At.DistanceTo(new Vector3(0, 1, -5)) < 2.2f:
@@ -634,7 +680,7 @@ public partial class Chapter1 : Node3D
     public bool DrainCore()
     {
         if (At.DistanceTo(new Vector3(0, -8.6f, 64.6f)) > 3.2f) { Say("Too far", "Climb to the core first."); return false; }
-        Core = Mathf.Max(0f, Core - 25f);
+        Core = Mathf.Max(0f, Core - (Chapter1Rules.GolemPhase(Core, 100f) == 2 ? 50f : 25f)); // core rip: phase-2 drain doubles
         _slowCharge = 1f;
         if (!Verbs.Contains("core-drain")) Verbs.Add("core-drain");
         if (Core <= 0f) GolemDown();

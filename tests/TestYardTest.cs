@@ -33,6 +33,9 @@ public partial class TestYardTest : Node
             Boulders();
             Books();
             Depth();
+            Parley();
+            Trial();
+            Measured();
             await DialAndStations();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
@@ -87,10 +90,66 @@ public partial class TestYardTest : Node
             DepthRules.HoldSeconds(Stats(end: 8), 5) < DepthRules.HoldSeconds(Stats(end: 8), 0), "");
     }
 
+    private void Parley()
+    {
+        // YieldBelow = 2%/point: Cha 8 yields 15% only, Cha 15 yields 30%, Cha 20 yields 40% not 50%
+        Check("Cha 8 yields the 15% hireling only",
+            ParleyPit.HealthShares.Where(h => ParleyRules.CanYield(Stats(cha: 8), h)).SequenceEqual(new[] { 0.15f }), "");
+        Check("Cha 15 yields 30% too", ParleyRules.CanYield(Stats(cha: 15), 0.3f) &&
+            !ParleyRules.CanYield(Stats(cha: 14), 0.3f), "");
+        Check("Required Charisma per hireling",
+            ParleyPit.HealthShares.Select(ParleyRules.RequiredCharisma).SequenceEqual(new[] { 25, 15, 8 }),
+            string.Join(",", ParleyPit.HealthShares.Select(ParleyRules.RequiredCharisma)));
+        Check("Hire price falls with Charisma",
+            ParleyRules.HirePrice(100, 1) > ParleyRules.HirePrice(100, 8) &&
+            ParleyRules.HirePrice(100, 8) > ParleyRules.HirePrice(100, 20),
+            $"{ParleyRules.HirePrice(100, 1)} > {ParleyRules.HirePrice(100, 8)} > {ParleyRules.HirePrice(100, 20)}");
+    }
+
+    private void Trial()
+    {
+        Check("Fear radius shrinks with Willpower",
+            TrialRules.FearRadius(Stats(wil: 1), 1.3f) > TrialRules.FearRadius(Stats(wil: 8), 1.3f) &&
+            TrialRules.FearRadius(Stats(wil: 8), 1.3f) > TrialRules.FearRadius(Stats(wil: 20), 1.3f),
+            $"{TrialRules.FearRadius(Stats(wil: 1), 1.3f):0.0} > {TrialRules.FearRadius(Stats(wil: 8), 1.3f):0.0} > {TrialRules.FearRadius(Stats(wil: 20), 1.3f):0.0}");
+        // Intensities 0.8/1.3/1.8 at the 3 m mark: normal will faces the first only
+        Check("Wil 8 faces first brazier only",
+            TheTrial.Intensities.Where(i => TrialRules.CanStand(Stats(wil: 8), i)).SequenceEqual(new[] { 0.8f }), "");
+        Check("Wil 20 faces all braziers", TheTrial.Intensities.All(i => TrialRules.CanStand(Stats(wil: 20), i)), "");
+        Check("Required Willpower per brazier",
+            TheTrial.Intensities.Select(TrialRules.RequiredWillpower).SequenceEqual(new[] { 5, 13, 20 }),
+            string.Join(",", TheTrial.Intensities.Select(TrialRules.RequiredWillpower)));
+        Check("Escape quickens and burn tolerance grows with Willpower",
+            TrialRules.EscapeSeconds(Stats(wil: 20)) < TrialRules.EscapeSeconds(Stats(wil: 8)) &&
+            TrialRules.BurnSeconds(Stats(wil: 20)) > TrialRules.BurnSeconds(Stats(wil: 8)), "");
+    }
+
+    private void Measured()
+    {
+        // Gate requirements are the AgilityTable unlocks: vault 1, precision 8, cat leap 10, wall run 11, dash 12
+        Check("Gate requirements match unlocks",
+            Enumerable.Range(0, MeasuredRules.Gates.Length).Select(MeasuredRules.Required)
+                .SequenceEqual(new[] { 1, 8, 10, 11, 12 }),
+            string.Join(",", Enumerable.Range(0, MeasuredRules.Gates.Length).Select(MeasuredRules.Required)));
+        Check("Rating 8 clears vault+precision only",
+            Enumerable.Range(0, MeasuredRules.Gates.Length).Where(g => MeasuredRules.CanPass(8, g))
+                .SequenceEqual(new[] { 0, 1 }), "");
+        Check("Rating 20 clears every gate",
+            Enumerable.Range(0, MeasuredRules.Gates.Length).All(g => MeasuredRules.CanPass(20, g)), "");
+        Check("Sprint speed anchors 8->7.19, 20->9.50",
+            Mathf.Abs(MeasuredRules.SprintSpeed(8) - 7.19f) < 0.02f &&
+            Mathf.Abs(MeasuredRules.SprintSpeed(20) - 9.50f) < 0.02f,
+            $"{MeasuredRules.SprintSpeed(8):0.00}, {MeasuredRules.SprintSpeed(20):0.00}");
+        Check("Predicted course time falls with rating",
+            MeasuredRules.PredictedSeconds(20, MeasuredCourse.Length) <
+            MeasuredRules.PredictedSeconds(8, MeasuredCourse.Length), "");
+    }
+
     private async Task DialAndStations()
     {
         var titles = TestStations.All.Select(s => s.Title).ToList();
-        foreach (string t in new[] { "Stat dial", "Boulder Row", "The Library", "The Long Hold" })
+        foreach (string t in new[] { "Stat dial", "Boulder Row", "The Library", "The Long Hold",
+                                      "The Parley Pit", "The Trial", "The Measured Course" })
             Check($"Station registered: {t}", titles.Contains(t), "");
 
         var yard = GetTree().Root.FindChildren("*", "Node3D", true, false).OfType<TestYard>().FirstOrDefault();
@@ -109,6 +168,21 @@ public partial class TestYardTest : Node
         Check("Dial clamps at 1", stats.Strength == 1, $"Str {stats.Strength}");
         stats.Strength = before;
         yard.Dial.Refresh();
+
+        // New stations behave: Cha 8 taunt yields Sella's neighbour at 15%, not Bram at 50%
+        int chaBefore = stats.Charisma, wilBefore = stats.Willpower;
+        stats.Charisma = 8; stats.Willpower = 8;
+        yard.Parley.Taunt(2);
+        yard.Parley.Taunt(0);
+        Check("Parley taunt yields by Charisma", yard.Parley.Yielded(2) && !yard.Parley.Yielded(0), "");
+        yard.Trial.Face(0);
+        yard.Trial.Face(2);
+        Check("Trial facing by Willpower", yard.Trial.Faced(0) && !yard.Trial.Faced(2), "");
+        yard.Course.StartRun();
+        Check("Course clock starts", yard.Course.Running, "");
+        yard.Course.Reset(); yard.Parley.Reset(); yard.Trial.Reset();
+        Check("Stations reset clean", !yard.Course.Running && !yard.Parley.Yielded(2) && !yard.Trial.Faced(0), "");
+        stats.Charisma = chaBefore; stats.Willpower = wilBefore;
         await Frames(2);
     }
 }

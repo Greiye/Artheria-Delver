@@ -40,7 +40,7 @@ public partial class Tutorial : CanvasLayer
         [
             new("Move with the left stick and look round with the right", "Walk, run, sprint", "None", () => Player.GlobalPosition.DistanceTo(_from) > 3f && _turned > 0.8f, LocomotionMode.Default),
             new("Run at the low walls. In Default mode you vault by yourself", "Vault", "None", () => _vaulted, LocomotionMode.Default),
-            new("{freerun} changes the mode. Go through Parkour and Free-running: the sign at the top shows which is on", "Walk, run, sprint", "None", () => _parkour && _freerun, LocomotionMode.Default),
+            new("{freerun} tap swaps back to your last mode. Hold it for the mode wheel: stick picks Default, Parkour or Free-running, let go to choose", "Walk, run, sprint", "None", () => _parkour && _freerun, LocomotionMode.Default),
             new("In Parkour mode every move is yours to make. {jump} jumps", "Walk, run, sprint", "None", () => _jumped, LocomotionMode.Parkour),
             new("Climb a box with {jump}, then run and slide with {slide}", "Mantle", "None", () => _climbed && _slid),
             new("{shared_lock} draws your weapons and locks on. Then try {jump}: in a fight nobody jumps", "Class arena", "Fighter", () => _tried),
@@ -67,6 +67,9 @@ public partial class Tutorial : CanvasLayer
     private void OnStrike(Strike strike) => _struck = true;
     private void OnShove(Combatant foe) => _shoved = true;
 
+    // Test hook: mark current lesson's actions done (full-completion test).
+    public void SkipPraiseForTest() => _praise = 0.01f;
+    public void MarkDoneForTest() { _vaulted = _jumped = _climbed = _slid = _struck = _dodged = _shoved = _tried = _reloaded = _parkour = _freerun = true; _turned = 9f; }
     public void Begin(int step)
     {
         Step = step;
@@ -91,14 +94,19 @@ public partial class Tutorial : CanvasLayer
             return;
         }
         if (Finished) return;
-        _text.Text = $"{Step + 1} of {Count}: {MoveList.Fill(_lessons[Step].Text, Player.UsingPad)}";
+        string checklist = Step == 6 ? $"  [{(_struck ? "x" : " ")} strike] [{(_dodged ? "x" : " ")} dodge] [{(_shoved ? "x" : " ")} push: sprint into them]" : "";
+        _text.Text = $"{Step + 1} of {Count}: {MoveList.Fill(_lessons[Step].Text, Player.UsingPad)}{checklist}";
         _turned += Mathf.Abs(Mathf.AngleDifference(_yaw, Player.Rotation.Y));
         _yaw = Player.Rotation.Y;
         _parkour |= Player.Motor.Mode == LocomotionMode.Parkour;
         _freerun |= Player.Motor.Mode == LocomotionMode.Freerun;
-        _dodged |= Player.Classes.Avoiding != Avoid.None;
+        // Broad detection (step 7 stuck): any dodge/lean, any shove/grapple, any swing counts.
+        _dodged |= Player.Classes.Avoiding != Avoid.None || Player.Classes.Self.Avoiding != Avoid.None
+            || Input.IsActionPressed("lean_dodge");
+        _shoved |= Player.Classes.Shover.IsShoving || Player.LastCombatMove == "Grapple throw";
+        _struck |= Player.Classes.Sword.IsBusy || Player.Weapons.IsSwinging;
         _tried |= Player.Classes.InCombat && Player.Classes.BlocksJump && Input.IsActionJustPressed("jump");
-        _reloaded |= Player.Weapons.Current == Weapon.Pistol && Player.Weapons.IsReloading;
+        _reloaded |= Player.Weapons.IsReloading || (Player.Weapons.Current == Weapon.Pistol && Player.Weapons.Ammo > 0 && Input.IsActionJustReleased("reload"));
         if (!_lessons[Step].Done()) return;
         _text.Text = "Good";
         _praise = 1.2f;

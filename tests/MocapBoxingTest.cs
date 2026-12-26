@@ -43,12 +43,55 @@ public partial class MocapBoxingTest : Node
                 Check($"Windup<peak {type}", extPeak > extWind + 0.15f, $"{extWind:0.00} -> {extPeak:0.00}");
             }
 
+            // Full body: every curve carries leg/head/guard channels, and the
+            // cross visibly moves legs, head and guard hand (not just the arm).
+            foreach (string type in new[] { "jab", "cross", "hook", "uppercut", "guard_bounce" })
+            {
+                bool has = curves.TryGetValue(type, out var fc);
+                Check($"FullBody channels {type}", has
+                    && fc.Ch("left_knee_deg").Length >= 20 && fc.Ch("right_heel_lift").Length >= 20
+                    && fc.Ch("head_x").Length >= 20 && fc.Ch("spine_lean").Length >= 20
+                    && fc.Ch("left_ext").Length >= 20 && fc.Ch("right_ext").Length >= 20,
+                    has ? $"kneeL {fc.Range("left_knee_deg"):0.0} headX {fc.Range("head_x"):0.000}" : "missing");
+            }
+            var cross = curves["cross"];
+            Check("Cross leg amplitude", cross.Range("left_knee_deg") > 8f
+                || cross.Range("right_knee_deg") > 8f,
+                $"L {cross.Range("left_knee_deg"):0.0} R {cross.Range("right_knee_deg"):0.0} deg");
+            Check("Cross foot pivot", cross.Range("right_heel_lift") > 0.04f
+                || cross.Range("left_heel_lift") > 0.04f,
+                $"heel L {cross.Range("left_heel_lift"):0.000} R {cross.Range("right_heel_lift"):0.000}");
+            Check("Cross head amplitude", cross.Range("head_x") + cross.Range("head_y") > 0.08f,
+                $"x {cross.Range("head_x"):0.000} y {cross.Range("head_y"):0.000}");
+            Check("Cross guard moves", cross.Range("left_ext") + cross.Range("left_height") > 0.15f,
+                $"guard ext {cross.Range("left_ext"):0.00} h {cross.Range("left_height"):0.00}");
+            var cposes = MocapCurves.ToPoses(cross);
+            float KneeRange(bool left) { float lo = 1e9f, hi = -1e9f;
+                foreach (var q in cposes) { float v = left ? q.Left.Knee : q.Right.Knee;
+                    lo = System.Math.Min(lo, v); hi = System.Math.Max(hi, v); } return hi - lo; }
+            float ToeRange(bool left) { float lo = 1e9f, hi = -1e9f;
+                foreach (var q in cposes) { float v = left ? q.Left.Toe : q.Right.Toe;
+                    lo = System.Math.Min(lo, v); hi = System.Math.Max(hi, v); } return hi - lo; }
+            float NodRange() { float lo = 1e9f, hi = -1e9f;
+                foreach (var q in cposes) { lo = System.Math.Min(lo, q.Nod); hi = System.Math.Max(hi, q.Nod); }
+                return hi - lo; }
+            Check("Cross pose legs move", KneeRange(true) + KneeRange(false) > 12f,
+                $"knee L {KneeRange(true):0.0} R {KneeRange(false):0.0} deg");
+            Check("Cross pose pivot", ToeRange(false) + ToeRange(true) > 6f,
+                $"toe L {ToeRange(true):0.0} R {ToeRange(false):0.0} deg");
+            Check("Cross pose head moves", NodRange() > 3f, $"nod range {NodRange():0.0} deg");
+            var gbPoses = MocapCurves.ToPoses(curves["guard_bounce"]);
+            float gbKnee = 0f; { float lo = 1e9f, hi = -1e9f;
+                foreach (var q in gbPoses) { lo = System.Math.Min(lo, q.Left.Knee);
+                    hi = System.Math.Max(hi, q.Left.Knee); } gbKnee = hi - lo; }
+            Check("Guard bounce legs move", gbKnee > 2f, $"knee range {gbKnee:0.0} deg");
+
             var scene = GD.Load<PackedScene>("res://demo/mocap/mocap_boxing.tscn").Instantiate<Node3D>();
             AddChild(scene);
             for (int i = 0; i < 5; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             var boxer = scene.GetNode<MocapBoxer>("Boxer");
             var bag = scene.GetNode<PhysicsBag>("Bag");
-            Check("Boxer clips built", boxer.Anim.HasAnimation("mocap_jab") && boxer.Anim.HasAnimation("mocap_cross"));
+            Check("Boxer clips built", boxer.Anim.HasAnimation("mocap_jab") && boxer.Anim.HasAnimation("mocap_cross") && boxer.Anim.HasAnimation("mocap_guard_bounce"));
             Check("Bag wired", boxer.Bag == bag && bag.Mass >= 20f, $"mass {bag.Mass}");
             Check("Play jab", boxer.PlayPunch("jab") && boxer.LastPlayed == "jab");
 

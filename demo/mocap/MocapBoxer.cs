@@ -34,12 +34,19 @@ public partial class MocapBoxer : Node3D
         string path = Anim.GetNode(Anim.RootNode).GetPathTo(skeleton);
         foreach (var (name, curve) in Curves)
         {
-            if (name == "guard_bounce") continue;
             string clip = "mocap_" + name;
             if (!library.HasAnimation(clip))
                 library.AddAnimation(clip, ParkourMovement.PoseClips.Build(skeleton, path, MocapCurves.ToPoses(curve)));
         }
-        if (library.HasAnimation("box_stance"))
+        // Idle = captured guard bounce: whole-body rhythm (hips, legs, head,
+        // guard hands) between punches, not a frozen stance.
+        if (library.HasAnimation("mocap_guard_bounce"))
+        {
+            ParkourMovement.PoseClips.Loop(Anim.GetAnimation("mocap_guard_bounce"));
+            float dur = Curves.TryGetValue("guard_bounce", out var gb) ? gb.Duration : 2f;
+            Anim.Play("mocap_guard_bounce", 0.1f, 1f / Mathf.Max(0.5f, dur));
+        }
+        else if (library.HasAnimation("box_stance"))
         {
             ParkourMovement.PoseClips.Loop(Anim.GetAnimation("box_stance"));
             Anim.Play("box_stance");
@@ -92,8 +99,14 @@ public partial class MocapBoxer : Node3D
                    _seq[_seqNext].At - BuildupSeconds(_seq[_seqNext].Type) <= _seqT)
                 PlayPunch(_seq[_seqNext++].Type);
             if (_seqNext >= _seq.Count && !Anim.IsPlaying()) _seqT = -1f;
-            return;
         }
+        // Between punches: fall back into the captured guard bounce.
+        if (!Anim.IsPlaying() && Anim.HasAnimation("mocap_guard_bounce"))
+        {
+            float dur = Curves.TryGetValue("guard_bounce", out var gb) ? gb.Duration : 2f;
+            Anim.Play("mocap_guard_bounce", 0.12f, 1f / Mathf.Max(0.5f, dur));
+        }
+        if (_seqT >= 0f) return;
         if (Input.IsKeyPressed(Key.Key1)) PlayPunch("jab");
         else if (Input.IsKeyPressed(Key.Key2)) PlayPunch("cross");
         else if (Input.IsKeyPressed(Key.Key3)) PlayPunch("hook");

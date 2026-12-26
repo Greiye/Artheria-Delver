@@ -21,8 +21,12 @@ Outputs in DIR (default: <video-stem>_mocap/ next to the video):
 Honesty rules: frames with no detection are recorded as null, never invented.
 Low-visibility landmarks are kept with their visibility score; segmentation
 requires mean wrist visibility >= 0.5 across the punch. Single low camera +
-bag occlusion means legs/depth are unreliable: curves use arm extension,
-wrist height/lateral, elbow angle, torso twist and hip bounce only.
+Full-body curves: arms (both, so the guard hand moves), hips, spine/head,
+and legs. Leg/head channels come from IMAGE coords (world landmarks distort
+legs: median knee bend ~70 deg vs ~20 deg image-space) with low-visibility
+samples masked out and interpolated, so occluded feet hold instead of
+teleporting. Visibility channels ride along so the game can blend toward a
+base stance when tracking is weak.
 """
 import argparse, json, math, os, sys
 import numpy as np
@@ -164,6 +168,53 @@ def features(frames, fps):
     hip_mid = (P["left_hip"] + P["right_hip"]) / 2
     ankle_mid = (P["left_ankle"] + P["right_ankle"]) / 2
     feat["hip_forward"] = -(hip_mid[:, 2] - ankle_mid[:, 2]) / torso
+    # ---- Full body (image space, visibility-masked) ----
+    def masked(joint):
+        """Image coords with low-visibility samples dropped -> interpolated."""
+        xy = np.stack([series(frames, joint, "x"), series(frames, joint, "y")], 1)
+        xy[series(frames, joint, "vis") < 0.3] = np.nan
+        return np.stack([fill_smooth(xy[:, 0]), fill_smooth(xy[:, 1])], 1)
+    M = {j: masked(j) for j in JOINTS}
+    def angle_at(a, b, c):
+        v1, v2 = a - b, c - b
+        cosang = np.einsum("ij,ij->i", v1, v2) / (np.linalg.norm(v1, axis=1) * np.linalg.norm(v2, axis=1) + 1e-9)
+        return np.degrees(np.arccos(np.clip(cosang, -1, 1)))
+    for s in SIDES:
+        # Knee bend (0 = straight), thigh angle from vertical in image plane.
+        feat[f"{s}_knee_deg"] = np.clip(fill_smooth(median_filter(180 - angle_at(M[f"{s}_hip"], M[f"{s}_knee"], M[f"{s}_ankle"])), 5), 0, 90)
+        thigh = M[f"{s}_knee"] - M[f"{s}_hip"]
+        feat[f"{s}_thigh_deg"] = np.clip(median_filter(np.degrees(np.arctan2(thigh[:, 0], thigh[:, 1]))), -70, 70)
+        # Foot target relative to its hip, torso units: step in/out + stance.
+        ank = (M[f"{s}_ankle"] - M[f"{s}_hip"]) / itorso[:, None]
+        feat[f"{s}_ankle_x"] = np.clip(fill_smooth(median_filter(ank[:, 0]), 5), -0.9, 0.9)
+        feat[f"{s}_ankle_y"] = np.clip(median_filter(ank[:, 1]), -0.2, 2.2)
+        # Heel lift (rear-foot pivot on cross/hook): heel above toe line.
+        feat[f"{s}_heel_lift"] = np.clip(fill_smooth(median_filter(
+            (M[f"{s}_foot_index"][:, 1] - M[f"{s}_heel"][:, 1]) / itorso), 5), -0.35, 0.5)
+        foot = M[f"{s}_foot_index"] - M[f"{s}_heel"]
+        feat[f"{s}_foot_yaw"] = np.clip(median_filter(np.degrees(np.arctan2(foot[:, 1], foot[:, 0]))), -90, 90)
+        feat[f"{s}_leg_vis"] = np.clip(fill_smooth(
+            (series(frames, f"{s}_knee", "vis") + series(frames, f"{s}_ankle", "vis")) / 2, 5), 0, 1)
+    feat["stance_width"] = np.clip(median_filter(
+        np.abs(M["left_ankle"][:, 0] - M["right_ankle"][:, 0]) / itorso), 0, 2)
+    feat["stance_len"] = np.clip(median_filter(
+        (M["left_ankle"][:, 1] - M["right_ankle"][:, 1]) / itorso), -1, 1)
+    # Spine lean / shoulder & hip roll in image plane (deg from vertical/horizontal).
+    sh_mid_i = (M["left_shoulder"] + M["right_shoulder"]) / 2
+    spine = sh_mid_i - hip_mid_i
+    feat["spine_lean"] = np.clip(fill_smooth(median_filter(np.degrees(np.arctan2(spine[:, 0], -spine[:, 1]))), 5), -35, 35)
+    sh_line_i = M["left_shoulder"] - M["right_shoulder"]
+    feat["shoulder_roll"] = np.clip(median_filter(np.degrees(np.arctan2(sh_line_i[:, 1], sh_line_i[:, 0]))), -60, 60)
+    hip_line_i = M["left_hip"] - M["right_hip"]
+    feat["hip_roll"] = np.clip(median_filter(np.degrees(np.arctan2(hip_line_i[:, 1], hip_line_i[:, 0]))), -60, 60)
+    # Head: bob/weave (nose vs shoulder centre), chin tuck, turn, shrug.
+    nose = M["nose"]
+    feat["head_x"] = np.clip(median_filter((nose[:, 0] - sh_mid_i[:, 0]) / itorso), -1, 1)
+    feat["head_y"] = np.clip(median_filter((nose[:, 1] - sh_mid_i[:, 1]) / itorso), -1.2, 0.4)
+    ear_mid = (M["left_ear"] + M["right_ear"]) / 2
+    feat["head_turn"] = np.clip(median_filter((nose[:, 0] - ear_mid[:, 0]) / itorso), -0.6, 0.6)
+    feat["shrug"] = np.clip(median_filter(np.abs(ear_mid[:, 1] - sh_mid_i[:, 1]) / itorso), 0, 1.2)
+    feat["head_vis"] = np.clip(fill_smooth(series(frames, "nose", "vis"), 5), 0, 1)
     return feat
 
 
@@ -245,6 +296,16 @@ def segment(frames, fps, feat):
     return out
 
 
+# Channels exported on every curve (punch + guard bounce): both arms (guard
+# hand included), legs/feet, stance, spine, head, visibility for blending.
+FULL_BODY = (
+    [f"{s}_{c}" for s in SIDES for c in
+     ("ext", "height", "lateral", "elbow", "knee_deg", "thigh_deg",
+      "ankle_x", "ankle_y", "heel_lift", "foot_yaw", "leg_vis")]
+    + ["stance_width", "stance_len", "spine_lean", "shoulder_roll",
+       "hip_roll", "head_x", "head_y", "head_turn", "shrug", "head_vis"])
+
+
 def curve_for(punch, fps, feat, keys=25):
     """Full guard->windup->peak->recovery curve at REAL source timing.
 
@@ -270,7 +331,8 @@ def curve_for(punch, fps, feat, keys=25):
             "hip_twist_deg": sample("hip_twist"), "bounce": sample("bounce"),
             "hip_shift": sample("hip_shift"), "hip_load": sample("hip_load"),
             "hip_forward": sample("hip_forward"),
-            "wrist_speed": sample(f"{s}_wrist_speed")}
+            "wrist_speed": sample(f"{s}_wrist_speed"),
+            **{name: sample(name) for name in FULL_BODY}}
 
 
 def guard_bounce(frames, fps, feat, seconds=2.0):
@@ -284,10 +346,17 @@ def guard_bounce(frames, fps, feat, seconds=2.0):
     src = np.linspace(lo, hi, 25)
     def sample(name):
         return [round(float(np.interp(x, np.arange(len(feat[name])), feat[name])), 4) for x in src]
-    return {"type": "guard_bounce", "duration": seconds, "source_start_t": round(lo / fps, 3),
+    return {"type": "guard_bounce", "side": "left", "duration": seconds,
+            "source_start_t": round(lo / fps, 3), "source_peak_t": round((lo + n // 2) / fps, 3),
+            "windup_t": 0.25, "peak_t": 0.5, "confidence": 0.8,
             "t": [round(float(x), 3) for x in np.linspace(0, 1, 25)],
-            "bounce": sample("bounce"), "twist_deg": sample("twist"),
-            "left_height": sample("left_height"), "right_height": sample("right_height")}
+            "extension": sample("left_ext"), "height": sample("left_height"),
+            "lateral": sample("left_lateral"), "forward": sample("left_forward"),
+            "elbow_deg": sample("left_elbow"), "twist_deg": sample("twist"),
+            "hip_twist_deg": sample("hip_twist"), "bounce": sample("bounce"),
+            "hip_shift": sample("hip_shift"), "hip_load": sample("hip_load"),
+            "hip_forward": sample("hip_forward"), "wrist_speed": sample("left_wrist_speed"),
+            **{name: sample(name) for name in FULL_BODY}}
 
 
 def overlay(video, frames, punches, out_path, fps, width=1280):
@@ -372,8 +441,10 @@ def main():
     ap.add_argument("--overlay-only", action="store_true",
                     help="skip inference; redraw overlay.mp4 from existing landmarks.json/punches.json in --out")
     ap.add_argument("--stride", type=int, default=1)
+    ap.add_argument("--from-landmarks", action="store_true",
+                    help="skip inference; recompute punches/curves/report from landmarks.json in --out")
     a = ap.parse_args()
-    if not a.overlay_only and not os.path.exists(a.model):
+    if not a.overlay_only and not a.from_landmarks and not os.path.exists(a.model):
         raise SystemExit(f"model missing: {a.model} (see header for download URL)")
     stem = os.path.splitext(os.path.basename(a.video))[0]
     out = a.out or os.path.join(os.path.dirname(os.path.abspath(a.video)), stem + "_mocap")
@@ -387,7 +458,12 @@ def main():
                 os.path.join(out, "overlay.mp4"), data["fps"])
         print("overlay redrawn:", os.path.join(out, "overlay.mp4"))
         return
-    frames, fps, total = extract(a.video, a.model, a.stride)
+    if a.from_landmarks:
+        with open(os.path.join(out, "landmarks.json")) as fh:
+            data = json.load(fh)
+        frames, fps, total = data["frames"], data["fps"], len(data["frames"])
+    else:
+        frames, fps, total = extract(a.video, a.model, a.stride)
     detected = sum(1 for f in frames if f["joints"])
     feat = features(frames, fps)
     punches = segment(frames, fps, feat)

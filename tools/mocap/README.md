@@ -14,15 +14,18 @@ curves the game plays (`demo/mocap/curves.json`, `MocapCurves.cs`).
    (FULL 33-landmark skeleton over the real video, left cyan / right orange,
    occluded limbs faded, WINDUP/STRIKE/RECOVER phase + timestamp — verify
    labels match what you threw).
-5. Copy best `curves.json` entries into `demo/mocap/curves.json` (keep the
-   higher-confidence example per punch type), run `tests/mocap_boxing_test.tscn`.
+5. Merge best curves: `python3 tools/mocap/merge_curves.py demo/mocap/curves.json out1/ out2/ ...`
+   (scores confidence + full-body visibility + windup pullback, records source),
+   then run `tests/mocap_boxing_test.tscn`. Recompute curves from existing
+   landmarks without inference: `--from-landmarks --out DIR`.
 
 ## Capture tips for clean data
 
 - Side-on or 3/4 view, full body in frame, plain background, good light.
 - One punch type per clip at first, slow pass then full speed.
 - Bag between camera and body occludes the far arm — shoot from the punching side.
-- Legs only retarget if feet stay in frame; current curves are upper-body + bounce.
+- Full body retargets: legs/feet/head/guard from image-space channels,
+  visibility-masked; feet in frame = better leg data.
 
 ## Setup (once)
 
@@ -41,7 +44,9 @@ Outputs: `landmarks.json` (all 33 landmarks/frame + visibility, null when
 undetected — never invented), `punches.json` (type/side/window+windup+peak
 timestamps/confidence/features), `curves.json` (best example per type:
 full guard->windup->peak->recovery window, 25 keys, REAL source duration,
-windup_t/peak_t phase markers, hip shift/load + twist build-up channels),
+windup_t/peak_t phase markers, hip shift/load + twist build-up, full-body
+channels: both arms, knee/thigh/ankle/heel-lift/foot-yaw per leg, stance,
+spine lean, shoulder/hip roll, head bob/weave/turn, shrug, visibility),
 `report.json`. Game plays curves at real timing and strikes the physics
 bag at peak_t with impulse from captured wrist speed.
 Classification heuristics: left straight=jab, right straight=cross, sideways

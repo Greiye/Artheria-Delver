@@ -55,6 +55,15 @@ public static class Chapter1Rules
     public static int GolemPhase(float core, float coreMax) => core > coreMax * 0.5f ? 1 : 2;
     public static bool CanSpawnSentinel(int alive) => alive < 2;
 
+    // Difficulty/accessibility (options sliders, persisted via OptionsStore).
+    public static float TrapDamageScale = 1f;    // 0.25..1.5
+    public static float SlowTimeAssist = 1f;     // >1 drains charge slower
+    public static float TextScale = 1f;          // 0.8..1.6 subtitle/UI text
+
+    public static float TrapPower(float basePower) => basePower * Math.Clamp(TrapDamageScale, 0.25f, 1.5f);
+    public static float TorchRadius(float burn01) => 2f + 7f * Math.Clamp(burn01, 0f, 1f);
+    public static int HubPrice(string card) => card switch { "buyout" => 200, "upgrade" => 300, _ => 0 };
+
     public static string Recap(float seconds, int gold, int deaths, Tier tier, IEnumerable<string> verbs) =>
         $"Time {seconds / 60f:0}:{seconds % 60f:00}   Gold {gold}   Deaths {deaths}   Haggle {tier}\n" +
         $"Verbs learned: {string.Join(", ", verbs)}";

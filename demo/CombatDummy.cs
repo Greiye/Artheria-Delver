@@ -99,7 +99,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (Armable)
             skeleton.AddChild(new HandSway { Amount = () => !Combatant.Armed || !Combatant.IsAlive || _floored || Striker.IsBusy || Sword is { IsBusy: true } ? 0f : Mode == DummyMode.Knife ? 0.7f : Mode == DummyMode.Hammer ? 1.3f : 1f, Tired = () => 1f - Combatant.Stamina / Combatant.FullStamina });
         Arm();
-        AddChild(_mark = new Label3D { Position = Vector3.Up * 2.05f * Size, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.004f, FontSize = 48, OutlineSize = 14, Modulate = MarkColor });
+        // Width+autowrap: long injury lists wrap instead of running huge across the screen.
+        AddChild(_mark = new Label3D { Position = Vector3.Up * 2.05f * Size, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.003f, FontSize = 48, OutlineSize = 14, Modulate = MarkColor, Width = 700f, AutowrapMode = TextServer.AutowrapMode.WordSmart, HorizontalAlignment = HorizontalAlignment.Center });
         LastOn(skeleton);
         Play("idle");
         _anim.Advance(GD.Randf() * 2f);

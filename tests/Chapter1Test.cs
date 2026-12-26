@@ -41,6 +41,15 @@ public partial class Chapter1Test : Node
         Check("Collapse seals", Chapter1Rules.SealedRooms(0) == 0 && Chapter1Rules.SealedRooms(31) == 1
             && Chapter1Rules.SealedRooms(200) == 3);
         Check("Sentinel cap", Chapter1Rules.CanSpawnSentinel(1) && !Chapter1Rules.CanSpawnSentinel(2));
+        Check("Monster AI decisions", ParkourClasses.MonsterBehavior.Decide(ParkourClasses.MonsterKind.Sentinel, 2f, 0f, 0f) == ParkourClasses.MonsterAction.TelegraphSlam
+            && ParkourClasses.MonsterBehavior.Decide(ParkourClasses.MonsterKind.Sporecap, 8f, 0f, 0f) == ParkourClasses.MonsterAction.SporePuff
+            && ParkourClasses.MonsterBehavior.Decide(ParkourClasses.MonsterKind.Sporecap, 8f, 0f, 0f, dead: true) == ParkourClasses.MonsterAction.DeathCloud
+            && ParkourClasses.MonsterBehavior.Decide(ParkourClasses.MonsterKind.Screecher, 10f, 14f, 0f) == ParkourClasses.MonsterAction.Swoop
+            && ParkourClasses.MonsterBehavior.Decide(ParkourClasses.MonsterKind.Screecher, 10f, 0f, 0f) == ParkourClasses.MonsterAction.Idle);
+        Check("Noise: crouch silent, sprint loud", ParkourClasses.MonsterBehavior.NoiseRadius(1.5f, false, true) == 0f
+            && ParkourClasses.MonsterBehavior.NoiseRadius(7f, true, false) == 14f);
+        Check("Torch/hub/settings rules", Chapter1Rules.TorchRadius(1f) == 9f && Chapter1Rules.HubPrice("buyout") == 200
+            && Chapter1Rules.TrapPower(30f) == 30f * Chapter1Rules.TrapDamageScale);
 
         // Flow in the real map/player
         var map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
@@ -54,6 +63,13 @@ public partial class Chapter1Test : Node
         Check("Starts at tavern phase", chapter.Now == Chapter1.Phase.Tavern, $"{chapter.Now}");
         chapter.BeginHaggle();
         Check("Haggle great at Cha 14", chapter.Tier == Chapter1Rules.Tier.Great);
+        var tavern = map.GetNodeOrNull<TavernCampaign>("TavernCampaign");
+        Check("Win overlay suppressed in chapter flow", tavern is { SuppressEndScreen: true, EndScreenShown: false });
+        int cards = 0; bool ratedEnabled = false, dialogue = false, plate = false;
+        void Walk(Node n) { foreach (var c in n.GetChildren()) { if (c.Name.ToString().StartsWith("HaggleCard")) { cards++; if (c is Button b && b.Name == "HaggleCardGreat" && !b.Disabled) ratedEnabled = true; } if (c.Name == "DialogueBox") dialogue = true; if (c.Name == "Nameplate") plate = true; Walk(c); } }
+        Walk(chapter);
+        bool portrait = false; void Walk2(Node n) { foreach (var c in n.GetChildren()) { if (c.Name == "BanditPortrait") portrait = true; Walk2(c); } } Walk2(chapter);
+        Check("VN haggle: 3 cards, rated enabled, dialogue+nameplate+webm portrait", cards == 3 && ratedEnabled && dialogue && plate && portrait, $"cards {cards} portrait {portrait}");
         chapter.StartDungeon();
         await Frames(5);
         Check("Floor 1, cap 1.00, slow-time locked", chapter.Now == Chapter1.Phase.Floor1
@@ -67,15 +83,26 @@ public partial class Chapter1Test : Node
         player.GlobalPosition = Chapter1.Site + new Vector3(0, -11f, 55);
         await Frames(10);
         Check("Golem phase", chapter.Now == Chapter1.Phase.Golem, $"{chapter.Now}");
+        bool RayBlocked()
+        {
+            var q = PhysicsRayQueryParameters3D.Create(Chapter1.Site + new Vector3(4, -10, 64), Chapter1.Site + new Vector3(14, -10, 64));
+            return chapter.GetWorld3D().DirectSpaceState.IntersectRay(q).Count > 0;
+        }
+        Check("Gold opening sealed by fake wall before golem", RayBlocked());
         player.GlobalPosition = Chapter1.Site + new Vector3(0, -8.4f, 64.6f);
         for (int i = 0; i < 4; i++) { chapter.DrainCore(); await Frames(2); }
+        await Frames(3);
         Check("Core drained -> gold opens", chapter.Core == 0f && chapter.Now == Chapter1.Phase.Gold, $"{chapter.Now}");
+        Check("Gold opening passable after golem (no east wall)", !RayBlocked());
         player.GlobalPosition = Chapter1.Site + new Vector3(14, -11f, 64);
         await Frames(10);
         Check("Gold taken -> Floor 3", chapter.Gold == 500 && chapter.Now == Chapter1.Phase.Floor3, $"{chapter.Gold} {chapter.Now}");
         player.GlobalPosition = Chapter1.Site + new Vector3(0, 0.5f, 112);
         await Frames(10);
-        Check("Escape -> recap done", chapter.Now == Chapter1.Phase.Done
-            && player.Classes.Self.StaminaCap == 1f, $"{chapter.Now}");
+        int hub = 0; void Walk3(Node n) { foreach (var c in n.GetChildren()) { if (c.Name.ToString().StartsWith("HubCard")) hub++; Walk3(c); } } Walk3(chapter);
+        Check("Escape -> tavern hub 3 cards", chapter.Now == Chapter1.Phase.Done && hub == 3
+            && player.Classes.Self.StaminaCap == 1f, $"{chapter.Now} hub {hub}");
+        Check("Torch pool capped, map visited", chapter.LightPoolActive <= 4 && chapter.Visited.Count >= 2,
+            $"pool {chapter.LightPoolActive} visited {chapter.Visited.Count}");
     }
 }

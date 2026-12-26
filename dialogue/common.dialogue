@@ -1,0 +1,7 @@
+~ greeting
+patron: Mind the stool. It's broken, and Bram charges for the splinters.
+=> END
+
+~ farewell
+patron: Watch your step going down. Everyone does, once.
+=> END

@@ -20,9 +20,9 @@ NAMESPACES = {
     "capture_tool": "CaptureTool",
     "parkour_classes": "ParkourClasses",
     "parkour_movement": "ParkourMovement",
-    "parkour_sim": "ParkourSim",
     "parkour_weapons": "ParkourWeapons",
     "weapon_crafting": "WeaponCrafting",
+    "parkour_dialogue": "ParkourDialogue",
 }
 
 # Module folder -> other module folders it may reference.
@@ -33,10 +33,10 @@ ALLOWED = {
     "building_module": set(),
     "capture_tool": set(),
     "parkour_movement": set(),
-    "parkour_sim": set(),
     "parkour_weapons": {"parkour_movement"},
     "weapon_crafting": {"parkour_weapons"},  # WeaponFamiliarity only
     "parkour_classes": {"parkour_movement", "parkour_weapons", "agent_ai"},
+    "parkour_dialogue": set(),  # DialogueManagerRuntime (vendored) only
 }
 
 ROOT = Path(__file__).resolve().parent.parent

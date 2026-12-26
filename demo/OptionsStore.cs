@@ -13,6 +13,22 @@ public static class OptionsStore
 {
     public static string File = "user://options.cfg";
     public const int Schema = 1;
+    private static bool _isolated;
+
+    // Tests instantiate the demo scene, whose menu would otherwise read and write the player's
+    // real options: one suite's toggles (magic on, stamina off, agility 10) then poison the
+    // next suite's defaults. A test scene gets a throwaway file, wiped once per process.
+    // A suite that set File itself (persistence_test) keeps its own.
+    public static void IsolateForTests(string scenePath)
+    {
+        bool test = scenePath?.StartsWith("res://tests/") == true
+            || OS.GetCmdlineArgs().Any(a => a.StartsWith("res://tests/"));   // menu_test changes scene away from tests/
+        if (_isolated || File != "user://options.cfg" || !test) return;
+        _isolated = true;
+        File = "user://test_options.cfg";
+        string path = ProjectSettings.GlobalizePath(File);
+        if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+    }
 
     private sealed class Entry(string key, Func<Variant> get, Action<Variant> set, Variant @default)
     {
@@ -50,12 +66,18 @@ public static class OptionsStore
             }
     }
 
-    public static void Save()
+    public static void Save() => Save(null);
+
+    // One row changed: write that row only. Writing every row would also persist whatever
+    // the game itself had set programmatically (a class kit, the yard dial, a test) as if
+    // the player had chosen it in the menu.
+    public static void Save(string key)
     {
         var (file, state) = Load();
         if (state == State.Bad) file = new ConfigFile();
         file.SetValue("meta", "schema", Schema);
-        foreach (var entry in _entries) file.SetValue("options", entry.Key, entry.Get());
+        foreach (var entry in _entries)
+            if (key == null || entry.Key == key) file.SetValue("options", entry.Key, entry.Get());
         file.Save(File);
     }
 

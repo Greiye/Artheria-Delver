@@ -67,6 +67,13 @@ public partial class PersistenceTest : Node
         OptionsStore.Apply();
         Check("Round-trip: the option comes back", _player.MetersOnScreen);
         Row("Meters on screen").SetPressed(false);
+        // Changing one row must not persist what the game set programmatically elsewhere
+        _player.Motor.UseStamina = false;
+        Row("Meters on screen").SetPressed(true);
+        Check("One row saved, not every current value",
+            !Saved().HasSectionKey("options", "movement.stamina"));
+        _player.Motor.UseStamina = true;
+        Row("Meters on screen").SetPressed(false);
     }
 
     private void Corrupt()

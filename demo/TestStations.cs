@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 // Signs around the test map, one per feature. The pause menu sends the player to any of them,
@@ -92,26 +94,74 @@ public partial class TestStations : Node3D
     {
         AddChild(new TestYard { Player = Player });   // the stat yard, south of the hall
 
+        // Physical signs (board + post, no floating billboards). Stations
+        // sharing a spot share one sign: overlapping labels were the clutter.
+        var seen = new HashSet<Vector3>();
         foreach (var s in All)
         {
-            Vector3 ahead = Vector3.Forward.Rotated(Vector3.Up, s.Yaw);
-            AddChild(new Label3D
+            if (seen.Add(s.Position with { Y = 0f }))
             {
-                Text = $"{s.Title}\nAgility {s.Rating}", Position = s.Position + ahead * 1.5f + Vector3.Up * 2.9f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-                PixelSize = 0.005f, FontSize = 40, OutlineSize = 12, Modulate = s.Title.Contains("magic") ? new Color(0.7f, 0.85f, 1f) : Colors.White,
-                VisibilityRangeBegin = 4f, VisibilityRangeEnd = 22f,
-            });
+                int here = All.Count(o => (o.Position with { Y = 0f }) == (s.Position with { Y = 0f }));
+                Sign(s.Position, s.Yaw, s.Title + (here > 1 ? $" (+{here - 1} more here)" : ""), $"Agility {s.Rating}");
+            }
             AddChild(new MeshInstance3D
             {
                 Mesh = new CylinderMesh { TopRadius = 0.7f, BottomRadius = 0.7f, Height = 0.02f, Material = new StandardMaterial3D { AlbedoColor = new Color(0.2f, 0.55f, 0.6f) } },
                 Position = s.Position with { Y = s.Position.Y - 0.09f },
             });
         }
+        CompactHub();
     }
 
     public override void _Process(double delta)
     {
         if (Hud != null) Visible = Hud.Visible;
+    }
+
+    // One physical sign: post, board, text on the board face.
+    public void Sign(Vector3 at, float yaw, string title, string sub)
+    {
+        var root = new Node3D { Name = "Sign", Position = at + Vector3.Forward.Rotated(Vector3.Up, yaw) * 1.6f, Rotation = new Vector3(0f, yaw, 0f) };
+        var wood = new StandardMaterial3D { AlbedoColor = new Color(0.42f, 0.30f, 0.18f), Roughness = 0.95f };
+        var boardMat = new StandardMaterial3D { AlbedoColor = new Color(0.24f, 0.18f, 0.12f), Roughness = 0.95f };
+        root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.12f, 1.5f, 0.12f), Material = wood }, Position = new Vector3(0f, 0.75f, 0f) });
+        root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(1.9f, 0.85f, 0.08f), Material = boardMat }, Position = new Vector3(0f, 1.65f, 0f) });
+        root.AddChild(new Label3D
+        {
+            Text = title + "\n" + sub, Position = new Vector3(0f, 1.65f, 0.06f),
+            PixelSize = 0.004f, FontSize = 40, Width = 440f, AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            HorizontalAlignment = HorizontalAlignment.Center, Modulate = new Color(0.98f, 0.94f, 0.86f),
+        });
+        AddChild(root);
+    }
+
+    // Compact training grounds: hub plaza at spawn, category signposts in
+    // a tight ring; walk to a post to jump to that station cluster. All
+    // stations/functions retained, travel distance collapses.
+    private void CompactHub()
+    {
+        (string Title, string Station)[] hubs =
+        [
+            ("Movement", "Walk, run, sprint"), ("Vault + slide", "Vault"), ("Climbing", "Ledges"),
+            ("Flips", "Backflip and side aerial"), ("Weapons", "Pistol"), ("Class arena", "Class arena"),
+            ("Sword yard", "Sword yard"), ("Enemies", "Enemies that fight"), ("Tavern", TavernCampaign.Title),
+            ("Chapter 1 parts", "Walk, run, sprint"),
+        ];
+        for (int i = 0; i < hubs.Length; i++)
+        {
+            float a = i / (float)hubs.Length * Mathf.Tau;
+            var at = new Vector3(Mathf.Sin(a) * 7f, 0.1f, -Mathf.Cos(a) * 7f + 4f);
+            Sign(at, a + Mathf.Pi, hubs[i].Title, "walk here");
+            var area = new Area3D { Position = at, Name = "Hub" + i };
+            area.AddChild(new CollisionShape3D { Shape = new SphereShape3D { Radius = 1.4f } });
+            string station = hubs[i].Station;
+            area.BodyEntered += body =>
+            {
+                if (body == Player && station != "Walk, run, sprint")
+                    Go(System.Array.FindIndex(All, s => s.Title.StartsWith(station)));
+            };
+            AddChild(area);
+        }
     }
 
     public void Go(int index)

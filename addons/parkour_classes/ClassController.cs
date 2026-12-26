@@ -84,7 +84,7 @@ public partial class ClassController : Node
 
     public bool BlocksJump => Self.Stunned > 0f || Self.Crawling || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || Sword.Other != null || (Kit?.BlocksJump ?? false) || (Pad == null && FacesView);      // the player doesn't hop about in a fight
     public float MoveScale => !Able ? 0f : Kit == null ? (Shover?.MoveScale ?? 1f) * Self.Wounds.Pace
-        : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Avoiding != Avoid.None ? 0f : Striker.IsBusy && !Striker.HasLanded && CombatTempo.Weight > 0f ? 0.5f : Striker.IsBusy || _recover > 0f ? 0.35f : 1f) * (Self.Guarding ? 0.5f : 1f) * SwordPace;
+        : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Avoiding != Avoid.None ? 0f : Striker.IsBusy && !Striker.HasLanded && CombatTempo.Weight > 0f ? CombatControls.RootScale : Striker.IsBusy || _recover > 0f ? CombatControls.RecoverScale : 1f) * (Self.Guarding ? 0.5f : 1f) * SwordPace;
 
     // How quickly the feet change speed. The host multiplies its ground acceleration by it.
     public float Grip => 1f / (Self.Weight * Self.Weight);

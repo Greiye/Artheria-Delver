@@ -1,0 +1,81 @@
+using System;
+using System.Threading.Tasks;
+using Godot;
+
+// Headless Chapter 1 slice test: rules + flow Floor1 -> artifact -> Floor2 -> golem -> gold -> Floor3 -> recap.
+// Run: godot --headless --fixed-fps 60 --path . res://tests/chapter1_test.tscn
+public partial class Chapter1Test : Node
+{
+    private int _failures;
+    private void Check(string name, bool ok, string detail = "")
+    {
+        GD.Print((ok ? "PASS " : "FAIL ") + name + (detail == "" ? "" : " — " + detail));
+        if (!ok) _failures++;
+    }
+
+    public override async void _Ready()
+    {
+        try { await Run(); }
+        catch (Exception e) { Check("No exception", false, e.ToString()); }
+        GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
+        GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+
+    private async Task Run()
+    {
+        // Rules
+        Check("Haggle tiers", Chapter1Rules.Haggle(9) == Chapter1Rules.Tier.Fail
+            && Chapter1Rules.Haggle(10) == Chapter1Rules.Tier.Pass
+            && Chapter1Rules.Haggle(14) == Chapter1Rules.Tier.Great);
+        Check("Push risks tier", Chapter1Rules.Push(14, Chapter1Rules.Tier.Great) == Chapter1Rules.Tier.Pass
+            && Chapter1Rules.Push(18, Chapter1Rules.Tier.Great) == Chapter1Rules.Tier.Great);
+        Check("Loan tiers", Chapter1Rules.Loan(Chapter1Rules.Tier.Fail).Length == 1
+            && Chapter1Rules.Loan(Chapter1Rules.Tier.Great).Length == 3);
+        Check("Stamina caps", Chapter1Rules.StaminaCap(1) == 1f && Chapter1Rules.StaminaCap(2) == 0.6f
+            && Chapter1Rules.StaminaCap(3, 0f) == 0.75f && Chapter1Rules.StaminaCap(3, 1f) == 1f);
+        var (stam, hp) = Chapter1Rules.TrapHit(100f);
+        Check("Trap stamina-first, no one-shot", stam == 30f && hp == 0f
+            && Chapter1Rules.TrapHit(0f).Health <= 12f);
+        Check("Collapse seals", Chapter1Rules.SealedRooms(0) == 0 && Chapter1Rules.SealedRooms(31) == 1
+            && Chapter1Rules.SealedRooms(200) == 3);
+        Check("Sentinel cap", Chapter1Rules.CanSpawnSentinel(1) && !Chapter1Rules.CanSpawnSentinel(2));
+
+        // Flow in the real map/player
+        var map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
+        AddChild(map);
+        var player = map.GetNode<DemoPlayer>("Player");
+        await Frames(2);
+        player.UseClass("Fighter");
+        player.Classes.Self.Stats.Charisma = 14;
+        var chapter = Chapter1.Open(player);
+        await Frames(5);
+        Check("Starts at tavern phase", chapter.Now == Chapter1.Phase.Tavern, $"{chapter.Now}");
+        chapter.BeginHaggle();
+        Check("Haggle great at Cha 14", chapter.Tier == Chapter1Rules.Tier.Great);
+        chapter.StartDungeon();
+        await Frames(5);
+        Check("Floor 1, cap 1.00, slow-time locked", chapter.Now == Chapter1.Phase.Floor1
+            && player.Classes.Self.StaminaCap == 1f && !player.SlowMotion.Allowed
+            && chapter.Loan.Length == 3, string.Join(",", chapter.Loan));
+        player.GlobalPosition = Chapter1.Site + new Vector3(0, 0.5f, -5);
+        await Frames(10);
+        Check("Artifact -> Floor 2 drop, cap 0.60, slow-time unlocked", chapter.HasArtifact
+            && chapter.Now == Chapter1.Phase.Floor2 && player.Classes.Self.StaminaCap == 0.6f
+            && player.SlowMotion.Allowed, $"{chapter.Now} cap {player.Classes.Self.StaminaCap}");
+        player.GlobalPosition = Chapter1.Site + new Vector3(0, -11f, 55);
+        await Frames(10);
+        Check("Golem phase", chapter.Now == Chapter1.Phase.Golem, $"{chapter.Now}");
+        player.GlobalPosition = Chapter1.Site + new Vector3(0, -8.4f, 64.6f);
+        for (int i = 0; i < 4; i++) { chapter.DrainCore(); await Frames(2); }
+        Check("Core drained -> gold opens", chapter.Core == 0f && chapter.Now == Chapter1.Phase.Gold, $"{chapter.Now}");
+        player.GlobalPosition = Chapter1.Site + new Vector3(14, -11f, 64);
+        await Frames(10);
+        Check("Gold taken -> Floor 3", chapter.Gold == 500 && chapter.Now == Chapter1.Phase.Floor3, $"{chapter.Gold} {chapter.Now}");
+        player.GlobalPosition = Chapter1.Site + new Vector3(0, 0.5f, 112);
+        await Frames(10);
+        Check("Escape -> recap done", chapter.Now == Chapter1.Phase.Done
+            && player.Classes.Self.StaminaCap == 1f, $"{chapter.Now}");
+    }
+}

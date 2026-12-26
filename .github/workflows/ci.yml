@@ -75,6 +75,7 @@ jobs:
           - context_test
           - crafting_bench_test
           - crafting_core_test
+          - dialogue_test
           - duelist_test
           - enemy_test
           - familiarity_play_test
@@ -94,6 +95,7 @@ jobs:
           - no_enemy_test
           - pad_sheet_test
           - prop_test
+          - sim_spike_test
           - smoke_test
           - sound_test
           - stick_fighter_test

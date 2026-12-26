@@ -12,8 +12,19 @@ public class MocapCurve
 {
     public string Type = "", Side = "left";
     public float Duration = 0.4f, Confidence, SourcePeak;
+    // Phase bounds in normalized time: anticipation/build-up runs
+    // 0..WindupT, strike WindupT..PeakT (contact), recovery PeakT..1.
+    public float WindupT, PeakT = 0.5f;
     public float[] T = [], Extension = [], Height = [], Lateral = [], Forward = [],
-        ElbowDeg = [], TwistDeg = [], Bounce = [];
+        ElbowDeg = [], TwistDeg = [], Bounce = [], HipShift = [], HipLoad = [],
+        HipForward = [], HipTwistDeg = [], WristSpeed = [];
+
+    public float PeakWristSpeed()
+    {
+        float m = 0f;
+        foreach (float v in WristSpeed) m = Mathf.Max(m, v);
+        return m;
+    }
 
     public float Sample(float[] channel, float t)
     {
@@ -65,9 +76,13 @@ public static class MocapCurves
                 Duration = Mathf.Max(0.12f, Num("duration", 0.4f)),
                 Confidence = Num("confidence"),
                 SourcePeak = Num("source_peak_t"),
+                WindupT = Num("windup_t"), PeakT = Num("peak_t", 0.5f),
                 T = Channel("t"), Extension = Channel("extension"), Height = Channel("height"),
                 Lateral = Channel("lateral"), Forward = Channel("forward"),
                 ElbowDeg = Channel("elbow_deg"), TwistDeg = Channel("twist_deg"), Bounce = Channel("bounce"),
+                HipShift = Channel("hip_shift"), HipLoad = Channel("hip_load"),
+                HipForward = Channel("hip_forward"), HipTwistDeg = Channel("hip_twist_deg"),
+                WristSpeed = Channel("wrist_speed"),
             };
         }
         return result;
@@ -81,9 +96,9 @@ public static class MocapCurves
         int keys = Mathf.Max(2, c.T.Length);
         var poses = new ParkourMovement.PoseClips.Pose[keys];
         float twist0 = c.Sample(c.TwistDeg, 0f);
+        float hipShift0 = c.Sample(c.HipShift, 0f), hipFwd0 = c.Sample(c.HipForward, 0f);
+        float hipLoad0 = c.Sample(c.HipLoad, 0f);
         var guard = new ParkourMovement.PoseClips.Arm(new Vector3(0.25f, -0.75f, 0.5f), new Vector3(-0.25f, 0.45f, 0.85f));
-        var legL = new ParkourMovement.PoseClips.Leg(18, 8, 28, 5);
-        var legR = new ParkourMovement.PoseClips.Leg(-6, 10, 24, 15);
         for (int i = 0; i < keys; i++)
         {
             float t = keys == 1 ? 0f : (float)i / (keys - 1);
@@ -105,9 +120,20 @@ public static class MocapCurves
             var punchArm = new ParkourMovement.PoseClips.Arm(upper, fore);
             float twist = Mathf.Clamp((c.Sample(c.TwistDeg, t) - twist0) * 0.7f, -38f, 38f);
             float bounce = Mathf.Clamp(c.Sample(c.Bounce, t), -0.25f, 0.25f);
+            // Build-up in the body: hips shift/load from the capture (weight
+            // onto the back foot, sink, then drive forward through contact).
+            float load = Mathf.Clamp(c.Sample(c.HipLoad, t) - hipLoad0, -0.3f, 0.3f);
+            float shift = Mathf.Clamp(c.Sample(c.HipShift, t) - hipShift0, -0.6f, 0.6f);
+            float drive = Mathf.Clamp(c.Sample(c.HipForward, t) - hipFwd0, -0.6f, 0.6f);
+            float crouch = Mathf.Clamp(load, 0f, 0.3f) * 40f;
+            var legL = new ParkourMovement.PoseClips.Leg(18 + crouch, 8, 28 + crouch, 5);
+            var legR = new ParkourMovement.PoseClips.Leg(-6 + crouch * 0.6f, 10, 24 + crouch, 15);
             poses[i] = new ParkourMovement.PoseClips.Pose(t, legL, legR,
                 left ? punchArm : guard, left ? guard : punchArm)
-            { Twist = twist, Bend = 7f + ext * 6f, Hips = new Vector3(0f, -0.04f + bounce * 0.35f, 0f) };
+            {
+                Twist = twist, Bend = 7f + ext * 6f + load * 10f,
+                Hips = new Vector3(shift * 0.18f, -0.04f + bounce * 0.35f - load * 0.22f, drive * 0.18f),
+            };
         }
         return poses;
     }

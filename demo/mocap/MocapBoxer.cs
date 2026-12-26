@@ -2,18 +2,25 @@ using System.Collections.Generic;
 using Godot;
 using ParkourClasses;
 
-// Mocap boxing prototype: soldier rig driven by curves captured from Michael's
-// bag videos (tools/mocap/mocap_boxing.py -> demo/mocap/curves.json).
-// Keys 1-4 jab/cross/hook/uppercut, Space guard bounce, C combo sequence.
-// PlaySequence() replays a segmented punch list at source timestamps; the
-// comparison capture uses it so game side stays time-synced with real video.
+// Mocap boxing: soldier rig driven by curves captured from Michael's bag
+// videos (tools/mocap/mocap_boxing.py -> demo/mocap/curves.json). Curves are
+// full guard->windup->peak->recovery windows played at REAL source timing
+// (no tempo compression), so the anticipation build-up is visible. At the
+// captured contact instant (PeakT) the punch strikes the PhysicsBag with an
+// impulse scaled by captured wrist speed.
+// Keys 1-4 jab/cross/hook/uppercut. PlaySequence() takes source PEAK
+// timestamps and starts each punch early by its build-up length, so game
+// contact stays time-synced with the real video in comparison captures.
 public partial class MocapBoxer : Node3D
 {
     public AnimationPlayer Anim;
     public Dictionary<string, MocapCurve> Curves = new();
+    public PhysicsBag Bag;
     private float _seqT = -1f;
     private List<(float At, string Type)> _seq = new();
     private int _seqNext;
+    private float _impactIn = -1f;
+    private string _impactType = "";
     public string LastPlayed = "";
 
     public override void _Ready()
@@ -37,18 +44,27 @@ public partial class MocapBoxer : Node3D
             ParkourMovement.PoseClips.Loop(Anim.GetAnimation("box_stance"));
             Anim.Play("box_stance");
         }
+        Bag = GetParent()?.GetNodeOrNull<PhysicsBag>("Bag");
     }
 
     public bool PlayPunch(string type)
     {
         string clip = "mocap_" + type;
         if (Anim == null || !Anim.HasAnimation(clip)) return false;
-        // Captured windows include guard drift before/after; game tempo compresses them
-        float dur = Curves.TryGetValue(type, out var c) ? Mathf.Clamp(c.Duration * 0.55f, 0.24f, 0.6f) : 0.4f;
+        // Real source timing: clip is 1 s of normalized keys, play at
+        // 1/duration so windup, strike and recovery take as long as they
+        // did on camera.
+        float dur = Curves.TryGetValue(type, out var c) ? c.Duration : 0.8f;
         Anim.Play(clip, 0.03f, 1f / Mathf.Max(0.12f, dur));
+        _impactType = type;
+        _impactIn = (c?.PeakT ?? 0.5f) * dur;
         LastPlayed = type;
         return true;
     }
+
+    // Seconds of build-up before contact for a punch type.
+    public float BuildupSeconds(string type) =>
+        Curves.TryGetValue(type, out var c) ? c.PeakT * c.Duration : 0.4f;
 
     public void PlaySequence(List<(float At, string Type)> punches)
     {
@@ -57,10 +73,23 @@ public partial class MocapBoxer : Node3D
 
     public override void _Process(double delta)
     {
+        if (_impactIn >= 0f)
+        {
+            _impactIn -= (float)delta;
+            if (_impactIn < 0f && Bag != null)
+            {
+                Vector3 facing = GlobalBasis.Z.Normalized();   // model faces +Z
+                float speed = Curves.TryGetValue(_impactType, out var c) ? c.PeakWristSpeed() : 1.5f;
+                if (GlobalPosition.DistanceTo(Bag.GlobalPosition) < 1.8f)
+                    Bag.Strike(facing, _impactType, speed);
+            }
+        }
         if (_seqT >= 0f)
         {
             _seqT += (float)delta;
-            while (_seqNext < _seq.Count && _seq[_seqNext].At <= _seqT)
+            // At = source contact time; start early by the build-up length.
+            while (_seqNext < _seq.Count &&
+                   _seq[_seqNext].At - BuildupSeconds(_seq[_seqNext].Type) <= _seqT)
                 PlayPunch(_seq[_seqNext++].Type);
             if (_seqNext >= _seq.Count && !Anim.IsPlaying()) _seqT = -1f;
             return;

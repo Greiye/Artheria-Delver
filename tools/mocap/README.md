@@ -9,9 +9,11 @@ curves the game plays (`demo/mocap/curves.json`, `MocapCurves.cs`).
 2. Make a small proxy first (inference is CPU-bound; 1080p is ~10x slower):
    `ffmpeg -i IN.mp4 -vf scale=640:360 -an -c:v libx264 -preset veryfast proxy.mp4`
 3. Run:
-   `~/.venv-mocap/bin/python tools/mocap/mocap_boxing.py proxy.mp4 --out out/ --overlay`
+   `~/.venv-mocap/bin/python tools/mocap/mocap_boxing.py proxy.mp4 --out out/ --overlay --overlay-video ORIGINAL.mp4`
 4. Check `out/report.json` (detection rate, punch counts) and `out/overlay.mp4`
-   (skeleton + punch labels — verify labels match what you threw).
+   (FULL 33-landmark skeleton over the real video, left cyan / right orange,
+   occluded limbs faded, WINDUP/STRIKE/RECOVER phase + timestamp — verify
+   labels match what you threw).
 5. Copy best `curves.json` entries into `demo/mocap/curves.json` (keep the
    higher-confidence example per punch type), run `tests/mocap_boxing_test.tscn`.
 
@@ -35,8 +37,12 @@ Linux note: MediaPipe needs `libEGL.so.1` + `libGLESv2.so.2` (packages
 `libegl1`, `libgles2`). If apt has no candidate, extract the .debs from
 archive.ubuntu.com and set `LD_LIBRARY_PATH` to their lib dir.
 
-Outputs: `landmarks.json` (per-frame joints + visibility, null when undetected —
-never invented), `punches.json` (type/side/timestamps/confidence/features),
-`curves.json` (best example per type, normalized keys), `report.json`.
+Outputs: `landmarks.json` (all 33 landmarks/frame + visibility, null when
+undetected — never invented), `punches.json` (type/side/window+windup+peak
+timestamps/confidence/features), `curves.json` (best example per type:
+full guard->windup->peak->recovery window, 25 keys, REAL source duration,
+windup_t/peak_t phase markers, hip shift/load + twist build-up channels),
+`report.json`. Game plays curves at real timing and strikes the physics
+bag at peak_t with impulse from captured wrist speed.
 Classification heuristics: left straight=jab, right straight=cross, sideways
 arc + bent elbow=hook, upward rise=uppercut, low wrist=body shot.

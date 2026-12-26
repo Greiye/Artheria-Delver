@@ -74,9 +74,16 @@ public partial class Chapter1SoakTest : Node
             Check($"run{run} one haggle overlay", CountNamed(chapter, "HaggleCenter") == 1, $"{CountNamed(chapter, "HaggleCenter")}");
             var tavern = map.GetNodeOrNull<TavernCampaign>("TavernCampaign");
             Check($"run{run} no win overlay", tavern is { EndScreenShown: false });
+            Check($"run{run} three loan cards", CountNamed(chapter, "HaggleCardFail") == 1
+                && CountNamed(chapter, "HaggleCardPass") == 1 && CountNamed(chapter, "HaggleCardGreat") == 1);
             if (run % 2 == 0 && FindButton(chapter, "Push") is { } push) { push.EmitSignal(Button.SignalName.Pressed); await Frames(2); }
             Check($"run{run} still one overlay after push", CountNamed(chapter, "HaggleCenter") == 1);
-            FindButton(chapter, "Accept")?.EmitSignal(Button.SignalName.Pressed);
+            // Accept the rated-tier card (VN option cards replace the old Accept button).
+            Button rated = null;
+            void FindRated(Node n) { foreach (var c in n.GetChildren()) { if (c is Button b && b.Name == "HaggleCard" + chapter.Tier) rated = b; FindRated(c); } }
+            FindRated(chapter);
+            Check($"run{run} rated card enabled", rated is { Disabled: false });
+            rated?.EmitSignal(Button.SignalName.Pressed);
             await Frames(3);
             Check($"run{run} floor1 loan", chapter.Now == Chapter1.Phase.Floor1 && chapter.Loan.Length >= 1, $"{chapter.Now} {string.Join(",", chapter.Loan)}");
             Check($"run{run} haggle overlay gone", CountNamed(chapter, "HaggleCenter") == 0);

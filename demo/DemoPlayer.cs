@@ -107,6 +107,7 @@ public partial class DemoPlayer : CharacterBody3D
         ApplyMeters();   // meters off by default: breathing, posture and shaking hands say it
         Hud.GetParent().AddChild(ModeLight = new ModeLight { Player = this });
         Hud.GetParent().AddChild(Wheel = new WeaponWheel());
+        SetUpCombatControls();
         AddChild(Carried = new CarrySlots { Weapons = Weapons });
         Input.MouseMode = Input.MouseModeEnum.Captured;
         // Skinned mesh AABBs ignore the skeleton's scale, so size from the known model height
@@ -595,6 +596,7 @@ public partial class DemoPlayer : CharacterBody3D
         HoldMode();
         ReadReload(dt);
         ReadWheel(dt);
+        ReadCombatControls(dt);
         Carried.Shown = Classes.Kit == null;
         KeepHold();
         if (Classes.FlickPull > 0f && HitImpact.Rules.Rumble > 0f) foreach (int pad in Input.GetConnectedJoypads()) Input.StartJoyVibration(pad, Classes.FlickPull * HitImpact.Rules.Rumble, 0f, 0.05f);

@@ -9,6 +9,10 @@ public class BoxerKit : MonkKit
 {
     public override ClassDefinition Definition { get; } = Body("Boxer", 10, new(0.95f, 0.85f, 0.1f));
 
+    // Set by the demo host when Full-Spectrum stick control drives punches,
+    // parry, slip and clinch; legacy BoxerKit inputs then stand down.
+    public bool FullSpectrumHost { get; set; }
+
     private static readonly Strike
         Jab = new(1.35f, 1.3f, 6f, 0.09f, 0.17f) { Poise = 5f, Left = true, Weapon = Fists, Clip = "box_jab", Lands = Third, Aimed = true },
         Cross = new(1.4f, 1.3f, 12f, 0.13f, 0.25f) { Poise = 11f, Weapon = Fists, Clip = "box_cross", Lands = Third, Aimed = true },

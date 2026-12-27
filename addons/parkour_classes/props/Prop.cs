@@ -19,6 +19,13 @@ public sealed class PropRules
 public partial class Prop : RigidBody3D, IDamageable
 {
     public const string Group = "props";
+
+    // Every live prop, registered on ready (and re-registered on re-entry).
+    // Per-frame scans iterate this instead of GetNodesInGroup, whose
+    // marshalled Array<Node> + wrappers allocated ~1.7 KB/frame between
+    // PropHands.Find and the context-button tick (perf hunt 2026-12-26).
+    public static readonly List<Prop> All = new();
+    private bool _readied;
     public const float Safe = 3.5f;         // m/s it can be stopped from without harm
     private const uint World = 1, Struck = 2;
     private const int MostPieces = 120;
@@ -50,8 +57,13 @@ public partial class Prop : RigidBody3D, IDamageable
         return prop;
     }
 
+    public override void _EnterTree() { if (_readied && !All.Contains(this)) All.Add(this); }
+    public override void _ExitTree() => All.Remove(this);
+
     public override void _Ready()
     {
+        _readied = true;
+        All.Add(this);
         AddToGroup(Group);
         SetMeta("surface", Kind.Surface);
         Extent = Kind.Mesh.GetAabb().Size * 0.5f;
@@ -305,9 +317,9 @@ public partial class Prop : RigidBody3D, IDamageable
     {
         if (strike.Cry || strike.Only != null) return;
         Vector3 from = fighter.Body.GlobalPosition;
-        foreach (var node in fighter.GetTree().GetNodesInGroup(Group))
+        foreach (var prop in All)
         {
-            if (node is not Prop { Carrier: null, IsBroken: false } prop) continue;
+            if (prop is not { Carrier: null, IsBroken: false }) continue;
             Vector3 at = prop.GlobalPosition;
             if (at.Y - prop.Extent.Y > from.Y + 2.1f || at.Y + prop.Extent.Y < from.Y || !CombatRules.InReach(from, fighter.Facing, strike.Range, strike.Arc, at, prop.Radius)) continue;
             Vector3 way = ((at - from) with { Y = 0f }).Normalized();
@@ -322,9 +334,9 @@ public partial class Prop : RigidBody3D, IDamageable
     // An explosion, a shock wave or a spell
     public static void Blast(Combatant self, Vector3 at, float radius, float damage, float arc = 7f, Vector3 facing = default)
     {
-        foreach (var node in self.GetTree().GetNodesInGroup(Group))
+        foreach (var prop in All)
         {
-            if (node is not Prop { Carrier: null, IsBroken: false } prop || prop.GlobalPosition.DistanceTo(at) > radius + prop.Radius) continue;
+            if (prop is not { Carrier: null, IsBroken: false } || prop.GlobalPosition.DistanceTo(at) > radius + prop.Radius) continue;
             Vector3 way = prop.GlobalPosition - at;
             if (arc < 6.2f && facing.AngleTo(way with { Y = 0f }) > arc * 0.5f) continue;
             prop.TakeBlow(Mathf.Max(damage, 4f), prop.GlobalPosition, (way.Normalized() + Vector3.Up * 0.4f).Normalized());

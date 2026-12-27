@@ -46,7 +46,7 @@ public partial class ParkourMotor
     {
         Vector3 feet = Body.GlobalPosition;
         normal = default;
-        return Cast(feet + Vector3.Up * 1.35f, feet + Vector3.Up * 1.35f + dir * reach, out point, out normal, out _)
+        return Cast(feet + Vector3.Up * 1.35f, feet + Vector3.Up * 1.35f + dir * reach, out point, out normal)
             && Mathf.Abs(normal.Y) < 0.3f && Hit(feet + Vector3.Up * ChestHeight, dir, reach, out _);
     }
 

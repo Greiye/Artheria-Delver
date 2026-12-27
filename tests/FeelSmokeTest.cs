@@ -722,7 +722,12 @@ public partial class FeelSmokeTest : Node
         Input.ActionPress("forward"); Input.ActionPress("sprint");
         for (int i = 0; i < 180; i++) await Frames(1);
         Check("Sprinting into a foe does not push", !pushed, $"{foe.GlobalPosition.DistanceTo(stood):0.0} m");
-        // Timed dash press at contact = shoulder push.
+        // Back off and come in again: the timed press lands as you reach them, at sprint
+        // speed. Pressing while pinned against them is the weak push by design (no
+        // run-up, 0.5 m), not the timed one this checks.
+        await Place(Open);
+        Input.ActionPress("forward"); Input.ActionPress("sprint");
+        for (int i = 0; i < 180 && _player.GlobalPosition.DistanceTo(foe.GlobalPosition) > 2.2f; i++) await Frames(1);
         await Tap("dash");
         for (int i = 0; i < 120 && !pushed; i++) await Frames(1);
         Input.ActionRelease("forward"); Input.ActionRelease("sprint");
@@ -753,6 +758,7 @@ public partial class FeelSmokeTest : Node
         await Frames(10);
         await Tap("shared_lock");
         await Frames(20);
+        _player.Camera.AddPitch(-_player.Camera.Pitch);   // look level at the fresh foe: the grab takes the part the camera aims at, and the suplex leaves it pitched down at the wrists
         return (foe, (GrapplerKit)Classes.Kit);
     }
 

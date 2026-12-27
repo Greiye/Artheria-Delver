@@ -17,6 +17,14 @@ public partial class CampaignTest : Node
 
     public override async void _Ready()
     {
+        // The campaign system is off by default (Chapter 1 is on, and the two conflict), so
+        // the pause menu's start button reads "Tavern campaign is off" and does nothing.
+        // Turn it on the way a player would — Systems screen, then restart — against the
+        // throwaway test options file, before the map and its menu are built.
+        OptionsStore.IsolateForTests("res://tests/campaign_test.tscn");
+        SystemRegistry.SetPending("chapter1", false);
+        SystemRegistry.SetPending("campaign", true);
+        SystemRegistry.Reload();   // the restart: pending becomes active
         AddChild(_map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>());
         _player = _map.GetNode<DemoPlayer>("Player");
         await Frames(2);

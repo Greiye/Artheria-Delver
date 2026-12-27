@@ -415,7 +415,7 @@ public partial class ParkourMotor
     // Ray that respects ClimbableGroup.
     private bool HitPoint(Vector3 from, Vector3 dir, float length, out Vector3 point, out Vector3 normal)
     {
-        if (!Cast(from, from + dir * length, out point, out normal, out GodotObject collider)) return false;
+        if (!CastCollider(from, from + dir * length, out point, out normal, out GodotObject collider)) return false;
         return ClimbableGroup.IsEmpty || (collider is Node node && node.IsInGroup(ClimbableGroup));
     }
 
@@ -424,7 +424,17 @@ public partial class ParkourMotor
     private CapsuleShape3D _fitShape;
 
     // Query objects are reused, since several casts can run every frame.
-    private bool Cast(Vector3 from, Vector3 to, out Vector3 point, out Vector3 normal, out GodotObject collider)
+    // Only the hit fields a caller needs are read out of the result
+    // dictionary: each Variant fetch allocates, and Peek's scans run
+    // hundreds of casts (perf hunt 2026-12-26: MoveHint peek was
+    // ~27 KB/frame while sprinting, mostly this).
+    private bool Cast(Vector3 from, Vector3 to, out Vector3 point, out Vector3 normal)
+        => CastCore(from, to, out point, out normal, out _, false);
+
+    private bool CastCollider(Vector3 from, Vector3 to, out Vector3 point, out Vector3 normal, out GodotObject collider)
+        => CastCore(from, to, out point, out normal, out collider, true);
+
+    private bool CastCore(Vector3 from, Vector3 to, out Vector3 point, out Vector3 normal, out GodotObject collider, bool wantCollider)
     {
         _ray ??= new PhysicsRayQueryParameters3D { Exclude = new Godot.Collections.Array<Rid> { Body.GetRid() } };
         (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, WorldMask);
@@ -434,7 +444,7 @@ public partial class ParkourMotor
         if (hit.Count == 0) return false;
         point = hit["position"].AsVector3();
         normal = hit["normal"].AsVector3();
-        collider = hit["collider"].AsGodotObject();
+        if (wantCollider) collider = hit["collider"].AsGodotObject();
         return true;
     }
 

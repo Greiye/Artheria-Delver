@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Godot;
 using ParkourClasses;
 using ParkourMovement;
@@ -804,27 +805,99 @@ public partial class DemoPlayer : CharacterBody3D
                 $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
                 $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n";
         }
-        Hud.Text = _hudHead +
-            $"Speed {flat.Length():0.0} m/s" + _hudStats +
-            (MetersOnScreen && Motor.UseStamina && Motor.Stamina < 1f ? $"Stamina {Motor.Stamina * 100f:0}%\n" : "") +
-            (MetersOnScreen && Motor.LimitedGrip && Motor.Grip < 1f ? $"Grip {Motor.Grip * 100f:0}%, {Motor.Grip * row.GripTime:0} s left\n" : "") +
-            (Motor.IsHanging ? Say("On ledge: sideways to shimmy, {jump} up / to the side / away, {slide} drop") : "") +
-            (Motor.IsLimbClimbing ? Say("Climbing: push to move. Hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} to place one limb. {jump} springs up, {slide} lets go") : "") +
-            (Motor.IsOnBar ? Say("On bar: push with the swing, {jump} lets go, {slide} drops") : "") +
-            (Motor.IsOnPole ? Say("On pole: forward climbs, back climbs down, sideways to go round, {jump} leaps, {slide} slides down") : "") +
-            (Motor.IsOnZip ? Say(Motor.IsZipping ? "Sliding: {slide} lets go, {jump} leaps off" : "On a line: push to climb along it, {slide} slides down, {jump} leaps off") : "") +
-            (Motor.IsOnPipe ? Say("On pipe: forward and back move, {jump} climbs on top, or leaps while moving, {slide} drops") : "") +
-            (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
-            (Motor.IsRagdolling ? Say("Limp: {slide} tuck, {jump} spread, hold {ragdoll} to stay limp, let go to recover. {limb_left_hand}, {limb_right_hand}, {limb_left_leg}, {limb_right_leg} move one limb; a hand grabs what it reaches") : "") +
-            (Weapons.Current == Weapon.Pistol && GameMode.Debug ? $"Pistol {(Weapons.IsReloading ? "reloading" : Rounds)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Knife ? $"{(Weapons.Item.Made != null ? Weapons.Item.Name : Weapons.Item.Taken ? "Taken knife" : "Knives")} {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Hammer ? $"{Weapons.Item.Name}   {FamiliarityText(WeaponInHand)}\n" : "") +
-            (!PropHands.Listening ? "" : PropHands.Held is { } prop ? Say(prop.Kind.Heavy ? $"Carrying a {prop.Kind.Name}: {{attack}} throws, tap {{aim}} to put it down" : $"Holding a {prop.Kind.Name}: {{attack}} swings, hold {{aim}} and {{attack}} to throw, tap {{aim}} to put it down") : PropHands.Near is { } near ? Say($"{{interact}} picks up the {near.Kind.Name}") : "") +
-            (Classes.Kit != null && UseFamiliarity ? $"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n" : "") +
-            (SlowMotion.IsSlow ? "SLOW MOTION\n" : "") +
-            $"Momentum {Bars[Mathf.Clamp(Mathf.RoundToInt(Motor.Momentum * 20f), 0, 20)]}\n" +
-            (MetersOnScreen ? $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" : "") +
-            (Task != "" ? "\n" + MoveList.Fill(Task, _usingPad) : "");
+        // Built into a reused StringBuilder and only assigned when the
+        // text actually changed: the old +-chain of interpolated pieces
+        // allocated several intermediate strings every physics frame
+        // (~1.1 KB/frame at idle, perf hunt 2026-12-26). Text is identical.
+        var hud = _hudBuilder;
+        hud.Clear();
+        hud.Append(_hudHead);
+        hud.Append("Speed ");
+        AppendNum(hud, flat.Length(), "0.0");
+        hud.Append(" m/s");
+        hud.Append(_hudStats);
+        if (MetersOnScreen && Motor.UseStamina && Motor.Stamina < 1f)
+        { hud.Append("Stamina "); AppendNum(hud, Motor.Stamina * 100f, "0"); hud.Append("%\n"); }
+        if (MetersOnScreen && Motor.LimitedGrip && Motor.Grip < 1f)
+        { hud.Append("Grip "); AppendNum(hud, Motor.Grip * 100f, "0"); hud.Append("%, "); AppendNum(hud, Motor.Grip * row.GripTime, "0"); hud.Append(" s left\n"); }
+        if (Motor.IsHanging) hud.Append(Say("On ledge: sideways to shimmy, {jump} up / to the side / away, {slide} drop"));
+        if (Motor.IsLimbClimbing) hud.Append(Say("Climbing: push to move. Hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} to place one limb. {jump} springs up, {slide} lets go"));
+        if (Motor.IsOnBar) hud.Append(Say("On bar: push with the swing, {jump} lets go, {slide} drops"));
+        if (Motor.IsOnPole) hud.Append(Say("On pole: forward climbs, back climbs down, sideways to go round, {jump} leaps, {slide} slides down"));
+        if (Motor.IsOnZip) hud.Append(Say(Motor.IsZipping ? "Sliding: {slide} lets go, {jump} leaps off" : "On a line: push to climb along it, {slide} slides down, {jump} leaps off"));
+        if (Motor.IsOnPipe) hud.Append(Say("On pipe: forward and back move, {jump} climbs on top, or leaps while moving, {slide} drops"));
+        if (Motor.IsBalancing) { hud.Append("Balance ["); hud.Append(Meter(Motor.Lean)); hud.Append("]\n"); }
+        if (Motor.IsRagdolling) hud.Append(Say("Limp: {slide} tuck, {jump} spread, hold {ragdoll} to stay limp, let go to recover. {limb_left_hand}, {limb_right_hand}, {limb_left_leg}, {limb_right_leg} move one limb; a hand grabs what it reaches"));
+        if (Weapons.Current == Weapon.Pistol && GameMode.Debug)
+            hud.Append($"Pistol {(Weapons.IsReloading ? "reloading" : Rounds)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n");
+        else if (Weapons.Current == Weapon.Knife)
+            hud.Append($"{(Weapons.Item.Made != null ? Weapons.Item.Name : Weapons.Item.Taken ? "Taken knife" : "Knives")} {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n");
+        else if (Weapons.Current == Weapon.Hammer)
+            hud.Append($"{Weapons.Item.Name}   {FamiliarityText(WeaponInHand)}\n");
+        if (PropHands.Listening)
+        {
+            if (PropHands.Held is { } prop)
+                hud.Append(PropSay(prop, prop.Kind.Heavy ? 0 : 1));
+            else if (PropHands.Near is { } near)
+                hud.Append(PropSay(near, 2));
+        }
+        if (Classes.Kit != null && UseFamiliarity) hud.Append($"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n");
+        if (SlowMotion.IsSlow) hud.Append("SLOW MOTION\n");
+        hud.Append(MomentumLines[Mathf.Clamp(Mathf.RoundToInt(Motor.Momentum * 20f), 0, 20)]);
+        if (MetersOnScreen) hud.Append(LastLine());
+        if (Task != "") { hud.Append("\n"); hud.Append(MoveList.Fill(Task, _usingPad)); }
+        if (!BuilderEquals(hud, _hudText)) Hud.Text = _hudText = hud.ToString();
         Pad.UsingPad = _usingPad;
-        _help.Text = Help();
+        string help = Help();
+        if (!ReferenceEquals(help, _helpShown)) _help.Text = _helpShown = help;
+    }
+
+    private readonly StringBuilder _hudBuilder = new(512);
+    private string _hudText = "", _helpShown;
+    private (string ev, bool live) _lastFor;
+    private string _lastLine = "";
+    private (Prop prop, int branch, bool pad) _propSayFor;
+    private string _propSay = "";
+    private static readonly string[] MomentumLines = Enumerable.Range(0, 21).Select(n => $"Momentum {new string('|', n)}\n").ToArray();
+
+    private static void AppendNum(StringBuilder hud, float value, string format)
+    {
+        Span<char> buf = stackalloc char[32];
+        if (value.TryFormat(buf, out int written, format)) hud.Append(buf[..written]);
+        else hud.Append(value.ToString(format));
+    }
+
+    private static bool BuilderEquals(StringBuilder hud, string text)
+    {
+        if (hud.Length != text.Length) return false;
+        int at = 0;
+        foreach (var chunk in hud.GetChunks())
+        {
+            if (!chunk.Span.SequenceEqual(text.AsSpan(at, chunk.Length))) return false;
+            at += chunk.Length;
+        }
+        return true;
+    }
+
+    private string LastLine()
+    {
+        var key = (_lastEvent, _eventTimer > 0f);
+        if (_lastFor == key) return _lastLine;
+        _lastFor = key;
+        return _lastLine = $"Last: {(key.Item2 ? _lastEvent : "-")}\n";
+    }
+
+    private string PropSay(Prop prop, int branch)
+    {
+        var key = (prop, branch, _usingPad);
+        if (_propSayFor == key) return _propSay;
+        _propSayFor = key;
+        return _propSay = Say(branch switch
+        {
+            0 => $"Carrying a {prop.Kind.Name}: {{attack}} throws, tap {{aim}} to put it down",
+            1 => $"Holding a {prop.Kind.Name}: {{attack}} swings, hold {{aim}} and {{attack}} to throw, tap {{aim}} to put it down",
+            _ => $"{{interact}} picks up the {prop.Kind.Name}",
+        });
     }
 
     private (AgilityRow row, bool magic, bool free) _hudHeadFor;

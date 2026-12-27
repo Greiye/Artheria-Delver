@@ -81,36 +81,41 @@ public partial class DemoPlayer
         }
     }
 
-    private readonly record struct Candidate(Vector3 At, float Range, bool Enabled, string Prompt, System.Action Act);
+    // Reused every physics frame: building fresh candidate/spot lists and
+    // formatting every target's prompt (plus a pickup closure) each tick
+    // was steady allocation; only the winner's prompt is ever shown.
+    private readonly record struct Candidate(Vector3 At, float Range, Interactable Target, Prop Prop);
+    private readonly List<Candidate> _candidates = new();
+    private readonly List<(Vector3, float, bool)> _spots = new();
 
     // Before Classes.Tick: a fired interact mutes the class slots that
     // share the button (X pad / E key = class B) for this frame.
     private void TickInteract()
     {
         _interactFired = false;
-        var candidates = new List<Candidate>();
+        _candidates.Clear();
         foreach (var target in Interactable.All)
             if (target.Live)
-                candidates.Add(new Candidate(target.Anchor, target.Range, true, target.Prompt(), target.Act));
+                _candidates.Add(new Candidate(target.Anchor, target.Range, target, null));
         if (PropHands is { Held: null } && PropHands.Find() is { } prop)
-            candidates.Add(new Candidate(prop.GlobalPosition + Vector3.Up * 0.5f, 3f, true,
-                $"Pick up {prop.Kind.Name}", () => PropHands.TakeContext(prop)));
-        var spots = new List<(Vector3, float, bool)>();
-        foreach (var c in candidates) spots.Add((c.At, c.Range, c.Enabled));
-        int pick = Classes.Self.IsAlive ? InteractPicker.Pick(spots, GlobalPosition, Classes.Self.Facing) : -1;
+            _candidates.Add(new Candidate(prop.GlobalPosition + Vector3.Up * 0.5f, 3f, null, prop));
+        _spots.Clear();
+        foreach (var c in _candidates) _spots.Add((c.At, c.Range, true));
+        int pick = Classes.Self.IsAlive ? InteractPicker.Pick(_spots, GlobalPosition, Classes.Self.Facing) : -1;
         if (pick < 0)
         {
             InteractPrompt = _promptText = "";
             return;
         }
-        var chosen = candidates[pick];
+        var chosen = _candidates[pick];
         _promptAnchor = chosen.At;
-        InteractPrompt = _promptText = $"[{MoveList.ButtonFor(InteractAction, _usingPad)}] {chosen.Prompt}";
+        string prompt = chosen.Target != null ? chosen.Target.Prompt() : $"Pick up {chosen.Prop.Kind.Name}";
+        InteractPrompt = _promptText = $"[{MoveList.ButtonFor(InteractAction, _usingPad)}] {prompt}";
         if (!Input.IsActionJustPressed(InteractAction)) return;
         _interactFired = true;
         Classes.Mute(PadSlot.X);
         Classes.Mute(PadSlot.B);
-        chosen.Act();
+        if (chosen.Target != null) chosen.Target.Act(); else PropHands.TakeContext(chosen.Prop);
     }
 
     // After Classes.Tick, before Motor.Step: dash shares the button.

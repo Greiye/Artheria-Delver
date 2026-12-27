@@ -52,7 +52,7 @@ public partial class ParkourMotor
         if (_skidTime >= _skidDuration || (Body.IsOnWall() && Body.GetWallNormal().Dot(SkidDirection) < -0.5f)) return;
         // Never over an edge
         Vector3 ahead = Body.GlobalPosition + SkidDirection * 0.55f;
-        if (!Cast(ahead + Vector3.Up * 0.4f, ahead + Vector3.Down * 0.6f, out _, out _, out _)) return;
+        if (!Cast(ahead + Vector3.Up * 0.4f, ahead + Vector3.Down * 0.6f, out _, out _)) return;
         SkidReversing = back;
         IsSkidding = true;
         Vector3 v = SkidDirection * _skidSpeed * (1f - _skidTime / _skidDuration);

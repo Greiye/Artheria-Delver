@@ -56,7 +56,10 @@ public partial class Shover : Node
         if (IsShoving)
         {
             _time += dt;
-            if (!Motor.FreeToAct || self.Stunned > 0f || (Target != null && (!IsInstanceValid(Target) || !Target.IsAlive))) { _time = 10f; return; }
+            // The dash that starts the push takes FreeToAct away (IsDashing/IsLunging are not
+            // free), so allow those here as the start below does, or the push cancels itself
+            // the frame after it begins and never lands.
+            if ((!Motor.FreeToAct && !Motor.IsDashing && !Motor.IsLunging) || self.Stunned > 0f || (Target != null && (!IsInstanceValid(Target) || !Target.IsAlive))) { _time = 10f; return; }
             if (_landed || Target == null || Progress < Contact) return;   // whiff: arms out, recovery only
             _landed = true;
             bool strong = self.Spend(Cost) && _strong;

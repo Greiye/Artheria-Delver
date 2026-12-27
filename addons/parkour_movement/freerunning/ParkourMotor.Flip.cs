@@ -189,7 +189,7 @@ public partial class ParkourMotor
         speed = Mathf.Min(speed, 4f * row.MoveSpeed);
         StartFlip(FlipKind.WallSpin, along * speed, WallFlipUp, along, true, ref result);
         Vector3 middle = feet + along * speed * _flipAirTime * 0.5f + Vector3.Up * 1.05f;
-        if (!Cast(middle, middle - normal * 1.2f, out Vector3 point, out _, out _)) point = middle - normal * 0.4f;
+        if (!Cast(middle, middle - normal * 1.2f, out Vector3 point, out _)) point = middle - normal * 0.4f;
         SpinHandPoint = point + normal * 0.04f;
         WallNormal = _lastKickNormal = _lastRunNormal = normal;
         if (IsFlipping) FlipStarted?.Invoke(Flip);
@@ -241,7 +241,7 @@ public partial class ParkourMotor
 
         Vector3 feet = Body.GlobalPosition;
         float left = float.MaxValue, vy = Body.Velocity.Y;
-        if (Cast(feet + Vector3.Up * 0.2f, feet + Vector3.Down * 4f, out Vector3 ground, out _, out _))
+        if (Cast(feet + Vector3.Up * 0.2f, feet + Vector3.Down * 4f, out Vector3 ground, out _))
             left = (vy + Mathf.Sqrt(vy * vy + 2f * Gravity * Mathf.Max(feet.Y - ground.Y, 0f))) / Gravity;
         bool lands = _flipTime + left <= _flipAirTime + 0.15f; // from higher up the flip is over before touchdown
         if (lands)

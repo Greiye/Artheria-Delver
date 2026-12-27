@@ -123,7 +123,7 @@ public partial class ParkourMotor
         if (speed < LeapMinSpeed || wishDir.Dot(flat) <= 0f) return false;
         Vector3 dir = flat.Normalized(), feet = Body.GlobalPosition;
         float reach = 0.55f + speed * 0.14f;
-        if (!Hit(feet + Vector3.Up * 1.5f, dir, reach, out Vector3 normal) || !Cast(feet + Vector3.Up * 0.8f, feet + Vector3.Up * 0.8f + dir * reach, out Vector3 point, out _, out _)) return false;
+        if (!Hit(feet + Vector3.Up * 1.5f, dir, reach, out Vector3 normal) || !Cast(feet + Vector3.Up * 0.8f, feet + Vector3.Up * 0.8f + dir * reach, out Vector3 point, out _)) return false;
         normal = Flat(normal).Normalized();
         if (dir.Dot(normal) is > -0.35f or < -0.8f) return false; // along it is a wall-run, straight at it a wall climb
         if (_peeking) return Peeked(Maneuver.TicTac, point);

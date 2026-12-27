@@ -69,7 +69,8 @@ public partial class DemoPlayer
 
     private void ReadCombatControls(float dt)
     {
-        ReadModeRadial(dt);
+        bool fullSpectrumBoxer = Classes.Kit is BoxerKit && Classes.InCombat;
+        if (!fullSpectrumBoxer) ReadModeRadial(dt);
         SoftTarget = SoftLock.Pick(Classes.Self);
         bool r2 = Input.IsActionPressed("attack");
         // Soft lock: face nearest foe in cone while R2 held / attacking.
@@ -79,10 +80,10 @@ public partial class DemoPlayer
             if (to.LengthSquared() > 0.01f)
                 Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-to.X, -to.Z), 10f * dt), 0f);
         }
-        ReadDirectional(r2);
+        if (!fullSpectrumBoxer) ReadDirectional(r2);
         _clinchedThisFrame = false;
         ReadBoxing(dt);
-        ReadGesture(dt, r2);
+        if (!fullSpectrumBoxer) ReadGesture(dt, r2);
         ReadSlideQte(dt);
         ReadParkourQte(dt);
         ReadGrapple();
@@ -174,7 +175,8 @@ public partial class DemoPlayer
             ? BoxingFullSpectrum.LeanFromStick(move) : default;
         _counter.Tick(dt); _fake.Tick(dt);
         _arms.Tick(dt, Classes.InCombat);
-        if (Classes.Kit is not BoxerKit) return;
+        if (Classes.Kit is not BoxerKit boxer) return;
+        boxer.FullSpectrumHost = true;
 
         if (Input.IsActionJustPressed("boxing_stance"))
         { _southpaw = !_southpaw; Flash(_southpaw ? "Southpaw" : "Orthodox"); }

@@ -17,14 +17,15 @@ public partial class AllClassesTest
         await Face(Vector3.Forward * 1.4f);
         Hold("shield_raise");
         await Frames(30);
-        Check("LT raises the shield", kit.IsRaised && Self.Guarding && !kit.IsLow, $"raised {kit.IsRaised}");
+        Check("LT raises the shield", kit.IsRaised && Self.Guarding && !kit.IsLow, $"raised {kit.IsRaised}, low {kit.IsLow}, guarding {Self.Guarding}");
         var head = Self.Take(Blow(20f, BodyZone.Head));
         Check("High, it stops a blow to the head outright", head == HitResult.Blocked && Self.Health == Self.MaxHealth, $"{head}, {Self.Health}");
         Check("A block costs stamina", Self.Stamina is > 80f and < 95f, $"{Self.Stamina:0}");
         var leg = Self.Take(Blow(10f, BodyZone.LeftLeg));
         Check("High, the legs are open", leg == HitResult.Hit && Self.Health < Self.MaxHealth, $"{leg}, {Self.Health}");
         Self.Restore();
-        await Look(-0.5f);
+        // Locked on, low is a called leg (small RS push down), not camera pitch
+        Hold("look_down"); await Frames(12); Free(); Hold("shield_raise"); await Frames(10);
         (head, leg) = (Self.Take(Blow(10f, BodyZone.Head)), Self.Take(Blow(10f, BodyZone.RightLeg)));
         Check("Low, it is the other way round", kit.IsLow && head == HitResult.Hit && leg == HitResult.Blocked, $"low {kit.IsLow}, head {head}, leg {leg}");
         ShieldRules.Aimed = false;
@@ -61,8 +62,8 @@ public partial class AllClassesTest
 
         // Bash, rim, charge, slam
         await Face(Vector3.Forward * 1.2f);
-        for (int i = 0; i < 3; i++) await Press("shield_bash", 20);
-        Check("Three bashes, the last a shove", Dealt is >= 23f and <= 27f && _foe.GlobalPosition.DistanceTo(_player.GlobalPosition) > 1.6f, $"{Dealt}, {_foe.GlobalPosition.DistanceTo(_player.GlobalPosition):0.0} m");
+        for (int i = 0; i < 3; i++) await Press("shield_bash", 20);   // 7 + 8x1.1 + 10x1.3 PunchString = 29
+        Check("Three bashes, the last a shove", Dealt is >= 28f and <= 30f && _foe.GlobalPosition.DistanceTo(_player.GlobalPosition) > 1.6f, $"{Dealt}, {_foe.GlobalPosition.DistanceTo(_player.GlobalPosition):0.0} m");
         await Face(Vector3.Forward * 1.2f);
         Hold("shield_raise");
         await Frames(30);

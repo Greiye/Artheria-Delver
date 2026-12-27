@@ -356,7 +356,7 @@ public partial class ParkourMotor : Node
 
     private bool Hit(Vector3 from, Vector3 dir, float length, out Vector3 normal)
     {
-        return Cast(from, from + dir * length, out _, out normal, out _);
+        return Cast(from, from + dir * length, out _, out normal);
     }
 
 }

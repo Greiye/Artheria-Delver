@@ -94,12 +94,12 @@ public partial class ParkourMotor
     {
         low = false;
         Vector3 feet = Body.GlobalPosition, across = Vector3.Up.Cross(dir) * 0.22f, knee = feet + Vector3.Up * 0.4f;
-        if (!Cast(knee, knee + dir * reach, out point, out normal, out _) || Mathf.Abs(normal.Y) > 0.2f) return false;
+        if (!Cast(knee, knee + dir * reach, out point, out normal) || Mathf.Abs(normal.Y) > 0.2f) return false;
         if (dir.Dot(normal) > -0.6f || !Hit(knee + across, dir, reach + 0.2f, out _) || !Hit(knee - across, dir, reach + 0.2f, out _)) return false;
         normal = Flat(normal).Normalized();
         if (TallWall(dir, reach + 0.1f, out _, out _)) return true;
         Vector3 over = point - normal * 0.08f;
-        low = Cast(over with { Y = feet.Y + LowCoverMax + 0.05f }, over with { Y = feet.Y + LowCoverMin }, out _, out Vector3 up, out _) && up.Y > 0.7f
+        low = Cast(over with { Y = feet.Y + LowCoverMax + 0.05f }, over with { Y = feet.Y + LowCoverMin }, out _, out Vector3 up) && up.Y > 0.7f
             && !Hit(feet + Vector3.Up * (LowCoverMax + 0.1f), dir, reach + 0.3f, out _);
         return low;
     }

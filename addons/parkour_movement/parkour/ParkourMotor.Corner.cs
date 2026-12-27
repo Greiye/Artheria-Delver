@@ -34,14 +34,14 @@ public partial class ParkourMotor
         if (flat.Length() < LeapMinSpeed || wish.LengthSquared() < 0.01f) return false;
         // The wall being pushed toward, whichever side it is on
         Vector3 right = flat.Normalized().Cross(Vector3.Up), last = default, normal = default;
-        if (!(Cast(feet, feet + right * 0.95f, out last, out normal, out _) && wish.Dot(normal) < 0f)
-            && !(Cast(feet, feet - right * 0.95f, out last, out normal, out _) && wish.Dot(normal) < 0f)) return false;
+        if (!(Cast(feet, feet + right * 0.95f, out last, out normal) && wish.Dot(normal) < 0f)
+            && !(Cast(feet, feet - right * 0.95f, out last, out normal) && wish.Dot(normal) < 0f)) return false;
         normal = Flat(normal).Normalized();
         Vector3 dir = Along(normal, flat);
         float side = dir.Cross(Vector3.Up).Dot(normal) < 0f ? 1f : -1f;
         if (dir.Dot(flat.Normalized()) < 0.6f || wish.Normalized().Dot(-normal) < 0.35f || Hit(feet, dir, CornerReach + 1f, out _)) return false;
         float to = 0f;
-        while (Cast(feet + dir * (to + 0.05f), feet + dir * (to + 0.05f) - normal * 1.1f, out Vector3 next, out _, out _)) { last = next; if ((to += 0.05f) > CornerReach) return false; }
+        while (Cast(feet + dir * (to + 0.05f), feet + dir * (to + 0.05f) - normal * 1.1f, out Vector3 next, out _)) { last = next; if ((to += 0.05f) > CornerReach) return false; }
         // There has to be somewhere to go round there
         if (Hit(last + dir * 0.6f, -normal, 1.2f, out _)) return false;
 
@@ -90,7 +90,7 @@ public partial class ParkourMotor
         foreach (float o in new[] { 0f, 0.1f, -0.1f, 0.2f, -0.2f, 0.3f, -0.3f })
         {
             Vector3 from = chest + side * o, at = from + dir * 0.6f;
-            if (Hit(from, dir, 0.9f, out _) || !Cast(at, at + side * 0.8f, out Vector3 a, out Vector3 face, out _) || !Cast(at, at - side * 0.8f, out Vector3 b, out _, out _)) continue;
+            if (Hit(from, dir, 0.9f, out _) || !Cast(at, at + side * 0.8f, out Vector3 a, out Vector3 face) || !Cast(at, at - side * 0.8f, out Vector3 b, out _)) continue;
             // The gap runs along its walls, not necessarily the way it was entered
             face = Flat(face).Normalized();
             Vector3 axis = Along(face, dir);

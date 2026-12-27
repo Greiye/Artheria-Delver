@@ -55,7 +55,7 @@ public partial class ParkourMotor
 
         if (_peeking) return Peeked(Maneuver.Vault, feet + dir * (front + 0.1f) + Vector3.Up * height);
         IsVaulting = true;
-        Cast(feet + Vector3.Up * 0.35f, feet + Vector3.Up * 0.35f + dir * (front + 0.5f), out _, out Vector3 face, out _);
+        Cast(feet + Vector3.Up * 0.35f, feet + Vector3.Up * 0.35f + dir * (front + 0.5f), out _, out Vector3 face);
         face = Flat(face).Normalized();
         bool angled = dir.Dot(-face) < 0.92f;
         VaultSide = angled && dir.Cross(Vector3.Up).Dot(-face) < 0f ? -1f : 1f;
@@ -94,7 +94,7 @@ public partial class ParkourMotor
     {
         front = back = height = 0f;
         landing = default;
-        if (!Cast(feet + Vector3.Up * 0.35f, feet + Vector3.Up * 0.35f + dir * reach, out Vector3 face, out Vector3 normal, out _)) return false;
+        if (!Cast(feet + Vector3.Up * 0.35f, feet + Vector3.Up * 0.35f + dir * reach, out Vector3 face, out Vector3 normal)) return false;
         if (normal.Y is < -0.3f or > 0.7f || dir.Dot(Flat(normal).Normalized()) > -0.6f) return false; // sloping and rounded faces count, ramps don't
         front = Flat(face - feet).Length();
 
@@ -103,7 +103,7 @@ public partial class ParkourMotor
         for (float s = front + 0.05f; ; s += 0.1f)
         {
             if (s > front + VaultMaxDepth) return false;
-            if (!Cast(feet + dir * s + Vector3.Up * scan, feet + dir * s, out Vector3 top, out _, out _)) { back = s; break; }
+            if (!Cast(feet + dir * s + Vector3.Up * scan, feet + dir * s, out Vector3 top, out _)) { back = s; break; }
             float h = top.Y - feet.Y;
             if (height > 0f && h < height - 0.3f) { back = s; break; }
             height = Mathf.Max(height, h);
@@ -115,7 +115,7 @@ public partial class ParkourMotor
         if (Hit(feet + over, dir, back + 0.7f, out _)) return false;
         landing = feet + dir * (back + 0.6f);
         // Lands on the ground beyond, or drops off from take-off height if it is further down
-        if (Cast(landing + Vector3.Up * scan, landing - Vector3.Up * 0.6f, out Vector3 ground, out _, out _)) landing.Y = ground.Y + 0.02f;
+        if (Cast(landing + Vector3.Up * scan, landing - Vector3.Up * 0.6f, out Vector3 ground, out _)) landing.Y = ground.Y + 0.02f;
         return landing.Y < feet.Y + height - 0.2f && Fits(landing);
     }
 

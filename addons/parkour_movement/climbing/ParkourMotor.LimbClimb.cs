@@ -119,7 +119,7 @@ public partial class ParkourMotor
         }
         if (FindLip(near, out Vector3 lip, out float sound) && sound - lip.DistanceTo(near) > best && lip.DistanceTo(joint) <= reach && !Taken(lip, limb)) (point, quality) = (lip, sound);
         if (quality <= 0f) return false;
-        if (!Cast(point + ClimbNormal * 0.5f + Vector3.Down * 0.06f, point - ClimbNormal * 0.3f + Vector3.Down * 0.06f, out _, out Vector3 face, out _)) return true;
+        if (!Cast(point + ClimbNormal * 0.5f + Vector3.Down * 0.06f, point - ClimbNormal * 0.3f + Vector3.Down * 0.06f, out _, out Vector3 face)) return true;
         if (Mathf.Abs(face.Y) < 0.75f && face.Dot(ClimbNormal) > 0.4f) normal = face;
         return true;
     }
@@ -133,14 +133,14 @@ public partial class ParkourMotor
         for (int i = -1; i <= 1; i++)
         {
             Vector3 from = near + Vector3.Up * i * 0.2f + ClimbNormal * 0.5f;
-            if (Cast(from, from - ClimbNormal * 0.85f, out Vector3 face, out _, out _)) depth = Mathf.Max(depth, (from - face).Dot(ClimbNormal) - 0.5f);
+            if (Cast(from, from - ClimbNormal * 0.85f, out Vector3 face, out _)) depth = Mathf.Max(depth, (from - face).Dot(ClimbNormal) - 0.5f);
         }
         if (depth <= -1f) return false;
         Vector3 wall = near - ClimbNormal * depth;
         foreach (float way in LipDepths)
         {
             Vector3 over = wall + ClimbNormal * way + Vector3.Up * HoldReach;
-            if (!Cast(over, over + Vector3.Down * HoldReach * 2f, out Vector3 top, out Vector3 up, out _) || up.Y < 0.7f) break;
+            if (!Cast(over, over + Vector3.Down * HoldReach * 2f, out Vector3 top, out Vector3 up) || up.Y < 0.7f) break;
             (lip, quality) = (top - ClimbNormal * (way - 0.02f), way > 0.04f ? LedgeQuality : LedgeQuality * 0.7f);
         }
         return quality > 0f;

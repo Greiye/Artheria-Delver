@@ -433,9 +433,9 @@ public partial class DemoPlayer
                 EmissionEnabled = true, Emission = new Color(1f, 0.2f, 0.05f),
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             },
-            GlobalPosition = at,
         };
         GetTree().CurrentScene.AddChild(mesh);
+        mesh.GlobalPosition = at;   // after AddChild: setting it off-tree errors and drops the transform
         _flashes.Add((mesh, 0.35f));
         Flash(BoxerZones.Name(zone) + (result == HitResult.Blocked ? " blocked" : ""));
     }

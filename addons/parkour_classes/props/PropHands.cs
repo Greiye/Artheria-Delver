@@ -61,9 +61,9 @@ public partial class PropHands : Node
         Prop best = null;
         float least = float.MaxValue;
         Vector3 from = Self.Body.GlobalPosition;
-        foreach (var node in GetTree().GetNodesInGroup(Prop.Group))
+        foreach (var prop in Prop.All)
         {
-            if (node is not Prop { CanLift: true } prop || (prop.Kind.Heavy && !Motor.FreeToAct) || prop.LinearVelocity.LengthSquared() > 9f) continue;       // not out of the air
+            if (prop is not { CanLift: true } || (prop.Kind.Heavy && !Motor.FreeToAct) || prop.LinearVelocity.LengthSquared() > 9f) continue;       // not out of the air
             Vector3 to = prop.GlobalPosition - from, flat = to with { Y = 0f };
             float gap = flat.Length() - prop.Radius, side = flat.LengthSquared() > 0.01f ? Self.Facing.AngleTo(flat) : 0f;
             if (gap > Reach || to.Y - prop.Extent.Y > 1.9f || to.Y + prop.Extent.Y < -0.3f || (side > 1f && gap > 0.1f)) continue;
@@ -78,8 +78,8 @@ public partial class PropHands : Node
     {
         Prop best = null;
         if (Self.LimpArms > 0 || Self.Crawling) return null;       // couldn't pick it up
-        foreach (var node in GetTree().GetNodesInGroup(Prop.Group))
-            if (node is Prop { CanLift: true } prop && prop.GlobalPosition.DistanceTo(Self.Body.GlobalPosition) is var far && far < within) (best, within) = (prop, far);
+        foreach (var prop in Prop.All)
+            if (prop is { CanLift: true } && prop.GlobalPosition.DistanceTo(Self.Body.GlobalPosition) is var far && far < within) (best, within) = (prop, far);
         return best;
     }
 

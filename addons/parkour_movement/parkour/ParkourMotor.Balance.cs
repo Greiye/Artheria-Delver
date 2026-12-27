@@ -36,7 +36,7 @@ public partial class ParkourMotor
         for (int i = 0; i < 4; i++)
         {
             Vector3 axis = Vector3.Right.Rotated(Vector3.Up, i * Mathf.Pi / 4f);
-            if (!Cast(foot + axis * 0.7f, foot, out Vector3 a, out Vector3 normal, out _) || !Cast(foot - axis * 0.7f, foot, out Vector3 b, out _, out _)) continue;
+            if (!Cast(foot + axis * 0.7f, foot, out Vector3 a, out Vector3 normal) || !Cast(foot - axis * 0.7f, foot, out Vector3 b, out _)) continue;
             if (a.DistanceTo(b) > BeamMaxWidth * 1.42f) continue;
             narrow++;
             float width = Mathf.Abs((a - b).Dot(normal));
@@ -49,8 +49,8 @@ public partial class ParkourMotor
         // Where a beam meets a block the end of one can look like the side of the other: beside a beam there is nothing to stand on
         Vector3 beside = along.Cross(Vector3.Up) * (best * 0.5f + 0.15f);
         for (int side = -1; side <= 1; side += 2)
-            if (Cast(center + beside * side + Vector3.Up * 0.14f, center + beside * side + Vector3.Down * 0.2f, out _, out _, out _)) return false;
-        if (narrow == 4 || (Cast(foot + along * 0.7f, foot, out _, out _, out _) && Cast(foot - along * 0.7f, foot, out _, out _, out _))) along = Vector3.Zero; // a post
+            if (Cast(center + beside * side + Vector3.Up * 0.14f, center + beside * side + Vector3.Down * 0.2f, out _, out _)) return false;
+        if (narrow == 4 || (Cast(foot + along * 0.7f, foot, out _, out _) && Cast(foot - along * 0.7f, foot, out _, out _))) along = Vector3.Zero; // a post
         return true;
     }
 

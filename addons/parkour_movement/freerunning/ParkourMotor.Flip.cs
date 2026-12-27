@@ -58,9 +58,10 @@ public partial class ParkourMotor
         _ => LocomotionMode.Default,
     };
 
+    public bool ManualMode { get; set; }   // host owns mode switching (radial wheel); button no longer cycles
     private void UpdateFreerun()
     {
-        if (FreerunToggle && InputMap.HasAction(FreerunAction) && Input.IsActionJustPressed(FreerunAction)) NextMode();
+        if (!ManualMode && FreerunToggle && InputMap.HasAction(FreerunAction) && Input.IsActionJustPressed(FreerunAction)) NextMode();
     }
 
     private bool FreerunJump => IsFreerunning && JumpPressed;

@@ -82,6 +82,9 @@ public partial class Striker : Node
     public float TurnRate => Current is { Timed: false } && !HasLanded && CombatTempo.Weight > 0f && _time > Current.WindUp * CombatTempo.Committed ? CombatTempo.TurnRate : float.MaxValue;
 
     private float _time, _missed;
+    public PunchString String { get; } = new();   // Tekken 1-2-3
+    private float _sinceHit = 9f;
+    public bool LastWasCounter { get; private set; }
 
     public void Begin(Strike strike)
     {
@@ -125,6 +128,7 @@ public partial class Striker : Node
 
     public void Tick(float dt)
     {
+        _sinceHit += dt;
         if (Current == null) return;
         if (!Fighter.IsAlive || (!HasLanded && (Fighter.Stunned > 0f || Fighter.HeldBy != null))) { Cancel(); return; }
         _time += dt;
@@ -146,9 +150,15 @@ public partial class Striker : Node
             reached++;
             Vector3 way = target.Body.GlobalPosition - Fighter.Body.GlobalPosition;
             float health = target.Health;
+            // Counter-hit: caught mid wind-up. String: 1-2-3 bonus. Launcher: floored foe stays up (juggle).
+            LastWasCounter = target.BlowIn > 0f;
+            float dmg = CombatControls.CounterDamage(strike.Damage, LastWasCounter);
+            if (reached == 1) { String.Hit(_sinceHit); _sinceHit = 0f; }
+            dmg *= String.DamageMult;
+            if (target.Floored > 0f) target.Floored = Mathf.Max(target.Floored, 0.45f);
             var result = target.Take(new HitInfo
             {
-                Source = Fighter, Direction = new Vector3(way.X, 0f, way.Z).Normalized(), Damage = strike.Damage * (hands ? Fighter.Wounds.Force : 1f), Knockback = strike.Knockback,
+                Source = Fighter, Direction = new Vector3(way.X, 0f, way.Z).Normalized(), Damage = dmg * (hands ? Fighter.Wounds.Force : 1f), Knockback = strike.Knockback,
                 Stun = strike.Stun, BackstabMult = strike.BackstabMult, Unblockable = strike.Unblockable,
                 Poise = strike.Poise, NeverKills = strike.NeverKills, Slow = strike.Slow, Root = strike.Root, Burn = strike.Burn, Floor = strike.Floor, Drain = strike.Drain, Recover = strike.Recover, Kick = strike.Clip?.Contains("kick") == true, Height = height, Round = round,
                 On = strike.On, At = hands && Aim != null ? target.PointOn(Aim(strike)) : null, Cuts = strike.Blade,

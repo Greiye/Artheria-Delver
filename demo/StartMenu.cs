@@ -16,8 +16,11 @@ public partial class StartMenu : Control
     public static readonly Module[] Modules =
     [
         new("tutorial", "Tutorial", "Eight short lessons: moving, the three modes, climbing, fighting and weapons.", Map, map => { Crafted(map); map.AddChild(new Tutorial { Name = "Tutorial", Player = map.GetNode<DemoPlayer>("Player") }); }),
-        new("chapter1", Chapter1.Title, "Class picked for the arena, tavern fight, haggle for loan gear, then the delve: artifact, guardian, gold, collapse.", Map, map => { Crafted(map); var player = map.GetNode<DemoPlayer>("Player"); player.UseClass(ArenaClass); Chapter1.Open(player); }),
-        Place("campaign", TavernCampaign.Title, "Through the tavern, waves of enemies in the back room, then the boss. Beat him to win. You play as the class picked for the arena.", TavernCampaign.Title, player => player.UseClass(ArenaClass)),
+        new("chapter1", Chapter1.Title, "Full chapter: tavern fight, haggle for loan gear, then the delve: artifact, guardian, gold, collapse.", Map, map => { Crafted(map); var player = map.GetNode<DemoPlayer>("Player"); player.UseClass(ArenaClass); Chapter1.Open(player); }),
+        new("chapter1-part1", Chapter1.PartTitles[1], "Tavern campaign only: waves in the back room, then the boss. Beat him to win.", Map, map => { Crafted(map); var player = map.GetNode<DemoPlayer>("Player"); player.UseClass(ArenaClass); Chapter1.Open(player, 1); }),
+        new("chapter1-part2", Chapter1.PartTitles[2], "Skip the tavern: great haggle loan (torch, rope, grapple), Floor 1 ruin, take the artifact.", Map, map => { Crafted(map); var player = map.GetNode<DemoPlayer>("Player"); player.UseClass(ArenaClass); Chapter1.Open(player, 2); }),
+        new("chapter1-part3", Chapter1.PartTitles[3], "The belly: artifact in hand, monsters, traps and the temple guardian.", Map, map => { Crafted(map); var player = map.GetNode<DemoPlayer>("Player"); player.UseClass(ArenaClass); Chapter1.Open(player, 3); }),
+        new("chapter1-part4", Chapter1.PartTitles[4], "Gold taken, collapse rising: loot rooms seal, escape up.", Map, map => { Crafted(map); var player = map.GetNode<DemoPlayer>("Player"); player.UseClass(ArenaClass); Chapter1.Open(player, 4); }),
         Place("parkour", "Parkour course", "Run, vault, wall-run and flip through the test course. The pause menu has every station.", "Walk, run, sprint"),
         Place("climbing", "Climbing wall", "Move one hand or foot at a time up the wall.", "Limb climbing", player => player.Motor.LimbClimbing = true),
         Place("weapons", "Weapons range", "Pistol, knives, hammer, and whatever you made at the crafting bench.", "Knife", TakeUp),

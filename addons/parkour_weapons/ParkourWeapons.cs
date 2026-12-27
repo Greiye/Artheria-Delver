@@ -209,7 +209,8 @@ public partial class ParkourWeapons : Node3D
         Draw(item.Slot);
     }
 
-    public bool HostStepsThrough { get; set; }      // the host reads the next-weapon button and calls DrawNext itself
+    public bool HostStepsThrough { get; set; }
+    public bool HostDirectional { get; set; }   // host owns R2 directional melee (knife/hammer); pistol still fires      // the host reads the next-weapon button and calls DrawNext itself
 
     public void DrawNext()
     {
@@ -290,7 +291,7 @@ public partial class ParkourWeapons : Node3D
         if (_comboTimer > 0f && (_comboTimer -= dt) <= 0f) _combo = 0;
         if (_reload > 0f && CanUse && (_reload -= dt) <= 0f) Load();
 
-        if (Pressed(AttackAction)) Attack();
+        if (Pressed(AttackAction) && !(HostDirectional && Current is Weapon.Knife or Weapon.Hammer)) Attack();
         if (!CanUse) { _queued = false; _swing = 0; }
         if (_queued && _raise > 0.7f && _cooldown <= 0f && _reload <= 0f) Fire();
         if (_swing > 0) Swing(dt);

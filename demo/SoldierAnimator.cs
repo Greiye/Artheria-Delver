@@ -279,7 +279,8 @@ public partial class SoldierAnimator : Node
         float speed = new Vector2(v.X, v.Z).Length();
 
         Upper.ViewDirection = -Player.Camera.GlobalBasis.Z;
-        Upper.Attention = Player.Weapons.IsRaised || Player.Camera.Inside > 0.5f || motor.IsHolding ? 0f : 1f;
+        Upper.Attention = Player.WipClip != null || Player.Weapons.IsRaised || Player.Camera.Inside > 0.5f || motor.IsHolding ? 0f : 1f;
+        _feet.Suspended = Player.WipClip != null;   // the WIP clip owns the feet (sword stance, butterfly scissor)
 
         if (Current == "back_dive" && _lock <= 0f && motor.IsSupine && !motor.IsDiving) LieBack();      // before the body is turned below, so that both change at once
         Turn(dt, v, speed, motor);
@@ -301,6 +302,9 @@ public partial class SoldierAnimator : Node
         if (motor.IsMantling || motor.IsOnLedge || motor.IsVaulting || motor.IsHolding) (_leaping, _airClip) = (false, "jump_air"); // that jump is over
 
         ShapeFlip(motor);
+        // WIP professions scrub their own PoseClips by mechanic phase (deploy,
+        // ride/carve/pulse, ollie, kickflip, bail, butterfly kick)
+        if (Player.WipClip is { } wipClip) { _moveTime = 0f; _wasAirborne |= !onFloor; Hold(wipClip, Player.WipClipAt); return; }
         if (motor.IsFallen || motor.IsFlipping || motor.IsRagdolling) { _moveTime = 0f; return; }
         if ((_moveTime -= dt) > 0f) { _wasAirborne |= !onFloor; return; }
         if (Wrestled is { Victim: not null } hold && (hold.Ground != ParkourClasses.GroundPosition.None || hold.Locked != null || hold.Move == ParkourClasses.HoldMove.Swing))

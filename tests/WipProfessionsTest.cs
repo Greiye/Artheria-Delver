@@ -137,10 +137,25 @@ public partial class WipProfessionsTest : Node
         Check("Station equips Sword-rider", _player.Classes.Kit is SwordRiderKit);
         Check("Player inside bay", bay.PlayerInside);
 
+        // Animation clips registered in the PoseClips library
+        var anim = (AnimationPlayer)_player.Visual.FindChildren("*", "AnimationPlayer", true, false)[0];
+        Check("WIP animation clips registered", new[]
+            { "sword_deploy", "sword_dismiss", "sword_ride", "sword_carve_left", "sword_carve_right",
+              "sword_pulse", "sword_ollie", "sword_kickflip", "wip_bail", "butterfly_kick" }
+            .All(name => anim.HasAnimation(name)));
+
         // Deploy from back slot, ride east, ollie, kickflip
         bay.Sword.ForceToggle();
+        await Frames(4);
+        Check("Deploy animation scrubbing", _player.WipClip == "sword_deploy" && _player.WipClipAt > 0f,
+            $"{_player.WipClip}@{_player.WipClipAt:0.00}");
+        float deployAt = _player.WipClipAt;
+        await Frames(6);
+        Check("Deploy pose advances frame to frame", _player.WipClipAt > deployAt,
+            $"{deployAt:0.00} -> {_player.WipClipAt:0.00}");
         await Frames(30);
         Check("Deployed to riding", bay.Sword.Riding, bay.Sword.StateName);
+        Check("Riding stance animated", _player.WipClip == "sword_ride", _player.WipClip ?? "none");
         bay.Sword.ForceSpeed(6f);
         Vector3 before = _player.GlobalPosition;
         await Frames(30);
@@ -149,8 +164,18 @@ public partial class WipProfessionsTest : Node
             _player.GlobalPosition.DistanceTo(before).ToString("0.0") + "m");
         Check("Camera look suppressed while riding", _player.WipSuppressLook);
 
+        bay.Sword.ForceLean(1f);
+        await Frames(6);
+        Check("Carve lean animated", _player.WipClip == "sword_carve_right", _player.WipClip ?? "none");
+        bay.Sword.ForcePulse(true);
+        await Frames(4);
+        Check("Mana-pulse crouch animated", _player.WipClip == "sword_pulse", _player.WipClip ?? "none");
+        bay.Sword.ForcePulse(false);
+
         bay.Sword.ForceTrick(SwordTrick.Ollie);
-        await Frames(12);
+        await Frames(8);
+        Check("Ollie animation playing", _player.WipClip == "sword_ollie", _player.WipClip ?? "none");
+        await Frames(4);
         Check("Ollie leaves the ground", !_player.IsOnFloor() || _player.Velocity.Y > 0.5f,
             "y=" + _player.GlobalPosition.Y.ToString("0.00"));
         await Frames(60);
@@ -162,6 +187,8 @@ public partial class WipProfessionsTest : Node
         await Frames(15);
         bay.Sword.ForceSpeed(4f);
         bay.Sword.ForceTrick(SwordTrick.Kickflip);
+        await Frames(8);
+        Check("Kickflip animation playing", _player.WipClip == "sword_kickflip", _player.WipClip ?? "none");
         for (int i = 0; i < 60 && _player.IsOnFloor(); i++) await Frames(1);   // leave the ground first
         for (int i = 0; i < 180 && !_player.IsOnFloor(); i++) await Frames(1);
         await Frames(45);   // any bail tumble + reset settles
@@ -187,10 +214,13 @@ public partial class WipProfessionsTest : Node
         await Frames(10);
         Check("Butterfly kick spinning", bay.Trickster.Spinning);
         Check("Butterfly pose applied", _player.WipVisualPose != null);
+        Check("Butterfly animation scrubbing by phase", _player.WipClip == "butterfly_kick" && _player.WipClipAt > 0.05f,
+            $"{_player.WipClip}@{_player.WipClipAt:0.00}");
         await Frames(70);
         Check("Butterfly kick travelled and landed", _player.IsOnFloor()
             && _player.GlobalPosition.DistanceTo(start) > 1f,
             _player.GlobalPosition.DistanceTo(start).ToString("0.0") + "m");
         Check("Pose released after landing", _player.WipVisualPose == null);
+        Check("Animation released after landing absorb", _player.WipClip == null, _player.WipClip ?? "none");
     }
 }

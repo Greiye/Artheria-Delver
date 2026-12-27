@@ -17,7 +17,9 @@ public partial class SwordRiderController : Node3D
     private Node3D _sword;
     private float _heading, _speed, _vy, _trickTime = -1f, _bladeRoll, _tumble;
     private SwordTrick _trick;
-    private bool _airborne, _driving;
+    private bool _airborne, _driving, _clipOwned, _forcePulse;
+    private float _animTime, _landTime, _forceLean, _forceLeanTime;
+    private SwordTrick _landTrick;
     private Vector3 _droppedAt;
     private float _droppedYaw;
 
@@ -65,10 +67,13 @@ public partial class SwordRiderController : Node3D
         {
             if (Core != null && Core.State != RiderSwordState.BackSlot) Core.ForceBackSlot();
             Release();
+            ClearClip();
             _sword.Visible = false;
             return;
         }
         _sword.Visible = true;
+        _animTime += dt;
+        if (_forceLeanTime > 0f) _forceLeanTime -= dt;
         int agility = Player.Motor.Row.Rating;
 
         if (Input.IsActionJustPressed(PadLayout.ActionOf(PadSlot.Y)))
@@ -100,6 +105,7 @@ public partial class SwordRiderController : Node3D
         {
             _tumble -= dt;
             float t = 1f - Mathf.Max(0f, _tumble) / 0.6f;
+            SetClip("wip_bail", t);
             Player.WipVisualPose = new Quaternion(Vector3.Right, t * Mathf.Tau);
             _driving = true;
         Player.WipVelocity = Forward() * _speed * (1f - t);
@@ -118,6 +124,7 @@ public partial class SwordRiderController : Node3D
         if (!Core.Riding && !Core.Busy)
         {
             Release();
+            ClearClip();
             PlaceSword(dt);
             return;
         }
@@ -129,7 +136,8 @@ public partial class SwordRiderController : Node3D
     private void Drive(float dt, int agility)
     {
         Vector2 stick = Input.GetVector("left", "right", "forward", "backward");
-        bool pulse = Input.IsActionPressed(PadLayout.ActionOf(PadSlot.RT)) || stick.Y < -0.35f;
+        if (_forceLeanTime > 0f) stick.X = _forceLean;
+        bool pulse = _forcePulse || Input.IsActionPressed(PadLayout.ActionOf(PadSlot.RT)) || stick.Y < -0.35f;
         float top = SwordRiderCore.TopSpeed(agility);
 
         if (Core.Riding)
@@ -171,6 +179,7 @@ public partial class SwordRiderController : Node3D
             _vy = 0f;
         }
 
+        Animate(dt, stick, pulse);
         Player.Rotation = new Vector3(0f, Mathf.LerpAngle(Player.Rotation.Y, _heading, 1f - Mathf.Exp(-10f * dt)), 0f);
         Player.WipSuppressLook = Core.Riding;   // camera auto-follows behind the heading
         Player.WipOwnsVertical = _trickTime >= 0f || !onFloor;
@@ -195,6 +204,8 @@ public partial class SwordRiderController : Node3D
         bool caught = _trick != SwordTrick.Kickflip || _bladeRoll >= Mathf.Tau * 0.8f;
         var quality = SwordRiderCore.JudgeLanding(_trick == SwordTrick.Kickflip ? error : 0f, caught);
         Readout?.Invoke(LandingText.Of(quality, _trick.ToString()));
+        _landTrick = _trick;
+        _landTime = quality == LandingQuality.Bail ? 0f : 0.28f;   // absorb crouch, tail of the trick clip
         _trickTime = -1f;
         _bladeRoll = 0f;
         _vy = 0f;
@@ -212,6 +223,55 @@ public partial class SwordRiderController : Node3D
     public void ForceTrick(SwordTrick trick) { if (Core?.Riding == true && Player.IsOnFloor()) StartTrick(trick); }
     public void ForceSpeed(float speed) => _speed = speed;
 
+    public void ForceLean(float lean, float seconds = 1.4f) { _forceLean = lean; _forceLeanTime = seconds; }
+    public void ForceHeading(float yaw) { _heading = yaw; Player.Rotation = new Vector3(0f, yaw, 0f); }
+    public void ForcePulse(bool on) => _forcePulse = on;
+
+    // Animation follows the mechanic: deploy/dismiss scrubbed by the transition,
+    // tricks by airtime (absorb tail after touchdown), riding loops by speed,
+    // carve/pulse while those inputs are held.
+    private void Animate(float dt, Vector2 stick, bool pulse)
+    {
+        switch (Core.State)
+        {
+            case RiderSwordState.Deploying: SetClip("sword_deploy", Core.Transition); return;
+            case RiderSwordState.Dismissing: SetClip("sword_dismiss", Core.Transition); return;
+        }
+        if (_trickTime >= 0f)
+        {
+            float air = _trick == SwordTrick.Kickflip ? 0.94f : 0.86f;   // 2*vy/g at the pop speeds
+            SetClip(_trick == SwordTrick.Kickflip ? "sword_kickflip" : "sword_ollie",
+                0.1f + 0.76f * Mathf.Clamp(_trickTime / air, 0f, 1f));
+            return;
+        }
+        if (_landTime > 0f)
+        {
+            _landTime -= dt;
+            SetClip(_landTrick == SwordTrick.Kickflip ? "sword_kickflip" : "sword_ollie",
+                Mathf.Lerp(1f, 0.86f, Mathf.Clamp(_landTime / 0.28f, 0f, 1f)));
+            return;
+        }
+        float bob = _animTime * (0.75f + _speed * 0.09f) % 1f;
+        if (pulse && Core.Riding) SetClip("sword_pulse", _animTime * 1.7f % 1f);
+        else if (Core.Riding && Mathf.Abs(stick.X) > 0.35f && _speed > 1f)
+            SetClip(stick.X < 0f ? "sword_carve_left" : "sword_carve_right", bob);
+        else if (Core.Riding) SetClip("sword_ride", bob);
+    }
+
+    private void SetClip(string clip, float at)
+    {
+        Player.WipClip = clip;
+        Player.WipClipAt = Mathf.Clamp(at, 0f, 0.99f);
+        _clipOwned = true;
+    }
+
+    private void ClearClip()
+    {
+        if (!_clipOwned || Player == null) return;
+        _clipOwned = false;
+        Player.WipClip = null;
+    }
+
     private void Bail(string label)
     {
         if (!Core.Riding) return;
@@ -220,11 +280,13 @@ public partial class SwordRiderController : Node3D
         _droppedYaw = _heading + 0.7f;
         _tumble = 0.6f;
         _trickTime = -1f;
+        _landTime = 0f;
         Readout?.Invoke($"{label}: sword down where it fell");
     }
 
     private void Release()
     {
+        ClearClip();
         if (Player == null || !_driving) return;   // never clear the other module's drive
         _driving = false;
         Player.WipVelocity = null;

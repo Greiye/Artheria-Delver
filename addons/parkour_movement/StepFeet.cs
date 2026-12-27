@@ -23,6 +23,7 @@ public partial class StepFeet : Node
     [Export] public bool LockFeet { get; set; } = true;         // a foot that is down stays put until it lifts
     [Export] public float LockSlack { get; set; } = 0.3f;      // how far the body may leave it behind, metres
     public float ClimbPhase { get; set; } = -1f;                // set by the host while running up a wall: 0..1 through two steps
+    public bool Suspended { get; set; }                         // host's clip owns the feet (WIP sword stance): no planting or ground fit
 
     private readonly Vector3[] _down = new Vector3[2], _behind = new Vector3[2], _was = new Vector3[2];
     private readonly float[] _hold = new float[2];
@@ -200,6 +201,15 @@ public partial class StepFeet : Node
 
     public override void _Process(double delta)
     {
+        if (Suspended)
+        {
+            Ik.Floor = 0f;
+            (Ik.Left, Ik.Right) = (default, default);
+            _planted[0] = _planted[1] = false;
+            _hold[0] = _hold[1] = 0f;
+            HipDrop = 0f;
+            return;
+        }
         Ik.Floor = Motor.Body.IsOnFloor() && !(Motor.IsRagdolling || Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing || Motor.IsMantling || Motor.IsVaulting
             || Motor.IsFlipping || Motor.IsHandstanding || Motor.IsWallClimbing || Motor.IsWallRunning) ? 0.07f : 0f;
         Fit((float)delta);

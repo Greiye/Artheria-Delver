@@ -39,6 +39,8 @@ public partial class DemoPlayer : CharacterBody3D
     public bool WipSuppressLook { get; set; }       // camera auto-follows; right stick is the sword
     public Quaternion? WipVisualPose { get; set; }  // procedural pose override (butterfly kick)
     public float WipVisualLift { get; set; }        // metres the model rides above its feet (sword hover stance)
+    public string WipClip { get; set; }             // PoseClips clip the WIP professions scrub by phase; null = normal clips
+    public float WipClipAt { get; set; }            // 0..1 through WipClip
 
     public ParkourWeapons.ParkourWeapons Weapons { get; set; }
     [Export] public MotionSmoother Smoother { get; set; }
@@ -777,6 +779,7 @@ public partial class DemoPlayer : CharacterBody3D
         WipOwnsVertical = WipSuppressLook = false;
         WipVisualPose = null;
         WipVisualLift = 0f;
+        WipClip = null;
         Classes.Self.Restore();
         Kits.Refill();
         _push = Vector3.Zero;

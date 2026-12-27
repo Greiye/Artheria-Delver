@@ -24,6 +24,16 @@ are independent modules with no combined combos:
 - `demo/wip/` — the bay and the two world controllers that drive the player
   root inside the fence. Outside the fence both are inert.
 
+Animations are procedural key poses in the shared `PoseClips` system
+(`PoseClips.Wip.cs`, no imported assets), scrubbed by mechanic phase from the
+controllers via `DemoPlayer.WipClip/WipClipAt`: sword deploy (reach to back,
+draw overhead, toss flat, step on), riding stance with balance sway, carve
+lean left/right, mana-pulse crouch, ollie (crouch/pop/tuck/absorb), kickflip
+(flick/tuck/catch/absorb), dismiss (step off, kick hilt up, sheathe), bail
+flail/tumble/get-up, and the butterfly kick (windup, takeoff, horizontal
+leg-scissor spin, absorb into run). Foot planting (`StepFeet`) is suspended
+while a WIP clip owns the pose.
+
 System toggle: `wip-professions` (default on, needs Classes, restart to
 apply). Off, the bay is not built.
 

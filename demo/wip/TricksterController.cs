@@ -16,8 +16,8 @@ public partial class TricksterController : Node3D
     private LiteralTricksterKit Kit => Player?.Classes?.Kit as LiteralTricksterKit;
     private TricksterCore Core => Kit?.Core;
     private Vector3 _heading = Vector3.Forward;
-    private float _vy, _tumble;
-    private bool _wasOnFloor = true, _driving;
+    private float _vy, _tumble, _landTime;
+    private bool _wasOnFloor = true, _driving, _clipOwned;
 
     public bool Active => Kit != null;
     public bool Spinning => Core?.Spinning == true;
@@ -29,7 +29,9 @@ public partial class TricksterController : Node3D
         if (Kit == null || !inBay)
         {
             Core?.Reset();
+            _landTime = 0f;
             Release();
+            ClearClip();
             return;
         }
         int agility = Player.Motor.Row.Rating;
@@ -38,6 +40,7 @@ public partial class TricksterController : Node3D
         {
             _tumble -= dt;
             float t = 1f - Mathf.Max(0f, _tumble) / 0.6f;
+            SetClip("wip_bail", t);
             Player.WipVisualPose = new Quaternion(Vector3.Right, t * Mathf.Tau);
             _driving = true;
             Player.WipVelocity = _heading * 2f * (1f - t);
@@ -59,6 +62,14 @@ public partial class TricksterController : Node3D
         if (!Core.Spinning)
         {
             Release();
+            if (_landTime > 0f)
+            {
+                // Absorb into the run: tail of the butterfly clip while the
+                // handed-back velocity carries the player forward
+                _landTime -= dt;
+                SetClip("butterfly_kick", Mathf.Lerp(1f, 0.85f, Mathf.Clamp(_landTime / 0.35f, 0f, 1f)));
+                if (_landTime <= 0f) ClearClip();
+            }
             return;
         }
 
@@ -66,7 +77,9 @@ public partial class TricksterController : Node3D
         bool completed = Core.Tick(dt, agility, stick.X);
         _vy -= 9.8f * dt;
 
-        // Procedural pose: pitch to horizontal, spin flat about the vertical.
+        // Procedural pose: pitch to horizontal, spin flat about the vertical,
+        // limbs scissoring through the butterfly_kick clip scrubbed by phase.
+        SetClip("butterfly_kick", Core.Phase);
         float flat = Core.Flatness;
         var pose = new Quaternion(Vector3.Up, -Core.SpinAngle)
                    * new Quaternion(Vector3.Right, flat * Mathf.Pi * 0.46f);
@@ -84,13 +97,15 @@ public partial class TricksterController : Node3D
             Readout?.Invoke(LandingText.Of(quality, "Butterfly kick"));
             Core.Reset();
             if (quality == LandingQuality.Bail) { _tumble = 0.6f; return; }
-            // Clean/sketchy: momentum chains into the run — hand velocity back.
+            // Clean/sketchy: momentum chains into the run — hand velocity back,
+            // absorb pose plays out over the first strides.
             Player.Velocity = _heading * (quality == LandingQuality.Clean ? 5.5f : 2.5f);
+            _landTime = 0.35f;
             Release();
             return;
         }
         _wasOnFloor = onFloor;
-        if (completed && onFloor) { Core.Reset(); Release(); }
+        if (completed && onFloor) { Core.Reset(); _landTime = 0.35f; Release(); }
     }
 
     private void Launch()
@@ -110,8 +125,23 @@ public partial class TricksterController : Node3D
     // Test/capture hook: same launch path, without a pad.
     public void ForceLaunch() { if (Kit != null && Player.IsOnFloor()) Launch(); }
 
+    private void SetClip(string clip, float at)
+    {
+        Player.WipClip = clip;
+        Player.WipClipAt = Mathf.Clamp(at, 0f, 0.99f);
+        _clipOwned = true;
+    }
+
+    private void ClearClip()
+    {
+        if (!_clipOwned || Player == null) return;
+        _clipOwned = false;
+        Player.WipClip = null;
+    }
+
     private void Release()
     {
+        if (_landTime <= 0f && _tumble <= 0f) ClearClip();
         if (Player == null || !_driving) return;   // never clear the other module's drive
         _driving = false;
         Player.WipVelocity = null;

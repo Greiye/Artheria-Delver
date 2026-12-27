@@ -103,6 +103,9 @@ public partial class StartMenu : Control
     private VBoxContainer _list;
     private PanelContainer _changesPanel;
     private SystemsScreen _systems;
+    private ClassSelectScreen _classSelect;
+    private Module _pendingModule;
+    private Button _pendingButton;
     private Button _systemsButton;
     private Button _changesButton, _changesClose;
     private bool _leaving;
@@ -159,6 +162,7 @@ public partial class StartMenu : Control
             // The map loads the building itself
             if (arg.StartsWith("--building=")) { var tree = GetTree(); Callable.From(() => Enter(tree, Map)).CallDeferred(); return; }
             if (arg == "--systems") { Callable.From(() => _systems.Open()).CallDeferred(); return; }
+            if (arg == "--class-select") { Callable.From(() => _classSelect.Open(ArenaClass)).CallDeferred(); return; }
             if (arg.StartsWith("--module=") && Array.Find(Modules, m => m.Id == arg["--module=".Length..]) is { } asked) { var tree = GetTree(); Callable.From(() => Go(tree, asked)).CallDeferred(); return; }
         }
     }
@@ -245,6 +249,10 @@ public partial class StartMenu : Control
         _systems = new SystemsScreen();
         _systems.Closed = () => _systemsButton.GrabFocus();
         AddChild(_systems);
+        _classSelect = new ClassSelectScreen { Name = "ClassSelect", Visible = false };
+        _classSelect.Chosen = kit => { ArenaClass = kit; var module = _pendingModule; _pendingModule = null; Pick(module, classChosen: true); };
+        _classSelect.WentBack = () => { _pendingModule = null; _pendingButton?.GrabFocus(); };
+        AddChild(_classSelect);
         first.GrabFocus();
         var diff = SystemRegistry.ProfileDiff();
         if (diff.Count > 0)
@@ -326,15 +334,24 @@ public partial class StartMenu : Control
     }
 
     // Says so first: the map takes a moment
-    private async void Pick(Module module)
+    private async void Pick(Module module, bool classChosen = false)
     {
-        if (_leaving) return;
+        if (_leaving || module == null) return;
         if (ModuleNeeds.TryGetValue(module.Id, out var needs)
             && needs.FirstOrDefault(n => !SystemRegistry.IsOn(n)) is { } missing)
         {
             _blurb.Text = $"{module.Title} needs the {SystemCards.Of(missing).Name} system, which is off. "
                 + "Turn it on in Systems, then restart the game.";
             SystemRegistry.Log(missing, $"{module.Id} not started: system is off");
+            return;
+        }
+        // The starting screen: pick one of four archetypes (a starting skill
+        // bundle over an existing kit) before the tavern.
+        if (!classChosen && module.Id is "chapter1" or "chapter1-part1")
+        {
+            _pendingModule = module;
+            _pendingButton = (Button)FindChild(module.Id, true, false);
+            _classSelect.Open(ArenaClass);
             return;
         }
         _leaving = true;

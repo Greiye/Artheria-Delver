@@ -58,6 +58,13 @@ public partial class MenuTest : Node
             var lit = menu.GetViewport().GuiGetFocusOwner();
             Check($"{module.Title}: {n} down on the pad", lit?.Name == module.Id, lit?.Name);
             await Pad(JoyButton.A);
+            if (module.Id is "chapter1" or "chapter1-part1")
+            {
+                // The starting class screen comes first; A again selects the highlighted archetype.
+                var select = menu.GetNode<ClassSelectScreen>("ClassSelect");
+                Check($"{module.Title}: class screen first", await Until(() => select.Visible));
+                await Pad(JoyButton.A);
+            }
             Check($"{module.Title}: opens", await Until(() => tree.CurrentScene?.SceneFilePath == module.Scene), tree.CurrentScene?.SceneFilePath);
             await Wait(40);
             if (module.Scene == StartMenu.Bench) { await Pad(JoyButton.Start); }

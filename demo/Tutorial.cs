@@ -40,7 +40,7 @@ public partial class Tutorial : CanvasLayer
         [
             new("Move with the left stick and look round with the right", "Walk, run, sprint", "None", () => Player.GlobalPosition.DistanceTo(_from) > 3f && _turned > 0.8f, LocomotionMode.Default),
             new("Run at the low walls. In Default mode you vault by yourself", "Vault", "None", () => _vaulted, LocomotionMode.Default),
-            new("{freerun} tap swaps back to your last mode. Hold it for the mode wheel: stick picks Default, Parkour or Free-running, let go to choose", "Walk, run, sprint", "None", () => _parkour && _freerun, LocomotionMode.Default),
+            new("{freerun} tap cycles Default, Parkour and Free-running. Hold it for the mode wheel: stick picks a mode, let go to choose", "Walk, run, sprint", "None", () => _parkour && _freerun, LocomotionMode.Default),
             new("In Parkour mode every move is yours to make. {jump} jumps", "Walk, run, sprint", "None", () => _jumped, LocomotionMode.Parkour),
             new("Climb a box with {jump}, then run and slide with {slide}", "Mantle", "None", () => _climbed && _slid),
             new("{shared_lock} draws your weapons and locks on. Then try {jump}: in a fight nobody jumps", "Class arena", "Fighter", () => _tried),

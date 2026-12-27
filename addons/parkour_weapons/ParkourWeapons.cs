@@ -209,8 +209,8 @@ public partial class ParkourWeapons : Node3D
         Draw(item.Slot);
     }
 
-    public bool HostStepsThrough { get; set; }
-    public bool HostDirectional { get; set; }   // host owns R2 directional melee (knife/hammer); pistol still fires      // the host reads the next-weapon button and calls DrawNext itself
+    public bool HostStepsThrough { get; set; }      // the host reads the next-weapon button and calls DrawNext itself
+    public bool HostDirectional { get; set; }       // host owns R2 directional melee (knife/hammer); pistol still fires
 
     public void DrawNext()
     {

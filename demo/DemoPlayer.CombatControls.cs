@@ -11,7 +11,6 @@ using ParkourWeapons;
 public partial class DemoPlayer
 {
     private float _modeHeld = -1f;
-    private LocomotionMode _lastMode = LocomotionMode.Parkour;
     private ModeWheel _modeWheel;
     private Vector2 _prevStick;
     private readonly List<Vector2> _gesturePath = [];
@@ -39,7 +38,6 @@ public partial class DemoPlayer
     private void SetUpCombatControls()
     {
         Motor.ManualMode = true;
-        Weapons.HostDirectional = true;
         EnsureAction("grapple_throw", Key.F, JoyButton.LeftShoulder);
         EnsureAction("lean_dodge", Key.Shift, JoyButton.RightShoulder);
         EnsureAction("boxing_block", Key.B, JoyButton.B);
@@ -101,21 +99,24 @@ public partial class DemoPlayer
             _modeWheel.Point(RightStick);
             if (!pressed)
             {
-                _lastMode = Motor.Mode;
-                Motor.Mode = _modeWheel.Picked;
+                if (_modeWheel.Picked != Motor.Mode)
+                {
+                    Motor.Mode = _modeWheel.Picked;
+                    Flash($"Mode: {Motor.Mode}");
+                }
                 _modeWheel.Close();
-                Flash($"Mode: {Motor.Mode}");
             }
         }
         else if (tapped)
         {
-            (_lastMode, Motor.Mode) = (Motor.Mode, _lastMode);
+            Motor.NextMode();
             Flash($"Mode: {Motor.Mode}");
         }
     }
 
     // R2 held + stick direction, every weapon like the sword. Flick the
-    // stick (or tap R2) to swing from that side; camera soft-locks above.
+    // stick to swing from that side; plain taps fall through to ParkourWeapons.Attack()
+    // (preserving swing timers, sounds, decals, and familiarity).
     private void ReadDirectional(bool r2)
     {
         if (!r2) return;
@@ -131,8 +132,8 @@ public partial class DemoPlayer
             if (Classes.Sword.Swing()) LastCombatMove = $"Sword {dir}";
             return;
         }
+        if (!flick) return;
         Weapon w = Weapons.Current;
-        if (w == Weapon.Pistol && !flick) return; // tap fires, flick whips
         if (Classes.Striker.IsBusy) return;
         Classes.Striker.Begin(CombatControls.DirectionalStrike(w, dir));
         LastCombatMove = $"{w} {dir}";
@@ -283,11 +284,18 @@ public partial class DemoPlayer
         _slideTime += dt;
         bool inWindow = SlideQteRules.InWindow(_slideTime);
         _qteLabel.Visible = inWindow && _slideQte == SlideQte.None;
-        _qteLabel.Text = "[Jump] Roll    [Dash] Run";
+        const string prompt = "[Jump] Roll    [Dash] Run";
+        if (_qteLabel.Visible && _qteLabel.Text != prompt) _qteLabel.Text = prompt;
         if (_slideQte == SlideQte.None)
             _slideQte = SlideQteRules.Judge(_slideTime,
                 Input.IsActionJustPressed("jump"), Input.IsActionJustPressed("dash"));
         if (_slideTime <= SlideQteRules.WindowEnd && Motor.IsSliding) return;
+        if (_slideQte == SlideQte.None && _slideTime < SlideQteRules.WindowStart)
+        {
+            _slideTime = -1f;
+            _qteLabel.Visible = false;
+            return;
+        }
         var result = _slideQte == SlideQte.None ? SlideQte.Miss : _slideQte;
         float keep = SlideQteRules.MomentumKeep(result);
         Velocity = new Vector3(Velocity.X * keep, Velocity.Y, Velocity.Z * keep);
@@ -311,7 +319,12 @@ public partial class DemoPlayer
         _qteTime += dt;
         var (a, b) = QteRules.Window(_qteKind);
         bool inWindow = _qteTime >= a && _qteTime <= b;
-        if (_slideTime < 0f) { _qteLabel.Visible = inWindow; _qteLabel.Text = QteRules.Prompt(_qteKind); }
+        if (_slideTime < 0f)
+        {
+            _qteLabel.Visible = inWindow;
+            string prompt = QteRules.Prompt(_qteKind);
+            if (inWindow && _qteLabel.Text != prompt) _qteLabel.Text = prompt;
+        }
         bool pressed = _qteKind switch
         {
             QteKind.LedgeDrop => Input.IsActionJustPressed("slide"),

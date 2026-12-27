@@ -66,7 +66,9 @@ public partial class MenuTest : Node
                 var player = tree.CurrentScene.GetNode<DemoPlayer>("Player");
                 var stations = tree.CurrentScene.GetNode<TestStations>("Stations");
                 string title = TestStations.All[stations.Current].Title;
-                bool there = module.Id == "random" ? player.Task.StartsWith("Random course") : player.GlobalPosition.DistanceTo(TestStations.All[stations.Current].Position) < 2f;
+                bool there = module.Id == "random" ? player.Task.StartsWith("Random course")
+                    : module.Id.StartsWith("chapter1") ? tree.CurrentScene.GetNodeOrNull<Chapter1>("Chapter1") != null
+                    : player.GlobalPosition.DistanceTo(TestStations.All[stations.Current].Position) < 2f;
                 Check($"{module.Title}: stands there", there, $"{title}, {player.GlobalPosition}");
                 if (module.Id == "climbing") Check("Limb climbing is on", player.Motor.LimbClimbing);
                 if (module.Id == "arena") Check("With the class picked", player.Classes.Kit?.Definition.Name == StartMenu.ArenaClass);

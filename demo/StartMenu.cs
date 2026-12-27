@@ -35,13 +35,65 @@ public partial class StartMenu : Control
     public static string ArenaClass = "Fighter";
     public static string InHand;        // the crafted weapon to arrive at the range with
 
-    private static string Credits => $"Parkour Movement v{ProjectSettings.GetSetting("application/config/version", "0.0.0")}\nAftab Sedehi — game tester\nAnimations, sounds, models and code by others: see the CREDITS.md files and THIRD_PARTY.md.";
+    public const int LatestPr = 44;
+    private static string VersionText => $"v{ProjectSettings.GetSetting("application/config/version", "0.0.0")}  PR #{LatestPr}";
+    private static string Credits => $"Parkour Movement {VersionText}\nAftab Sedehi — game tester\nAnimations, sounds, models and code by others: see the CREDITS.md files and THIRD_PARTY.md.";
+
+    private static readonly string[] Changelog =
+    [
+        "PR #44 (2026-12-27) — Audit refinements: fix PR #41 regressions and remove stale csproj.old",
+        "PR #43 (2026-12-27) — Boxing Full Spectrum layers: clock sectors, lean rig, counter, per-arm stamina",
+        "PR #42 (2026-12-27) — Tutorial step 6 fix; timed shoulder push, no sprint auto-push",
+        "PR #41 (2026-12-27) — Full-Spectrum Control: combat controls, QTE set, tutorial/menu/signs",
+        "PR #40 (2026-12-26) — Boxing: free CMU motion primary, video mocap parked",
+        "PR #39 (2026-12-26) — Mocap boxing: full skeleton overlay, punch build-up, physics bag",
+        "PR #38 (2026-12-26) — Chapter 1 systems batch: VN portrait, monster AI, noise, torch, traversal, loot, map, golem, hub, accessibility",
+        "PR #37 (2026-12-26) — Chapter 1 VN haggle: bandit left, 3 loan cards, stitched dialogue box",
+        "PR #36 (2026-12-26) — Fix Chapter 1 defects: gold opening, haggle/win overlap, UI wrap, injury label",
+        "PR #35 (2026-12-26) — Chapter 1 dungeon vertical slice",
+        "PR #34 (2026-12-26) — Smoke six: isolate tests from saved options, save changed row only",
+        "PR #33 (2026-12-26) — Dialogue phase 1: Dialogue Manager vendored, Talk/haggle/balloon",
+        "PR #32 (2026-12-26) — Yard stations 2: Parley Pit, The Trial, Measured Course",
+        "PR #31 (2026-12-26) — Sim spike slice 1: plain-C# core + 1000 struct vs Node bench",
+        "PR #30 (2026-12-26) — Fix menu/building reds: restore condense+audio, pause binding self-heal",
+        "PR #29 (2026-12-26) — Allocation hunt: idle 94.7 -> 9.9 KB/frame, combat halved, budgets ratcheted",
+        "PR #28 (2026-12-26) — Fix smoke failures: yard entry by slab, not 35 m circle",
+        "PR #27 (2026-12-26) — Persist options and button bindings between runs",
+        "PR #26 (2026-12-26) — Branch audit 2026-12-25 + capture_tool test suite",
+        "PR #25 (2026-12-26) — Build order: Luchador dives, dodge-cancel wind-ups, weapon put-away/magazine anims, audio sliders, menu wrap + condense",
+        "PR #24 (2026-12-26) — CI + Windows export + perf budgets (gate alloc+median)",
+        "PR #23 (2026-12-26) — Diegetic stamina/grip + stat test yard slice 1",
+        "PR #22 (2026-12-26) — Perf profile harness + BuildingProps compile fix",
+        "PR #21 (2026-12-26) — Module contracts per addon + boundary check script",
+        "PR #20 (2026-12-26) — Add four timed trials to the parkour course",
+        "PR #19 (2026-12-26) — Fix notes, second half: weapon wheel, aim assist, worn weapons, map, tutorial",
+        "PR #18 (2026-12-26) — Fix notes: bugs, Xbox buttons, three modes, weapons and furniture",
+        "PR #17 (2026-12-25) — Context button, finishers and enemy types (combat plan, parts 6 and 7)",
+        "PR #16 (2026-12-25) — Combat plan parts 4 and 5: lock-on, dummies, lines, ledges",
+        "PR #15 (2026-12-25) — Add the reusable enemy AI base and join it to the class enemies",
+        "PR #14 (2026-12-25) — Combat tempo, realistic dodges, debug mode and health kits",
+        "PR #13 (2026-12-25) — Slower agility curve, fast top end: Soul Reaver cadence + speed-as-playstyle spec + hot-path perf",
+        "PR #12 (2026-12-26) — Building reader: dungeon props render as GLB models",
+        "PR #11 (2026-12-25) — Add a Karate class and real boxing punches, from motion capture",
+        "PR #10 (2026-12-24) — Use the soldier model for enemies",
+        "PR #9 (2026-12-24) — Add fight music and sounds for more moves, classes and menus",
+        "PR #8 (2026-12-24) — Play as KORI",
+        "PR #7 (2026-12-24) — Add weapon, fight, climbing and ambience sounds",
+        "PR #6 (2026-12-24) — Gamepad reference in the pause menu and as a printable sheet",
+        "PR #5 (2026-12-24) — Add weapon familiarity",
+        "PR #4 (2026-12-24) — Add weapon familiarity",
+        "PR #3 (2026-12-24) — Improve parkour, ragdoll and combat feel",
+        "PR #2 (2026-12-24) — Load BuildingModule buildings, with a playable yard and a warehouse",
+        "PR #1 (2026-12-23) — Play recorded movement sounds",
+    ];
 
     private static bool _started;
 
     private Label _blurb;
     private TextureRect _view;
     private VBoxContainer _list;
+    private PanelContainer _changesPanel;
+    private Button _changesButton, _changesClose;
     private bool _leaving;
 
     private static Module Place(string id, string title, string blurb, string station, Action<DemoPlayer> then = null) => new(id, title, blurb, Map, map =>
@@ -137,6 +189,9 @@ public partial class StartMenu : Control
             picker.ItemSelected += i => ArenaClass = DemoPlayer.ClassNames[i + 1];
             row.AddChild(picker);
         }
+        _changesButton = Entry("Version changes", "Merged PR history for this build.", "");
+        _changesButton.Pressed += ShowChanges;
+        _list.AddChild(_changesButton);
         var credits = Entry("Credits", Credits, "");
         credits.Pressed += () => _blurb.Text = Credits;
         _list.AddChild(credits);
@@ -144,7 +199,7 @@ public partial class StartMenu : Control
         quit.Pressed += () => GetTree().Quit();
         _list.AddChild(quit);
         // Down goes entry by entry. Left to itself it goes to the class list, which is as wide as its longest name.
-        var entries = Modules.Select(m => (Button)_list.FindChild(m.Id, true, false)).Append(credits).Append(quit).ToArray();
+        var entries = Modules.Select(m => (Button)_list.FindChild(m.Id, true, false)).Append(_changesButton).Append(credits).Append(quit).ToArray();
         for (int i = 0; i < entries.Length; i++)
         {
             var next = entries[(i + 1) % entries.Length];   // down from Quit wraps to the top, up from the top to Quit
@@ -153,7 +208,79 @@ public partial class StartMenu : Control
         }
         _list.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
         _list.AddChild(_blurb = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(0f, 72f), VerticalAlignment = VerticalAlignment.Bottom });
+
+        var version = new Label
+        {
+            Name = "VersionLabel",
+            Text = VersionText,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Modulate = new Color(1f, 1f, 1f, 0.7f),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        version.AddThemeFontSizeOverride("font_size", 14);
+        AddChild(version);
+        version.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight, LayoutPresetMode.Minsize, 20);
+        version.GrowHorizontal = GrowDirection.Begin;
+        version.GrowVertical = GrowDirection.Begin;
+
+        BuildChangesPanel();
         first.GrabFocus();
+    }
+
+    private void BuildChangesPanel()
+    {
+        _changesPanel = new PanelContainer { Name = "ChangesPanel", Visible = false };
+        _changesPanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(0.08f, 0.09f, 0.11f, 0.96f),
+            BorderColor = new Color("f08a3c"),
+            BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
+            ContentMarginLeft = 20, ContentMarginRight = 20, ContentMarginTop = 16, ContentMarginBottom = 16,
+        });
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", 10);
+        var heading = new Label { Text = $"Version changes  ({VersionText})" };
+        heading.AddThemeFontSizeOverride("font_size", 22);
+        box.AddChild(heading);
+        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(680f, 400f) };
+        var body = new Label
+        {
+            Text = string.Join("\n", Changelog),
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        body.AddThemeFontSizeOverride("font_size", 15);
+        scroll.AddChild(body);
+        box.AddChild(scroll);
+        _changesClose = new Button { Text = "Close", SizeFlagsHorizontal = SizeFlags.ShrinkEnd };
+        _changesClose.AddThemeFontSizeOverride("font_size", 16);
+        _changesClose.Pressed += HideChanges;
+        box.AddChild(_changesClose);
+        _changesPanel.AddChild(box);
+        AddChild(_changesPanel);
+        _changesPanel.SetAnchorsAndOffsetsPreset(LayoutPreset.Center, LayoutPresetMode.Minsize);
+    }
+
+    private void ShowChanges()
+    {
+        _changesPanel.Visible = true;
+        _changesClose.GrabFocus();
+    }
+
+    private void HideChanges()
+    {
+        _changesPanel.Visible = false;
+        _changesButton.GrabFocus();
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        if (_changesPanel is { Visible: true } && e.IsActionPressed("ui_cancel"))
+        {
+            HideChanges();
+            GetViewport().SetInputAsHandled();
+        }
     }
 
     private Button Entry(string text, string blurb, string picture)

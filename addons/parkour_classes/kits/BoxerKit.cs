@@ -65,7 +65,16 @@ public class BoxerKit : MonkKit
         _ahead = wishDir.Dot(Self.Facing);
     }
 
-    public override string Label(PadSlot slot) => Clinched ? slot switch { PadSlot.X or PadSlot.Y or PadSlot.B => "Punch out of it", PadSlot.LB => "Clinch: let go to break", _ => "" } : slot switch
+    public override string Label(PadSlot slot) => FullSpectrumHost ? slot switch
+    {
+        PadSlot.LT => "Body shot (hold)",
+        PadSlot.RT => "Power shot (hold)",
+        PadSlot.RB => "Lean upper body (hold + LS)",
+        PadSlot.B => "Block (hold) / Parry (tap)",
+        PadSlot.LB => "Clinch / push-away (back + LB)",
+        PadSlot.X or PadSlot.Y => "",
+        _ => base.Label(slot),
+    } : Clinched ? slot switch { PadSlot.X or PadSlot.Y or PadSlot.B => "Punch out of it", PadSlot.LB => "Clinch: let go to break", _ => "" } : slot switch
     {
         PadSlot.X or PadSlot.Y or PadSlot.B when Rolling => "Rising hook",
         PadSlot.X or PadSlot.Y or PadSlot.B when Feinting => "Feint",
@@ -121,6 +130,7 @@ public class BoxerKit : MonkKit
         if (Self.Stunned > 0f || !Host.KitHasButtons) _flurry = 0;
         if (_flurry > 0 && Host.CanAct) Throw(Flurry[--_flurry] with { Range = 1.8f }, 5f, false);
         _acting = Mathf.Max(0f, _acting - dt);
+        if (FullSpectrumHost) return;
         _sinceParry = Fresh("monk_parry") ? 0f : _sinceParry + dt;
         if (Fresh("monk_slip")) _slipHeld = 0f;
         else if (_slipHeld >= 0f) _slipHeld = Held("monk_slip") ? _slipHeld + dt : -1f;
@@ -195,6 +205,7 @@ public class BoxerKit : MonkKit
 
     protected override bool Defend()
     {
+        if (FullSpectrumHost) return false;
         if (Rolling)
         {
             Self.Guarding = false;
@@ -211,7 +222,7 @@ public class BoxerKit : MonkKit
 
     protected override void Fight(Vector3 wishDir)
     {
-        if (_stance >= 0f) return;
+        if (FullSpectrumHost || _stance >= 0f) return;
         bool x = Pressed("monk_left"), y = !x && Pressed("monk_right"), b = !x && !y && Pressed("monk_kick");
         if (!x && !y && !b) return;
         if (Feinting) { Feint(!y); return; }

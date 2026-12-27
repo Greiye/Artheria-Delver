@@ -628,6 +628,9 @@ public partial class DemoPlayer : CharacterBody3D
         Camera.Sprinting = IsSprinting && new Vector2(v.X, v.Z).Length() > Motor.ScaleGroundSpeed(BaseRunSpeed) * 1.05f;
         float lerp = IsOnFloor() ? GroundLerp * Classes.Grip : Motor.ScaleAirControl(BaseAirLerp);
         Vector3 target = wishDir * speed;
+        // Boxer grounded steps own the root: pulsed step velocity, taken
+        // near-directly so the plant/push-off grip is not lerped away.
+        if (BoxerStepping) { target = BoxerStepVelocity; lerp = 40f; }
         v.X = Mathf.Lerp(v.X, target.X, 1f - Mathf.Exp(-lerp * dt));
         v.Z = Mathf.Lerp(v.Z, target.Z, 1f - Mathf.Exp(-lerp * dt));
         if (!IsOnFloor()) v.Y -= _gravity * dt;

@@ -13,15 +13,19 @@ public class BoxerKit : MonkKit
     // parry, slip and clinch; legacy BoxerKit inputs then stand down.
     public bool FullSpectrumHost { get; set; }
 
+    // The right stick is the punch clock and head control, never target
+    // switching or limb called-shots. R3 alone toggles the lock.
+    public override bool ClaimsFlick => true;
+
     private static readonly Strike
-        Jab = new(1.35f, 1.3f, 6f, 0.09f, 0.17f) { Poise = 5f, Left = true, Weapon = Fists, Clip = "box_jab", Lands = Third, Aimed = true },
-        Cross = new(1.4f, 1.3f, 12f, 0.13f, 0.25f) { Poise = 11f, Weapon = Fists, Clip = "box_cross", Lands = Third, Aimed = true },
-        Hook = new(1.2f, 2f, 14f, 0.16f, 0.28f) { Poise = 16f, Left = true, Knockback = 2.5f, Weapon = Fists, Clip = "box_hook", Lands = Third, Aimed = true },
-        Uppercut = new(1.15f, 1.3f, 15f, 0.18f, 0.32f) { Poise = 20f, Knockback = 2f, Weapon = Fists, Clip = "box_uppercut", Lands = Third, Aimed = true },
-        BodyJab = new(1.35f, 1.3f, 4f, 0.11f, 0.2f) { Drain = 14f, Knockback = 0.5f, Poise = 4f, Left = true, Weapon = Fists, Clip = "body_straight_left" },
-        BodyCross = new(1.4f, 1.3f, 8f, 0.14f, 0.26f) { Drain = 22f, Knockback = 0.5f, Poise = 8f, Weapon = Fists, Clip = "body_straight_right" },
-        BodyHook = new(1.2f, 1.8f, 10f, 0.17f, 0.31f) { Drain = 30f, Knockback = 0.5f, Poise = 12f, Left = true, Weapon = Fists, Clip = "body_hook" },
-        Rising = new(1.3f, 1.8f, 15f, 0.14f, 0.26f) { Poise = 20f, Knockback = 3f, Weapon = Fists },
+        Jab = new(1.35f, 1.3f, 6f, 0.09f, 0.17f) { Poise = 5f, Left = true, Weapon = Fists, Clip = "box_jab", Lands = Third, Aimed = true , Boxing = true, BodyShot = false, On = [BodyZone.Head]},
+        Cross = new(1.4f, 1.3f, 12f, 0.13f, 0.25f) { Poise = 11f, Weapon = Fists, Clip = "box_cross", Lands = Third, Aimed = true , Boxing = true, BodyShot = false, On = [BodyZone.Head]},
+        Hook = new(1.2f, 2f, 14f, 0.16f, 0.28f) { Poise = 16f, Left = true, Knockback = 2.5f, Weapon = Fists, Clip = "box_hook", Lands = Third, Aimed = true , Boxing = true, BodyShot = false, On = [BodyZone.Head]},
+        Uppercut = new(1.15f, 1.3f, 15f, 0.18f, 0.32f) { Poise = 20f, Knockback = 2f, Weapon = Fists, Clip = "box_uppercut", Lands = Third, Aimed = true , Boxing = true, BodyShot = false, On = [BodyZone.Head]},
+        BodyJab = new(1.35f, 1.3f, 4f, 0.11f, 0.2f) { Drain = 14f, Knockback = 0.5f, Poise = 4f, Left = true, Weapon = Fists, Clip = "body_straight_left" , Boxing = true, BodyShot = true, On = [BodyZone.Torso]},
+        BodyCross = new(1.4f, 1.3f, 8f, 0.14f, 0.26f) { Drain = 22f, Knockback = 0.5f, Poise = 8f, Weapon = Fists, Clip = "body_straight_right" , Boxing = true, BodyShot = true, On = [BodyZone.Torso]},
+        BodyHook = new(1.2f, 1.8f, 10f, 0.17f, 0.31f) { Drain = 30f, Knockback = 0.5f, Poise = 12f, Left = true, Weapon = Fists, Clip = "body_hook" , Boxing = true, BodyShot = true, On = [BodyZone.Torso]},
+        Rising = new(1.3f, 1.8f, 15f, 0.14f, 0.26f) { Poise = 20f, Knockback = 3f, Weapon = Fists , Boxing = true, BodyShot = false, On = [BodyZone.Head]},
         TieUp = new(1.25f, 1.5f, 0f, 0.14f, 0.3f) { Knockback = 0f, Unblockable = true, Clip = "reach_in" };
 
     private const float CounterTime = 0.35f, LoadTime = 0.35f, HoldTime = 0.2f, RollAfter = 0.12f, FeintTime = 0.24f, Third = 1f / 3f;
@@ -71,11 +75,11 @@ public class BoxerKit : MonkKit
 
     public override string Label(PadSlot slot) => FullSpectrumHost ? slot switch
     {
-        PadSlot.LT => "Body shot (hold)",
+        PadSlot.LT => "Guard height (hold + RS)",
         PadSlot.RT => "Power shot (hold)",
-        PadSlot.RB => "Lean upper body (hold + LS)",
+        PadSlot.RB => "Head control (hold + RS clock)",
         PadSlot.B => "Block (hold) / Parry (tap)",
-        PadSlot.LB => "Clinch / push-away (back + LB)",
+        PadSlot.LB => "Clinch tap / stance hold",
         PadSlot.X or PadSlot.Y => "",
         _ => base.Label(slot),
     } : Clinched ? slot switch { PadSlot.X or PadSlot.Y or PadSlot.B => "Punch out of it", PadSlot.LB => "Clinch: let go to break", _ => "" } : slot switch
@@ -97,14 +101,14 @@ public class BoxerKit : MonkKit
 
     public override PadLayer[] Sheet { get; } =
     [
-        PadLayer.Of("", "In combat", (PadSlot.X, "Jab"), (PadSlot.Y, "Cross"), (PadSlot.B, "Hook. Forward: uppercut"), (PadSlot.RB, "Slip. Hold: roll under"),
-            (PadSlot.LT, "Parry. In peek-a-boo: guard (hold)"), (PadSlot.RT, "Loaded (hold): the next punch. In a parkour move: flying punch"), (PadSlot.LB, "Peek-a-boo. Hold: clinch")),
+        PadLayer.Of("", "In combat (Full Spectrum)", (PadSlot.RB, "Head control (hold + RS clock)"),
+            (PadSlot.RT, "Power shot (hold)"), (PadSlot.LB, "Clinch tap / stance hold"), (PadSlot.B, "Block (hold) / Parry (tap)"), (PadSlot.LT, "Guard height (hold + RS)")),
         PadLayer.Of("Back", "stick held back", (PadSlot.X, "Body jab"), (PadSlot.Y, "Body cross"), (PadSlot.B, "Body hook")),
         PadLayer.Of("LT", "as you punch", (PadSlot.X, "Feint"), (PadSlot.Y, "Feint"), (PadSlot.B, "Feint")),
         PadLayer.Of("!", "after a slip", (PadSlot.X, "Counter jab"), (PadSlot.Y, "Counter cross"), (PadSlot.B, "Counter hook")),
         PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "Just dodged: counter hook. Someone against a wall: body flurry")),
     ];
-    public override string SheetNote => "With a wall close behind, slips are free and counters hit hardest. A punch out of a roll comes up as a rising hook. Let go of RT to feint a loaded punch.";
+    public override string SheetNote => "Right stick: quick flick 11/1 jab/cross (swap in southpaw), roll 9-10-11-12 hook, roll 9-8-7-6-7-8-9 uppercut, mirrored for the right hand. RB head control decides head vs body. LT guard height, low dodges legs. LB tap clinches (torso grab), hold switches stance. Left stick grounded steps, flick sideways to sidestep. R3 toggles the lock.";
     public override string Status => $"{(PeekABoo ? "Peek-a-boo" : "Long guard")}{(Clinched ? "   CLINCH" : Rolling ? "   ROLLING" : "")}{(Power && !InMotion && !Clinched ? "   LOADED" : "")}{(_wall ? "   ON THE ROPES" : "")}{(_counter > 0f ? "   COUNTER" : "")}";
 
     public override Strike FinishingBlow => Uppercut;
@@ -146,17 +150,35 @@ public class BoxerKit : MonkKit
         {
             _stance = -1f;
             Self.Guarding = false;
-            Striker.Begin(TieUp with { OnHit = foe => { if (Held("monk_stance") && Seize(foe, BodyPart.Head)) Hold.Clinching = true; } });
+            Striker.Begin(TieUp with { OnHit = foe => { if (Held("monk_stance") && Seize(foe, BodyPart.Torso)) Hold.Clinching = true; } });   // existing torso grab
         }
     }
 
     protected override void Stance() => _stance = 0f;
     public override void Exit() { base.Exit(); Hold.Release(); (_roll, _slipHeld, _stance, _next, _leaning, _flurry) = (0f, -1f, -1f, -1, 1f, 0); }
 
+    // Clinch through the existing torso grab: reach in, seize the
+    // torso, Hold.Clinching drains them. Host owns break timing.
+    public bool TryClinch()
+    {
+        if (Clinched || Striker.IsBusy || !Host.CanAct) return false;
+        Striker.Begin(TieUp with { OnHit = foe => { if (Seize(foe, BodyPart.Torso)) Hold.Clinching = true; } });
+        return true;
+    }
+    public Combatant ClinchVictim => Hold.Victim;
+    public void BreakClinch(bool pushAway)
+    {
+        if (Hold.Victim is not { } foe) return;
+        Hold.Release();
+        foe.Shove(Self.Facing, pushAway ? ClinchRules.PushAwaySpeed : ClinchRules.BreakSpeed);
+        Self.Shove(-Self.Facing, pushAway ? 1.2f : 0.6f);
+    }
+
     public override void Tick(float dt, Vector3 wishDir)
     {
         _wish = wishDir;
         if (!Clinched) { base.Tick(dt, wishDir); return; }
+        if (FullSpectrumHost) { Host.StayInCombat(); Self.Guarding = false; return; }   // host breaks it: timer, push, punch
         Host.StayInCombat();
         Self.Guarding = false;
         bool punch = Array.Exists(Punches, p => Pressed(p));

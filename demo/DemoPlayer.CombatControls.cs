@@ -32,6 +32,20 @@ public partial class DemoPlayer
     private bool _southpaw, _leanBonusGuard, _clinchedThisFrame;
     private float _sinceBlock = 9f;
     private Vector2 _leanStick;
+    // Boxer revision state: head control, grounded steps, flick sidestep.
+    private readonly HeadControl _head = new();
+    private readonly PunchGesture _gesture = new();
+    private readonly GuardControl _guardCtl = new();
+    private float _lbHeld = -1f;
+    private bool _lbStanceDone;
+    private Label _stanceLabel;
+    private readonly StepCycle _steps = new();
+    private readonly FlickSidestep _flick = new();
+    private float _clinchTime;
+    private readonly List<(MeshInstance3D Mesh, float Left)> _flashes = [];
+    public HeadControl Head => _head;
+    public bool BoxerStepping { get; private set; }       // grounded steps own the root velocity
+    public Vector3 BoxerStepVelocity { get; private set; }
     public bool Southpaw => _southpaw;
     public bool CounterOpen => _counter.Open;
 
@@ -42,8 +56,26 @@ public partial class DemoPlayer
         EnsureAction("lean_dodge", Key.Shift, JoyButton.RightShoulder);
         EnsureAction("boxing_block", Key.B, JoyButton.B);
         EnsureAction("boxing_stance", Key.T, JoyButton.DpadUp);
-        EnsureAction("boxing_body", Key.C, JoyButton.LeftStick);
-        EnsureAction("boxing_power", Key.V, JoyButton.RightStick);
+        // Power is RT / V. R3 is the lock toggle alone; body shots come
+        // from head control, not a modifier button.
+        if (!InputMap.HasAction("boxing_power"))
+        {
+            InputMap.AddAction("boxing_power", 0.5f);
+            InputMap.ActionAddEvent("boxing_power", new InputEventKey { PhysicalKeycode = Key.V, Device = -1 });
+        }
+        if (!InputMap.HasAction("boxing_guard"))
+        {
+            InputMap.AddAction("boxing_guard", 0.5f);
+            InputMap.ActionAddEvent("boxing_guard", new InputEventKey { PhysicalKeycode = Key.G, Device = -1 });
+        }
+        Classes.Striker.Landed += OnBoxingLanded;
+        _stanceLabel = new Label { Visible = false };
+        _stanceLabel.AddThemeFontSizeOverride("font_size", 22);
+        _stanceLabel.AddThemeColorOverride("font_outline_color", Colors.Black);
+        _stanceLabel.AddThemeConstantOverride("outline_size", 6);
+        Hud.GetParent().AddChild(_stanceLabel);
+        _stanceLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize, 24);
+        _stanceLabel.GrowVertical = Control.GrowDirection.Begin;
         Classes.Self.Struck += OnBoxingStruck;
         Classes.Self.Parried += _ => _counter.OpenNow();
         Hud.GetParent().AddChild(_modeWheel = new ModeWheel());
@@ -71,10 +103,10 @@ public partial class DemoPlayer
     {
         bool fullSpectrumBoxer = Classes.Kit is BoxerKit && Classes.InCombat;
         if (!fullSpectrumBoxer) ReadModeRadial(dt);
-        SoftTarget = SoftLock.Pick(Classes.Self);
+        SoftTarget = Classes.Kit is BoxerKit ? Classes.Target : SoftLock.Pick(Classes.Self);
         bool r2 = Input.IsActionPressed("attack");
         // Soft lock: face nearest foe in cone while R2 held / attacking.
-        if ((r2 || Classes.Striker.IsBusy) && SoftTarget != null)
+        if (Classes.Kit is not BoxerKit && (r2 || Classes.Striker.IsBusy) && SoftTarget != null)
         {
             Vector3 to = (SoftTarget.Body.GlobalPosition - GlobalPosition) with { Y = 0f };
             if (to.LengthSquared() > 0.01f)
@@ -159,36 +191,111 @@ public partial class DemoPlayer
     private static bool TriggerHeld(JoyAxis axis, string action)
         => Input.IsActionPressed(action) || Input.GetJoyAxis(0, axis) > 0.4f;
 
-    // Full Spectrum boxing: right stick is a clock (angle = punch, side =
-    // hand), LT/body + RT/power modifiers, hold RB lean + left stick
-    // upper body (feet planted, head hitbox moves), tap block = parry,
-    // hold = weak/directional guard, counter window, per-arm stamina,
-    // stepping punches, fakes, clinch/push-away, stance switch.
+    // Boxer revision: left stick takes grounded discrete steps (flick
+    // sideways = sidestep), RB is head control on the right-stick clock
+    // (10-2 head low = body shots, 4-8 head high, 9/3 slip, persists on
+    // release, never punches), right-stick flicks punch, R3 alone
+    // toggles the lock, clinch always resolves. Keyboard: WASD steps /
+    // double-tap A,D sidesteps, Shift+WASD sets the head, arrows punch
+    // the clock, V power, B block/parry, F clinch/push, Tab lock.
     private void ReadBoxing(float dt)
     {
+        TickFlashes(dt);
+        bool boxer = Classes.Kit is BoxerKit;
         bool lean = Input.IsActionPressed("lean_dodge");
         _leanHeld = lean ? _leanHeld + dt : 0f;
         Vector2 move = Input.GetVector("left", "right", "forward", "backward");
-        HeadLean = lean ? CombatControls.Lean(move) : Vector2.Zero;
-        _leanStick = lean ? move.LimitLength(1f) : Vector2.Zero;
-        Classes.HostLean = lean && Classes.Kit is BoxerKit
-            ? BoxingFullSpectrum.LeanFromStick(move) : default;
+        HeadLean = lean && !boxer ? CombatControls.Lean(move) : Vector2.Zero;
         _counter.Tick(dt); _fake.Tick(dt);
         _arms.Tick(dt, Classes.InCombat);
-        if (Classes.Kit is not BoxerKit boxer) return;
-        boxer.FullSpectrumHost = true;
+        BoxerStepping = boxer && Classes.InCombat && IsOnFloor() && !IsSprinting;
+        BoxerStepVelocity = Vector3.Zero;
+        if (!boxer) { Classes.HostLean = default; _leanStick = Vector2.Zero; if (_stanceLabel != null) _stanceLabel.Visible = false; return; }
+        ((BoxerKit)Classes.Kit).FullSpectrumHost = true;
+        Classes.HostLean = _head.Lean;
+        _leanStick = new Vector2(_head.Slip, _head.HeadLow ? -0.6f : 0f);
 
-        if (Input.IsActionJustPressed("boxing_stance"))
-        { _southpaw = !_southpaw; Flash(_southpaw ? "Southpaw" : "Orthodox"); }
+        if (Input.IsActionJustPressed("boxing_stance")) ToggleStance();
+        Classes.Self.LeadLeft = StanceRules.LeadLeft(_southpaw);
+        _stanceLabel.Visible = Classes.InCombat;
+        _stanceLabel.Text = _southpaw ? "SOUTHPAW" : "ORTHODOX";
+        // LB: tap = clinch/push (torso grab), hold = stance switch.
+        bool lbTap = false;
+        if (Input.IsActionJustPressed("grapple_throw")) (_lbHeld, _lbStanceDone) = (0f, false);
+        else if (_lbHeld >= 0f && Input.IsActionPressed("grapple_throw"))
+        {
+            _lbHeld += dt;
+            if (_lbHeld >= StanceRules.HoldSeconds && !_lbStanceDone) { _lbStanceDone = true; ToggleStance(); }
+        }
+        else if (_lbHeld >= 0f) { lbTap = !_lbStanceDone && _lbHeld < StanceRules.HoldSeconds; _lbHeld = -1f; }
 
-        // Guard: tap = parry window, hold = weak/directional by stick.
+        // Head control: RB held, right stick on the clock. Keyboard
+        // fallback is Shift+WASD in the same clock positions.
+        bool ltHeld = Input.GetJoyAxis(0, JoyAxis.TriggerLeft) > 0.4f || Input.IsActionPressed("boxing_guard");
+        bool headByMove = false;
+        if (lean && !ltHeld)   // LT guard wins; head height persists underneath
+        {
+            Vector2 clock = RightStick.Length() > 0.45f ? RightStick : move;
+            headByMove = RightStick.Length() <= 0.45f && move.Length() > 0.45f;
+            if (_head.Apply(clock))
+                LastCombatMove = _head.Slip != 0 ? (_head.Slip < 0 ? "Slip L" : "Slip R")
+                    : _head.HeadLow ? "Head low: body shots" : "Head high";
+        }
+
+        // Grounded steps + flick sidestep. Attacking plants the feet.
+        if (BoxerStepping)
+        {
+            int side = headByMove ? 0 : _flick.Tick(move);
+            if (side != 0 && !Classes.Striker.IsBusy)
+            {
+                Vector3 right = (GlobalBasis.X with { Y = 0f }).Normalized();
+                if (Motor.TryDodgeStep(right * side, 0.55f, 0.26f, eased: true))
+                { _steps.Plant(); LastCombatMove = side < 0 ? "Sidestep L" : "Sidestep R"; Flash(LastCombatMove); }
+            }
+            Vector2 wish = headByMove ? Vector2.Zero : new Vector2(move.X, -move.Y);
+            // No stepping through the foe inside clinch range.
+            if (SoftTarget != null && wish.Length() > StepCycle.Deadzone)
+            {
+                Vector3 to = SoftTarget.Body.GlobalPosition - GlobalPosition;
+                if ((to with { Y = 0f }).Length() < ClinchRules.MinSeparation + 0.1f)
+                {
+                    Vector3 fwd = (-GlobalBasis.Z with { Y = 0f }).Normalized();
+                    Vector3 rgt = (GlobalBasis.X with { Y = 0f }).Normalized();
+                    Vector2 toward = new Vector2(to.Dot(rgt), to.Dot(fwd)).Normalized();
+                    if (wish.Normalized().Dot(toward) > 0.3f) wish = Vector2.Zero;
+                }
+            }
+            Vector2 local = _steps.Tick(dt, wish, attacking: Classes.Striker.IsBusy);
+            Vector3 right2 = (GlobalBasis.X with { Y = 0f }).Normalized();
+            Vector3 fwd2 = (-GlobalBasis.Z with { Y = 0f }).Normalized();
+            BoxerStepVelocity = right2 * local.X + fwd2 * local.Y;
+        }
+        else _steps.Plant();
+
+        // Guard: LT + right-stick clock selects height (10-2 high,
+        // neutral/side medium, 4-8 low timed leg dodge). B tap parries,
+        // B hold is the weak guard when LT is up.
         _sinceBlock = Input.IsActionJustPressed("boxing_block") ? 0f : _sinceBlock + dt;
-        var guard = BoxingFullSpectrum.Guard(_sinceBlock, Input.IsActionPressed("boxing_block"), RightStick);
-        if (guard == BoxingFullSpectrum.GuardKind.Parry) Classes.Self.Parrying = CombatControls.ParryWindow;
-        Classes.Self.Guarding = guard is BoxingFullSpectrum.GuardKind.Weak or BoxingFullSpectrum.GuardKind.Directional;
-        if (Classes.Self.Guarding) Classes.Self.Leak = BoxingFullSpectrum.GuardLeak(guard);
+        var guardHeight = _guardCtl.Tick(dt, ltHeld, RightStick);
+        if (guardHeight is { } height)
+        {
+            Classes.Self.Guarding = height != GuardHeight.Low;
+            Classes.Self.Leak = BoxingFullSpectrum.GuardLeak(BoxingFullSpectrum.GuardKind.Directional);
+            Classes.Self.Covers = hit => _guardCtl.Covers(hit.Height ?? StrikeHeight.Middle);
+            Classes.Self.Avoiding = _guardCtl.DodgesLegs ? Avoid.LegLift : Avoid.None;
+            LastCombatMove = height + " guard" + (_guardCtl.LowDodging ? " (leg dodge)" : "");
+        }
+        else
+        {
+            Classes.Self.Covers = null;
+            if (Classes.Self.Avoiding == Avoid.LegLift) Classes.Self.Avoiding = Avoid.None;
+            var guard = BoxingFullSpectrum.Guard(_sinceBlock, Input.IsActionPressed("boxing_block"), RightStick);
+            if (guard == BoxingFullSpectrum.GuardKind.Parry) Classes.Self.Parrying = CombatControls.ParryWindow;
+            Classes.Self.Guarding = guard is BoxingFullSpectrum.GuardKind.Weak or BoxingFullSpectrum.GuardKind.Directional;
+            if (Classes.Self.Guarding) Classes.Self.Leak = BoxingFullSpectrum.GuardLeak(guard);
+        }
 
-        // Fake: block tap inside the fake window cancels the punch, foes bite.
+        // Fake: block tap inside the fake window cancels the punch.
         if (_fake.Active && Input.IsActionJustPressed("boxing_block") && Classes.Striker.IsBusy)
         {
             _fake.Cancel(); Classes.Striker.Cancel();
@@ -196,46 +303,112 @@ public partial class DemoPlayer
             LastCombatMove = "Fake " + _fake.Kind; Flash(LastCombatMove); return;
         }
 
-        // Clinch / push-away on grapple button at close range.
-        if (Input.IsActionJustPressed("grapple_throw") && SoftTarget != null)
+        // Clinch through the existing torso grab (LB tap): reach in and
+        // seize the torso; tap again / stick back pushes away; a clinch
+        // held too long breaks itself. No permanent body-lock.
+        var boxerKit = (BoxerKit)Classes.Kit;
+        float distTo = SoftTarget == null ? 99f : (SoftTarget.Body.GlobalPosition - GlobalPosition).Length();
+        bool clinched = boxerKit.ClinchVictim != null;
+        _clinchTime = clinched ? _clinchTime + dt : 0f;
+        if (lbTap)
         {
-            float dist = (SoftTarget.Body.GlobalPosition - GlobalPosition).Length();
-            if (BoxingFullSpectrum.CanClinch(dist))
+            if (clinched)
             {
-                bool push = move.Y > 0.4f;   // stick back = push away
-                var (back, speed) = BoxingFullSpectrum.ClinchBreak(push);
-                SoftTarget.Shove(Classes.Self.Facing, speed);
-                Classes.Self.Stamina = Mathf.Min(Classes.Self.FullStamina, Classes.Self.Stamina + back);
-                LastCombatMove = push ? "Push away" : "Clinch"; Flash(LastCombatMove); _clinchedThisFrame = true; return;
+                bool push = move.Y > 0.4f;
+                boxerKit.BreakClinch(push);
+                Classes.Self.Stamina = Mathf.Min(Classes.Self.FullStamina,
+                    Classes.Self.Stamina + BoxingFullSpectrum.ClinchBreak(push).StaminaBack);
+                _clinchTime = 0f;
+                LastCombatMove = push ? "Push away" : "Clinch break"; Flash(LastCombatMove); _clinchedThisFrame = true; return;
             }
+            if (SoftTarget != null && distTo <= ClinchRules.ClinchRange && boxerKit.TryClinch())
+            { LastCombatMove = "Clinch (torso grab)"; Flash(LastCombatMove); _clinchedThisFrame = true; return; }
+        }
+        if (clinched && ClinchRules.ShouldBreak(_clinchTime, distTo))
+        {
+            boxerKit.BreakClinch(false);
+            _clinchTime = 0f;
+            LastCombatMove = "Clinch broken"; Flash(LastCombatMove);
         }
 
-        var (punch, left) = BoxingFullSpectrum.ClockFlick(_prevStick, RightStick, _southpaw);
+        // Punches: gesture grammar on the right stick (flick jab/cross,
+        // rolled hook/uppercut), only with RB/LT released and guard
+        // down. Height is whatever head control last set.
+        if (lean || ltHeld || Input.IsActionPressed("boxing_block"))
+        { _gesture.Tick(dt, Vector2.Zero, _southpaw); return; }
+        var (punch, left) = _gesture.Tick(dt, RightStick, _southpaw);
         if (punch == PunchKind.None || Classes.Striker.IsBusy) return;
-        bool body = TriggerHeld(JoyAxis.TriggerLeft, "boxing_body") || _leanStick.Y < -0.55f;
+        bool body = _head.HeadLow;
         bool power = TriggerHeld(JoyAxis.TriggerRight, "boxing_power");
         float range = BoxingFullSpectrum.Table(punch).Range;
-        float distTo = SoftTarget == null ? 99f : (SoftTarget.Body.GlobalPosition - GlobalPosition).Length();
         bool stepping = BoxingFullSpectrum.IsStepping(distTo, range, -move.Y * 3f);
         bool missed = distTo > range + (stepping ? 0.7f : 0.15f);
         var mods = new BoxingFullSpectrum.Mods(body, power, _counter.Open,
-            BoxingFullSpectrum.LeanLoad(_leanStick, left), stepping);
+            BoxingFullSpectrum.LeanLoad(new Vector2(_head.Slip, 0f), left), stepping);
         float cost = BoxingFullSpectrum.StaminaCost(punch, mods, missed);
         if (!_arms.Spend(left, cost) || !Classes.Self.Spend(cost * 0.5f)) { Flash("Arm tired"); return; }
         if (mods.Counter) _counter.Consume();
         var strike = BoxingFullSpectrum.StrikeFor(punch, left, mods);
         if (_arms.Tired(left)) strike = strike with { WindUp = strike.WindUp * _arms.SpeedMult(left) };
-        if (stepping) Velocity += Classes.Self.Facing * 2.2f;
+        if (boxerKit.ClinchVictim != null) boxerKit.BreakClinch(false);   // punch out of the clinch
+        if (stepping) Classes.Self.Lunge = Classes.Self.Facing * 2.2f;   // step-in root motion, feet then plant
         Classes.Striker.Begin(strike);
         _fake.Start(punch);
         LastCombatMove = $"{(mods.Counter ? "Counter " : "")}{(power ? "Power " : "")}{(body ? "Body " : "")}{(left ? "L " : "R ")}{punch}";
         Flash(LastCombatMove);
     }
 
+    private void ToggleStance()
+    {
+        _southpaw = !_southpaw;
+        Classes.Self.LeadLeft = StanceRules.LeadLeft(_southpaw);
+        // Feet swap: a short grounded step across.
+        Vector3 right = (GlobalBasis.X with { Y = 0f }).Normalized();
+        Motor.TryDodgeStep(right * (_southpaw ? 1f : -1f), 0.32f, 0.25f, eased: true);
+        LastCombatMove = _southpaw ? "Southpaw" : "Orthodox";
+        Flash(LastCombatMove);
+    }
+
+    // Struck-side flash: a brief lit marker on the anatomical side hit.
+    private void OnBoxingLanded(Strike strike, Combatant target, HitResult result)
+    {
+        if (!strike.Boxing || result is HitResult.None or HitResult.Evaded || target.LastBoxZone is not { } zone) return;
+        Vector3 right = target.Facing.Cross(Vector3.Up).Normalized();
+        Vector3 at = target.PointOn(BoxerZones.WoundZone(zone))
+            + right * (BoxerZones.IsLeft(zone) ? -0.30f : 0.30f)
+            + (BoxerZones.IsBody(zone) ? Vector3.Down * 0.28f : Vector3.Zero);
+        var mesh = new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 0.20f, Height = 0.40f },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(1f, 0.25f, 0.1f, 0.85f),
+                EmissionEnabled = true, Emission = new Color(1f, 0.2f, 0.05f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            },
+            GlobalPosition = at,
+        };
+        GetTree().CurrentScene.AddChild(mesh);
+        _flashes.Add((mesh, 0.35f));
+        Flash(BoxerZones.Name(zone) + (result == HitResult.Blocked ? " blocked" : ""));
+    }
+
+    private void TickFlashes(float dt)
+    {
+        for (int i = _flashes.Count - 1; i >= 0; i--)
+        {
+            var (mesh, left) = _flashes[i];
+            left -= dt;
+            if (left <= 0f || !IsInstanceValid(mesh)) { if (IsInstanceValid(mesh)) mesh.QueueFree(); _flashes.RemoveAt(i); continue; }
+            mesh.Scale = Vector3.One * (0.7f + left);
+            _flashes[i] = (mesh, left);
+        }
+    }
+
     // Crimson basic: grapple simple throw, no wall slam yet.
     private void ReadGrapple()
     {
-        if (_clinchedThisFrame || !Input.IsActionJustPressed("grapple_throw") || SoftTarget == null) return;
+        if (_clinchedThisFrame || Classes.Kit is BoxerKit || !Input.IsActionJustPressed("grapple_throw") || SoftTarget == null) return;   // boxer LB is clinch/stance
         Vector3 to = SoftTarget.Body.GlobalPosition - GlobalPosition;
         if ((to with { Y = 0f }).Length() > 1.8f) return;
         if (!Classes.Self.Spend(12f)) return;

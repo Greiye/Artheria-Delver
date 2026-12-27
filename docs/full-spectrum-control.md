@@ -52,14 +52,54 @@ Sword special: R2 held also steers blade (`Sword.Steering/Steer`);
 flick swings from steered side. Camera soft-locks nearest foe in 70
 degree cone, 6 m, while R2 held; release returns camera. No hard lock.
 
-Boxing (Fight Night): flick up-left=Jab, up-right=Cross, horizontal
-sweep=Hook, flick down=Uppercut, hold RB lean >0.35 s + flick=Haymaker.
-Frame data (windup/recover/damage/stamina): Jab .09/.17/6/4,
-Cross .13/.25/12/7, Hook .16/.28/14/9, Uppercut .18/.32/15/10,
-Haymaker .38/.45/24/16. RB + left stick = head lean (clamp 0.45),
-parry window 0.18 s. Uppercut/Haymaker launch (foe floored 0.9 s,
-juggle keeps floored >=0.45 s per hit). Counter-hit (foe mid windup)
-damage x1.5. String 1-2-3 within 0.9 s: damage x1.0/x1.1/x1.3.
+Boxing (Fight Night clock + boxer revision 2026-12-26,
+`BoxingFullSpectrum.cs` + `BoxerControl.cs`):
+- Punches (gesture grammar, `PunchGesture`): quick flick to 11
+  o'clock = jab orthodox / cross southpaw; flick to 1 = cross
+  orthodox / jab southpaw. Left hook rolls 9-10-11-12, right hook
+  3-2-1-12; left uppercut rolls 9-8-7-6-7-8-9, right mirrored.
+  Hooks/uppercuts keyed by hand in both stances. Flick: rim >=0.72
+  within 0.22 s near 11/1; roll checkpoints within 20 degrees at
+  magnitude >=0.55, whole path <=0.75 s; a roll never fires a flick
+  punch mid-path, partial/slow paths fire nothing.
+- Stance: LB hold 0.25 s toggles orthodox/southpaw (feet-swap step,
+  ORTHODOX/SOUTHPAW indicator); jab/cross flicks swap, lead side
+  (orthodox left, southpaw right) takes 65% of ambiguous-side hits.
+- Guard: LT hold + right-stick clock selects height — 10-to-2 high,
+  neutral/side medium, 4-to-8 low. High/medium are held blocks
+  covering their height. Low is a timed leg dodge: 0.25 s active
+  window on selecting it (evade + counter window), then vulnerable
+  until re-selected. LT wins over RB; head height persists.
+- Head control: hold RB + right-stick clock. 10-to-2 arc = head low,
+  punches automatically become body shots; 4-to-8 arc = head high;
+  9/3 = slip left/right. Persists on release; while RB is held the
+  stick never punches. No body-modifier button.
+- Zones: exactly four — head/lower torso (from head control) x
+  anatomical left/right (from punching hand and relative facing).
+  No limb targeting, no arm/leg wounds from boxing (guard included).
+  The struck side flashes on hit, from front, side or rear.
+- Steps: left stick takes discrete grounded steps, 8-way, stance
+  facing kept. Plant (12% dwell, root still) -> push-off pulse ->
+  swing -> plant; planted foot world-locked, direction fixed at the
+  plant. Length 0.35-0.55 m and time 0.32-0.22 s by stick tilt.
+  Attacking plants the feet; stepping punches step in. Flick the
+  left stick sideways (centre to >=0.85, mostly horizontal) =
+  sidestep 0.55 m / 0.26 s. RB never sidesteps.
+- Targeting: R3 click toggles lock off (stance kept), click again
+  acquires. Stick flicks never retarget; a dead/lost target clears
+  the lock with no auto-retarget.
+- Clinch: LB tap at <=1.05 m reaches in through the existing torso
+  grab (`Hold`, `BodyPart.Torso`, `Hold.Clinching`); LB tap again
+  breaks, stick back + tap pushes away 3.4 m/s, punching breaks out,
+  and a clinch held 0.9 s breaks itself. Bodies keep 0.80 m
+  separation in a live exchange. Clean hits flinch; crippled head
+  is a knockdown.
+- Enemy boxers run `EnemyBoxing.Decide2` in `EnemyBrain`: step in,
+  guard the attacked level, slip, clinch when winded, break clinch,
+  counter off guard/parry, cover a crippled head; same grounded steps.
+- Keyboard: WASD steps, double-tap A/D sidestep, Shift+WASD head
+  clock (W low, S high, A/D slip), arrows punch the grammar, V power,
+  B block/parry, F tap clinch / hold stance, Tab lock toggle, T stance.
 
 Taekwondo: FlickUp=Front kick, Sweep=Roundhouse, Arc=Crescent,
 FlickDown=Axe, Circle=Hook kick, HoldRelease=Back kick. Stats
@@ -83,8 +123,9 @@ foe floored 1.1 s (no wall slam yet).
 - Stamina spent at strike start; insufficient stamina = no strike +
   HUD flash. Weapon swings: sword stamina via SwordWork; other
   weapons free for now (tune after playtest).
-- Sidestep: RB dodge sideways (existing Avoid), Tekken string and
-  counter rules above. Launcher/juggle as boxing section.
+- Sidestep: RB dodge sideways for other styles; boxer sidesteps on a
+  left-stick flick (RB is head control). Tekken string and counter
+  rules above. Launcher/juggle as boxing section.
 
 ## 6. Slide QTE
 Slide start t=0. Prompt window t in [0.30, 0.75] s: HUD shows

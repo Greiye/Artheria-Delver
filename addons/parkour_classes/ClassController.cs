@@ -348,6 +348,17 @@ public partial class ClassController : Node
 
     private void ToggleLock()
     {
+        // Boxer: R3 only toggles the lock. Deselect keeps the stance;
+        // clicking again acquires. It never stands down or retargets.
+        if (Kit is BoxerKit)
+        {
+            if (BoxerLock.OnR3(InCombat, Target != null) == BoxerLock.Press.Deselect)
+            { (Target, _hadTarget) = (null, false); return; }
+            Target = Nearest(LockRange);
+            _hadTarget = Target != null;
+            if (!InCombat) Draw();
+            return;
+        }
         if (InCombat && Target != null) { StandDown(); return; }
         Target = Nearest(LockRange);
         if (InCombat) { if (Target == null) StandDown(); }
@@ -394,7 +405,8 @@ public partial class ClassController : Node
         if (Target == null && !_hadTarget) return;
         if (Pad != null) { if (!IsInstanceValid(Target) || Target.IsQueuedForDeletion() || !Target.IsAlive) Target = null; return; }     // it has a mind of its own
         bool good = IsInstanceValid(Target) && !Target.IsQueuedForDeletion() && Target.IsAlive && Distance(Target) < LockRange * 1.3f;
-        if (!good) Target = Nearest(NextTargetRange);
+        // Boxer: a dead/lost target clears the lock; R3 picks the next.
+        if (!good) Target = Kit is BoxerKit ? null : Nearest(NextTargetRange);
         _hadTarget = Target != null;
     }
 

@@ -113,7 +113,7 @@ public partial class TestStations : Node3D
         CompactHub();
         // Boxing clock sign: physical board by the hub, Full Spectrum sectors.
         Sign(new Vector3(0f, 0.1f, -3.5f), 0f, "BOXING CLOCK  L | R",
-            "12 straight  10/2 overhand  9/3 hook\n7/5 hookercut  6 uppercut\nLT body  RT power  RB lean  tap block parry");
+            "RS flick 11/1 jab/cross, roll 9-10-11-12 hook, 9-8-7-6-7-8-9 uppercut (mirror R)\nRB head control 10-2 low=body, 4-8 high, 9/3 slip. LT guard height, low dodges legs\nLS grounded steps, flick LS sidestep. LB tap clinch, hold stance. R3 lock toggle");
     }
 
     public override void _Process(double delta)

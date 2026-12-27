@@ -13,6 +13,12 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
   toward -Z. `Data` holds size, solids, markers (entrance/loot/stations);
   `Cables` gives zip-line ends for the host to hang `ZipLine`s on.
 - `BuildingFile`: parsing (blocks, walls, fittings, prop decor).
+- `DeltaTextures`: Delta-style atlas materials (512x512, 32 texels/m,
+  world-space shader, cached). Building pieces + placeholder props are
+  textured by default; `DELTA_TEXTURES=0` = flat paint. Atlas loads from
+  `addons/building_module/textures/delta_atlas.png` if present, else the
+  host demo copy at `demo/textures/delta_atlas.png`. Spec:
+  `../../docs/delta-texture-style.md`.
 - `BuildingProps` / `BuildingPropDef`: the prop table mirrored from
   BuildingModule's `core/props.js` — model file, footprint, height,
   scale 0.5. `PropModels` flag off = placeholder boxes, same collision;

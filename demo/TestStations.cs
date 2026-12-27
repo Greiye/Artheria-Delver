@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using BuildingModule;
 using Godot;
 
 // Signs around the test map, one per feature. The pause menu sends the player to any of them,
@@ -93,6 +94,9 @@ public partial class TestStations : Node3D
     public override void _Ready()
     {
         AddChild(new TestYard { Player = Player });   // the stat yard, south of the hall
+        // Delta texture slice: restyle the flat CSG course + depth fog.
+        if (GetParent()?.GetNodeOrNull("Course") is { } course) BuildingModule.DeltaTextures.Restyle(course);
+        if (GetParent() is { } scene) BuildingModule.DeltaTextures.Fog(scene, new Color(0.62f, 0.70f, 0.78f));
 
         // Physical signs (board + post, no floating billboards). Stations
         // sharing a spot share one sign: overlapping labels were the clutter.
@@ -106,7 +110,7 @@ public partial class TestStations : Node3D
             }
             AddChild(new MeshInstance3D
             {
-                Mesh = new CylinderMesh { TopRadius = 0.7f, BottomRadius = 0.7f, Height = 0.02f, Material = new StandardMaterial3D { AlbedoColor = new Color(0.2f, 0.55f, 0.6f) } },
+                Mesh = new CylinderMesh { TopRadius = 0.7f, BottomRadius = 0.7f, Height = 0.02f, Material = BuildingModule.DeltaTextures.Mat(BuildingModule.DeltaTextures.Tile.RuneStone, Colors.White, emissive: true) },
                 Position = s.Position with { Y = s.Position.Y - 0.09f },
             });
         }
@@ -125,8 +129,8 @@ public partial class TestStations : Node3D
     public void Sign(Vector3 at, float yaw, string title, string sub)
     {
         var root = new Node3D { Name = "Sign", Position = at + Vector3.Forward.Rotated(Vector3.Up, yaw) * 1.6f, Rotation = new Vector3(0f, yaw, 0f) };
-        var wood = new StandardMaterial3D { AlbedoColor = new Color(0.42f, 0.30f, 0.18f), Roughness = 0.95f };
-        var boardMat = new StandardMaterial3D { AlbedoColor = new Color(0.24f, 0.18f, 0.12f), Roughness = 0.95f };
+        var wood = BuildingModule.DeltaTextures.Paint(new Color(0.42f, 0.30f, 0.18f));
+        var boardMat = BuildingModule.DeltaTextures.Paint(new Color(0.24f, 0.18f, 0.12f));
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.12f, 1.5f, 0.12f), Material = wood }, Position = new Vector3(0f, 0.75f, 0f) });
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(1.9f, 0.85f, 0.08f), Material = boardMat }, Position = new Vector3(0f, 1.65f, 0f) });
         root.AddChild(new Label3D

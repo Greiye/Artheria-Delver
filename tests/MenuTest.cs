@@ -68,6 +68,7 @@ public partial class MenuTest : Node
             Check($"{module.Title}: opens", await Until(() => tree.CurrentScene?.SceneFilePath == module.Scene), tree.CurrentScene?.SceneFilePath);
             await Wait(40);
             if (module.Scene == StartMenu.Bench) { await Pad(JoyButton.Start); }
+            else if (module.Id == "skilltree") { await Pad(JoyButton.B); }
             else
             {
                 var player = tree.CurrentScene.GetNode<DemoPlayer>("Player");

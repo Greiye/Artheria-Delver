@@ -94,8 +94,8 @@ Miss (window ends, no input) = slide ends slow, keep 45% momentum.
 Early input before window: ignored (no penalty). One QTE per slide.
 
 ## 7. Movement-mode radial
-Tap mode button (<0.25 s) = swap to last mode. Hold >=0.25 s = wheel
-(Default/Parkour/Free-running), right stick picks, release selects.
+Tap mode button (<0.25 s) = cycle Default / Parkour / Free-running (`Motor.NextMode()`).
+Hold >=0.25 s = wheel (Default/Parkour/Free-running), right stick picks, release selects.
 Tutorial lesson 3 teaches it; lesson 7 checklist shows strike/dodge/push.
 
 ## 8. Numbers status

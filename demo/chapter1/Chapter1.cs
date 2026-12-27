@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BuildingModule;
 using Godot;
 using ParkourClasses;
 
@@ -102,7 +103,7 @@ public partial class Chapter1 : Node3D
     }
 
     // ---------- construction: greybox floors/walls + GLB props ----------
-    private static Material Paint(Color c) => DeltaTextures.Paint(c); // Delta atlas slice
+    private static Material Paint(Color c) => BuildingModule.DeltaTextures.Paint(c); // Delta atlas slice
 
     private void Box(Vector3 at, Vector3 size, Color color, string name = "Box")
     {
@@ -113,8 +114,8 @@ public partial class Chapter1 : Node3D
     }
 
     // Delta-style glowing route strip (visual only, no collision).
-    private void Strip(Vector3 at, Vector3 size, DeltaTextures.Tile tile) =>
-        AddChild(new MeshInstance3D { Position = at, Mesh = new BoxMesh { Size = size, Material = DeltaTextures.Mat(tile, Colors.White, emissive: true) } });
+    private void Strip(Vector3 at, Vector3 size, BuildingModule.DeltaTextures.Tile tile) =>
+        AddChild(new MeshInstance3D { Position = at, Mesh = new BoxMesh { Size = size, Material = BuildingModule.DeltaTextures.Mat(tile, Colors.White, emissive: true) } });
 
     private Node3D Prop(string file, Vector3 at, float yaw = 0f, float scale = 1f)
     {
@@ -161,8 +162,8 @@ public partial class Chapter1 : Node3D
         Prop("ruin-pedestal.glb", new(0, 0, -5));
         _artifact = Prop("floor2-artifact.glb", new(0, 1.1f, -5));
         AddChild(new OmniLight3D { Position = new(0, 2.5f, -5), LightColor = new(0.2f, 0.9f, 0.85f), OmniRange = 8f, LightEnergy = 1.6f });
-        Strip(new(-7.4f, 0.06f, -16), new(0.3f, 0.18f, 32), DeltaTextures.Tile.EmissiveCyan);
-        Strip(new(7.4f, 0.06f, -16), new(0.3f, 0.18f, 32), DeltaTextures.Tile.EmissiveCyan);
+        Strip(new(-7.4f, 0.06f, -16), new(0.3f, 0.18f, 32), BuildingModule.DeltaTextures.Tile.EmissiveCyan);
+        Strip(new(7.4f, 0.06f, -16), new(0.3f, 0.18f, 32), BuildingModule.DeltaTextures.Tile.EmissiveCyan);
         Label("The treasure (it hums like a battery)", new(0, 2.6f, -5), new(0.6f, 1f, 0.95f));
 
         // Floor 2: darker, y -12, z 4..74. Traps telegraphed by their models + labels.
@@ -177,8 +178,8 @@ public partial class Chapter1 : Node3D
         Prop("monster-mushnub.glb", new(4, -12, 28));
         Prop("monster-bat.glb", new(0, -9.5f, 38));
         Prop("floor2-torch-lit.glb", new(-7, -11, 12)); Prop("floor2-torch-lit.glb", new(7, -11, 44));
-        Strip(new(-7.4f, -11.94f, 39), new(0.3f, 0.18f, 68), DeltaTextures.Tile.EmissiveAmber);
-        Strip(new(7.4f, -11.94f, 39), new(0.3f, 0.18f, 68), DeltaTextures.Tile.EmissiveAmber);
+        Strip(new(-7.4f, -11.94f, 39), new(0.3f, 0.18f, 68), BuildingModule.DeltaTextures.Tile.EmissiveAmber);
+        Strip(new(7.4f, -11.94f, 39), new(0.3f, 0.18f, 68), BuildingModule.DeltaTextures.Tile.EmissiveAmber);
         AddChild(new OmniLight3D { Position = new(0, -8, 30), LightColor = new(1f, 0.6f, 0.3f), OmniRange = 16f, LightEnergy = 1.2f });
 
         // Golem arena z 52..74: climbable leg/back/core ledges (greybox colliders).

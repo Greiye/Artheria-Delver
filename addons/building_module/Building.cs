@@ -100,7 +100,7 @@ public partial class Building : Node3D
                 AddChild(new MeshInstance3D
                 {
                     Mesh = new BoxMesh { Size = size },
-                    MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#7a5232"), Roughness = 0.9f },
+                    MaterialOverride = DeltaTextures.Paint(new Color("#7a5232")), // placeholder prop: wood tile
                     Transform = prop.At.TranslatedLocal(new(0f, size.Y * 0.5f, 0f)),
                 });
         }
@@ -167,7 +167,9 @@ public partial class Building : Node3D
             AddChild(new MeshInstance3D
             {
                 Mesh = tool.Commit(),
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = color, Roughness = 0.9f, EmissionEnabled = glows, Emission = color },
+                // Delta atlas: tile by hue family, brightness preserved; glowing fittings get emissive tile.
+                // DELTA_TEXTURES=0 falls back to flat paint inside Paint/Mat.
+                MaterialOverride = glows ? DeltaTextures.Mat(DeltaTextures.Tile.EmissiveAmber, color, emissive: true) : DeltaTextures.Paint(color),
             });
     }
 

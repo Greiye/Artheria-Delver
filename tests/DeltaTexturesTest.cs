@@ -1,4 +1,5 @@
 using System;
+using BuildingModule;
 using Godot;
 
 // Headless test for the Delta texture slice: atlas loads at 512x512,
@@ -16,17 +17,17 @@ public partial class DeltaTexturesTest : Node
         {
             var atlas = GD.Load<Texture2D>("res://demo/textures/delta_atlas.png");
             Check(atlas != null && atlas.GetWidth() == 512 && atlas.GetHeight() == 512, "atlas 512x512");
-            Check(DeltaTextures.Enabled, "enabled by default");
-            var stone = DeltaTextures.Paint(new Color(0.42f, 0.44f, 0.40f));
+            Check(BuildingModule.DeltaTextures.Enabled, "enabled by default");
+            var stone = BuildingModule.DeltaTextures.Paint(new Color(0.42f, 0.44f, 0.40f));
             Check(stone is ShaderMaterial, "stone paint is shader material");
-            Check(ReferenceEquals(stone, DeltaTextures.Paint(new Color(0.42f, 0.44f, 0.40f))), "paint cached");
-            Check(DeltaTextures.Paint(new Color(0.9f, 0.25f, 0.15f, 0.7f)) is StandardMaterial3D, "translucent telegraph stays flat");
-            Check(DeltaTextures.Mat(DeltaTextures.Tile.EmissiveCyan, Colors.White, true) is ShaderMaterial, "emissive strip material");
+            Check(ReferenceEquals(stone, BuildingModule.DeltaTextures.Paint(new Color(0.42f, 0.44f, 0.40f))), "paint cached");
+            Check(BuildingModule.DeltaTextures.Paint(new Color(0.9f, 0.25f, 0.15f, 0.7f)) is StandardMaterial3D, "translucent telegraph stays flat");
+            Check(BuildingModule.DeltaTextures.Mat(BuildingModule.DeltaTextures.Tile.EmissiveCyan, Colors.White, true) is ShaderMaterial, "emissive strip material");
             var root = new Node3D();
             AddChild(root);
             root.AddChild(new CsgBox3D { Material = new StandardMaterial3D { AlbedoColor = Colors.Gray } });
             root.AddChild(new CsgBox3D { Material = new StandardMaterial3D { AlbedoTexture = atlas } });
-            Check(DeltaTextures.Restyle(root) == 1, "restyle touches flat only, skips textured");
+            Check(BuildingModule.DeltaTextures.Restyle(root) == 1, "restyle touches flat only, skips textured");
         }
         catch (Exception e) { _bad++; GD.Print("FAIL  " + e); }
         GD.Print(_bad == 0 ? "ALL PASSED" : _bad + " FAILED");

@@ -13,7 +13,8 @@ moss, rust, canvas, glowing runes.
 - Filtering: nearest + mipmaps. No smoothing, ever.
 - Albedo only. No normal, roughness, metalness, or AO maps. Roughness 0.95,
   specular disabled, lambert diffuse.
-- One shared shader (`demo/DeltaTextures.cs`), materials cached by
+- One shared shader (`addons/building_module/DeltaTextures.cs`,
+  namespace BuildingModule; `demo/DeltaTextures.cs` forwards), materials cached by
   (tile, tint, emissive). Vertex colour multiplies albedo.
 - Colour: muted base palette (stone #6b6f66, wood #7a5836, moss #4a683a),
   saturation reserved for emissive route strips (cyan #40e6d6 floor 1,
@@ -22,6 +23,9 @@ moss, rust, canvas, glowing runes.
 - Fog: depth fog on training grounds, 30 m -> 95 m, #9eb3c7.
 - Dither: albedo quantised to 24 steps with screen-space hash dither.
 - Optional later: 0.5x render scale, pixelated upscale. Not in this slice.
+- Building module: `Building.Draw` + placeholder props route through
+  `DeltaTextures.Paint/Mat`, so tavern shell and exported buildings are
+  textured with no host wiring. GLB prop models keep their own textures.
 - Fallback: `DELTA_TEXTURES=0` env var = old flat paint. Translucent
   telegraphs always stay flat. Textured GLB props are untouched.
 

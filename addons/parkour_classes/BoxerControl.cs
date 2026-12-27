@@ -96,16 +96,20 @@ public sealed class HeadControl
         0.45f * Slip, (HeadLow ? 0.34f : 0f) + 0.14f * Mathf.Abs(Slip));
 }
 
-// Discrete boxing steps: plant -> push-off -> swing -> plant. The root
-// only moves in a pulse off the planted foot, which stays world-locked
-// for the whole step (no skating); direction is chosen at the plant and
-// cannot change mid-step, which is where the grip feel comes from.
+// Discrete boxing steps: plant -> push-off -> swing -> plant. The
+// planted foot stays world-locked for the whole step (no skating) and
+// direction steers only slowly mid-step, which is where the grip feel
+// comes from. Root velocity is CONTINUOUS (Michael playtest fix
+// 2026-12-26: the old dwell+smootherstep pulse hit zero velocity every
+// step and read as stutter): speed breathes between 62% and 138% of
+// the step average and never stops while the stick is held.
 // Small tilt = short slow shuffle, full tilt = longer faster step.
 public sealed class StepCycle
 {
     public const float MinLength = 0.35f, MaxLength = 0.55f;    // metres per step
     public const float MinTime = 0.22f, MaxTime = 0.32f;        // seconds, full tilt to small tilt
-    public const float DwellShare = 0.12f;                      // plant/settle share of the step, root still
+    public const float Pulse = 0.38f;                           // speed = average * (1 - Pulse*cos(2pi*phase))
+    public const float TurnRate = 2.6f;                         // rad/s the step direction may steer mid-step
     public const float Deadzone = 0.18f;
 
     public bool Stepping { get; private set; }
@@ -132,24 +136,19 @@ public sealed class StepCycle
     public static float LengthFor(float tilt) => Mathf.Lerp(MinLength, MaxLength, Mathf.Clamp(tilt, 0f, 1f));
     public static float TimeFor(float tilt) => Mathf.Lerp(MaxTime, MinTime, Mathf.Clamp(tilt, 0f, 1f));
 
-    // Root displacement share by phase: still through the dwell, then a
-    // smootherstep pulse. Integral over the step is exactly the length.
+    // Root displacement share by phase. Integral over the step is
+    // exactly the length; speed never reaches zero (min 1-Pulse).
     public static float Travel(float phase)
-    {
-        float u = Mathf.Clamp((phase - DwellShare) / (1f - DwellShare), 0f, 1f);
-        return u * u * u * (u * (u * 6f - 15f) + 10f);
-    }
+        => phase - Pulse / Mathf.Tau * Mathf.Sin(Mathf.Tau * phase);
 
     public static float SpeedShare(float phase)                  // d(Travel)/d(phase)
-    {
-        float u = Mathf.Clamp((phase - DwellShare) / (1f - DwellShare), 0f, 1f);
-        return 30f * u * u * (u - 1f) * (u - 1f) / (1f - DwellShare);
-    }
+        => 1f - Pulse * Mathf.Cos(Mathf.Tau * phase);
 
     // Advance one tick. wish is local stick (x right, y forward), tilt
     // its magnitude. Returns local root velocity in m/s. Attacking
-    // plants the feet: no step starts and a step in flight settles.
-    public Vector2 Tick(float dt, Vector2 wish, bool attacking = false)
+    // plants the feet: no new step starts, a step in flight finishes.
+    // speedScale caps the whole step (guard creep, clinch drag).
+    public Vector2 Tick(float dt, Vector2 wish, bool attacking = false, float speedScale = 1f)
     {
         JustPlanted = false;
         if (!Stepping)
@@ -163,20 +162,69 @@ public sealed class StepCycle
             PlantedFoot = new Vector2(LeftFootPlanted ? -0.14f : 0.14f, 0f);
             (_time, Phase, Stepping) = (0f, 0f, true);
         }
-        float before = Travel(Phase);
-        _time += dt;
-        Phase = Mathf.Min(1f, _time / Duration);
-        float travelled = (Travel(Phase) - before) * Length;
-        if (Phase >= 1f) { Stepping = false; JustPlanted = true; StepsTaken++; }
-        return dt > 0f ? Direction * (travelled / dt) : Vector2.Zero;
+        else if (wish.Length() >= Deadzone)
+        {
+            // Grip, not rails: the step steers toward the stick at a
+            // limited rate instead of locking direction for 0.3 s.
+            float now = Mathf.Atan2(Direction.X, Direction.Y);
+            float want = Mathf.Atan2(wish.X, wish.Y);
+            float steered = now + Mathf.Clamp(Mathf.AngleDifference(now, want), -TurnRate * dt, TurnRate * dt);
+            Direction = new Vector2(Mathf.Sin(steered), Mathf.Cos(steered));
+        }
+        // Carry leftover tick time across the plant into the next step:
+        // capping at the boundary would dip velocity once per step.
+        Vector2 displacement = Vector2.Zero;
+        float left = dt;
+        while (left > 0f && Stepping)
+        {
+            float slice = Mathf.Min(left, Duration - _time);
+            float before = Travel(Phase);
+            _time += slice;
+            Phase = Mathf.Min(1f, _time / Duration);
+            displacement += Direction * ((Travel(Phase) - before) * Length * speedScale);
+            left -= slice;
+            if (Phase >= 1f)
+            {
+                Stepping = false; JustPlanted = true; StepsTaken++;
+                if (left > 0f && !attacking && wish.Length() >= Deadzone)
+                {
+                    float tilt = Mathf.Clamp(wish.Length(), 0f, 1f);
+                    Direction = Snap8(wish);
+                    Length = LengthFor(tilt);
+                    Duration = TimeFor(tilt);
+                    LeftFootPlanted = !LeftFootPlanted;
+                    PlantedFoot = new Vector2(LeftFootPlanted ? -0.14f : 0.14f, 0f);
+                    (_time, Phase, Stepping) = (0f, 0f, true);
+                }
+            }
+        }
+        return dt > 0f ? displacement / dt : Vector2.Zero;
     }
 
     public void Plant() => (Stepping, Phase) = (false, 0f);
 }
 
-// Left-stick lateral flick = sidestep (off RB). Centre-ish to hard
-// sideways, mostly horizontal; must return near centre to re-arm, so
-// holding a strafe steps normally and never sidesteps twice.
+// Input ownership for the boxer (Michael, 2026-12-26 playtest):
+// RB is head movement only and never moves the body; the right stick
+// is punch/head/guard input in combat and never the camera; sidesteps
+// exist only while locked on; guarding creeps, never roots or bursts;
+// LT is the one block, no face button blocks.
+public static class BoxerInput
+{
+    public const float GuardMoveScale = 0.18f;    // guard creep, share of step speed
+    public const float ClinchMoveScale = 0.45f;
+    public static bool SidestepAllowed(bool lockedOn, bool guarding, bool attacking)
+        => lockedOn && !guarding && !attacking;
+    public static bool RightStickIsCamera(bool boxerInCombat) => !boxerInCombat;
+    public static bool RbMovesBody => false;
+    public static bool FaceButtonBlocks => false;
+    public static float MoveScale(bool guarding, bool clinched)
+        => guarding ? GuardMoveScale : clinched ? ClinchMoveScale : 1f;
+}
+
+// Left-stick lateral flick = sidestep (off RB), locked on only.
+// Centre-ish to hard sideways, mostly horizontal; must return near
+// centre to re-arm, so holding a strafe steps normally.
 public sealed class FlickSidestep
 {
     public const float ArmBelow = 0.35f, FireAt = 0.85f;
@@ -262,13 +310,24 @@ public sealed class PunchGesture
     private float _time, _lastAngle, _unwrapped;
     private readonly System.Collections.Generic.List<(int Pattern, int Checkpoint)> _candidates = [];
 
+    // The tell: while a hook/uppercut roll is being drawn, how far the
+    // punching arm has coiled (0..1) and which punch it is building.
+    // Progress 0 = no roll in progress.
+    public (PunchKind Kind, bool Left, float Progress) Coil { get; private set; }
+
+    // RB/LT held: the stick belongs to head/guard. Suppressing (rather
+    // than feeding centre) means releasing the modifier with the stick
+    // already at the rim cannot fire an instant punch: the stick must
+    // return near centre first, like every other gesture.
+    public void Suppress() { _tracking = false; _spent = true; _candidates.Clear(); Coil = default; }
+
     public static float ClockAngle(Vector2 stick) => Mathf.RadToDeg(Mathf.Atan2(stick.X, -stick.Y));
 
     // Feed every physics tick. Returns the punch the tick it completes.
     public (PunchKind Kind, bool Left) Tick(float dt, Vector2 stick, bool southpaw)
     {
         float mag = stick.Length();
-        if (mag < Centre) { _tracking = _spent = false; _candidates.Clear(); return (PunchKind.None, true); }
+        if (mag < Centre) { _tracking = _spent = false; _candidates.Clear(); Coil = default; return (PunchKind.None, true); }
         float angle = ClockAngle(stick);
         if (!_tracking)
         {
@@ -285,7 +344,7 @@ public sealed class PunchGesture
         float delta = Mathf.RadToDeg(Mathf.AngleDifference(Mathf.DegToRad(_lastAngle), Mathf.DegToRad(angle)));
         _unwrapped += delta;
         _lastAngle = angle;
-        if (_time > RollSeconds) { _tracking = false; _spent = true; return (PunchKind.None, true); }
+        if (_time > RollSeconds) { _tracking = false; _spent = true; Coil = default; return (PunchKind.None, true); }
 
         // Roll in progress: advance candidates, drop diverged paths,
         // fire only at a pattern's end.
@@ -304,14 +363,26 @@ public sealed class PunchGesture
                         var punch = PatternPunch[pattern];
                         (_tracking, _spent) = (false, true);
                         _candidates.Clear();
+                        Coil = default;
                         return punch;
                     }
                     _candidates[i] = (pattern, checkpoint);
                 }
                 else if (Mathf.Abs(_unwrapped - path[checkpoint - 1]) > 50f) _candidates.RemoveAt(i);
             }
-            if (_candidates.Count > 0) return (PunchKind.None, true);
-            _tracking = false; _spent = true;
+            if (_candidates.Count > 0)
+            {
+                // Coil tell: furthest surviving path sets the build-up.
+                // Hook and uppercut share the 9/3 start, so until the
+                // path diverges the arm coils the same either way.
+                var (best, at) = _candidates[0];
+                foreach (var c in _candidates)
+                    if ((float)c.Checkpoint / Patterns[c.Pattern].Length > (float)at / Patterns[best].Length) (best, at) = c;
+                var (kind, leftHand) = PatternPunch[best];
+                Coil = (kind, leftHand, Mathf.Clamp((float)at / Patterns[best].Length, 0.15f, 1f));
+                return (PunchKind.None, true);
+            }
+            _tracking = false; _spent = true; Coil = default;
             return (PunchKind.None, true);
         }
 
@@ -375,7 +446,33 @@ public static class StanceRules
 {
     public const float LeadShare = 0.65f;       // lead vs rear, ambiguous side
     public const float HoldSeconds = 0.25f;     // LB hold toggles stance; tap clinches
+    public const float BladeYaw = 0.42f;        // rad the model blades, lead shoulder forward
     public static bool LeadLeft(bool southpaw) => !southpaw;
     // roll in [0,1): true when the lead side is the one injured.
     public static bool LeadInjured(float roll) => roll < LeadShare;
+    // Visible stance: orthodox blades one way, southpaw mirrors it.
+    // The switch animates through square; feet swap with the yaw.
+    public static float Blade(bool southpaw) => southpaw ? BladeYaw : -BladeYaw;
+}
+
+// Hook/uppercut tell (Michael, 2026-12-26): during the gesture roll
+// the punching arm dynamically coils — pulls back and out for a hook,
+// drops low for an uppercut — proportional to roll progress, torso
+// turning with it, then releases into the punch. Metres at full coil,
+// arm-length shares so the rig scales.
+public static class CoilRules
+{
+    // (back, down, out, torsoTurnRad) at this progress; out is toward
+    // the punching side, turn winds the shoulders that way.
+    public static (float Back, float Down, float Out, float Turn) Offset(PunchKind kind, float progress)
+    {
+        float p = Mathf.Clamp(progress, 0f, 1f);
+        float eased = p * p * (3f - 2f * p);
+        return kind switch
+        {
+            PunchKind.Hook => (0.34f * eased, 0.06f * eased, 0.30f * eased, 0.38f * eased),
+            PunchKind.Uppercut => (0.22f * eased, 0.42f * eased, 0.16f * eased, 0.30f * eased),
+            _ => (0f, 0f, 0f, 0f),
+        };
+    }
 }

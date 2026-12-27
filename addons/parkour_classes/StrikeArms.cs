@@ -43,7 +43,9 @@ public partial class StrikeArms : Node
         _hold = Mathf.MoveToward(_hold, victim != null ? 1f : 0f, dt * 10f);
         _high = Mathf.MoveToward(_high, high ? 1f : 0f, dt * 3f);
         var hold = Classes.Kit?.Hold;
+        if (Classes.Striker.Current is { Boxing: true } punch) { BoxingArm(punch); return; }   // clip does the body, IK makes the arm read
         if (Classes.Striker.Current is { Clip: not null } own) { Guide(own); return; }      // a kick, or anything else with its own animation
+        if (Classes.HostCoil.Progress > 0f) { CoilArm(); return; }                          // hook/uppercut tell while the roll is drawn
         bool posed = PoseArms(dt);
         if (PoseSticks(dt)) return;
         if (!Classes.KitHasButtons || Classes.Motor.IsRolling || hold is { Ground: not GroundPosition.None } or { Locked: not null } || (hold != null && hold.ClipOf(hold.Move) != null) || hold?.Move is HoldMove.Suplex or HoldMove.BellyToBack) return;
@@ -70,7 +72,7 @@ public partial class StrikeArms : Node
                 if (hold?.Grip is { } collar) round = collar + outward * 0.1f;
                 Set(side, round.Lerp(up, Mathf.SmoothStep(0f, 1f, _high)), _hold);
             }
-            else if (_guard > 0f && Classes.Kit.Prop != KitProp.Shield) Set(side, from + ahead * _arm * 0.5f - outward * 0.1f + Vector3.Up * 0.02f, _guard);
+            else if (_guard > 0f && Classes.Kit.Prop != KitProp.Shield) Set(side, GuardHand(side, from, ahead, right), _guard);
         }
         if (posed || Classes.Striker.Current is not { Whole: false } strike) return;
 
@@ -106,6 +108,65 @@ public partial class StrikeArms : Node
             return;
         }
         Set(hand, Shoulder(hand) + way * _arm, weight);
+    }
+
+    // Guard hands at the guarded height; lead hand a touch forward and
+    // low, rear hand at the chin — mirrored in southpaw.
+    private Vector3 GuardHand(int side, Vector3 from, Vector3 ahead, Vector3 right)
+    {
+        float up = Classes.HostGuard switch { GuardHeight.High => 0.30f, GuardHeight.Low => -0.38f, _ => 0.05f };
+        bool lead = (side == 0) != Classes.HostSouthpaw;
+        Vector3 outward = right * (side == 0 ? -1f : 1f);
+        return from + (ahead * (lead ? 0.55f : 0.42f) + Vector3.Up * (up + (lead ? -0.06f : 0.08f))) * _arm - outward * 0.08f;
+    }
+
+    private (Vector3 Ahead, Vector3 Right) Frame()
+    {
+        Vector3 ahead = Classes.Self.Facing;
+        return (ahead, ahead.Cross(Vector3.Up).Normalized());
+    }
+
+    // The punching arm, IK-driven over the clip: coiled start, full
+    // extension as it lands, home through recovery. Hooks arc across,
+    // uppercuts dip then rise, straights go straight. The other hand
+    // stays home guarding the chin.
+    private void BoxingArm(Strike strike)
+    {
+        var (ahead, right) = Frame();
+        int hand = strike.Left ? 0 : 1;
+        float time = Classes.Striker.Progress * (strike.WindUp + strike.Recover);
+        float swing = strike.WindUp > 0f ? Mathf.Clamp(time / strike.WindUp, 0f, 1f) : 1f;
+        float back = Mathf.Clamp((time - strike.WindUp) / Mathf.Max(strike.Recover, 0.01f), 0f, 1f);
+        float extend = Mathf.SmoothStep(0f, 1f, swing) * (1f - Mathf.SmoothStep(0.25f, 1f, back));
+        bool hook = strike.Clip?.Contains("hook") == true, upper = strike.Clip?.Contains("uppercut") == true;
+        var (coilBack, coilDown, coilOut, _) = CoilRules.Offset(
+            hook ? PunchKind.Hook : upper ? PunchKind.Uppercut : PunchKind.Jab, 1f);
+        Vector3 outward = right * (hand == 0 ? -1f : 1f);
+        Vector3 home = GuardHand(hand, Shoulder(hand), ahead, right);
+        Vector3 coiled = home + (-ahead * coilBack - Vector3.Up * coilDown + outward * coilOut) * _arm;
+        float height = strike.BodyShot ? -0.28f : 0.10f;
+        Vector3 landed = Shoulder(hand) + (ahead * 0.95f + Vector3.Up * height) * _arm;
+        if (Classes.BlowPoint(strike) is { } mark && Classes.Target != null)
+            landed = Shoulder(hand) + (mark - Shoulder(hand)).LimitLength(_arm * 0.97f);
+        Vector3 at = coiled.Lerp(landed, extend);
+        if (hook) at += outward * Mathf.Sin(extend * Mathf.Pi) * 0.22f * _arm;                    // round the guard
+        if (upper) at += Vector3.Up * Mathf.Sin(extend * Mathf.Pi * 0.5f) * 0.18f * _arm;        // rises through it
+        Set(hand, at, 1f);
+        Set(1 - hand, GuardHand(1 - hand, Shoulder(1 - hand), ahead, right), 0.9f);
+    }
+
+    // The tell: while the hook/uppercut roll is drawn, the punching arm
+    // coils back/down/out with roll progress; other hand guards.
+    private void CoilArm()
+    {
+        var (kind, left, progress) = Classes.HostCoil;
+        var (ahead, right) = Frame();
+        int hand = left ? 0 : 1;
+        var (back, down, outwardShare, _) = CoilRules.Offset(kind, progress);
+        Vector3 outward = right * (hand == 0 ? -1f : 1f);
+        Vector3 home = GuardHand(hand, Shoulder(hand), ahead, right);
+        Set(hand, home + (-ahead * back - Vector3.Up * down + outward * outwardShare) * _arm, 1f);
+        Set(1 - hand, GuardHand(1 - hand, Shoulder(1 - hand), ahead, right), 0.9f);
     }
 
     // A captured punch goes where it was filmed. For one called at a part, the hand is led there as it lands
@@ -148,7 +209,10 @@ public partial class StrikeArms : Node
                 for (int side = 0; side < 2; side++) Push(side, Shoulder(side) + (ahead * Mathf.Lerp(0.35f, 0.9f, a) + Vector3.Up * 0.05f) * _arm, ahead, _posing);
                 break;
             case KitPoseKind.Guard:
-                for (int side = both ? 0 : 1; side < 2; side++) Set(side, Shoulder(side) + (ahead * 0.5f + Vector3.Up * Mathf.Lerp(-0.45f, 0.28f, a) - right * (side == 0 ? -0.25f : 0.25f)) * _arm, _posing);
+                for (int side = both ? 0 : 1; side < 2; side++)
+                    Set(side, Classes.Kit is BoxerKit
+                        ? GuardHand(side, Shoulder(side), ahead, right)
+                        : Shoulder(side) + (ahead * 0.5f + Vector3.Up * Mathf.Lerp(-0.45f, 0.28f, a) - right * (side == 0 ? -0.25f : 0.25f)) * _arm, _posing);
                 break;
             case KitPoseKind.Shield:
                 // In front of the chest, or of the knees when the amount is 0

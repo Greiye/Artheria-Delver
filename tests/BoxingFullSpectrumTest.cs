@@ -112,24 +112,50 @@ public partial class BoxingFullSpectrumTest : Node
 
             // ---- Boxer revision: grounded steps ----
             var steps = new StepCycle();
-            float travelled = 0f; bool dwellStill = false, footLocked = true;
+            float travelled = 0f; bool footLocked = true;
             Vector2 planted = Vector2.Zero;
-            for (int i = 0; i < 60 && (i == 0 || steps.Stepping); i++)
+            for (int i = 0; i < 60 && steps.StepsTaken == 0; i++)
             {
                 Vector2 v = steps.Tick(1f / 60f, new Vector2(0f, 1f));
-                if (i == 0) { dwellStill = v == Vector2.Zero; planted = steps.PlantedFoot; }
-                if (steps.Stepping && steps.PlantedFoot != planted) footLocked = false;
+                if (i == 0) planted = steps.PlantedFoot;
+                if (steps.StepsTaken == 0 && steps.PlantedFoot != planted) footLocked = false;
                 travelled += v.Length() / 60f;
             }
-            Check("Step dwell: root still on plant", dwellStill);
             Check("Step planted foot world-locked", footLocked);
-            Check("Full-tilt step travels its length", System.Math.Abs(travelled - StepCycle.MaxLength) < 0.03f, $"{travelled:0.00} m");
+            Check("Full-tilt step travels its length", System.Math.Abs(travelled - StepCycle.MaxLength) < 0.04f, $"{travelled:0.00} m");
             Check("Step length/time by tilt", StepCycle.LengthFor(0.2f) < StepCycle.LengthFor(1f) && StepCycle.TimeFor(0.2f) > StepCycle.TimeFor(1f));
             Check("8-way snap diagonal", StepCycle.Snap8(new Vector2(0.8f, 0.9f)).DistanceTo(new Vector2(0.707f, 0.707f)) < 0.01f);
             var midStep = new StepCycle();
             midStep.Tick(0.05f, new Vector2(0f, 1f));
             Vector2 midVel = midStep.Tick(0.05f, new Vector2(1f, 0f));
-            Check("Direction fixed mid-step (grip)", midVel.X == 0f && midVel.Y > 0f);
+            Check("Direction steers slowly mid-step (grip, not rails)", midVel.X > 0f && midVel.X < midVel.Y);
+
+            // Playtest fix 2026-12-26: locked walking never stop-starts.
+            var smooth = new StepCycle();
+            float minSpeed = 99f, maxSpeed = 0f;
+            for (int i = 0; i < 180; i++)
+            {
+                Vector2 v = smooth.Tick(1f / 60f, new Vector2(0f, 1f));
+                minSpeed = System.Math.Min(minSpeed, v.Length());
+                maxSpeed = System.Math.Max(maxSpeed, v.Length());
+            }
+            float avgSpeed = StepCycle.MaxLength / StepCycle.MinTime;
+            Check("Locked walk velocity continuous (no zero, no pulse)",
+                minSpeed > avgSpeed * 0.5f && maxSpeed < avgSpeed * 1.5f, $"min {minSpeed:0.00} max {maxSpeed:0.00} avg {avgSpeed:0.00} m/s");
+            Check("Step speed share never zero", StepCycle.SpeedShare(0f) > 0.5f && StepCycle.SpeedShare(0.5f) < 1.5f);
+            // Guard creep: capped, not rooted, no sidestep burst.
+            var creep = new StepCycle();
+            float creepMax = 0f;
+            for (int i = 0; i < 120; i++)
+                creepMax = System.Math.Max(creepMax, creep.Tick(1f / 60f, new Vector2(0f, 1f), speedScale: BoxerInput.GuardMoveScale).Length());
+            Check("Guard move extremely slow but moving", creepMax > 0.1f && creepMax < avgSpeed * 0.3f, $"max {creepMax:0.00} m/s");
+            Check("Sidestep only while locked on", BoxerInput.SidestepAllowed(true, false, false)
+                && !BoxerInput.SidestepAllowed(false, false, false)
+                && !BoxerInput.SidestepAllowed(true, true, false)
+                && !BoxerInput.SidestepAllowed(true, false, true));
+            Check("RS is not camera in boxing combat", !BoxerInput.RightStickIsCamera(true) && BoxerInput.RightStickIsCamera(false));
+            Check("RB moves nothing, face button never blocks", !BoxerInput.RbMovesBody && !BoxerInput.FaceButtonBlocks);
+            Check("Stance blade mirrors", StanceRules.Blade(false) == -StanceRules.Blade(true) && StanceRules.Blade(true) > 0.3f);
             var attacking = new StepCycle();
             Check("Attacking plants feet", attacking.Tick(0.05f, new Vector2(0f, 1f), attacking: true) == Vector2.Zero && !attacking.Stepping);
             var feet = new StepCycle();
@@ -138,7 +164,8 @@ public partial class BoxingFullSpectrumTest : Node
             {
                 feet.Tick(0.01f, new Vector2(0f, 1f));
                 if (s == 0) firstFoot = feet.LeftFootPlanted; else alternates = feet.LeftFootPlanted != firstFoot;
-                while (feet.Stepping) feet.Tick(0.05f, new Vector2(0f, 1f));
+                int taken = feet.StepsTaken;
+                while (feet.StepsTaken == taken) feet.Tick(0.05f, Vector2.Zero);   // finish this step, start no next
             }
             Check("Steps alternate feet", alternates);
 
@@ -240,6 +267,30 @@ public partial class BoxingFullSpectrumTest : Node
             Check("Partial roll then centre: nothing", Feed(partial, false, 0.05f, -30f, 0f).Item1 != PunchKind.Hook);
             Check("Roll too slow rejected", Feed(new PunchGesture(), false, 0.2f, -90f, -120f, -150f, 180f, -150f, -120f, -90f).Item1 == PunchKind.None);
             Check("Uppercut path does not fire hook", Feed(new PunchGesture(), false, 0.05f, -90f, -120f, -150f).Item1 == PunchKind.None);
+
+            // Coil tell builds with the roll, clears on release/centre.
+            var coilG = new PunchGesture();
+            Feed(coilG, false, 0.05f, -90f);
+            float coilEarly = coilG.Coil.Progress;
+            Feed(coilG, false, 0.05f, -60f, -30f);
+            Check("Hook coil builds during roll", coilEarly > 0f && coilG.Coil.Progress > coilEarly
+                && coilG.Coil.Kind == PunchKind.Hook && coilG.Coil.Left);
+            Check("Hook fires, coil clears", coilG.Tick(0.05f, Clock(0f), false).Kind == PunchKind.Hook && coilG.Coil.Progress == 0f);
+            var coilU = new PunchGesture();
+            Feed(coilU, false, 0.05f, -90f, -120f, -150f, 180f);
+            Check("Uppercut coil identified after divergence", coilU.Coil.Kind == PunchKind.Uppercut && coilU.Coil.Progress > 0.4f);
+            Check("Coil offsets: hook out, uppercut down",
+                CoilRules.Offset(PunchKind.Hook, 1f).Out > CoilRules.Offset(PunchKind.Uppercut, 1f).Out
+                && CoilRules.Offset(PunchKind.Uppercut, 1f).Down > CoilRules.Offset(PunchKind.Hook, 1f).Down
+                && CoilRules.Offset(PunchKind.Hook, 0f).Back == 0f
+                && CoilRules.Offset(PunchKind.Hook, 0.5f).Turn > 0f);
+            // Suppress: releasing RB/LT with stick at rim fires nothing
+            // until the stick returns near centre.
+            var suppressed = new PunchGesture();
+            suppressed.Suppress();
+            Check("Modifier release at rim: no instant punch", suppressed.Tick(0.03f, Clock(-30f), false).Kind == PunchKind.None);
+            suppressed.Tick(0.03f, Vector2.Zero, false);
+            Check("After centre, flick works again", suppressed.Tick(0.03f, Clock(-30f), false).Kind == PunchKind.Jab);
 
             // Guard heights + low timed dodge.
             Check("Guard high arc", GuardControl.HeightFor(new Vector2(0f, -1f)) == GuardHeight.High);

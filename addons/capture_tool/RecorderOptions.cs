@@ -23,6 +23,14 @@ public sealed class RecorderOptions
 
     public const double DefaultMaxFileMb = 23;
 
+    // Auto-end cap (Michael, 2026-12-26): recording stops gracefully
+    // at 23 MB — read as 23 MiB = 24,117,248 bytes — finalizing the
+    // clip and replay exactly as a manual stop does.
+    public long CapBytes => (long)(MaxFileMb * 1024 * 1024);
+    public static bool ShouldAutoStop(long bytesWritten, long capBytes)
+        => capBytes > 0 && bytesWritten >= capBytes;
+    public bool ShouldAutoStop(long bytesWritten) => ShouldAutoStop(bytesWritten, CapBytes);
+
     // Width for a 16:9 frame at Height (even, video-safe).
     public int Width => Math.Max(2, Height * 16 / 9 / 2 * 2);
 

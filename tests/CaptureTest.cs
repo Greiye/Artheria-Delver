@@ -100,6 +100,14 @@ public partial class CaptureTest : Node
         Check(o.ChunkRanges(999999).Count == 1, "auto-split off = one range");
         Check(RecorderOptions.PartPath("clip.avi", 2, 3) == "clip_002.avi" && RecorderOptions.PartPath("clip.avi", 1, 1) == "clip.avi",
             "part naming _002, single keeps name");
+        // Auto-end cap: 23 MiB exactly, threshold at >= cap.
+        Check(o.CapBytes == 23L * 1024 * 1024, $"cap is 23 MiB = 24,117,248 bytes ({o.CapBytes})");
+        Check(!RecorderOptions.ShouldAutoStop(o.CapBytes - 1, o.CapBytes)
+            && RecorderOptions.ShouldAutoStop(o.CapBytes, o.CapBytes)
+            && RecorderOptions.ShouldAutoStop(o.CapBytes + 500_000, o.CapBytes)
+            && !RecorderOptions.ShouldAutoStop(0, o.CapBytes),
+            "auto-stop threshold: under keeps recording, at/over ends");
+        Check(!o.ShouldAutoStop(8_900_000), "8.9 MB clip (Michael's upload) under cap, keeps recording");
         var hi = new RecorderOptions { Height = 1080, Fps = 60, Quality = RecorderQuality.High };
         var lo = new RecorderOptions { Height = 480, Fps = 24, Quality = RecorderQuality.Low };
         Check(hi.BitrateKbps > o.BitrateKbps && lo.BitrateKbps < o.BitrateKbps, "bitrate scales with res/fps/quality");

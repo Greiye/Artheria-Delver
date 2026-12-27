@@ -114,8 +114,14 @@ public class MonkKit : ClassKit
         _ => "",
     };
 
+    // A host driving this kit's inputs itself (player boxer Full
+    // Spectrum): legacy buttons stand down entirely — no RB slip step,
+    // no B flying kick, no RT motion strike leaking through.
+    protected virtual bool HostDriven => false;
+
     public override void Tick(float dt, Vector3 wishDir)
     {
+        if (HostDriven) { Toward = Host.KitHasButtons ? wishDir.Dot(Host.LookFlat) : 0f; Always(dt); return; }
         _opening = Mathf.Max(0f, _opening - dt);
         _slipping = Mathf.Max(0f, _slipping - dt);
         if (_stringLeft > 0f && (_stringLeft -= InTempo(dt)) <= 0f) _string = "";

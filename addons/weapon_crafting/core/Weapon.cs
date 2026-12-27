@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace WeaponCrafting;
 
-public enum WeaponKind { Knife, Club, Hammer, Plain }     // what is on the end of the handle
+public enum WeaponKind { Knife, Club, Hammer, Plain, Shield }     // what is on the end of the handle
 public enum Hit { Fine, Loose, HeadOff, Snapped, Useless }
 
 public sealed record Stats(double Mass, double Balance, double Length, double Speed, double Energy, double EdgeAngle, double Sharpness, double Cut, double Blunt, double BreakLoad,
@@ -20,7 +20,11 @@ public sealed class Weapon
     public int Hits, Changes;           // Changes counts swapped parts, for familiarity
     public bool Snapped, HeadOff;
     public WeaponKind Kind { get; }
-    public Form Form => Forms.Get(Kind, Handle.Size);
+    // Metal blades and shields are named by their shape (ShapeForms: a falchion is a curved,
+    // wide-tipped sword, not a recipe). Stone/wood heads keep the old length classes exactly.
+    public Form Form => Head != null && (Head.Blank is Blank.Ingot or Blank.Board)
+        ? ShapeForms.Classify(ShapeForms.FromParts(Handle, Head))
+        : Forms.Get(Kind, Handle.Size);
     public bool HasHead => Head != null && !HeadOff;
 
     public const double GripHeight = 0.08, KnifeGrip = 0.055, Arm = 0.60, ArmInertia = 0.35;
@@ -29,13 +33,13 @@ public sealed class Weapon
 
     private Weapon(Part handle, Part head) { Handle = handle; Head = head; Kind = KindOf(head); }
 
-    public static WeaponKind KindOf(Part head) => head?.Blank switch { null => WeaponKind.Plain, Blank.Flake => WeaponKind.Knife, Blank.ClubBlock => WeaponKind.Club, _ => WeaponKind.Hammer };
+    public static WeaponKind KindOf(Part head) => head?.Blank switch { null => WeaponKind.Plain, Blank.Flake or Blank.Ingot => WeaponKind.Knife, Blank.ClubBlock => WeaponKind.Club, Blank.Board => WeaponKind.Shield, _ => WeaponKind.Hammer };
 
     // What stops these two going together, or null. Advice is what will make it work badly.
     public static string Refuses(Part handle, Part head)
     {
         if (handle?.Blank != Blank.Billet) return "Pick a handle first.";
-        if (head == null || head.Blank == Blank.Billet) return "Pick a blade, club head or stone.";
+        if (head == null || head.Blank == Blank.Billet) return "Pick a blade, club head, stone or shield board.";
         if (handle.Crack >= 1) return "That handle is broken.";
         var (lo, hi) = handle.Ends; double top = handle.Width(hi - 0.02);
         if (hi - lo < 0.08) return "The handle is too short to hold.";
@@ -87,6 +91,14 @@ public sealed class Weapon
 
     // Named after what it is now. Call it again after a pull or a saw cut.
     public void Rename() => Name = (Head ?? Handle).Material.Name + " " + Form.Name;
+
+    // Live bench naming: hysteresis tracker so the displayed form changes once the shape is
+    // sufficient and doesn't flicker on a boundary (see FormTracker). Ghost target is guide-only.
+    private readonly FormTracker _tracker = new();
+    public string GhostTarget;
+    public string LiveFormName => _tracker.Update(ShapeForms.FromParts(Handle, Head));
+    public double GhostSimilarity => GhostTarget == null ? 0
+        : ShapeForms.Similarity(ShapeForms.FromParts(Handle, Head), GhostTarget);
 
     // ---- Where the head sits ----
     public double Overlap => Kind switch { WeaponKind.Plain => 0, WeaponKind.Knife => 0.3 * (Head.Ends.hi - Head.Ends.lo), WeaponKind.Club => 0.05, _ => 0.045 };

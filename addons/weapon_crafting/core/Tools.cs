@@ -96,4 +96,97 @@ public static class Tools
     // ---- Stone ----
     // One tap of a hammerstone wears a shallow dish
     public static double Peck(Part p, double y, double phi) => p.Do(new('c', Math.Round(y, 5), 0.013, Math.Round(phi, 4), 0.0011, Skin.Rough, false));
+
+    // ---- Metalwork ----
+    // Each returns false/0 when the material can't take it, so the bench can say why.
+    // amount: fractional stretch per pull, 0.05..0.5. The bar gets longer and thinner, volume kept.
+    public static bool DrawMetal(Part p, double amount)
+    {
+        if (p.Material.Kind != MaterialKind.Metal) return false;
+        p.Do(new('p', 0, 0, 0, Math.Round(Math.Clamp(amount, 0.01, 0.5), 5), Skin.Cut, false));
+        return true;
+    }
+
+    // Hammer it flat: wider blade, thinner stock. amount: fractional widening per pass.
+    public static bool Flatten(Part p, double amount)
+    {
+        if (p.Material.Kind != MaterialKind.Metal) return false;
+        p.Do(new('w', 0, 0, 0, Math.Round(Math.Clamp(amount, 0.01, 0.5), 5), Skin.Cut, false));
+        return true;
+    }
+
+    // Fold the bar over on itself and weld it: layers build up, flaws work out.
+    public static bool Fold(Part p)
+    {
+        if (p.Material.Kind != MaterialKind.Metal || p.Heat < 0.5) return false;
+        p.Do(new('f', 0, 0, 0, 0, Skin.Cut, false));
+        return true;
+    }
+
+    // heat: 0 cold, 1 forge-hot. Drawing, folding and bending metal want it hot; quenching wants it hot too.
+    public static bool Heat(Part p, double heat)
+    {
+        if (p.Material.Kind != MaterialKind.Metal) return false;
+        p.Do(new('h', 0, 0, 0, Math.Round(Math.Clamp(heat, 0, 1), 4), Skin.Raw, false));
+        return true;
+    }
+
+    public static bool Quench(Part p)
+    {
+        if (p.Material.Kind != MaterialKind.Metal) return false;
+        p.Do(new('q', 0, 0, 0, 0, Skin.Cut, false));
+        return true;
+    }
+
+    public static bool Temper(Part p)
+    {
+        if (p.Material.Kind != MaterialKind.Metal) return false;
+        p.Do(new('t', 0, 0, 0, 0, Skin.Cut, false));
+        return true;
+    }
+
+    // Grinding an edge on a wheel/stone: metal's answer to knapping. side: +1/-1 edge. pressure 0..1.
+    // Two bevel cuts, one from each face, meeting at the edge — a flat side cut would only
+    // leave a rim as thick as the bar, which never reads as sharp.
+    public static double Grind(Part p, double y, int side, double pressure)
+    {
+        if (p.Material.Kind != MaterialKind.Metal) return 0;
+        double depth = 0.0010 + 0.0030 * Math.Clamp(pressure, 0, 1);
+        double toward = side > 0 ? 0 : Math.PI;
+        double off = p.Do(new('g', Math.Round(y, 5), 0.06, Math.Round(toward + 1.05, 4), Math.Round(depth, 6), Skin.Cut, true))
+                   + p.Do(new('g', Math.Round(y, 5), 0.06, Math.Round(toward - 1.05, 4), Math.Round(depth, 6), Skin.Cut, true));
+        for (int i = 0; i < p.Dull.Length; i++)
+            if (Math.Abs(p.Mid(i) - y) < 0.06) p.Dull[i] = Math.Max(0, p.Dull[i] - 0.5);
+        return off;
+    }
+
+    // ---- Woodwork ----
+    // Sanding: no shape change worth measuring, but the finish rises and the grip holds better.
+    public static bool Sand(Part p, double pressure)
+    {
+        if (p.Material.Kind is not (MaterialKind.Wood or MaterialKind.Bone)) return false;
+        p.Do(new('d', 0, 0, 0, Math.Round(0.12 + 0.25 * Math.Clamp(pressure, 0, 1), 4), Skin.Cut, false));
+        return true;
+    }
+
+    // Carving: a finer, slower shave that never tears, for shaping grips and details.
+    public static double Carve(Part p, double from, double to, double phi, double pressure)
+    {
+        if (p.Material.Kind is not (MaterialKind.Wood or MaterialKind.Bone)) return 0;
+        double half = Math.Abs(to - from) / 2;
+        if (half < 0.004) return 0;
+        double depth = 0.00015 + 0.0011 * Math.Clamp(pressure, 0, 1);
+        return p.Do(new('v', Math.Round((from + to) / 2, 5), Math.Round(half + 0.006, 5), Math.Round(phi, 4), Math.Round(depth, 6), Skin.Cut, true));
+    }
+
+    // Bending a piece: steam-bent wood, hot-bent metal. amount is signed curvature change;
+    // this is what makes a blade a falchion/katana/scimitar instead of a straight sword,
+    // and what curves bow limbs. Cold metal refuses.
+    public static bool Bend(Part p, double amount)
+    {
+        if (p.Material.Kind == MaterialKind.Metal && p.Heat < 0.3) return false;
+        if (p.Material.Kind == MaterialKind.Stone) return false;
+        p.Do(new('b', 0, 0, 0, Math.Round(Math.Clamp(amount, -0.5, 0.5), 5), Skin.Cut, false));
+        return true;
+    }
 }

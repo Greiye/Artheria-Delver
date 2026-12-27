@@ -16,12 +16,21 @@ public sealed class Part
     public Blank Blank { get; }
     public Material Material { get; }
     public int Seed { get; }
-    public double Length { get; private set; }     // of the blank, before any saw cut
+    public double Length { get; private set; }     // current length; drawing metal stretches it
+    public double BlankLength { get; private set; } // length the blank started at, for saving/replay
     public Size Size { get; internal set; }         // locked when a pull or a saw cut ends, never by wear
     public string WeaponId;             // the weapon it last belonged to
     public double Crack;                // 0 sound, 1 broken
+    // Worked state, set by ops so replaying the op log rebuilds it (see Tools metalwork/woodwork).
+    public double Curvature;            // -1..1, signed bend of the piece (curved blade, bow limb)
+    public double Finish;               // 0 rough, 1 sanded/polished smooth
+    public double Hardness;             // metal: 0 soft/annealed, 1 fully quenched hard
+    public double Brittleness;          // metal: 0 tough, 1 glassy (quenched, untempered)
+    public double Heat;                 // metal: 0 cold, 1 forge-hot
+    public int Folds;                   // times folded at the forge
+    public double GripQuality => 0.7 + 0.3 * Finish;   // a sanded grip holds better
     public readonly List<Op> Ops = new();
-    private readonly List<(List<Face>[] faces, double[] dull, Size size)> _past = new();
+    private readonly List<(List<Face>[] faces, double[] dull, Size size, double length, double curvature, double finish, double hardness, double brittleness, double heat, int folds)> _past = new();
     public Solid[] Slices { get; private set; }
     public double[] Dull { get; private set; }      // per slice, 0 fresh, 1 blunt
     public double Step => Length / Slices.Length;
@@ -44,8 +53,11 @@ public sealed class Part
             Blank.Billet => (0.62, 24),
             Blank.ClubBlock => (0.20, 14),
             Blank.Flake => (0.105 + 0.03 * r.NextDouble(), 16),
+            Blank.Ingot => (length > 0 ? Math.Clamp(length, 0.10, 2.0) : 0.30, 24),
+            Blank.Board => (length > 0 ? Math.Clamp(length, 0.15, 1.4) : 0.55, 18),
             _ => (0.115 + 0.015 * r.NextDouble(), 13),
         };
+        BlankLength = Length;
         Slices = new Solid[n];
         Dull = new double[n];
         Rough();
@@ -83,12 +95,12 @@ public sealed class Part
     private void Rough()
     {
         var r = new Random(Seed);
-        double wide = Blank switch { Blank.Billet => 0.023, Blank.ClubBlock => 0.05, Blank.Flake => 0.029, _ => 0.035 };
-        double deep = Blank switch { Blank.Flake => 0.0065, Blank.Cobble => 0.030, _ => wide };
+        double wide = Blank switch { Blank.Billet => 0.023, Blank.ClubBlock => 0.05, Blank.Flake => 0.029, Blank.Ingot => 0.020, Blank.Board => 0.14, _ => 0.035 };
+        double deep = Blank switch { Blank.Flake => 0.0065, Blank.Cobble => 0.030, Blank.Ingot => 0.008, Blank.Board => 0.012, _ => wide };
         for (int i = 0; i < Slices.Length; i++)
             Slices[i] = Solid.Box(new(-wide * 1.2, Y0(i), -deep * 1.2), new(wide * 1.2, Y0(i) + Step, deep * 1.2), Skin.Raw,
                 i == 0 ? Skin.Raw : Skin.Inside, i == Slices.Length - 1 ? Skin.Raw : Skin.Inside);
-        int sides = Blank switch { Blank.Billet => 4, Blank.ClubBlock => 8, _ => 10 };
+        int sides = Blank switch { Blank.Billet or Blank.Ingot or Blank.Board => 4, Blank.ClubBlock => 8, _ => 10 };
         double[] off = Enumerable.Range(0, sides).Select(_ => r.NextDouble() * 2 - 1).ToArray();
         double bend = r.NextDouble() * 6.28;
 
@@ -99,6 +111,7 @@ public sealed class Part
             return Blank switch
             {
                 Blank.Billet => wide,
+                Blank.Ingot or Blank.Board => e,   // flat bar / plank: ellipse of width x thickness
                 Blank.ClubBlock => wide * (1 + 0.04 * off[k]),
                 _ => e * (1 + 0.07 * off[k]) * Math.Pow(Math.Max(0, 1 - Math.Pow(Math.Abs(t) * 0.97, 2.4)), 0.5),
             };
@@ -167,7 +180,7 @@ public sealed class Part
         // Faces are never changed once made, so keeping the lists is enough to step back
         var faces = new List<Face>[Slices.Length];
         for (int i = 0; i < Slices.Length; i++) faces[i] = Slices[i].Faces;
-        _past.Add((faces, (double[])Dull.Clone(), Size));
+        _past.Add((faces, (double[])Dull.Clone(), Size, Length, Curvature, Finish, Hardness, Brittleness, Heat, Folds));
         if (_past.Count > 200) _past.RemoveAt(0);
         double before = Volume;
         Apply(op);
@@ -177,8 +190,69 @@ public sealed class Part
         return before - Volume;
     }
 
+    // Op kinds: c scoop cut, s saw, p pull/draw metal (Depth = fractional stretch), f fold, h heat (Depth = heat 0..1),
+    // q quench, t temper, b bend (Depth = signed curvature change), d sand (Depth = finish gained),
+    // g grind and v carve are scoop cuts with a fresh skin. Unknown kinds are skipped, not fatal:
+    // same rule as BuildingFile.Skipped in addons/building_module, so newer files degrade gracefully.
+    public static bool KnownOp(char kind) => kind is 'c' or 's' or 'p' or 'f' or 'h' or 'q' or 't' or 'b' or 'd' or 'g' or 'v' or 'w';
+
     private void Apply(Op op)
     {
+        switch (op.Kind)
+        {
+            case 'p':   // drawing metal out: longer and thinner, volume kept
+            {
+                double stretch = 1 + Math.Clamp(op.Depth, -0.5, 2.0), thin = 1 / Math.Sqrt(stretch);
+                Length *= stretch;
+                for (int i = 0; i < Slices.Length; i++)
+                {
+                    var faces = new List<Face>(Slices[i].Faces.Count);
+                    foreach (var f in Slices[i].Faces)
+                    {
+                        var g = new Face { Skin = f.Skin, N = new V3(f.N.X / thin, f.N.Y / stretch, f.N.Z / thin).Unit };
+                        foreach (var v in f.P) g.P.Add(new(v.X * thin, v.Y * stretch, v.Z * thin));
+                        faces.Add(g);
+                    }
+                    Slices[i].Faces = faces;
+                }
+                break;
+            }
+            case 'w':   // hammering flat: wider and thinner, volume kept (how a bar becomes a blade)
+            {
+                double wide = 1 + Math.Clamp(op.Depth, -0.5, 1.0), thin = 1 / wide;
+                for (int i = 0; i < Slices.Length; i++)
+                {
+                    var faces = new List<Face>(Slices[i].Faces.Count);
+                    foreach (var f in Slices[i].Faces)
+                    {
+                        var g = new Face { Skin = f.Skin, N = new V3(f.N.X / wide, f.N.Y, f.N.Z / thin).Unit };
+                        foreach (var v in f.P) g.P.Add(new(v.X * wide, v.Y, v.Z * thin));
+                        faces.Add(g);
+                    }
+                    Slices[i].Faces = faces;
+                }
+                break;
+            }
+            case 'f': Folds++; Hardness = Math.Min(1, Hardness + 0.06); Brittleness = Math.Max(0, Brittleness - 0.04); break;
+            case 'h': Heat = Math.Clamp(op.Depth, 0, 1); break;
+            case 'q':   // quench: hot metal hardens and turns brittle; cold metal barely changes
+                if (Heat > 0.5) { Hardness = Math.Min(1, Hardness + 0.35); Brittleness = Math.Min(1, Brittleness + 0.30); }
+                else Hardness = Math.Min(1, Hardness + 0.05);
+                Heat = 0; break;
+            case 't':   // temper: trades a little hardness for a lot of toughness
+                Brittleness = Math.Max(0, Brittleness - 0.28); Hardness = Math.Max(0, Hardness - 0.08); Heat = 0; break;
+            case 'b': Curvature = Math.Clamp(Curvature + op.Depth, -1, 1); break;
+            case 'd':   // sanding: finish rises; past halfway the rough faces count as smooth
+                Finish = Math.Min(1, Finish + Math.Max(0, op.Depth));
+                if (Finish >= 0.5)
+                    for (int i = 0; i < Slices.Length; i++)
+                        Slices[i].Faces = Slices[i].Faces.Select(f => f.Skin == Skin.Rough
+                            ? new Face { Skin = Skin.Cut, N = f.N, P = f.P } : f).ToList();
+                break;
+            case 'c': case 's': case 'g': case 'v': break;   // geometry ops, below
+            default: return;   // unknown op: skip it (BuildingFile rule)
+        }
+        if (op.Kind is 'p' or 'w' or 'f' or 'h' or 'q' or 't' or 'b' or 'd') { Sever(); return; }
         if (op.Kind == 's')
         {
             int side = op.Phi < 0 ? -1 : 1;
@@ -264,9 +338,10 @@ public sealed class Part
     public bool Undo()
     {
         if (_past.Count == 0) return false;
-        var (faces, dull, size) = _past[^1];
+        var (faces, dull, size, length, curvature, finish, hardness, brittleness, heat, folds) = _past[^1];
         _past.RemoveAt(_past.Count - 1);
-        Ops.RemoveAt(Ops.Count - 1); Size = size;
+        Ops.RemoveAt(Ops.Count - 1); Size = size; Length = length;
+        Curvature = curvature; Finish = finish; Hardness = hardness; Brittleness = brittleness; Heat = heat; Folds = folds;
         for (int i = 0; i < Slices.Length; i++) { Slices[i].Faces = faces[i]; Dull[i] = dull[i]; }
         Reshaped();
         return true;
@@ -347,7 +422,7 @@ public sealed class Part
     {
         get
         {
-            if (!Material.Stone || Blank == Blank.Cobble) return 0;
+            if (!(Material.Stone || Material.Kind == MaterialKind.Metal) || Blank == Blank.Cobble) return 0;
             var (a, b) = Span;
             int from = a + (int)Math.Ceiling((b - a + 1) * 0.3);
             if (b < from) return 0;

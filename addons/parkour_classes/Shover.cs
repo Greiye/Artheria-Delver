@@ -4,12 +4,13 @@ using ParkourMovement;
 
 namespace ParkourClasses;
 
-// Running into an opponent with weapons away: both hands go to their chest and shove them off. It costs stamina, and until the
-// arms are back up the shover is exposed, so a blow that lands in that time hurts more.
+// Timed shoulder push (weapons away or out): press push as you reach an opponent and both hands shove them off. Sprinting into
+// them alone does nothing — the input must be timed (a short buffer lets a press just before contact land). It costs stamina,
+// and until the arms are back up the shover is exposed, so a blow that lands in that time hurts more. A whiff still recovers.
 public partial class Shover : Node
 {
     [Export] public bool Enabled { get; set; } = true;
-    [Export] public float Reach { get; set; } = 0.55f;          // gap between the bodies, metres
+    [Export] public float Reach { get; set; } = 1.6f;          // gap between the bodies, metres
     [Export] public float MinSpeed { get; set; } = 2.2f;
     [Export] public float Duration { get; set; } = 0.6f;
     [Export] public float Knockback { get; set; } = 10f;
@@ -30,9 +31,11 @@ public partial class Shover : Node
 
     public event Action<Combatant> Shoved;
 
+    public const string PushAction = "dash";   // timed dash into them = shoulder push, weapons away; sprint contact alone never pushes
     private const float Contact = 0.3f;     // the arms are straight after this share of it
-    private float _time = 10f, _cooldown;
-    private bool _landed;
+    private const float Buffer = 0.25f;     // press this early and the push still lands on contact; earlier is a whiff
+    private float _time = 10f, _cooldown, _buffer;
+    private bool _landed, _strong;
 
     private float Hard => Motor.IsWinded ? 2f : 1f;
 
@@ -53,10 +56,10 @@ public partial class Shover : Node
         if (IsShoving)
         {
             _time += dt;
-            if (!Motor.FreeToAct || self.Stunned > 0f || !IsInstanceValid(Target) || !Target.IsAlive) { _time = 10f; return; }
-            if (_landed || Progress < Contact) return;
+            if (!Motor.FreeToAct || self.Stunned > 0f || (Target != null && (!IsInstanceValid(Target) || !Target.IsAlive))) { _time = 10f; return; }
+            if (_landed || Target == null || Progress < Contact) return;   // whiff: arms out, recovery only
             _landed = true;
-            bool strong = self.Spend(Cost);
+            bool strong = self.Spend(Cost) && _strong;
             float hard = Hard;
             Motor.Tire(RunnerCost * hard);
             if (!self.Endless) self.Unbalance(BalanceCost * hard, 0f);
@@ -66,15 +69,23 @@ public partial class Shover : Node
             Shoved?.Invoke(Target);
             return;
         }
-        if (!Enabled || _cooldown > 0f || Classes.KitHasButtons || !Motor.FreeToAct || !self.Body.IsOnFloor() || !self.IsAlive || self.Stunned > 0f || self.HeldBy != null) return;
+        // No automatic push: contact and sprinting alone never shove. Only a timed press does.
+        if (Input.IsActionJustPressed(PushAction)) _buffer = Buffer;
+        else _buffer -= dt;
+        if (!Enabled || _cooldown > 0f || (!Motor.FreeToAct && !Motor.IsDashing && !Motor.IsLunging) || !self.Body.IsOnFloor() || !self.IsAlive || self.Stunned > 0f || self.HeldBy != null) return;
+        if (_buffer <= 0f) return;
         Vector3 flat = velocity with { Y = 0f };
-        if (flat.Length() < MinSpeed || wishDir.Dot(flat) <= 0f) return;
-        foreach (var foe in Classes.Foes(2f))
+        Vector3 facing = wishDir.LengthSquared() > 0.01f ? wishDir.Normalized()
+            : flat.LengthSquared() > 0.01f ? flat.Normalized() : -self.Body.GlobalTransform.Basis.Z with { Y = 0f };
+        foreach (var foe in Classes.Foes(3.5f))
         {
             Vector3 to = (foe.Body.GlobalPosition - self.Body.GlobalPosition) with { Y = 0f };
-            if (to.Length() > self.Radius + foe.Radius + Reach || to.Normalized().Dot(flat.Normalized()) < 0.75f) continue;
-            (Target, _time, _landed, _cooldown) = (foe, 0f, false, Duration + 0.35f);
+            if (to.Length() > self.Radius + foe.Radius + Reach || to.Normalized().Dot(facing) < 0.6f) continue;
+            (Target, _time, _landed, _cooldown, _buffer) = (foe, 0f, false, Duration + 0.35f, 0f);
+            _strong = flat.Length() >= MinSpeed;   // sprinting in makes a timed push land harder; it never pushes by itself
             return;
         }
+        if (_buffer <= dt)   // pressed, nobody in reach as the buffer runs out: whiff with recovery
+            (Target, _time, _landed, _cooldown, _buffer) = (null, 0f, true, Duration + 0.35f, 0f);
     }
 }

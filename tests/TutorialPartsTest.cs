@@ -43,6 +43,45 @@ public partial class TutorialPartsTest : Node
             }
             Check("Tutorial finished", tutorial.Finished, $"step {tutorial.Step}/{tutorial.Count}");
 
+            // Step 6 real detection (regression: Fighter/pad BlocksJump never set, lesson stuck):
+            // draw weapons, try jump, lesson must advance without test hooks.
+            tutorial.Begin(5);
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            Input.ActionPress("shared_lock");
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            Input.ActionRelease("shared_lock");
+            for (int i = 0; i < 30 && !player.Classes.InCombat; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            Check("Step 6 weapons out", player.Classes.InCombat);
+            Input.ActionPress("jump");
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            Input.ActionRelease("jump");
+            tutorial.SkipPraiseForTest();
+            for (int i = 0; i < 200 && tutorial.Step == 5; i++) { tutorial.SkipPraiseForTest();
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+            Check("Step 6 advances on jump try", tutorial.Step == 6, tutorial.Text);
+            tutorial.QueueFree();
+
+            // Timed push: sprint contact alone never pushes; timed dash does.
+            player.Classes.StandDown();
+            player.GlobalPosition = new Vector3(54f, 0.1f, 34f); player.Rotation = Vector3.Zero;
+            var foe = new CombatDummy { Mode = DummyMode.Idle, Position = new Vector3(54f, 0.1f, 29f), Rotation = new Vector3(0f, Mathf.Pi, 0f) };
+            map.AddChild(foe);
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            bool pushed = false;
+            player.Classes.Shover.Shoved += _ => pushed = true;
+            Vector3 stood = foe.GlobalPosition;
+            Input.ActionPress("forward"); Input.ActionPress("sprint");
+            for (int i = 0; i < 240 && player.GlobalPosition.DistanceTo(foe.GlobalPosition) > 2.2f; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            Check("Sprint approach does not push", !pushed, $"{player.GlobalPosition.DistanceTo(foe.GlobalPosition):0.0} m apart");
+            Input.ActionPress("dash");   // timed shoulder push
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            Input.ActionRelease("dash");
+            for (int i = 0; i < 120 && !pushed; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            Input.ActionRelease("forward"); Input.ActionRelease("sprint");
+            Check("Timed dash push shoves", pushed, $"{foe.GlobalPosition.DistanceTo(stood):0.0} m player {player.GlobalPosition} foe {foe.GlobalPosition}");
+            foe.QueueFree();
+
             // Part starts set skip-state defaults.
             foreach (int part in new[] { 2, 3, 4 })
             {

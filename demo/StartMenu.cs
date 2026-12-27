@@ -29,6 +29,7 @@ public partial class StartMenu : Control
         new("random", "Random course", "Every obstacle once, in a new order each time.", Map, map => { Crafted(map); map.GetNode<RandomCourse>("RandomCourse").Go(GD.Randi() % 10000); }),
         Place("buildings", "Building yard", "Parkour through buildings from the BuildingModule. Drop a .building.json on the window to load your own.", "Building yard:"),
         new("crafting", "Weapon crafting", "Whittle, knap and bind your own knife, club or hammer, then fight with it.", Bench),
+        new("skilltree", "Move selection / skill tree", "One shared clustered tree: trainers teach moves, preview them animated, assign them to inputs. No cards.", "res://demo/skilltree/skill_tree.tscn"),
     ];
 
     public static WeaponFamiliarity Practice { get; private set; }     // kept from one module to the next. Null when a scene is run by itself

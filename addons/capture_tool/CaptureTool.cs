@@ -73,6 +73,8 @@ public partial class CaptureTool : CanvasLayer
     private Task _writer;
     private double _elapsed;
     private int _nextFrame, _shownSecond;
+    private volatile bool _capReached;          // writer thread: size cap hit, main thread stops gracefully
+    public bool AutoEndedAtCap { get; private set; }
 
     // Multi-cam: extra viewports sharing the world (opt-in; 2 extra renders).
     private SubViewport _topView, _sideView;
@@ -303,7 +305,10 @@ public partial class CaptureTool : CanvasLayer
             });
         }
         if ((int)_elapsed != _shownSecond) UpdateButton();
-        if (_elapsed >= MaxSeconds) StopRecording();
+        // Writer tracks bytes written (no disk stat); this flag check
+        // is the cheap cadence. Auto-end finalizes like a manual stop.
+        if (_capReached) StopRecording(autoEnded: true);
+        else if (_elapsed >= MaxSeconds) StopRecording();
     }
 
     public string OutputFolder()
@@ -378,29 +383,32 @@ public partial class CaptureTool : CanvasLayer
         var queue = _queue = new BlockingCollection<Frame>(8);
         _elapsed = 0;
         _nextFrame = 0;
+        _capReached = false;
+        AutoEndedAtCap = false;
         IsRecording = true;
         if (_chrome != null) _chrome.Visible = false;   // recorder chrome is not part of the clip
         ClipUi?.Invoke(true);
         UpdateButton();
-        Show(Options.AutoSplit
-            ? $"Recording {Options.Height}p{Options.Fps}, split <= {Options.MaxFileMb:0} MB"
-            : $"Recording {Options.Height}p{Options.Fps} (~{Options.MbPerMinute:0.0} MB/min)");
+        Show($"Recording {Options.Height}p{Options.Fps}, auto-ends at {Options.MaxFileMb:0} MB");
         var opts = Options.Clone();
         string basePath = _basePath;
         var replay = _replay;
         _writer = Task.Run(() => WriteClip(queue, basePath, width, height, opts, replay, () => MarkSeconds));
     }
 
-    public void StopRecording()
+    public void StopRecording(bool autoEnded = false)
     {
         if (!IsRecording) return;
         IsRecording = false;
+        AutoEndedAtCap = autoEnded;
         if (_chrome != null) _chrome.Visible = true;
         ClipUi?.Invoke(false);
         _queue.CompleteAdding();
         TeardownMultiCam();
         UpdateButton();
-        Show("Saving clip...");
+        Show(autoEnded
+            ? $"Recording auto-ended at {Options.MaxFileMb:0} MB cap — saving clip..."
+            : "Saving clip...");
     }
 
     private void SetupMultiCam(int width, int height)
@@ -473,10 +481,13 @@ public partial class CaptureTool : CanvasLayer
         if (_queue.TryAdd(new Frame(image, index, Snapshot(), top, side))) _nextFrame = index + 1;
     }
 
-    // Worker thread. Segments roll at the size cap with no dropped frames:
-    // the next segment starts on the very next frame. MP4 segments are
-    // time-boxed (bitrate cap makes time == size); raw AVI segments roll on
-    // actual bytes. Skipped frames repeat the previous one.
+    // Worker thread. Recording auto-ends at the size cap (23 MiB
+    // default): the frame that would cross it is not written, the
+    // writer flags the main thread to stop gracefully, and queued
+    // frames after the cap are discarded while the AVI finalizes and
+    // the replay saves exactly as a manual stop. Bytes are tracked
+    // from the writer stream, never stat-ed. Skipped frames repeat
+    // the previous one.
     private void WriteClip(BlockingCollection<Frame> queue, string basePath, int width, int height,
         RecorderOptions opts, ReplayFile replay, Func<double> mark)
     {
@@ -484,29 +495,23 @@ public partial class CaptureTool : CanvasLayer
         try
         {
             bool mp4 = opts.Format == RecorderFormat.Mp4;
-            long capBytes = (long)(opts.MaxFileMb * 1_000_000 * 0.98);
-            int part = 0, segmentFrames = 0, framesWritten = 0;
+            int framesWritten = 0;
+            bool capped = false;
             AviWriter avi = null;
             byte[] last = null;
 
-            AviWriter OpenSegment()
-            {
-                part++;
-                // Provisional clip_001.avi etc; single segment renamed at end.
-                string path = opts.AutoSplit ? RecorderOptions.PartPath(basePath, part, 2) : basePath;
-                segments.Add(path);
-                segmentFrames = 0;
-                return new AviWriter(path, width, height, opts.Fps);
-            }
-
             void Add(byte[] jpeg)
             {
-                bool roll = avi != null && opts.AutoSplit && segmentFrames > 0 &&
-                    (mp4 ? segmentFrames >= opts.ChunkFrames : avi.Bytes + jpeg.Length > capBytes);
-                if (roll) { avi.Dispose(); avi = null; }
-                avi ??= OpenSegment();
+                if (capped) return;
+                if (avi == null) { segments.Add(basePath); avi = new AviWriter(basePath, width, height, opts.Fps); }
+                if (framesWritten > 0 && RecorderOptions.ShouldAutoStop(avi.Bytes + jpeg.Length, opts.CapBytes))
+                {
+                    capped = true;
+                    _capReached = true;
+                    return;
+                }
                 avi.AddFrame(jpeg);
-                segmentFrames++; framesWritten++;
+                framesWritten++;
             }
 
             foreach (var frame in queue.GetConsumingEnumerable())

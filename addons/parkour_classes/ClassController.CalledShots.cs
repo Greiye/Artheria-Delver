@@ -124,6 +124,15 @@ public partial class ClassController
     // Host-driven lean (boxing lean rig: hold lean + left stick, feet planted)
     public BodyLean HostLean { get; set; }
 
+    // Host-driven boxing visuals/state the rig reads: hook/uppercut
+    // coil tell, guard height for the hands, stance mirror, and the
+    // low-guard leg dodge (applied in TickAvoid so it is live when
+    // strikes resolve, not overwritten after them).
+    public (PunchKind Kind, bool Left, float Progress) HostCoil { get; set; }
+    public GuardHeight? HostGuard { get; set; }
+    public bool HostSouthpaw { get; set; }
+    public Avoid HostAvoid { get; set; }
+
     // How the upper body leans: the class's own, in behind a called blow, and down after one that goes for the legs
     public BodyLean Lean
     {

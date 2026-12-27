@@ -38,6 +38,8 @@ public partial class SoldierAnimator : Node
     private float _crawlTime;
     private float _strafe;     // -1 or 1 while side-stepping with the body square to the view
     private float _yaw = Mathf.Pi;
+    private float _blade;       // boxer stance blade yaw, smoothed
+    public float BladeYaw => _blade;
 
     public override void _Ready()
     {
@@ -441,7 +443,10 @@ public partial class SoldierAnimator : Node
         if (speed > 0.4f) _together = false;
         if (speed < 0.15f && (_together || motor.IsBalancing)) { Play(_together || motor.BeamDirection == Vector3.Zero ? "feet_together" : "beam_idle", 1f, 0.25f); return; }
 
-        if (Player.Classes is { KitHasButtons: true, Kit.StandsIn: { } stance } && (speed <= 0.15f || stance.Walks) && !motor.IsBalancing)
+        // Stance clip at rest and while guard-creeping (slow); faster
+        // steps use gait clips with guard hands over them.
+        if (Player.Classes is { KitHasButtons: true, Kit.StandsIn: { } stance }
+            && (speed <= 0.15f || stance.Walks || (Player.Classes.Self.Guarding && speed <= 0.7f)) && !motor.IsBalancing)
         {
             Play(stance.Clip, stance.Rate, 0.15f);
             if (stance.At > 0f && Mathf.Abs(stance.At - (float)_anim.CurrentAnimationPosition) is > 0.08f and < 0.92f) _anim.Seek(stance.At, true);
@@ -717,7 +722,15 @@ public partial class SoldierAnimator : Node
             pivot = 0.95f;
             Player.Visual.Quaternion = new Quaternion(Vector3.Up.Cross(heading).Normalized(), Mathf.Tau * motor.FlipProgress) * new Quaternion(Vector3.Up, _yaw);
         }
-        else Player.Visual.Rotation = new Vector3(pitch, _yaw + spin, _roll + Mathf.Pi * over);
+        else
+        {
+            // Boxer stance is visible: bladed, lead shoulder forward,
+            // mirrored in southpaw; switching animates through square.
+            float bladeGoal = Player.Classes is { InCombat: true, Kit: ParkourClasses.BoxerKit }
+                ? ParkourClasses.StanceRules.Blade(Player.Southpaw) : 0f;
+            _blade = Mathf.MoveToward(_blade, bladeGoal, dt * 3.2f);
+            Player.Visual.Rotation = new Vector3(pitch, _yaw + spin + _blade, _roll + Mathf.Pi * over);
+        }
         if (motor.IsOnBar) _tipPivot = 0.9f; else if (motor.IsBalancing) _tipPivot = 0f; // and stays there while it straightens up
         if (motor.IsOnBar) _tip = new Quaternion(Vector3.Up.Cross(motor.SwingForward).Normalized(), -motor.SwingAngle);
         else if (motor.IsBalancing) _tip = _tip.Slerp(new Quaternion(Vector3.Up.Cross(motor.BeamSide).Normalized(), 0.45f * motor.Lean), 1f - Mathf.Exp(-12f * dt)).Normalized();

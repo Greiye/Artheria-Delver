@@ -547,7 +547,9 @@ public partial class DemoPlayer : CharacterBody3D
             if (Classes.Steering) { Classes.SteerBy(m.Relative); return; }
             if (Classes.Calling) { Classes.CallBy(m.Relative); return; }
             if (!Motor.IsWallJumping && !Classes.FacesTarget) RotateY(-m.Relative.X * MouseSensitivity * (Weapons.IsAiming ? AimLookSpeed : 1f));
-            Camera.AddPitch(-m.Relative.Y * MouseSensitivity * (Weapons.IsAiming ? AimLookSpeed : 1f));
+            // Locked on (or boxing, stick is punches): no manual pitch.
+            if (!Classes.FacesTarget && !(Classes.InCombat && Classes.Kit is ParkourClasses.BoxerKit))
+                Camera.AddPitch(-m.Relative.Y * MouseSensitivity * (Weapons.IsAiming ? AimLookSpeed : 1f));
         }
         if (e is InputEventJoypadButton || e is InputEventJoypadMotion { AxisValue: > 0.3f or < -0.3f }) _usingPad = true;
         else if (e is InputEventKey or InputEventMouseButton) _usingPad = false;
@@ -669,7 +671,12 @@ public partial class DemoPlayer : CharacterBody3D
 
     private void Look(float dt)
     {
-        Vector2 stick = Classes.TakesLook || Classes.Steering || Wheel.IsOpen ? Vector2.Zero : Classes.LookStick;     // the class or the blade has it
+        // Boxer in combat: the right stick is punches/head/guard, never
+        // the camera (Michael, 2026-12-26). Locked on, the camera stays
+        // framed on the enemy; RS up/down must not pitch it away.
+        bool boxerCombat = Classes.InCombat && Classes.Kit is ParkourClasses.BoxerKit;
+        Camera.LevelHorizon = Classes.FacesTarget;
+        Vector2 stick = Classes.TakesLook || Classes.Steering || Wheel.IsOpen || boxerCombat ? Vector2.Zero : Classes.LookStick;     // the class or the blade has it
         stick *= stick.Length(); // finer control near the centre
         stick *= AimLook(_usingPad);
         if (Classes.FacesTarget)
@@ -685,7 +692,13 @@ public partial class DemoPlayer : CharacterBody3D
             Vector3 to = (Classes.Target.PointOn(part) + Classes.Target.PointOn(BodyZone.Torso)) * 0.5f - Camera.Camera.GlobalPosition;
             Camera.AddPitch((Mathf.Atan2(to.Y, (to with { Y = 0f }).Length()) - Camera.Pitch) * (1f - Mathf.Exp(-5f * dt)));
         }
-        else if (!Classes.Calling) Camera.AddPitch(-stick.Y * StickLookSpeed.Y * dt);
+        else if (Classes.FacesTarget && Classes.Target != null)
+        {
+            // Locked: pitch eases to keep the enemy framed, stick or not.
+            Vector3 to = Classes.Target.Body.GlobalPosition + Vector3.Up * 1.1f - Camera.Camera.GlobalPosition;
+            Camera.AddPitch((Mathf.Atan2(to.Y, (to with { Y = 0f }).Length()) - Camera.Pitch) * (1f - Mathf.Exp(-5f * dt)));
+        }
+        else if (!Classes.Calling && !boxerCombat) Camera.AddPitch(-stick.Y * StickLookSpeed.Y * dt);
     }
 
     // How far the stick is pushed sets the gait: slow walk, walk, then run. Keys always push fully.

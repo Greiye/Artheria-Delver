@@ -12,6 +12,7 @@ public class BoxerKit : MonkKit
     // Set by the demo host when Full-Spectrum stick control drives punches,
     // parry, slip and clinch; legacy BoxerKit inputs then stand down.
     public bool FullSpectrumHost { get; set; }
+    protected override bool HostDriven => FullSpectrumHost;
 
     // The right stick is the punch clock and head control, never target
     // switching or limb called-shots. R3 alone toggles the lock.
@@ -56,7 +57,10 @@ public class BoxerKit : MonkKit
 
     public override KitStance? StandsIn => _acting > 0f || Clinched ? null : new("box_stance", 0f, 1f);
     public override float? ReadyHands => _acting > 0f || Clinched ? null : 1f;
-    public override KitPose Pose => _acting > 0f || Clinched ? default : _leaning < 0.9f || (PeekABoo && Held("monk_parry")) ? new(KitPoseKind.Guard) : base.Pose;
+    // Hands visibly up whenever guarding (LT host guard included),
+    // slipping, or holding the parry button.
+    public override KitPose Pose => _acting > 0f || Clinched ? default
+        : Self.Guarding || _leaning < 0.9f || Held("monk_parry") ? new(KitPoseKind.Guard, 1f) : base.Pose;
 
     // The head goes first and furthest, the feet follow. In peek-a-boo less far, quicker, and with the hands up
     private const float LeanTime = 0.52f, WeaveTime = 0.62f, Tight = 0.68f;
@@ -78,9 +82,8 @@ public class BoxerKit : MonkKit
         PadSlot.LT => "Guard height (hold + RS)",
         PadSlot.RT => "Power shot (hold)",
         PadSlot.RB => "Head control (hold + RS clock)",
-        PadSlot.B => "Block (hold) / Parry (tap)",
         PadSlot.LB => "Clinch tap / stance hold",
-        PadSlot.X or PadSlot.Y => "",
+        PadSlot.X or PadSlot.Y or PadSlot.B or PadSlot.A => "",   // LT is the one block; A ducks
         _ => base.Label(slot),
     } : Clinched ? slot switch { PadSlot.X or PadSlot.Y or PadSlot.B => "Punch out of it", PadSlot.LB => "Clinch: let go to break", _ => "" } : slot switch
     {
@@ -102,7 +105,7 @@ public class BoxerKit : MonkKit
     public override PadLayer[] Sheet { get; } =
     [
         PadLayer.Of("", "In combat (Full Spectrum)", (PadSlot.RB, "Head control (hold + RS clock)"),
-            (PadSlot.RT, "Power shot (hold)"), (PadSlot.LB, "Clinch tap / stance hold"), (PadSlot.B, "Block (hold) / Parry (tap)"), (PadSlot.LT, "Guard height (hold + RS)")),
+            (PadSlot.RT, "Power shot (hold)"), (PadSlot.LB, "Clinch tap / stance hold"), (PadSlot.LT, "Guard height (hold + RS), tap parries")),
         PadLayer.Of("Back", "stick held back", (PadSlot.X, "Body jab"), (PadSlot.Y, "Body cross"), (PadSlot.B, "Body hook")),
         PadLayer.Of("LT", "as you punch", (PadSlot.X, "Feint"), (PadSlot.Y, "Feint"), (PadSlot.B, "Feint")),
         PadLayer.Of("!", "after a slip", (PadSlot.X, "Counter jab"), (PadSlot.Y, "Counter cross"), (PadSlot.B, "Counter hook")),
@@ -242,8 +245,10 @@ public class BoxerKit : MonkKit
         }
         if (Roll()) return true;
         if (Striker is { IsBusy: true, HasLanded: false } && (Pressed("monk_parry") || (_loaded && !Power))) { Feint(Striker.Current.Left); return true; }
-        Self.Guarding = PeekABoo && Held("monk_parry") && Host.CanAct;
-        return !PeekABoo && base.Defend();
+        // Held LT is a real sustained guard for pad-driven (enemy)
+        // boxers too, not just peek-a-boo; a fresh press still parries.
+        Self.Guarding = Held("monk_parry") && Host.CanAct;
+        return base.Defend();   // fresh LT press parries (consumes the press)
     }
 
     protected override void Fight(Vector3 wishDir)

@@ -76,7 +76,8 @@ public partial class BoxerCapture : Node
     public override void _PhysicsProcess(double delta)
     {
         _t += (float)delta;
-        if (_player != null && _phase >= 0) _player.Camera.ResetPitch();   // stick grammar must not tilt the capture camera
+        // No pitch reset: RS grammar must not tilt the camera by itself
+        // now (playtest fix); pitch is logged in phase captions.
         float t = _t;
         if (_phase < 0 && t > 0.4f)
         {
@@ -85,7 +86,7 @@ public partial class BoxerCapture : Node
             _player.FoesOn = false;
             _player.AlliesOn = false;
             _player.Camera.View = ParkourMovement.CameraView.ThirdPerson;
-            _player.Camera.IndoorDistance = 7f;   // foe stays in frame indoors
+            _player.Camera.IndoorDistance = 3.4f;   // close enough to read arms/stance
             _player.UiModeSetting = UiMode.Minimal;   // clip UI default
             // South of the dojo buttons, facing the mat (and the sign).
             _player.GlobalPosition = Dojo.Center + new Vector3(-2.2f, 0.2f, 12.6f);
@@ -112,7 +113,9 @@ public partial class BoxerCapture : Node
         {
             Phase(5, "R3 lock on");
             if (_player.Dojo.Entries.Count > 1) _player.Dojo.Entries[1].Npc.Squad.Tuning.Attack = false;
-            _player.GlobalPosition = Dojo.Center + new Vector3(0f, 0.2f, 3.5f);
+            _player.GlobalPosition = _foe != null
+                ? _foe.GlobalPosition + new Vector3(0f, 0.2f, 2.0f)
+                : Dojo.Center + new Vector3(0f, 0.2f, 3.5f);
             _player.Rotation = Vector3.Zero;
             _player.Velocity = Vector3.Zero;
             Press(ClassController.LockAction, true);
@@ -164,10 +167,29 @@ public partial class BoxerCapture : Node
         else if (t is > 15.70f and <= 15.85f) { Phase(17, "R3 deselect"); Press(ClassController.LockAction, true); }
         else if (t is > 15.85f and <= 16.40f) Press(ClassController.LockAction, false);
         else if (t is > 16.40f and <= 16.55f) { Phase(18, "R3 reselect"); Press(ClassController.LockAction, true); }
-        else if (t > 16.55f)
+        else if (t is > 16.55f and <= 17.40f)
         {
             Press(ClassController.LockAction, false);
-            if (t > 17.2f) { GD.Print("CAPTURE DONE frames=" + _frame); GetTree().Quit(0); }
+            Phase(19, "RS up/down locked: camera stays on enemy");
+            StickClock(t < 17.0f ? 0f : 180f);
+        }
+        else if (t is > 17.40f and <= 18.60f)
+        {
+            FreeStick();
+            Phase(20, "LT guard creep (extremely slow move)");
+            Press("boxing_guard", true); Press("forward", true);
+        }
+        else if (t is > 18.60f and <= 19.40f)
+        {
+            Press("boxing_guard", false); Press("forward", false);
+            Phase(21, "LB hold: stance switch back (blade mirror)");
+            Press("grapple_throw", true);
+        }
+        else if (t > 19.40f)
+        {
+            Press("grapple_throw", false);
+            Phase(22, $"Orthodox again pitch={_player.Camera.Pitch:0.00} blade={_player.Animator.BladeYaw:0.00}");
+            if (t > 20.2f) { GD.Print("CAPTURE DONE frames=" + _frame); GetTree().Quit(0); }
         }
 
         if (t > 0.8f && Engine.GetPhysicsFrames() % 10 == 0)

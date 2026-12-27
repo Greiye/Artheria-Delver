@@ -452,7 +452,16 @@ public sealed partial class EnemyBrain
         }
         else if (far < stand - 0.6f) Wish = (-ToFoe.Normalized() + Sideways() * 0.5f).Normalized() * (_book.KeepsAway && far < 3f ? 1f : 0.75f);
         else Wish = Sideways() * 0.55f;
+        // A circling boxer keeps its guard up in range instead of
+        // standing passive while a squadmate has the turn.
+        _boxGuardCd -= dt;
+        if (IsBoxer && far < 3.5f && !_hands.Playing && _boxGuardCd <= 0f)
+        {
+            _hands.Play("LT*0.8");
+            _boxGuardCd = 1.6f;
+        }
     }
+    private float _boxGuardCd;
 
     // Someone else has begun on the same foe. When to join in is its own business: now and then almost at once, mostly not
     internal void SeeBegin() { if (!_hands.Playing) _rest = Mathf.Max(_rest, (float)GD.RandRange(0.3, 2.5)); }

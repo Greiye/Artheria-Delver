@@ -25,6 +25,7 @@ public partial class ParkourCamera : Node3D
     [Export] public bool SpeedEffects { get; set; } = true;     // off: the view keeps its width and shape, for anyone it makes sick
     [Export] public bool ShowBodyInFirstPerson { get; set; } = true;    // hides only the head, and carries the camera on the upper body
     [Export] public bool FirstPersonTilt { get; set; } = true;          // turn the view with the body in flips, rolls and ragdolls
+    public bool LevelHorizon { get; set; }                              // host: locked on — horizon stays level, no camera roll
     [Export] public bool AimSway { get; set; } = true;          // the aim wanders a little, more for the unfit, the tired and the moving
     [Export] public float SwayDegrees { get; set; } = 0.6f;     // standing still at rating 8
     [Export] public float HeadBob { get; set; } = 0.25f;        // first person: how much of the body's bobbing reaches the eyes, 0..1
@@ -187,6 +188,20 @@ public partial class ParkourCamera : Node3D
         // With the view kept level, a body turning over around it is only in the way
         bool inverted = inside > 0.5f && _tilt < 0.5f && (_inside.Turn * Vector3.Up).Y < 0.5f && Motor is { IsCrouching: false };  // bent over in a crouch, it stays
         Hide(inside > 0.5f && !inverted ? Hidden.Head : inverted || Arm.GetHitLength() < 0.7f ? Hidden.Everything : Hidden.Nothing);
+        if (LevelHorizon && inside <= 0.5f) LevelCamera();
+    }
+
+    // Locked on: keep the horizon level whatever the body is doing
+    // (strafe lean, parkour tilt). Pitch/yaw untouched, roll removed.
+    private void LevelCamera()
+    {
+        var gt = Camera.GlobalTransform;
+        Vector3 fwd = -gt.Basis.Z.Normalized();
+        Vector3 right = fwd.Cross(Vector3.Up);
+        if (right.LengthSquared() < 0.001f) return;
+        right = right.Normalized();
+        Vector3 up = right.Cross(fwd).Normalized();
+        Camera.GlobalTransform = new Transform3D(new Basis(right, up, -fwd).Orthonormalized(), gt.Origin);
     }
 
     [Export] public float IndoorDistance { get; set; } = 2.2f;      // how far back the camera stays in a small room

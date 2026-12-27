@@ -56,6 +56,7 @@ public partial class PauseMenu : CanvasLayer
 
     public override void _Ready()
     {
+        OptionsStore.IsolateForTests(GetTree().CurrentScene?.SceneFilePath);
         Layer = 50;
         ProcessMode = ProcessModeEnum.Always;
         Visible = false;
@@ -110,8 +111,12 @@ public partial class PauseMenu : CanvasLayer
         _reference.FocusEntered += () => ShowGroup(-1);
         AddOptions(left);
         // Saved options over the defaults, class first — deferred, as the player may not be ready yet
-        Callable.From(() => { OptionsStore.Apply(); OptionsStore.ApplyBindings(); }).CallDeferred();
+        Callable.From(() => { OptionsStore.Apply(); OptionsStore.ApplyBindings(); SystemRegistry.Enforce(Player); Refresh(); }).CallDeferred();
         left.AddChild(new HSeparator());
+        var systems = new SystemsScreen();
+        systems.LiveChanged = () => { SystemRegistry.Enforce(Player, liveFlip: true); Refresh(); };
+        AddChild(systems);
+        Press(left, "Systems", () => systems.Open());
         Press(left, "Reset options to defaults", () => { OptionsStore.Reset(); Refresh(); });
         Press(left, "Main menu", () => StartMenu.Back(GetTree()));
         Press(left, "Quit", () => GetTree().Quit());
@@ -274,7 +279,7 @@ public partial class PauseMenu : CanvasLayer
         AddAllies(Group(left, "Allies"));
 
         var props = Group(left, "Props");
-        Toggle(props, "Things to grab and break", () => Player.PropSpots?.On ?? true, on => Player.PropSpots.On = on);
+        Toggle(props, "Things to grab and break", () => Player.PropSpots?.On ?? SystemRegistry.IsOn("props"), on => { if (Player.PropSpots != null) Player.PropSpots.On = on; });
         Toggle(props, "They can break", () => Prop.Rules.Breakable, on => Prop.Rules.Breakable = on);
         Toggle(props, "Light up the one in reach", () => Prop.Rules.Glow, on => Prop.Rules.Glow = on);
         void Much(string text, float min, float max, float step, System.Func<PropRules, float> now, System.Action<PropRules, float> set)
@@ -285,7 +290,7 @@ public partial class PauseMenu : CanvasLayer
         Much("Number of pieces", 0.25f, 2f, 0.25f, r => r.Pieces, (r, v) => r.Pieces = v);
         Slide(props, () => $"Pieces lie for {Prop.Rules.Lie:0} s", 1, 60, 1, () => Prop.Rules.Lie, v => Prop.Rules.Lie = (float)v);
         Slide(props, () => Prop.Rules.Back <= 0f ? "New ones: never" : $"New ones after {Prop.Rules.Back:0} s", 0, 120, 5, () => Prop.Rules.Back, v => Prop.Rules.Back = (float)v);
-        Press(props, "Put them all back", () => Player.PropSpots.Restock());
+        Press(props, "Put them all back", () => Player.PropSpots?.Restock());
         Press(props, "Back to the usual numbers", () => { Prop.Rules = new(); Refresh(); });
 
         var gunslinger = Group(left, "Gunslinger");
@@ -392,7 +397,8 @@ public partial class PauseMenu : CanvasLayer
         var rules = TavernCampaign.Rules;
         void Percent(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
             Slide(group, () => $"{text}: {now() * 100f:0}%", from, to, 10, () => Mathf.Round(now() * 100f), v => set((float)v / 100f));
-        Press(group, "Start the tavern campaign", () => { Close(); Stations.Go(System.Array.FindIndex(TestStations.All, s => s.Title == TavernCampaign.Title)); });
+        Press(group, SystemRegistry.IsOn("campaign") ? "Start the tavern campaign" : "Tavern campaign is off (Systems screen)",
+            () => { if (!SystemRegistry.IsOn("campaign")) { SystemRegistry.Log("campaign", "not started: system is off"); return; } Close(); Stations.Go(System.Array.FindIndex(TestStations.All, s => s.Title == TavernCampaign.Title)); });
         Slide(group, () => $"Waves: {rules.Waves}", 1, 10, 1, () => rules.Waves, v => rules.Waves = (int)v);
         Slide(group, () => $"Enemies in the first wave: {rules.FirstWave}", 1, 8, 1, () => rules.FirstWave, v => rules.FirstWave = (int)v);
         Slide(group, () => $"More with each wave: {rules.MoreEachWave}", 0, 3, 1, () => rules.MoreEachWave, v => rules.MoreEachWave = (int)v);

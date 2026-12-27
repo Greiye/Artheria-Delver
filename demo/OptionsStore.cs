@@ -117,6 +117,28 @@ public static class OptionsStore
         ButtonMap.Restore(saved);
     }
 
+    // Whole sections for other owners (the Systems screen keeps its switches, its
+    // per-system settings and the profile snapshot here). Same file, same rules:
+    // every write loads first and saves whole, so no section clobbers another.
+    public static Dictionary<string, Variant> ReadSection(string section)
+    {
+        var (file, state) = Load();
+        var values = new Dictionary<string, Variant>();
+        if (state == State.Ok && file.HasSection(section))
+            foreach (string key in file.GetSectionKeys(section)) values[key] = file.GetValue(section, key);
+        return values;
+    }
+
+    public static void WriteSection(string section, Dictionary<string, Variant> values)
+    {
+        var (file, state) = Load();
+        if (state == State.Bad) file = new ConfigFile();
+        file.SetValue("meta", "schema", Schema);
+        if (file.HasSection(section)) foreach (string key in file.GetSectionKeys(section)) file.EraseSectionKey(section, key);
+        foreach (var (key, value) in values) file.SetValue(section, key, value);
+        file.Save(File);
+    }
+
     private enum State { Missing, Ok, Bad }
 
     private static (ConfigFile, State) Load()

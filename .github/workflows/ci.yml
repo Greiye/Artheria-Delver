@@ -71,6 +71,7 @@ jobs:
           - button_map_test
           - called_shot_test
           - campaign_test
+          - class_select_test
           - class_test
           - context_test
           - crafting_bench_test

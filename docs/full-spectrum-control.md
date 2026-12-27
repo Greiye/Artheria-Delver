@@ -101,6 +101,35 @@ Boxing (Fight Night clock + boxer revision 2026-12-26,
   clock (W low, S high, A/D slip), arrows punch the grammar, V power,
   B block/parry, F tap clinch / hold stance, Tab lock toggle, T stance.
 
+Context button, dojo, clip UI, floating text (2026-12-26 evening):
+- X (pad) / E (keys), every class: pick up floor items, pull levers,
+  press buttons. Nearest target in range + facing cone wins, prompt
+  floats over it ("[X] Summon enemy (Boxer)"). No target = the press
+  falls through to dash/class action as before; a fired interact
+  mutes the class X/B slots and dash for that frame.
+- Dojo on the training grounds (mat at the foe arena): SUMMON ENEMY /
+  SUMMON ALLY pedestals, one NPC per press, cap 8 alive per side
+  (button dims + flashes at cap), spawned as the player's current
+  class (Fighter if none), 600 s lifetime with a fade-warning pulse
+  in the last 5 s, killed bodies fade out by 2 s after death, leash
+  24 m from the mat centre (head back, teleport back past 34 m).
+  Lever toggles summoned enemies passive/aggressive. Enemies aggro
+  player/allies; allies follow/guard and fight summoned enemies.
+- UI modes Full / Minimal-transparent / Hidden (pause menu, Camera
+  and screen; opacity slider, default 35%). Minimal = small
+  health/stamina bars, mode + stance indicators, prompt and locked
+  status only; no debug block, help text or control list. Recording
+  or taking a photo auto-applies Minimal and restores the prior mode
+  after; recorder chrome hides while recording. Standing rule: clips
+  default to minimized, transparent UI.
+- Floating text is short/contextual only (prompt, status, name,
+  summon count); physical signs carry controls/rules/instructions,
+  and the two never repeat each other. Screen-space de-overlap:
+  priority prompt > locked status > interactable > NPC name >
+  station, cap 6 visible, vertical displacement with leader line/dot,
+  distance fade, scale clamp, throttled occlusion fade. Minimal
+  keeps prompt + locked status; Hidden hides all floating text.
+
 Taekwondo: FlickUp=Front kick, Sweep=Roundhouse, Arc=Crescent,
 FlickDown=Axe, Circle=Hook kick, HoldRelease=Back kick. Stats
 (reach/windup/recover/damage): Front 1.9/.10/.18/8, Roundhouse

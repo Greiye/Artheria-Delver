@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using BuildingModule;
 using Godot;
 
 // Signs around the test map, one per feature. The pause menu sends the player to any of them,
@@ -81,6 +82,7 @@ public partial class TestStations : Node3D
         new("Class arena", "Pick a class in the pause menu, then lock on with {shared_lock}. One of them walks about, one has a knife the Grappler can take", 8, DemoPlayer.Arena, 0f),
         new("Sword yard", "With any class, {shared_sword} draws the sword. Hold {sword_steer} and the right stick or the mouse steers the blade, {sword_swing} swings from there. The post attacks from every side, the lamp shows which", 8, DemoPlayer.SwordYard, 0f),
         new("Enemies that fight", "They chase, attack, block and dodge with classes of their own. Pick a class yourself, then lock on with {shared_lock}. The pause menu has their switches", 8, DemoPlayer.FoeArena, 0f),
+        new("Dojo: summon enemy / ally", "Stand at a button and press {interact}: one fighter of your current class, 8 per side, 10 minutes each. Lever sets summoned enemies passive", 8, Dojo.Center + new Vector3(0f, 0.1f, 13.5f), 0f),
         new("Allies beside you", "Two allies follow you and fight whoever you lock on to with {shared_lock}. They have a green ring and arrow. The pause menu has their switches", 8, DemoPlayer.AllyArena, 0f),
         new("Props", "With nothing in hand, {attack} picks up what glows. A light one: {attack} swings it, hold {aim} and {attack} to throw it, tap {aim} to put it down. A crate or barrel is only thrown. All of it breaks", 10, DemoPlayer.PropYard + new Vector3(0f, 0.1f, 1.5f), 0f),
         new(TavernCampaign.Title, "Walk through the tavern, beat the waves in the back room, then the boss", 8, TavernCampaign.Start, Mathf.Pi),
@@ -93,6 +95,9 @@ public partial class TestStations : Node3D
     public override void _Ready()
     {
         AddChild(new TestYard { Player = Player });   // the stat yard, south of the hall
+        // Delta texture slice: restyle the flat CSG course + depth fog.
+        if (GetParent()?.GetNodeOrNull("Course") is { } course) BuildingModule.DeltaTextures.Restyle(course);
+        if (GetParent() is { } scene) BuildingModule.DeltaTextures.Fog(scene, new Color(0.62f, 0.70f, 0.78f));
 
         // Physical signs (board + post, no floating billboards). Stations
         // sharing a spot share one sign: overlapping labels were the clutter.
@@ -106,7 +111,7 @@ public partial class TestStations : Node3D
             }
             AddChild(new MeshInstance3D
             {
-                Mesh = new CylinderMesh { TopRadius = 0.7f, BottomRadius = 0.7f, Height = 0.02f, Material = new StandardMaterial3D { AlbedoColor = new Color(0.2f, 0.55f, 0.6f) } },
+                Mesh = new CylinderMesh { TopRadius = 0.7f, BottomRadius = 0.7f, Height = 0.02f, Material = BuildingModule.DeltaTextures.Mat(BuildingModule.DeltaTextures.Tile.RuneStone, Colors.White, emissive: true) },
                 Position = s.Position with { Y = s.Position.Y - 0.09f },
             });
         }
@@ -125,8 +130,8 @@ public partial class TestStations : Node3D
     public void Sign(Vector3 at, float yaw, string title, string sub)
     {
         var root = new Node3D { Name = "Sign", Position = at + Vector3.Forward.Rotated(Vector3.Up, yaw) * 1.6f, Rotation = new Vector3(0f, yaw, 0f) };
-        var wood = new StandardMaterial3D { AlbedoColor = new Color(0.42f, 0.30f, 0.18f), Roughness = 0.95f };
-        var boardMat = new StandardMaterial3D { AlbedoColor = new Color(0.24f, 0.18f, 0.12f), Roughness = 0.95f };
+        var wood = BuildingModule.DeltaTextures.Paint(new Color(0.42f, 0.30f, 0.18f));
+        var boardMat = BuildingModule.DeltaTextures.Paint(new Color(0.24f, 0.18f, 0.12f));
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.12f, 1.5f, 0.12f), Material = wood }, Position = new Vector3(0f, 0.75f, 0f) });
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(1.9f, 0.85f, 0.08f), Material = boardMat }, Position = new Vector3(0f, 1.65f, 0f) });
         root.AddChild(new Label3D

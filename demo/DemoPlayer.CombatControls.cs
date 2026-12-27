@@ -217,7 +217,7 @@ public partial class DemoPlayer
 
         if (Input.IsActionJustPressed("boxing_stance")) ToggleStance();
         Classes.Self.LeadLeft = StanceRules.LeadLeft(_southpaw);
-        _stanceLabel.Visible = Classes.InCombat;
+        _stanceLabel.Visible = Classes.InCombat && Ui.Effective != UiMode.Hidden;
         _stanceLabel.Text = _southpaw ? "SOUTHPAW" : "ORTHODOX";
         // LB: tap = clinch/push (torso grab), hold = stance switch.
         bool lbTap = false;

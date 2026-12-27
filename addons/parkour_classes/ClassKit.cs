@@ -147,7 +147,7 @@ public abstract partial class ClassKit
         return Mix.ButtonOf(this, home) is { } slot && Live(slot) && (Listens || home is PadSlot.LT or PadSlot.RT) ? Mix.ActionOn(slot) : null;
     }
     private bool Listens => Host.KitHasButtons || (KeepsButtons && Host.TriggersLive);
-    protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && !(slot == ClassController.ContextSlot && Host.ContextTakes) && (Listens || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
+    protected bool Live(PadSlot slot) => !Host.Muted(slot) && !Host.SwordTakes(slot) && !(slot == ClassController.ContextSlot && Host.ContextTakes) && (Listens || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
     internal PadSlot? SlotOf(string action) => Array.Find(Actions, a => a.Name == action)?.Slot;
     internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
 

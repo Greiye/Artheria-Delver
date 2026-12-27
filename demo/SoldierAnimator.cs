@@ -279,7 +279,8 @@ public partial class SoldierAnimator : Node
         float speed = new Vector2(v.X, v.Z).Length();
 
         Upper.ViewDirection = -Player.Camera.GlobalBasis.Z;
-        Upper.Attention = Player.Weapons.IsRaised || Player.Camera.Inside > 0.5f || motor.IsHolding ? 0f : 1f;
+        Upper.Attention = Player.WipClip != null || Player.Weapons.IsRaised || Player.Camera.Inside > 0.5f || motor.IsHolding ? 0f : 1f;
+        _feet.Suspended = Player.WipClip != null;   // the WIP clip owns the feet (sword stance, butterfly scissor)
 
         if (Current == "back_dive" && _lock <= 0f && motor.IsSupine && !motor.IsDiving) LieBack();      // before the body is turned below, so that both change at once
         Turn(dt, v, speed, motor);
@@ -301,6 +302,9 @@ public partial class SoldierAnimator : Node
         if (motor.IsMantling || motor.IsOnLedge || motor.IsVaulting || motor.IsHolding) (_leaping, _airClip) = (false, "jump_air"); // that jump is over
 
         ShapeFlip(motor);
+        // WIP professions scrub their own PoseClips by mechanic phase (deploy,
+        // ride/carve/pulse, ollie, kickflip, bail, butterfly kick)
+        if (Player.WipClip is { } wipClip) { _moveTime = 0f; _wasAirborne |= !onFloor; Hold(wipClip, Player.WipClipAt); return; }
         if (motor.IsFallen || motor.IsFlipping || motor.IsRagdolling) { _moveTime = 0f; return; }
         if ((_moveTime -= dt) > 0f) { _wasAirborne |= !onFloor; return; }
         if (Wrestled is { Victim: not null } hold && (hold.Ground != ParkourClasses.GroundPosition.None || hold.Locked != null || hold.Move == ParkourClasses.HoldMove.Swing))
@@ -730,6 +734,8 @@ public partial class SoldierAnimator : Node
                 ? ParkourClasses.StanceRules.Blade(Player.Southpaw) : 0f;
             _blade = Mathf.MoveToward(_blade, bladeGoal, dt * 3.2f);
             Player.Visual.Rotation = new Vector3(pitch, _yaw + spin + _blade, _roll + Mathf.Pi * over);
+            // WIP professions pose procedurally (butterfly kick flat spin) until mocap lands
+            if (Player.WipVisualPose is { } wipPose) { Player.Visual.Quaternion = wipPose; pivot = 0.95f; }
         }
         if (motor.IsOnBar) _tipPivot = 0.9f; else if (motor.IsBalancing) _tipPivot = 0f; // and stays there while it straightens up
         if (motor.IsOnBar) _tip = new Quaternion(Vector3.Up.Cross(motor.SwingForward).Normalized(), -motor.SwingAngle);
@@ -753,7 +759,7 @@ public partial class SoldierAnimator : Node
         _tiltOffset = (Vector3.Up - up) * pivot + Vector3.Up * lift;
         _feet.Dropped = _dip + _landDip + _feet.HipDrop + (Player.IsOnFloor() ? Reel.HipDrop + Slip.HipDrop : 0f);
         _feet.Ahead = Player.IsOnFloor() ? Player.GlobalBasis.Inverse() * Player.Classes.Self.Facing * Player.Classes.HipsAhead : Vector3.Zero;
-        Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Player.GlobalBasis.Inverse() * Player.Smoother.Offset + Player.Camera.Settle + _feet.Ahead;
+        Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Vector3.Up * Player.WipVisualLift + Player.GlobalBasis.Inverse() * Player.Smoother.Offset + Player.Camera.Settle + _feet.Ahead;
         if (motor.FlipTwist == 0f) return;
         // A twist turns about the body's own length, through the hips, whatever way up they are
         if (_hipsBone < 0) (_hipsBone, _neckBone) = (Bone("Hips"), Bone("Neck"));

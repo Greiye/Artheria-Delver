@@ -326,7 +326,7 @@ public partial class TavernCampaign : Node3D
         else (world.Environment, sun.LightEnergy) = (_day, _sun);
     }
 
-    internal static StandardMaterial3D Paint(Color color) => new() { AlbedoColor = color, Roughness = 0.9f };
+    internal static Material Paint(Color color) => DeltaTextures.Paint(color); // Delta atlas slice
 
     private void HangSign(Vector3 at)
     {

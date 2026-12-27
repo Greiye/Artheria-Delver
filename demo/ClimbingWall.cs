@@ -18,7 +18,7 @@ public partial class ClimbingWall : StaticBody3D
     {
         Vector3 size = new(Size.X, Size.Y, Thickness), middle = new(0f, Size.Y / 2f, -Thickness / 2f);
         AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size }, Position = middle });
-        AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size, Material = new StandardMaterial3D { AlbedoColor = new Color(0.5f, 0.52f, 0.55f) } }, Position = middle });
+        AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size, Material = DeltaTextures.Paint(new Color(0.5f, 0.52f, 0.55f)) }, Position = middle });
 
         var random = new RandomNumberGenerator { Seed = Seed };
         float left = -Size.X / 2f, top = Size.Y - 0.25f, a = left + 0.34f * Size.X, b = left + 0.64f * Size.X;

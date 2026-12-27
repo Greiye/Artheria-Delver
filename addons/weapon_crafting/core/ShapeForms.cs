@@ -144,7 +144,7 @@ public static class ShapeForms
         if (wide && wideTip && blade >= 0.85) return F("executioner's sword", "Blades", hands, Chop, Both);
         if (s.Edge == EdgeShape.Single)
         {
-            if (curved && wideTip) return F("falchion", "Blades", hands, Slash, Chop);
+            if (curved && s.Taper >= 0.90) return F("falchion", "Blades", hands, Slash, Chop);
             if (veryCurved && narrow) return F("scimitar", "Blades", 1, Slash, Spin);
             if (curved && haft >= 0.24) return F("katana", "Blades", 2, Slash, Stab);
             if (curved) return F("curved sword", "Blades", hands, Slash, Spin);

@@ -74,6 +74,45 @@ public partial class CraftingBenchTest : Node
         _b.Hold(back); await Wait(50); Tap(Key.X); await Wait(2);
         Check(_b.Weapons.Count == 0 && _b.Parts.Count == 2, _b.Message);
         DirAccess.RemoveAbsolute(file);
+
+        // Forge tools + ghost guide: steel ingot shaped toward a falchion
+        var ingot = _b.Take(Blank.Ingot, "steel"); await Wait(50);
+        _b.SetGhostTarget("falchion");
+        double sim0 = _b.GhostSimilarity;
+        Tap(Key.I); Check(_b.Message.Contains("Heat it"), "cold metal won't draw: " + _b.Message);
+        Tap(Key.U); Check(ingot.Heat > 0.9, "heated: " + _b.Message);
+        for (int i = 0; i < 7; i++) Tap(Key.I);
+        Check(ingot.Ends.hi - ingot.Ends.lo > 0.7, $"drawn out to {(ingot.Ends.hi - ingot.Ends.lo) * 100:F0} cm");
+        Tap(Key.O); Check(ingot.Folds == 1, "folded: " + _b.Message);
+        double wid = ingot.Width(0); Tap(Key.Y); Check(ingot.Width(0) > wid, $"hammered flat {wid * 1000:F0} to {ingot.Width(0) * 1000:F0} mm wide");
+        Tap(Key.Slash); Check(ingot.Sharpness > 0, $"ground one edge, sharpness {ingot.Sharpness:F2}, edge angle {ingot.EdgeAngle:F0}, width {ingot.Width(0) * 1000:F0}mm thick {ingot.Width(0, Math.PI / 2) * 1000:F0}mm keen+ {ingot.Keen(ingot.Slices.Length / 2, 1):F2} rim {ingot.EdgeAt(ingot.Slices.Length / 2, 1).Rim * 1000:F1}mm angle {ingot.EdgeAt(ingot.Slices.Length / 2, 1).Angle:F0}");
+        string before = _b.LiveFormName;
+        for (int i = 0; i < 3; i++) Tap(Key.Period);
+        Check(ingot.Curvature > 0.3, $"bent to {ingot.Curvature:F2}");
+                Check(_b.LiveFormName == "falchion" && before != "falchion", $"live name {before} -> {_b.LiveFormName} at {_b.GhostSimilarity:F0}% (was {sim0:F0}%)");
+        Check(_b.GhostSimilarity > sim0 && _b.GhostSimilarity >= FormTracker.Sufficient, "ghost similarity rose past sufficient");
+        await Wait(3);
+        var ghost = _b.GetNode<MeshInstance3D>("Piece/Ghost");
+        Check(ghost.Visible && ghost.Mesh != null, "ghost overlay rendered on the workpiece");
+        Tap(Key.V); await Wait(2); Check(!ghost.Visible, "ghost toggle hides it");
+        Tap(Key.V); await Wait(2); Check(ghost.Visible, "ghost toggle shows it again");
+        Tap(Key.P); Check(ingot.Hardness > 0.3 && ingot.Brittleness > 0.2, $"quenched hard+brittle {ingot.Hardness:F2}/{ingot.Brittleness:F2}");
+        Tap(Key.L); Check(ingot.Brittleness < 0.1, $"tempered tough {ingot.Brittleness:F2}");
+
+        // Wood tools: sand + carve; board blank + shield ghost
+        _b.Pick(wood); await Wait(30);
+        Tap(Key.N); Check(wood.Finish > 0, $"sanded, finish {wood.Finish:F2}");
+        int ops = wood.Ops.Count; Tap(Key.M); Check(wood.Ops.Count == ops + 1, "carved: " + _b.Message);
+        var board = _b.Take(Blank.Board, "oak"); await Wait(30);
+        _b.SetGhostTarget("heater shield");
+        Check(_b.GhostSimilarity > 0, $"board vs heater shield ghost {_b.GhostSimilarity:F0}%");
+        Tap(Key.N); Check(board.Finish > 0, "board sanded");
+
+        // Ghost picker lists all 64 forms
+        OptionButton picker = null;
+        void Find(Node n) { if (n is OptionButton o) picker = o; foreach (var c in n.GetChildren()) Find(c); }
+        Find(_b);
+        Check(picker != null && picker.ItemCount >= ShapeForms.AllFormNames.Length, $"ghost picker has {picker?.ItemCount} entries for {ShapeForms.AllFormNames.Length} forms");
         await Wait(60);
     }
 }

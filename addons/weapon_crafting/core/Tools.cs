@@ -107,6 +107,14 @@ public static class Tools
         return true;
     }
 
+    // Hammer it flat: wider blade, thinner stock. amount: fractional widening per pass.
+    public static bool Flatten(Part p, double amount)
+    {
+        if (p.Material.Kind != MaterialKind.Metal) return false;
+        p.Do(new('w', 0, 0, 0, Math.Round(Math.Clamp(amount, 0.01, 0.5), 5), Skin.Cut, false));
+        return true;
+    }
+
     // Fold the bar over on itself and weld it: layers build up, flaws work out.
     public static bool Fold(Part p)
     {
@@ -138,11 +146,15 @@ public static class Tools
     }
 
     // Grinding an edge on a wheel/stone: metal's answer to knapping. side: +1/-1 edge. pressure 0..1.
+    // Two bevel cuts, one from each face, meeting at the edge — a flat side cut would only
+    // leave a rim as thick as the bar, which never reads as sharp.
     public static double Grind(Part p, double y, int side, double pressure)
     {
         if (p.Material.Kind != MaterialKind.Metal) return 0;
-        double depth = 0.0003 + 0.0011 * Math.Clamp(pressure, 0, 1);
-        double off = p.Do(new('g', Math.Round(y, 5), 0.06, side > 0 ? 0 : Math.PI, Math.Round(depth, 6), Skin.Cut, true));
+        double depth = 0.0010 + 0.0030 * Math.Clamp(pressure, 0, 1);
+        double toward = side > 0 ? 0 : Math.PI;
+        double off = p.Do(new('g', Math.Round(y, 5), 0.06, Math.Round(toward + 1.05, 4), Math.Round(depth, 6), Skin.Cut, true))
+                   + p.Do(new('g', Math.Round(y, 5), 0.06, Math.Round(toward - 1.05, 4), Math.Round(depth, 6), Skin.Cut, true));
         for (int i = 0; i < p.Dull.Length; i++)
             if (Math.Abs(p.Mid(i) - y) < 0.06) p.Dull[i] = Math.Max(0, p.Dull[i] - 0.5);
         return off;

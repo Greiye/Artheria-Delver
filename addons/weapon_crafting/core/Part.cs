@@ -194,7 +194,7 @@ public sealed class Part
     // q quench, t temper, b bend (Depth = signed curvature change), d sand (Depth = finish gained),
     // g grind and v carve are scoop cuts with a fresh skin. Unknown kinds are skipped, not fatal:
     // same rule as BuildingFile.Skipped in addons/building_module, so newer files degrade gracefully.
-    public static bool KnownOp(char kind) => kind is 'c' or 's' or 'p' or 'f' or 'h' or 'q' or 't' or 'b' or 'd' or 'g' or 'v';
+    public static bool KnownOp(char kind) => kind is 'c' or 's' or 'p' or 'f' or 'h' or 'q' or 't' or 'b' or 'd' or 'g' or 'v' or 'w';
 
     private void Apply(Op op)
     {
@@ -211,6 +211,22 @@ public sealed class Part
                     {
                         var g = new Face { Skin = f.Skin, N = new V3(f.N.X / thin, f.N.Y / stretch, f.N.Z / thin).Unit };
                         foreach (var v in f.P) g.P.Add(new(v.X * thin, v.Y * stretch, v.Z * thin));
+                        faces.Add(g);
+                    }
+                    Slices[i].Faces = faces;
+                }
+                break;
+            }
+            case 'w':   // hammering flat: wider and thinner, volume kept (how a bar becomes a blade)
+            {
+                double wide = 1 + Math.Clamp(op.Depth, -0.5, 1.0), thin = 1 / wide;
+                for (int i = 0; i < Slices.Length; i++)
+                {
+                    var faces = new List<Face>(Slices[i].Faces.Count);
+                    foreach (var f in Slices[i].Faces)
+                    {
+                        var g = new Face { Skin = f.Skin, N = new V3(f.N.X / wide, f.N.Y, f.N.Z / thin).Unit };
+                        foreach (var v in f.P) g.P.Add(new(v.X * wide, v.Y, v.Z * thin));
                         faces.Add(g);
                     }
                     Slices[i].Faces = faces;
@@ -236,7 +252,7 @@ public sealed class Part
             case 'c': case 's': case 'g': case 'v': break;   // geometry ops, below
             default: return;   // unknown op: skip it (BuildingFile rule)
         }
-        if (op.Kind is 'p' or 'f' or 'h' or 'q' or 't' or 'b' or 'd') { Sever(); return; }
+        if (op.Kind is 'p' or 'w' or 'f' or 'h' or 'q' or 't' or 'b' or 'd') { Sever(); return; }
         if (op.Kind == 's')
         {
             int side = op.Phi < 0 ? -1 : 1;

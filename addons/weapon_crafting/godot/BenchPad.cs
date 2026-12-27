@@ -40,6 +40,7 @@ public partial class BenchPad : Node
         if (pull && down && button is JoyButton.LeftShoulder or JoyButton.RightShoulder) { Send(new InputEventKey { PhysicalKeycode = button == JoyButton.LeftShoulder ? Key.Minus : Key.Equal, Pressed = true }); return; }
         if (button is JoyButton.LeftShoulder or JoyButton.RightShoulder) { _turning = !down ? 0 : button == JoyButton.LeftShoulder ? -1 : 1; _turn = 0; return; }
         if (!down) return;
+        if (button is JoyButton.DpadUp or JoyButton.DpadDown) { Send(new InputEventKey { PhysicalKeycode = button == JoyButton.DpadUp ? Key.Pageup : Key.Pagedown, Pressed = true }); return; }
         int station = button == JoyButton.DpadLeft ? -1 : button == JoyButton.DpadRight ? 1 : 0;
         Key key = station != 0 ? Key.Key1 + Mathf.PosMod((int)Bench.At + station, 6) : Bench.At == Station.Range ? button switch
         {
@@ -77,7 +78,7 @@ public partial class BenchPad : Node
             Station.Mat => $"Hold {a} near the edge, let go to strike.  Right stick: angle {b.Angle:F0} deg.  L3: {(b.Antler ? "antler tine" : "hammerstone")}.  {x}: turn over.  {y}: other edge.  {back}: undo.",
             Station.Bind => $"Hold {a} to pull the binding tight, let go to tie. Past the red mark it snaps.",
             _ => $"{a}: strike.  {y}: tighten.  {x}: rework the head.  {back}: take apart.",
-        } + "  D-pad: next place.";
+        } + "  D-pad: next place, up/down: ghost form.  Tools and ghost picker are buttons on the panels.";
     }
 
     private bool _mine;

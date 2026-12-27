@@ -53,6 +53,7 @@ public partial class WeaponBench : Node3D
         AddChild(_piece = new MeshInstance3D { Name = "Piece" });
         _piece.AddChild(_guide = new MeshInstance3D { Name = "Outline" });
         _piece.AddChild(_mark = new MeshInstance3D { Name = "Mark" });
+        _piece.AddChild(_ghost = new MeshInstance3D { Name = "Ghost" });
         AddChild(_shoulder = new Node3D { Name = "Shoulder" });
         _shoulder.AddChild(_inHand = new MeshInstance3D { Name = "InHand" });
         AddChild(_chips = new Node3D { Name = "Chips" });
@@ -115,7 +116,7 @@ public partial class WeaponBench : Node3D
 
     public Part Pick(Part p)
     {
-        if (Current != p) { _wasStats = null; Hear("bench_put"); }
+        if (Current != p) { _wasStats = null; Hear("bench_put"); ResetLive(); }
         Current = p; Held = Weapons.FirstOrDefault(w => w.Head == p || w.Handle == p) ?? Held; Roll = 0; Face = Side = 1;
         if (p.Blank == Blank.Billet) Handle = p; else Head = p;
         Go(p.Material.Stone ? Station.Mat : Station.Bench);
@@ -124,6 +125,8 @@ public partial class WeaponBench : Node3D
             Blank.Billet => "Drag an end to pull it to length. Then shave it round, about 30 mm.",
             Blank.ClubBlock => "Whittle a neck near the left end, so the binding has something to hold.",
             Blank.Flake => "Work both faces of each edge. Small, firm strikes near the edge.",
+            Blank.Ingot => "Heat it (U), draw it out (I), bend it (, .), grind the edges (/). Pick a ghost form on the right to aim at.",
+            Blank.Board => "Shape the board: sand it (N), bend it (, .), saw it to size (S). A wide board makes a shield.",
             _ => "Tap a groove around the middle.",
         };
         return p;
@@ -142,6 +145,7 @@ public partial class WeaponBench : Node3D
     public double Stroke(double from, double to, double phi, double? pressure = null)
     {
         if (Current == null || Current.Material.Stone) return 0;
+        if (Current.Material.Kind == MaterialKind.Metal) { Message = "Metal isn't shaved. Heat it (U), draw it (I), grind the edges (/)."; return 0; }
         double keen = Keen;
         if (keen < 0.03) { Message = "You need something sharp first. Take a flint flake."; return 0; }
         double off = Tools.Shave(Current, from, to, phi, pressure ?? Pressure, keen, out bool torn);
@@ -388,7 +392,8 @@ public partial class WeaponBench : Node3D
         }
         if (Current == null) return;
         _piece.Mesh = Meshes.Bake(Current); _piece.Transform = Lie(Current); _piece.Visible = true;
-        if (Outline && Sandbox && !Uncut) { _guide.Mesh = Guide(Current); _guide.Visible = true; }
+        if (Outline && Sandbox && !Uncut && Current.Blank is not (Blank.Ingot or Blank.Board)) { _guide.Mesh = Guide(Current); _guide.Visible = true; }
+        DrawGhost();
     }
 
     private void Lay(Weapon w)
@@ -552,7 +557,8 @@ public partial class WeaponBench : Node3D
     {
         if (!_down) return;
         _down = false;
-        if (At == Station.Bench && _hover is { } h) Stroke(_dragFrom, h.Y, _dragPhi);
+        if (At == Station.Bench && _hover is { } h && Current?.Material.Kind == MaterialKind.Metal) GrindBench();
+        else if (At == Station.Bench && _hover is { } w) Stroke(_dragFrom, w.Y, _dragPhi);
         else if (At == Station.Mat && Current?.Blank == Blank.Flake && _hover is { } f) Blow(f.Y, Bite(f), Charge);
         else if (At == Station.Bind && !_bound) Bind(Charge);
         Charge = 0;
@@ -579,6 +585,20 @@ public partial class WeaponBench : Node3D
             case Godot.Key.T: Antler = !Antler; break;
             case Godot.Key.S: if (_hover is { } h && At == Station.Bench) SawAt(h.Y); break;
             case Godot.Key.G: Outline = !Outline; _dirty = true; break;
+            case Godot.Key.U: HeatForge(); break;
+            case Godot.Key.I: DrawBench(); break;
+            case Godot.Key.O: FoldBench(); break;
+            case Godot.Key.Y: FlattenBench(); break;
+            case Godot.Key.P: QuenchBench(); break;
+            case Godot.Key.L: TemperBench(); break;
+            case Godot.Key.N: SandBench(); break;
+            case Godot.Key.M: CarveBench(); break;
+            case Godot.Key.Comma: BendBench(-1); break;
+            case Godot.Key.Period: BendBench(1); break;
+            case Godot.Key.Slash: GrindBench(); break;
+            case Godot.Key.V: GhostOn = !GhostOn; _dirty = true; Message = GhostOn ? "Ghost guide shown." : "Ghost guide hidden."; break;
+            case Godot.Key.Pagedown: CycleGhost(-1); break;
+            case Godot.Key.Pageup: CycleGhost(1); break;
             case Godot.Key.Z: Undo(); break;
             case Godot.Key.X: if (At == Station.Stump) TakeApart(); break;
             case Godot.Key.H: if (At == Station.Stump) WorkHead(); break;

@@ -25,8 +25,8 @@ public static class PadPages
     {
         var plain = PadLayer.Bound("", "Standing, running or in the air",
             ("forward", "Move: tilt to walk or run"), ("look_up", "Look"), ("jump", "Jump, vault, climb"), ("slide", "Crouch, slide at a run. Hold: prone"),
-            ("dash", "Dash. Hold: lunge"), ("freerun", "Next mode: default, parkour, free-running. Pistol out: reload, hold to check the magazine"), ("flip", "Flip: back, round-off, cartwheel or aerial. Crouched: handstand"),
-            ("ragdoll", "Hold: go limp"), ("sprint_toggle", "Sprint"), ("camera_view", "Camera view"), ("aim", "Aim. Tap: put a prop down"), ("attack", "Shoot, slash, throw. Empty-handed: pick up what glows, then swing it"),
+            ("dash", "Dash when nothing to use is near. Hold: lunge"), (DemoPlayer.InteractAction, "Context, every class: pick up items, pull levers, press buttons (dojo summons)"), ("freerun", "Next mode: default, parkour, free-running. Pistol out: reload, hold to check the magazine"), ("flip", "Flip: back, round-off, cartwheel or aerial. Crouched: handstand"),
+            ("ragdoll", "Hold: go limp"), ("sprint_toggle", "Sprint"), ("camera_view", "Camera view"), ("aim", "Aim. Tap: put a prop down"), ("attack", "Shoot, slash, throw. Empty-handed near a prop: pick it up, then swing it"),
             ("weapon_next", "Pistol, knives, hammer, none. Hold: weapon wheel, the right stick picks"), ("slowmo", "Slow motion"), ("reset", ButtonMap.Of("reset", true).Any(e => e.IsAction("camera_view")) ? "Hold: start over" : "Start over"), ("pause", "Pause menu"),
             (ClassController.LockAction, "With a class: lock on, draw or put away weapons"), (DemoPlayer.HealAction, "Use a health kit"), (CaptureTool.CaptureTool.RecordAction, "Record"));
         return new("On foot", $"Without a class, or with one before weapons are drawn. A class has no pistol. Its {PadLayout.Name(PadSlot.LT, true)} and {PadLayout.Name(PadSlot.RT, true)} draw its weapons and act at once, and {MoveList.ButtonFor(ClassController.LockAction, true)} draws them or puts them away.",

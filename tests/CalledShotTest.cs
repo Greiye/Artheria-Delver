@@ -28,7 +28,7 @@ public partial class CalledShotTest : Node
         await Frames(2);
         (_player.UseFamiliarity, _player.Motor.ClumsyMovement, _player.Enemies) = (false, false, false);
         Wounds.Roll = () => 0.999f;
-        try { await Picking(); await Hitting(); await Shooting(); await Slinging(); await Cutting(); await Slipping(); await Rolling(); await Others(); }
+        try { await Picking(); await Hitting(); await Shooting(); await Slinging(); await Cutting(); await Slipping(); await BoxerRevision(); await Others(); }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -36,7 +36,7 @@ public partial class CalledShotTest : Node
 
     private async Task Picking()
     {
-        _player.UseClass("Boxer");
+        _player.UseClass("Monk");   // the boxer has no limb targeting any more
         await Face(Vector3.Forward * 1.1f);
         float pitch = _player.Camera.Pitch;
         Check("Nothing is called at first", Classes.Called == null && Classes.AimedAt?.Zone == BodyZone.Torso && Glow.Lit == null, $"{Classes.Called}, {Classes.AimedAt?.Zone}");
@@ -127,47 +127,45 @@ public partial class CalledShotTest : Node
         if (Classes.SwordOut) Classes.ToggleSword();
     }
 
+    // Boxer slip is RB head control now: 9/3 slips, 10-2 ducks low.
     private async Task Slipping()
     {
         _player.UseClass("Boxer");
-        // From the hips' side of the body, since they turn to keep facing the opponent as they step
         var (head, foot) = (Follow("Head"), _player.Weapons.Skeleton);
         Vector3 Brow() => _player.GlobalBasis.Inverse() * (head.GlobalPosition - foot.GlobalPosition);
-        foreach (var (name, way) in new[] { ("left", "left"), ("right", "right"), ("back", "backward"), ("under", "") })
+        foreach (var (name, way) in new[] { ("left", "look_left"), ("right", "look_right"), ("under", "look_up") })
         {
             await Face(Vector3.Forward * 1.3f);
             float tall = head.GlobalPosition.Y;
-            Vector3 rest = Brow(), most = Vector3.Zero, model = Vector3.Zero;
+            Vector3 rest = Brow(), most = Vector3.Zero;
             Vector3 began = _player.GlobalPosition;
-            if (way != "") Input.ActionPress(way);
-            await Tap("monk_slip");
+            Input.ActionPress("lean_dodge");
+            Input.ActionPress(way, 1f);
             float low = 0f;
             for (int i = 0; i < 32; i++)
             {
                 await Frames(1);
                 Vector3 off = Brow() - rest;
                 low = Mathf.Min(low, head.GlobalPosition.Y - tall);
-                if ((off with { Y = 0f }).Length() > (most with { Y = 0f }).Length()) (most, model) = (off, _player.GlobalBasis.Inverse() * Self.HeadShift);
+                if ((off with { Y = 0f }).Length() > (most with { Y = 0f }).Length()) most = off;
             }
-            Free();
             float went = _player.GlobalPosition.DistanceTo(began);
-            Check($"The feet take a small step ({name})", way == "" ? went < 0.05f : went is > 0.15f and < 0.75f, $"{went:0.00} m");
-            bool ok = way switch { "left" => most.X < -0.22f, "right" => most.X > 0.22f, "backward" => most.Z > 0.15f, _ => low < -0.2f };
-            Check($"The head goes {name}", ok, $"{most:0.00}, down {-low:0.00}, reckoned {model:0.00}");
-            await Frames(20);
-            Check("And comes back", (Brow() - rest).Length() < 0.12f && !Self.HeadOffLine, $"{(Brow() - rest).Length():0.00} m off");
+            Check($"The feet stay planted ({name})", went < 0.35f, $"{went:0.00} m");
+            bool ok = name switch { "left" => most.X < -0.15f, "right" => most.X > 0.15f, _ => low < -0.12f };
+            Check($"The head goes {name}", ok, $"{most:0.00}, down {-low:0.00}");
+            Free();
+            await Frames(5);
         }
 
-        // Past the moment nothing can touch them, the head is still out of the way and the body isn't
+        // Slipped head is off the line: head blow misses, body blow lands.
         await Face(Vector3.Forward * 1.3f);
-        Input.ActionPress("left");
-        await Tap("monk_slip");
-        await Until(() => Self.Invulnerable > 0f, 5);
-        await Until(() => Self.Invulnerable <= 0f, 60);
-        Free();
-        var high = Self.Take(new HitInfo { Source = Foe, Direction = Vector3.Back, Damage = 5f, At = Self.PointOn(BodyZone.Head) });
-        var low_ = Self.Take(new HitInfo { Source = Foe, Direction = Vector3.Back, Damage = 5f, At = Self.PointOn(BodyZone.Torso) });
+        Input.ActionPress("lean_dodge");
+        Input.ActionPress("look_left", 1f);
+        await Frames(15);
+        var high = Self.Take(new HitInfo { Source = Foe, Direction = Vector3.Back, Damage = 5f, On = [BodyZone.Head] });
+        var low_ = Self.Take(new HitInfo { Source = Foe, Direction = Vector3.Back, Damage = 5f, On = [BodyZone.Torso] });
         Check("A blow at the head finds nothing, one at the body lands", high == HitResult.Evaded && low_ == HitResult.Hit, $"{high}, {low_}");
+        Free();
 
         // One of the enemies shows it too, and the player's stick picks nothing for them
         var foe = _player.AddFoe("Boxer", _player.GlobalPosition + Vector3.Forward * 6f, new EnemySquad(new EnemyTuning()), Mathf.Pi);
@@ -215,37 +213,46 @@ public partial class CalledShotTest : Node
         }
     }
 
-    // A slip held on becomes a roll, which takes over the leaning from it
-    private async Task Rolling()
+    // Boxer revision: no called shots, stick never retargets, R3 alone
+    // toggles the lock, RB head-low makes the clock flick a body shot.
+    private async Task BoxerRevision()
     {
         _player.UseClass("Boxer");
-        var kit = (BoxerKit)Classes.Kit;
-        await Face(Vector3.Forward * 1.3f);
-        Vector3 stood = _player.GlobalPosition;
-        Input.ActionPress("left");
-        Input.ActionPress("monk_slip");
-        await Frames(4);
-        bool leant = kit.Lean != default;
-        bool rolled = await Until(() => kit.Rolling, 40);
-        Check("Held on, the slip's lean gives way to the roll", leant && rolled && kit.Lean == default, $"leant {leant}, rolled {rolled}, {kit.Lean}");
-        await Until(() => !kit.Rolling, 60);
-        float went = _player.GlobalPosition.DistanceTo(stood);
-        Check("A roll takes no more than a step either", went is > 0.2f and < 1.2f, $"{went:0.00} m");
-        Check("And doesn't come back after it", kit.Lean == default && !Self.HeadOffLine, $"{kit.Lean}");
-        Free();
+        await Face(Vector3.Forward * 1.1f);
+        var first = Classes.Target;
+        Check("Boxer locked on", first != null, $"{first}");
+        await Push("look_right", 0.45f);
+        Check("Boxer picks no limb", Classes.Called == null && Classes.AimedAt == null && Glow.Lit == null, $"{Classes.Called}");
+        var second = new CombatDummy { Mode = DummyMode.Idle, Position = Open + new Vector3(2.5f, 0f, -2f), Rotation = new Vector3(0f, Mathf.Pi, 0f) };
+        _scene.AddChild(second);
+        await Frames(5);
+        await Push("look_right", 1f);
+        Check("Boxer stick flick never retargets", Classes.Target == first, $"{(Classes.Target == first ? "the first" : "the other")}");
+        second.QueueFree();
+        await Tap("shared_lock");
+        await Frames(5);
+        Check("R3 deselects, stance kept", Classes.Target == null && Classes.InCombat, $"target {Classes.Target}, in combat {Classes.InCombat}");
+        await Tap("shared_lock");
+        await Frames(5);
+        Check("R3 again acquires", Classes.Target == first, $"{Classes.Target}");
 
-        // A body shot goes for the body, unless a part is picked
-        foreach (var (call, zone) in new[] { ((string)null, BodyZone.Torso), ("look_up", BodyZone.Head) })
-        {
-            await Face(Vector3.Forward * 1.1f);
-            if (call != null) await Push(call, 0.45f);
-            Input.ActionPress("backward");
-            await Frames(3);
-            await Tap("monk_left");
-            Input.ActionRelease("backward");
-            await Until(() => Foe.Health < Foe.MaxHealth, 40);
-            Check($"A body jab with {call ?? "nothing"} picked", Foe.LastHit == zone, $"{Foe.LastHit}");
-        }
+        // RB + clock 12 sets head low; it persists, and the next clock
+        // flick is a body shot flashing the anatomical side.
+        Input.ActionPress("lean_dodge");
+        Input.ActionPress("look_up", 1f);
+        await Frames(10);
+        Free();
+        await Frames(5);
+        Check("Head low set and kept", _player.Head.HeadLow, $"{_player.Head.Height}");
+        Input.ActionPress("look_up", 1f);
+        Input.ActionPress("look_left", 1f);
+        await Frames(3);
+        Free();
+        bool landed = await Until(() => Foe.LastBoxZone != null, 60);
+        Check("Head-low flick is a body shot", landed && Foe.LastHit == BodyZone.Torso && Foe.LastBoxZone is BoxZone.LowerTorsoLeft or BoxZone.LowerTorsoRight,
+            $"{Foe.LastHit}, {Foe.LastBoxZone}");
+        Check("No limb wound from boxing", Foe.Wounds.Health(BodyZone.LeftArm) == 1f && Foe.Wounds.Health(BodyZone.RightLeg) == 1f,
+            $"arm {Foe.Wounds.Health(BodyZone.LeftArm)}, leg {Foe.Wounds.Health(BodyZone.RightLeg)}");
     }
 
     // The picked part is also what a grab closes on, and how high a shield is held

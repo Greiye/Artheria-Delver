@@ -69,7 +69,11 @@ public partial class ClassController : Node
     // LT and RT, and X where parkour has no use for it, draw weapons and act in the same press. The rest are parkour's until then
     public PropHands Props { get; set; }                    // optional: hands that pick up what stands about
     public Func<PadSlot, bool> Taken { get; set; }          // slots that something else answers to, such as a prop in the hands
-    public bool DrawsAndActs(PadSlot slot) => !InCombat && Kit != null && Taken?.Invoke(slot) != true && slot is PadSlot.LT or PadSlot.RT or PadSlot.X && Able && !Limp && (Upright || (Kit.TriggersInMotion && slot != PadSlot.X));
+    private readonly System.Collections.Generic.HashSet<PadSlot> _muted = new();
+    public void Mute(PadSlot slot) => _muted.Add(slot);      // the context button took this press (X/E interact)
+    public void UnmuteAll() => _muted.Clear();
+    public bool Muted(PadSlot slot) => _muted.Contains(slot);
+    public bool DrawsAndActs(PadSlot slot) => !InCombat && Kit != null && Taken?.Invoke(slot) != true && !Muted(slot) && slot is PadSlot.LT or PadSlot.RT or PadSlot.X && Able && !Limp && (Upright || (Kit.TriggersInMotion && slot != PadSlot.X));
     private bool Upright => Motor.FreeToAct || Motor.IsRolling || Motor.IsDashing;
     private bool Limp => Motor.IsLimbClimbing || Motor.IsRagdolling || Motor.IsFallen;
     // R3 finds nobody to lock on to, so it puts weapons away
@@ -348,6 +352,17 @@ public partial class ClassController : Node
 
     private void ToggleLock()
     {
+        // Boxer: R3 only toggles the lock. Deselect keeps the stance;
+        // clicking again acquires. It never stands down or retargets.
+        if (Kit is BoxerKit)
+        {
+            if (BoxerLock.OnR3(InCombat, Target != null) == BoxerLock.Press.Deselect)
+            { (Target, _hadTarget) = (null, false); return; }
+            Target = Nearest(LockRange);
+            _hadTarget = Target != null;
+            if (!InCombat) Draw();
+            return;
+        }
         if (InCombat && Target != null) { StandDown(); return; }
         Target = Nearest(LockRange);
         if (InCombat) { if (Target == null) StandDown(); }
@@ -394,7 +409,8 @@ public partial class ClassController : Node
         if (Target == null && !_hadTarget) return;
         if (Pad != null) { if (!IsInstanceValid(Target) || Target.IsQueuedForDeletion() || !Target.IsAlive) Target = null; return; }     // it has a mind of its own
         bool good = IsInstanceValid(Target) && !Target.IsQueuedForDeletion() && Target.IsAlive && Distance(Target) < LockRange * 1.3f;
-        if (!good) Target = Nearest(NextTargetRange);
+        // Boxer: a dead/lost target clears the lock; R3 picks the next.
+        if (!good) Target = Kit is BoxerKit ? null : Nearest(NextTargetRange);
         _hadTarget = Target != null;
     }
 

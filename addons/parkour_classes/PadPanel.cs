@@ -27,6 +27,8 @@ public partial class PadPanel : Control
 
     public bool ShowStatus { get; set; } = true;                            // what the class is up to, or the note. What a press came to is told either way
     public bool HideBars { get; set; }                                      // health and stamina, there otherwise whatever else is shown
+    public bool Minimal { get; set; }                                       // clip UI: small bars only, no control list
+    public bool UiHidden { get; set; }
     public System.Func<string> Extra { get; set; }                          // at the right end of that line
 
     // L3 stays the host's sprint unless the class takes it
@@ -45,8 +47,8 @@ public partial class PadPanel : Control
 
     public override void _Process(double delta)
     {
-        _bare = Classes.Kit == null && !AlwaysShown;
-        Visible = !_bare || !HideBars;
+        _bare = Minimal || (Classes.Kit == null && !AlwaysShown);
+        Visible = !UiHidden && (!_bare || !HideBars);
         if (Visible) QueueRedraw();
         if (Classes.Kit?.Overlay == _overlay) return;
         if (IsInstanceValid(_overlay)) RemoveChild(_overlay);
@@ -58,6 +60,20 @@ public partial class PadPanel : Control
 
     public override void _Draw()
     {
+        if (Minimal)
+        {
+            // Essential indicators only, scaled down: health/stamina bars.
+            Vector2 mo = Size - new Vector2(276f, 52f);
+            DrawRect(new Rect2(mo, 260f, 36f), Back with { A = 0.45f });
+            if (!HideBars)
+            {
+                var me = Classes.Self;
+                Bar(mo + new Vector2(8f, 22f), 118f, me.Health / me.MaxHealth, new Color(0.85f, 0.35f, 0.3f), $"HP {me.Health:0}");
+                Bar(mo + new Vector2(134f, 22f), 118f, me.Stamina / me.MostStamina, new Color(0.45f, 0.75f, 0.4f), $"ST {me.Stamina:0}");
+            }
+            if (IsInstanceValid(Classes.Target) && Classes.Target.IsInsideTree() && Camera != null) Marker(Classes.Target);
+            return;
+        }
         float high = _bare ? 40f : High;
         Vector2 o = Size - new Vector2(Wide + 16f, high + 16f);
         DrawRect(new Rect2(o, Wide, high), Back);

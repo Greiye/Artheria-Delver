@@ -19,6 +19,7 @@ public partial class ClassEnemy : CombatDummy
 
     private static readonly System.Collections.Generic.Dictionary<string, float> Paces = new();
     private Vector3 _push, _facing;
+    private readonly StepCycle _boxSteps = new();   // grounded steps while boxing
     private float _stuckInMove;
 
     public override void _Ready()
@@ -102,8 +103,17 @@ public partial class ClassEnemy : CombatDummy
         if (Brain.Face.LengthSquared() > 0.01f && Combatant.IsAlive && Combatant.Stunned <= 0f && Motor.FreeToAct)
             Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-Brain.Face.X, -Brain.Face.Z), Mathf.Min((Striker.IsBusy || IsCrawling ? 0.4f : 1f) * Turn, Striker.TurnRate) * dt), 0f);
         Vector3 target = wish * (Brain.Run ? RunSpeed : WalkSpeed) * Squad.Tuning.Speed * Classes.MoveScale * Kits.MoveScale;
+        // Boxer enemies take the same grounded discrete steps as the player.
+        bool boxSteps = Classes.Kit is BoxerKit && Brain.Fighting && IsOnFloor() && !Brain.Run && !IsCrawling;
+        if (boxSteps)
+        {
+            Vector3 right = (GlobalBasis.X with { Y = 0f }).Normalized(), fwd = (-GlobalBasis.Z with { Y = 0f }).Normalized();
+            Vector2 local = _boxSteps.Tick(dt, new Vector2(wish.Dot(right), wish.Dot(fwd)), attacking: Striker.IsBusy);
+            target = (right * local.X + fwd * local.Y) * Classes.MoveScale;
+        }
+        else _boxSteps.Plant();
         if (IsCrawling) target = wish.LimitLength(1f) * CrawlSpeed * (Classes.MoveScale > 0f ? 1f : 0f) * (Striker.IsBusy ? CombatControls.RootScale : 1f);
-        float ease = 1f - Mathf.Exp(-(IsOnFloor() ? Accelerate * Classes.Grip : 1.5f) * dt);
+        float ease = boxSteps ? 1f - Mathf.Exp(-40f * dt) : 1f - Mathf.Exp(-(IsOnFloor() ? Accelerate * Classes.Grip : 1.5f) * dt);
         (v.X, v.Z) = (Mathf.Lerp(v.X, target.X, ease), Mathf.Lerp(v.Z, target.Z, ease));
         if (!IsOnFloor()) v.Y -= _gravity * dt;
         else if (Brain.Hop && !Classes.BlocksJump) v = v with { Y = HopSpeed } + wish.Normalized() * 1.5f;

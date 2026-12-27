@@ -109,6 +109,178 @@ public partial class BoxingFullSpectrumTest : Node
             Check("Enemy guards body level", EnemyBoxing.Decide(1.2f, 80f, 0.8f, 0, 6, 0.2f) == EnemyBoxing.Move.GuardBody);
             Check("Enemy guards head level", EnemyBoxing.Decide(1.2f, 80f, 0.8f, 6, 0, 0.2f) == EnemyBoxing.Move.GuardHigh);
             Check("Enemy telegraph slower", EnemyBoxing.TelegraphWindUp(PunchKind.Hook) > BoxingFullSpectrum.Table(PunchKind.Hook).WindUp);
+
+            // ---- Boxer revision: grounded steps ----
+            var steps = new StepCycle();
+            float travelled = 0f; bool dwellStill = false, footLocked = true;
+            Vector2 planted = Vector2.Zero;
+            for (int i = 0; i < 60 && (i == 0 || steps.Stepping); i++)
+            {
+                Vector2 v = steps.Tick(1f / 60f, new Vector2(0f, 1f));
+                if (i == 0) { dwellStill = v == Vector2.Zero; planted = steps.PlantedFoot; }
+                if (steps.Stepping && steps.PlantedFoot != planted) footLocked = false;
+                travelled += v.Length() / 60f;
+            }
+            Check("Step dwell: root still on plant", dwellStill);
+            Check("Step planted foot world-locked", footLocked);
+            Check("Full-tilt step travels its length", System.Math.Abs(travelled - StepCycle.MaxLength) < 0.03f, $"{travelled:0.00} m");
+            Check("Step length/time by tilt", StepCycle.LengthFor(0.2f) < StepCycle.LengthFor(1f) && StepCycle.TimeFor(0.2f) > StepCycle.TimeFor(1f));
+            Check("8-way snap diagonal", StepCycle.Snap8(new Vector2(0.8f, 0.9f)).DistanceTo(new Vector2(0.707f, 0.707f)) < 0.01f);
+            var midStep = new StepCycle();
+            midStep.Tick(0.05f, new Vector2(0f, 1f));
+            Vector2 midVel = midStep.Tick(0.05f, new Vector2(1f, 0f));
+            Check("Direction fixed mid-step (grip)", midVel.X == 0f && midVel.Y > 0f);
+            var attacking = new StepCycle();
+            Check("Attacking plants feet", attacking.Tick(0.05f, new Vector2(0f, 1f), attacking: true) == Vector2.Zero && !attacking.Stepping);
+            var feet = new StepCycle();
+            bool firstFoot = false, alternates = false;
+            for (int s = 0; s < 2; s++)
+            {
+                feet.Tick(0.01f, new Vector2(0f, 1f));
+                if (s == 0) firstFoot = feet.LeftFootPlanted; else alternates = feet.LeftFootPlanted != firstFoot;
+                while (feet.Stepping) feet.Tick(0.05f, new Vector2(0f, 1f));
+            }
+            Check("Steps alternate feet", alternates);
+
+            // Flick sidestep off RB: LS flick only, re-arms at centre.
+            var flick = new FlickSidestep();
+            Check("LS flick sidesteps right", flick.Tick(Vector2.Zero) == 0 && flick.Tick(new Vector2(0.95f, 0.1f)) == 1);
+            Check("Held strafe does not re-fire", flick.Tick(new Vector2(0.95f, 0.1f)) == 0);
+            Check("LS flick sidesteps left after centre", flick.Tick(Vector2.Zero) == 0 && flick.Tick(new Vector2(-0.95f, 0f)) == -1);
+            Check("Diagonal push is a step, not sidestep", new FlickSidestep().Tick(new Vector2(0.9f, 0.9f)) == 0);
+
+            // Head control: 10-2 low, 4-8 high, 9/3 slip, persists.
+            var headCtl = new HeadControl();
+            Check("Head starts high", !headCtl.HeadLow);
+            Check("RB clock 12 = head low", headCtl.Apply(new Vector2(0f, -1f)) && headCtl.HeadLow);
+            Check("Head low persists on release", headCtl.HeadLow && !headCtl.Apply(Vector2.Zero) && headCtl.HeadLow);
+            Check("RB clock 10 = head low", headCtl.Apply(new Vector2(-0.87f, -0.5f)) && headCtl.HeadLow);
+            Check("RB clock 2 = head low", headCtl.Apply(new Vector2(0.87f, -0.5f)) && headCtl.HeadLow);
+            Check("RB clock 6 = head high", headCtl.Apply(new Vector2(0f, 1f)) && !headCtl.HeadLow);
+            Check("RB clock 5 = head high", headCtl.Apply(new Vector2(0.87f, 0.5f)) && !headCtl.HeadLow);
+            Check("RB clock 9 slips left, height kept", headCtl.Apply(new Vector2(-1f, 0f)) && headCtl.Slip == -1 && !headCtl.HeadLow);
+            Check("RB clock 3 slips right", headCtl.Apply(new Vector2(1f, 0f)) && headCtl.Slip == 1);
+            Check("Slip lean moves head off line", headCtl.Lean.Head(Vector3.Forward).Length() > 0.2f);
+            Check("Low lean ducks", new HeadControl().Lean.Sink < 0.1f);
+
+            // Exactly four zones; wounds only headCtl/torso.
+            Check("Four zones", System.Enum.GetValues<BoxZone>().Length == 4);
+            Check("Zone from head+hand", BoxerZones.ZoneFor(true, true) == BoxZone.LowerTorsoLeft
+                && BoxerZones.ZoneFor(true, false) == BoxZone.LowerTorsoRight
+                && BoxerZones.ZoneFor(false, true) == BoxZone.HeadLeft
+                && BoxerZones.ZoneFor(false, false) == BoxZone.HeadRight);
+            bool woundsOk = true;
+            foreach (BoxZone z in System.Enum.GetValues<BoxZone>())
+                woundsOk &= BoxerZones.WoundZone(z) is BodyZone.Head or BodyZone.Torso;
+            Check("Boxing wounds never limbs", woundsOk);
+            Check("StrikeFor marked boxing", plain.Boxing && !plain.BodyShot && body.Boxing && body.BodyShot);
+
+            // Anatomical flash side: enemy faces -Z, right is +X.
+            Vector3 facing = new(0f, 0f, -1f);
+            Check("Front: left hand lands their right", BoxerZones.LandedZone(false, facing, new Vector3(0f, 0f, -1f), true) == BoxZone.HeadRight);
+            Check("Front: right hand lands their left", BoxerZones.LandedZone(false, facing, new Vector3(0f, 0f, -1f), false) == BoxZone.HeadLeft);
+            Check("Rear: left hand lands their left", BoxerZones.LandedZone(true, facing, new Vector3(0f, 0f, 1f), true) == BoxZone.LowerTorsoLeft);
+            Check("Rear: right hand lands their right", BoxerZones.LandedZone(true, facing, new Vector3(0f, 0f, 1f), false) == BoxZone.LowerTorsoRight);
+            Check("Side: attacker on their left flashes left", BoxerZones.LandedZone(false, facing, new Vector3(-1f, 0f, 0f), true) == BoxZone.HeadLeft);
+            Check("Side: attacker on their right flashes right", BoxerZones.LandedZone(false, facing, new Vector3(1f, 0f, 0f), false) == BoxZone.HeadRight);
+
+            // R3 toggle only; no flick retarget, no auto-retarget.
+            Check("R3 deselects, stance kept", BoxerLock.OnR3(true, true) == BoxerLock.Press.Deselect);
+            Check("R3 again acquires", BoxerLock.OnR3(true, false) == BoxerLock.Press.Acquire);
+            Check("Dead target clears, never replaced", !BoxerLock.Keep(true, false, 1f, 10f) && BoxerLock.Keep(true, true, 1f, 10f));
+            Check("Boxer claims flick (no stick retarget/called shots)", new BoxerKit().ClaimsFlick);
+
+            // Clinch resolves.
+            Check("Separation inside minimum", ClinchRules.SeparationSpeed(0.5f) > 0f && ClinchRules.SeparationSpeed(1f) == 0f);
+            Check("Held clinch breaks itself", ClinchRules.ShouldBreak(1f, 0.9f) && !ClinchRules.ShouldBreak(0.3f, 0.9f));
+
+            // Enemy boxing reactions.
+            Check("Enemy breaks held clinch", EnemyBoxing.Decide2(0.9f, 80f, 0.8f, 0, 0, 0.5f, clinchSeconds: 1f) == EnemyBoxing.Move.BreakClinch);
+            Check("Enemy counters off guard", EnemyBoxing.Decide2(1.2f, 80f, 0.8f, 0, 0, 0.5f, counterOpen: true) == EnemyBoxing.Move.Counter);
+            Check("Enemy covers crippled head", EnemyBoxing.Decide2(1.1f, 80f, 0.8f, 0, 0, 0.2f, headCrippled: true) == EnemyBoxing.Move.GuardHigh);
+            Check("Enemy move buttons", EnemyBoxing.ButtonsFor(EnemyBoxing.Move.Jab) == "X"
+                && EnemyBoxing.ButtonsFor(EnemyBoxing.Move.GuardBody).StartsWith("LT")
+                && EnemyBoxing.ButtonsFor(EnemyBoxing.Move.LeanSlip) == "RB");
+
+
+            // ---- Punch grammar: flicks jab/cross, rolls hook/uppercut ----
+            Vector2 Clock(float deg, float mag = 0.9f)
+            {
+                float r = Mathf.DegToRad(deg);
+                return new Vector2(Mathf.Sin(r), -Mathf.Cos(r)) * mag;
+            }
+            (PunchKind, bool) Feed(PunchGesture g, bool southpaw, float dt, params float[] angles)
+            {
+                var got = (PunchKind.None, true);
+                foreach (float a in angles)
+                {
+                    var r = g.Tick(dt, Clock(a), southpaw);
+                    if (r.Kind != PunchKind.None) got = r;
+                }
+                return got;
+            }
+            Check("Orthodox jab flick 11", Feed(new PunchGesture(), false, 0.03f, -30f) == (PunchKind.Jab, true));
+            Check("Orthodox cross flick 1", Feed(new PunchGesture(), false, 0.03f, 30f) == (PunchKind.Cross, false));
+            Check("Southpaw jab flick 1 (right lead)", Feed(new PunchGesture(), true, 0.03f, 30f) == (PunchKind.Jab, false));
+            Check("Southpaw cross flick 11 (left rear)", Feed(new PunchGesture(), true, 0.03f, -30f) == (PunchKind.Cross, true));
+            Check("Flick at 12 rejected", Feed(new PunchGesture(), false, 0.03f, 0f).Item1 == PunchKind.None);
+            var slowFlick = new PunchGesture();
+            Feed(slowFlick, false, 0.1f, -30f, -30f, -30f);
+            Check("Slow flick rejected", slowFlick.Tick(0.03f, Clock(-30f), false).Kind == PunchKind.None);
+            var hookL = new PunchGesture();
+            Check("Hook roll no premature jab", Feed(hookL, false, 0.05f, -90f, -60f, -30f).Item1 == PunchKind.None);
+            Check("Left hook roll 9-10-11-12", hookL.Tick(0.05f, Clock(0f), false) == (PunchKind.Hook, true));
+            Check("Right hook roll mirrored", Feed(new PunchGesture(), false, 0.05f, 90f, 60f, 30f, 0f) == (PunchKind.Hook, false));
+            Check("Hook hand-keyed in southpaw", Feed(new PunchGesture(), true, 0.05f, -90f, -60f, -30f, 0f) == (PunchKind.Hook, true));
+            Check("Left uppercut roll", Feed(new PunchGesture(), false, 0.05f, -90f, -120f, -150f, 180f, -150f, -120f, -90f) == (PunchKind.Uppercut, true));
+            Check("Right uppercut roll mirrored", Feed(new PunchGesture(), true, 0.05f, 90f, 120f, 150f, 180f, 150f, 120f, 90f) == (PunchKind.Uppercut, false));
+            var partial = new PunchGesture();
+            Feed(partial, false, 0.05f, -90f, -60f);
+            partial.Tick(0.03f, Vector2.Zero, false);
+            Check("Partial roll then centre: nothing", Feed(partial, false, 0.05f, -30f, 0f).Item1 != PunchKind.Hook);
+            Check("Roll too slow rejected", Feed(new PunchGesture(), false, 0.2f, -90f, -120f, -150f, 180f, -150f, -120f, -90f).Item1 == PunchKind.None);
+            Check("Uppercut path does not fire hook", Feed(new PunchGesture(), false, 0.05f, -90f, -120f, -150f).Item1 == PunchKind.None);
+
+            // Guard heights + low timed dodge.
+            Check("Guard high arc", GuardControl.HeightFor(new Vector2(0f, -1f)) == GuardHeight.High);
+            Check("Guard low arc", GuardControl.HeightFor(new Vector2(0f, 1f)) == GuardHeight.Low);
+            Check("Guard medium side/neutral", GuardControl.HeightFor(new Vector2(1f, 0f)) == GuardHeight.Medium
+                && GuardControl.HeightFor(Vector2.Zero) == GuardHeight.Medium);
+            var guardCtl = new GuardControl();
+            guardCtl.Tick(0.01f, true, new Vector2(0f, 1f));
+            Check("Low guard opens dodge window", guardCtl.DodgesLegs);
+            guardCtl.Tick(0.3f, true, new Vector2(0f, 1f));
+            Check("Low window expires, vulnerable", !guardCtl.DodgesLegs && !guardCtl.Covers(StrikeHeight.Low));
+            guardCtl.Tick(0.01f, true, Vector2.Zero);
+            guardCtl.Tick(0.01f, true, new Vector2(0f, 1f));
+            Check("Re-selecting low reopens window", guardCtl.DodgesLegs);
+            Check("High/medium cover their height", new GuardControl().Covers(StrikeHeight.Middle));
+            var highGuard = new GuardControl();
+            highGuard.Tick(0.01f, true, new Vector2(0f, -1f));
+            Check("High guard covers high only", highGuard.Covers(StrikeHeight.High) && !highGuard.Covers(StrikeHeight.Low));
+
+            // Stance lead weighting.
+            Check("Lead side weighted 65/35", StanceRules.LeadInjured(0.5f) && !StanceRules.LeadInjured(0.8f)
+                && StanceRules.LeadLeft(false) && !StanceRules.LeadLeft(true));
+
+            // Integration: boxing hit wounds/flash/flinch/knockdown.
+            var bodyNode = new CharacterBody3D();
+            var foe = new Combatant { MaxHealth = 1000f, Health = 1000f };
+            bodyNode.AddChild(foe);
+            AddChild(bodyNode);
+            foe.Body = bodyNode;
+            foe.Guarding = true;
+            foe.Take(new HitInfo { Direction = new Vector3(0f, 0f, 1f), Damage = 10f, Boxing = true, BodyShot = true, LeftHand = true, On = [BodyZone.Torso] });
+            Check("Blocked body shot: no arm wound", foe.Wounds.Health(BodyZone.LeftArm) == 1f && foe.Wounds.Health(BodyZone.RightArm) == 1f);
+            Check("Blocked body shot flashes anatomical side", foe.LastBoxZone == BoxZone.LowerTorsoRight && foe.BoxFlash > 0f);
+            foe.Guarding = false;
+            foe.Take(new HitInfo { Direction = new Vector3(0f, 0f, 1f), Damage = 21f, Boxing = true, LeftHand = false, On = [BodyZone.Head] });
+            Check("Clean head hit flinches", foe.Stunned > 0f && foe.LastBoxZone == BoxZone.HeadLeft);
+            foe.Take(new HitInfo { Direction = new Vector3(0f, 0f, 1f), Damage = 21f, Boxing = true, LeftHand = false, On = [BodyZone.Head] });
+            Check("Crippled head knocks down", foe.Wounds.Crippled(BodyZone.Head) && foe.Floored > 0f);
+            Check("No limb injury from boxing", foe.Wounds.Health(BodyZone.LeftLeg) == 1f && foe.Wounds.Health(BodyZone.RightLeg) == 1f
+                && foe.Wounds.Health(BodyZone.LeftArm) == 1f && foe.Wounds.Health(BodyZone.RightArm) == 1f);
+            bodyNode.QueueFree();
         }
         catch (System.Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");

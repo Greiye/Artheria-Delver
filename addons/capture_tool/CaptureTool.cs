@@ -45,6 +45,11 @@ public partial class CaptureTool : CanvasLayer
     public Func<string> Tag { get; set; }
     public Func<long> Seed { get; set; }
     public Func<string> Checkpoint { get; set; }
+    // Host hook: true while a clip/photo is being captured. The host
+    // applies minimal transparent UI and restores the prior mode after
+    // (standing rule: clips default to minimized, transparent UI).
+    public Action<bool> ClipUi { get; set; }
+    public bool ChromeVisible { get => _chrome?.Visible ?? true; set { if (_chrome != null && !IsRecording) _chrome.Visible = value; } }
 
     public RecorderOptions Options { get; private set; } = new();
     public event Action<string> Saved;
@@ -55,6 +60,7 @@ public partial class CaptureTool : CanvasLayer
     public string LastBundlePath { get; private set; }
 
     private Button _photoButton, _recordButton;
+    private VBoxContainer _chrome;
     private Label _message, _estimate;
     private PanelContainer _panel;
     private float _messageTime;
@@ -92,7 +98,7 @@ public partial class CaptureTool : CanvasLayer
         Bind(MarkAction, MarkKey, JoyButton.Invalid);
         Bind(BundleAction, BundleKey, JoyButton.Invalid);
 
-        var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
+        var box = _chrome = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
         box.SetAnchorsPreset(Control.LayoutPreset.TopRight);
         box.GrowHorizontal = Control.GrowDirection.Begin;
         box.OffsetRight = box.OffsetLeft = -16f;
@@ -308,9 +314,13 @@ public partial class CaptureTool : CanvasLayer
         return folder;
     }
 
-    public void TakePhoto()
+    public async void TakePhoto()
     {
+        ClipUi?.Invoke(true);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Image image = Grab();
+        ClipUi?.Invoke(false);
         if (image == null) return;
         try
         {
@@ -369,6 +379,8 @@ public partial class CaptureTool : CanvasLayer
         _elapsed = 0;
         _nextFrame = 0;
         IsRecording = true;
+        if (_chrome != null) _chrome.Visible = false;   // recorder chrome is not part of the clip
+        ClipUi?.Invoke(true);
         UpdateButton();
         Show(Options.AutoSplit
             ? $"Recording {Options.Height}p{Options.Fps}, split <= {Options.MaxFileMb:0} MB"
@@ -383,6 +395,8 @@ public partial class CaptureTool : CanvasLayer
     {
         if (!IsRecording) return;
         IsRecording = false;
+        if (_chrome != null) _chrome.Visible = true;
+        ClipUi?.Invoke(false);
         _queue.CompleteAdding();
         TeardownMultiCam();
         UpdateButton();

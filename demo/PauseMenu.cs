@@ -323,6 +323,8 @@ public partial class PauseMenu : CanvasLayer
         Toggle(screen, "Moves panel without a class", () => Player.Pad.AlwaysShown, on => Player.Pad.AlwaysShown = on);
         Toggle(screen, "Pad labels: B at the bottom", () => PadButtons.NintendoStyle, on => PadButtons.NintendoStyle = on);
         Toggle(screen, "Meters on screen", () => Player.MetersOnScreen, on => Player.MetersOnScreen = on);
+        Choice(screen, () => "UI mode (clips always minimal)", ["Full", "Minimal transparent", "Hidden"], () => (int)Player.UiModeSetting, i => Player.UiModeSetting = (UiMode)i);
+        Slide(screen, () => $"Minimal UI opacity: {Player.UiOpacity * 100f:0}%", 5, 100, 5, () => Player.UiOpacity * 100f, v => Player.UiOpacity = (float)v / 100f);
         Slide(screen, () => $"Chapter trap damage: {Chapter1Rules.TrapDamageScale * 100f:0}%", 25, 150, 5, () => Chapter1Rules.TrapDamageScale * 100f, v => Chapter1Rules.TrapDamageScale = (float)v / 100f);
         Slide(screen, () => $"Slow-time assist: {Chapter1Rules.SlowTimeAssist * 100f:0}%", 50, 250, 10, () => Chapter1Rules.SlowTimeAssist * 100f, v => Chapter1Rules.SlowTimeAssist = (float)v / 100f);
         Slide(screen, () => $"Subtitle text size: {Chapter1Rules.TextScale * 100f:0}%", 80, 160, 10, () => Chapter1Rules.TextScale * 100f, v => Chapter1Rules.TextScale = (float)v / 100f);

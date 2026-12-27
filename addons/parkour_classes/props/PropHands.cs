@@ -83,9 +83,26 @@ public partial class PropHands : Node
         return best;
     }
 
+    // Context-button pickup (X/E): every class, even mid-fight. A drawn
+    // weapon goes away first; ragdoll/ledge/limp still can't.
+    public bool TakeContext(Prop prop)
+    {
+        if (prop is not { CanLift: true } || Held != null || !Self.IsAlive || Self.LimpArms > 0 || Self.Crawling
+            || Self.HeldBy != null || Self.Stunned > 0f || Self.Floored > 0f
+            || Motor.IsRagdolling || Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing) return false;
+        if (Classes.Weapons is { Current: not ParkourWeapons.Weapon.None } weapons) weapons.Draw(ParkourWeapons.Weapon.None);
+        if (Classes.Sword.Drawn) Classes.Sword.Drawn = false;
+        return TakeNow(prop);
+    }
+
     public bool Take(Prop prop)
     {
         if (prop is not { CanLift: true } || Held != null || !HandsFree || (prop.Kind.Heavy && !Motor.FreeToAct)) return false;
+        return TakeNow(prop);
+    }
+
+    private bool TakeNow(Prop prop)
+    {
         Held = prop;
         prop.PickUp(Self);
         prop.Broke += Gone;

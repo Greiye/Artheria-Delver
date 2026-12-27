@@ -89,7 +89,7 @@ public static class BoxingFullSpectrum
             Knockback = m.Power ? 4.5f : 2f,
             Poise = damage,
             Drain = m.Body ? BodyDrain * (m.Power ? 1.5f : 1f) : 0f,
-            On = m.Body ? [BodyZone.Torso] : [BodyZone.Head],
+            On = m.Body ? [BodyZone.Torso] : [BodyZone.Head], Boxing = true, BodyShot = m.Body,
             Clip = clip, Lands = 1f / 3f, Aimed = true, Weapon = "Fists",
             Floor = p == PunchKind.Uppercut && m.Power ? 0.9f : 0f,
         };
@@ -232,7 +232,7 @@ public sealed class FakePunch
 // body shots by dropping guard / clinching when winded.
 public static class EnemyBoxing
 {
-    public enum Move { Jab, Cross, Hook, BodyShot, GuardHigh, GuardBody, LeanSlip, Clinch, Retreat }
+    public enum Move { Jab, Cross, Hook, BodyShot, GuardHigh, GuardBody, LeanSlip, Clinch, Retreat, Counter, BreakClinch }
 
     public static Move Decide(float distance, float ownStamina, float healthShare,
         int playerHeadPunches, int playerBodyPunches, float roll)
@@ -252,6 +252,33 @@ public static class EnemyBoxing
             _ => Move.LeanSlip,
         };
     }
+
+    // Full decision with the fight state the brain tracks: a clinch held
+    // too long breaks, a guard/parry that just worked counters, a
+    // crippled head gets covered and gives ground.
+    public static Move Decide2(float distance, float ownStamina, float healthShare,
+        int playerHeadPunches, int playerBodyPunches, float roll,
+        float clinchSeconds = 0f, bool counterOpen = false, bool headCrippled = false)
+    {
+        if (ClinchRules.ShouldBreak(clinchSeconds, distance)) return Move.BreakClinch;
+        if (counterOpen && distance <= 1.6f) return Move.Counter;
+        if (headCrippled && roll < 0.6f) return distance <= 1.3f ? Move.GuardHigh : Move.Retreat;
+        return Decide(distance, ownStamina, healthShare, playerHeadPunches, playerBodyPunches, roll);
+    }
+
+    // The pad line that plays a move on the legacy kit buttons. BodyShot
+    // also needs the stick held back; BreakClinch/Retreat are movement.
+    public static string ButtonsFor(Move m) => m switch
+    {
+        Move.Jab or Move.Counter => "X",
+        Move.Cross => "Y",
+        Move.Hook => "B",
+        Move.BodyShot => "X",
+        Move.GuardHigh or Move.GuardBody => "LT*0.5",
+        Move.LeanSlip => "RB",
+        Move.Clinch => "LB*0.6",
+        _ => "",
+    };
 
     // Enemy punches are readable: slower windup than the player's same punch.
     public static float TelegraphWindUp(PunchKind p) => BoxingFullSpectrum.Table(p).WindUp * 1.6f + 0.08f;

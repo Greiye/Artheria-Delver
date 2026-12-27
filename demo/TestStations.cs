@@ -82,6 +82,7 @@ public partial class TestStations : Node3D
         new("Class arena", "Pick a class in the pause menu, then lock on with {shared_lock}. One of them walks about, one has a knife the Grappler can take", 8, DemoPlayer.Arena, 0f),
         new("Sword yard", "With any class, {shared_sword} draws the sword. Hold {sword_steer} and the right stick or the mouse steers the blade, {sword_swing} swings from there. The post attacks from every side, the lamp shows which", 8, DemoPlayer.SwordYard, 0f),
         new("Enemies that fight", "They chase, attack, block and dodge with classes of their own. Pick a class yourself, then lock on with {shared_lock}. The pause menu has their switches", 8, DemoPlayer.FoeArena, 0f),
+        new("Dojo: summon enemy / ally", "Stand at a button and press {interact}: one fighter of your current class, 8 per side, 10 minutes each. Lever sets summoned enemies passive", 8, Dojo.Center + new Vector3(0f, 0.1f, 13.5f), 0f),
         new("Allies beside you", "Two allies follow you and fight whoever you lock on to with {shared_lock}. They have a green ring and arrow. The pause menu has their switches", 8, DemoPlayer.AllyArena, 0f),
         new("Props", "With nothing in hand, {attack} picks up what glows. A light one: {attack} swings it, hold {aim} and {attack} to throw it, tap {aim} to put it down. A crate or barrel is only thrown. All of it breaks", 10, DemoPlayer.PropYard + new Vector3(0f, 0.1f, 1.5f), 0f),
         new(TavernCampaign.Title, "Walk through the tavern, beat the waves in the back room, then the boss", 8, TavernCampaign.Start, Mathf.Pi),
@@ -117,7 +118,7 @@ public partial class TestStations : Node3D
         CompactHub();
         // Boxing clock sign: physical board by the hub, Full Spectrum sectors.
         Sign(new Vector3(0f, 0.1f, -3.5f), 0f, "BOXING CLOCK  L | R",
-            "12 straight  10/2 overhand  9/3 hook\n7/5 hookercut  6 uppercut\nLT body  RT power  RB lean  tap block parry");
+            "RS flick 11/1 jab/cross, roll 9-10-11-12 hook, 9-8-7-6-7-8-9 uppercut (mirror R)\nRB head control 10-2 low=body, 4-8 high, 9/3 slip. LT guard height, low dodges legs\nLS grounded steps, flick LS sidestep. LB tap clinch, hold stance. R3 lock toggle");
     }
 
     public override void _Process(double delta)

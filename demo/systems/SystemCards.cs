@@ -5,7 +5,7 @@ using ParkourMovement;
 // The ID card every toggleable system carries, RimWorld-style: name, what it does,
 // what it needs (Deps), what it cannot run with (Conflicts), whether flipping it
 // needs a restart, and its own settings. Only systems that exist in the repo get
-// a card. Skate/tricking is planning-only, so it has no card and no switch.
+// a card.
 public sealed record SystemSetting(string Key, string Label, double Min, double Max, double Step,
     Func<double> Get, Action<double> Set, string Unit = "");
 
@@ -103,6 +103,8 @@ public static class SystemCards
             ["core"], [], Restart: false, Locked: false, DefaultOn: true, []),
         new("debug", "Debug mode", "Top stats on screen, nothing runs out. For testing.",
             ["core"], [], Restart: false, Locked: false, DefaultOn: false, []),
+        new("wip-professions", "WIP professions", "Sword-rider and Literal Trickster in the fenced WIP bay in the training range. Never in the dungeon. Off, the bay is not built.",
+            ["classes"], [], Restart: true, Locked: false, DefaultOn: true, []),
     ];
 
     public static SystemCard Of(string id) => Array.Find(All, c => c.Id == id);

@@ -88,13 +88,18 @@ public partial class TestStations : Node3D
         new(TavernCampaign.Title, "Walk through the tavern, beat the waves in the back room, then the boss", 8, TavernCampaign.Start, Mathf.Pi),
         .. BuildingYard.Stations(),
         .. TestYard.Stations(),
+        .. WipBay.Stations(),
     ];
 
     public int Current { get; private set; }
+    public WipBay Wip { get; private set; }
 
     public override void _Ready()
     {
         AddChild(new TestYard { Player = Player });   // the stat yard, south of the hall
+        if (SystemRegistry.IsOn("wip-professions"))
+            AddChild(Wip = new WipBay { Player = Player });   // fenced WIP bay, south of the stat yard
+        else SystemRegistry.Log("wip-professions", "off: WIP bay not built");
         // Delta texture slice: restyle the flat CSG course + depth fog.
         if (GetParent()?.GetNodeOrNull("Course") is { } course) BuildingModule.DeltaTextures.Restyle(course);
         if (GetParent() is { } scene) BuildingModule.DeltaTextures.Fog(scene, new Color(0.62f, 0.70f, 0.78f));
@@ -179,6 +184,10 @@ public partial class TestStations : Node3D
         if (All[index].Position == DemoPlayer.FoeArena) Player.FoesOn = true;
         if (All[index].Position == DemoPlayer.AllyArena) Player.FoesOn = Player.AlliesOn = true;
         if (All[index].Position == TavernCampaign.Start) TavernCampaign.Open(Player);
+        // WIP profession stations equip their profession, so the feature is
+        // perceptible on first arrival instead of a sign about a menu.
+        if (All[index].Position == WipBay.SwordStation) Player.UseClass("Sword-rider");
+        if (All[index].Position == WipBay.TricksterStation) Player.UseClass("Literal Trickster");
         Player.GoTo(All[index].Position, All[index].Yaw, All[index].Rating);
     }
 }

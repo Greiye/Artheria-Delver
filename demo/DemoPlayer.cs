@@ -31,6 +31,15 @@ public partial class DemoPlayer : CharacterBody3D
 
     public string Task { get; set; } = ""; // what to try at the current test station
 
+    // WIP-bay professions (Sword-rider / Literal Trickster) own the root motion
+    // while active inside the bay: the bay sets these each physics frame before
+    // this runs, and normal steering/jump/look stand aside. Null/false = normal.
+    public Vector3? WipVelocity { get; set; }       // horizontal drive; Y used only when WipOwnsVertical
+    public bool WipOwnsVertical { get; set; }
+    public bool WipSuppressLook { get; set; }       // camera auto-follows; right stick is the sword
+    public Quaternion? WipVisualPose { get; set; }  // procedural pose override (butterfly kick)
+    public float WipVisualLift { get; set; }        // metres the model rides above its feet (sword hover stance)
+
     public ParkourWeapons.ParkourWeapons Weapons { get; set; }
     [Export] public MotionSmoother Smoother { get; set; }
     [Export] public SlowMotion SlowMotion { get; set; }
@@ -460,11 +469,14 @@ public partial class DemoPlayer : CharacterBody3D
     // Easiest first, by how tight the timing is and how much there is to keep track of: six easy, eleven in between, eight hard
     public static readonly string[] ClassNames = { "None", "Brawler", "Fighter", "Shieldbearer", "Boxer", "Karate", "Generalist",
         "Taekwondo", "Staff Fighter", "Rogue", "Ranger", "Gunslinger", "Monk", "Stick Fighter", "Sorcerer", "Wizard", "Trapper", "Tinkerer",
-        "Grappler", "Jiu-Jitsu Fighter", "Duelist", "Luchador", "Capoeirista", "Bard", "Cartomancer", "Gymnast" };
+        "Grappler", "Jiu-Jitsu Fighter", "Duelist", "Luchador", "Capoeirista", "Bard", "Cartomancer", "Gymnast",
+        // Professions (WIP bay only, never the dungeon) — see ProfessionRegistry
+        "Sword-rider", "Literal Trickster" };
 
     public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Jiu-Jitsu Fighter" => new JiuJitsuKit(), "Gunslinger" => new GunslingerKit(),
         "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Karate" => new KarateKit(), "Taekwondo" => new TaekwondoKit(), "Capoeirista" => new CapoeiristaKit(), "Brawler" => new BrawlerKit(), "Gymnast" => new GymnastKit(),
-        "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), "Stick Fighter" => new StickFighterKit(), "Shieldbearer" => new ShieldbearerKit(), "Staff Fighter" => new StaffFighterKit(), "Luchador" => new LuchadorKit(), _ => null };
+        "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), "Stick Fighter" => new StickFighterKit(), "Shieldbearer" => new ShieldbearerKit(), "Staff Fighter" => new StaffFighterKit(), "Luchador" => new LuchadorKit(),
+        _ => ProfessionRegistry.Make(name) };
 
     // Every class's buttons, for mixing
     public static readonly System.Lazy<Skill[]> Skills = new(() => ClassNames.Select(KitNamed).Where(k => k != null).SelectMany(k => { var skills = SkillBook.Of(k); k.Discard(); return skills; }).ToArray());
@@ -633,12 +645,14 @@ public partial class DemoPlayer : CharacterBody3D
         Camera.Sprinting = IsSprinting && new Vector2(v.X, v.Z).Length() > Motor.ScaleGroundSpeed(BaseRunSpeed) * 1.05f;
         float lerp = IsOnFloor() ? GroundLerp * Classes.Grip : Motor.ScaleAirControl(BaseAirLerp);
         Vector3 target = wishDir * speed;
+        if (WipVelocity is { } wip) { target = new Vector3(wip.X, 0f, wip.Z); lerp = 30f; wishDir = Vector3.Zero; }
         // Boxer grounded steps own the root: pulsed step velocity, taken
         // near-directly so the plant/push-off grip is not lerped away.
         if (BoxerStepping) { target = BoxerStepVelocity; lerp = 40f; }
         v.X = Mathf.Lerp(v.X, target.X, 1f - Mathf.Exp(-lerp * dt));
         v.Z = Mathf.Lerp(v.Z, target.Z, 1f - Mathf.Exp(-lerp * dt));
         if (!IsOnFloor()) v.Y -= _gravity * dt;
+        if (WipVelocity is { } wipV && WipOwnsVertical) v.Y = wipV.Y;
         v += _push = Classes.Self.Push;
 
         Motor.FaceView = Camera.View == CameraView.FirstPerson || Weapons.IsRaised || Classes.FacesView;
@@ -647,7 +661,7 @@ public partial class DemoPlayer : CharacterBody3D
         if (!step.TookOver)
         {
             v = step.Velocity;
-            if (Classes.TakeLeap() || (step.Jump && !Classes.BlocksJump && !(Weapons.IsAiming && IsOnFloor())))
+            if (WipVelocity == null && (Classes.TakeLeap() || (step.Jump && !Classes.BlocksJump && !(Weapons.IsAiming && IsOnFloor()))))
             {
                 v.Y = JumpVelocity * Motor.JumpScale();
                 Jumped?.Invoke();
@@ -676,7 +690,7 @@ public partial class DemoPlayer : CharacterBody3D
         // framed on the enemy; RS up/down must not pitch it away.
         bool boxerCombat = Classes.InCombat && Classes.Kit is ParkourClasses.BoxerKit;
         Camera.LevelHorizon = Classes.FacesTarget;
-        Vector2 stick = Classes.TakesLook || Classes.Steering || Wheel.IsOpen || boxerCombat ? Vector2.Zero : Classes.LookStick;     // the class or the blade has it
+        Vector2 stick = Classes.TakesLook || Classes.Steering || Wheel.IsOpen || boxerCombat || WipSuppressLook ? Vector2.Zero : Classes.LookStick;     // the class or the blade has it
         stick *= stick.Length(); // finer control near the centre
         stick *= AimLook(_usingPad);
         if (Classes.FacesTarget)
@@ -759,6 +773,10 @@ public partial class DemoPlayer : CharacterBody3D
         PropSpots?.Mend();
         _sinceHurt = 100f;
         Classes.StandDown();
+        WipVelocity = null;
+        WipOwnsVertical = WipSuppressLook = false;
+        WipVisualPose = null;
+        WipVisualLift = 0f;
         Classes.Self.Restore();
         Kits.Refill();
         _push = Vector3.Zero;

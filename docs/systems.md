@@ -9,7 +9,9 @@ Open it from **Systems** on the start menu, or **Systems** in the pause menu.
 
 - Every system has an ID card (`demo/systems/SystemCards.cs`): name, what it
   does, what it needs, what it cannot run with, restart-or-live, its settings.
-  Only systems that exist get a card. Skate/tricking is planning-only: no card.
+  Only systems that exist get a card. The WIP professions (Sword-rider,
+  Literal Trickster) have one (`wip-professions`, default on): off, the
+  fenced WIP bay in the training range is not built.
 - **Pending vs active.** The screen edits the pending set, saved in
   `user://options.cfg` (`systems` section, same file as options/bindings).
   The active set is what this run loaded. Big systems (classes, enemies, the

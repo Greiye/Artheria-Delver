@@ -718,13 +718,18 @@ public partial class FeelSmokeTest : Node
         bool pushed = false;
         Action<Combatant> onShove = _ => { pushed = true; (energy, stamina) = (energy - Motor.Stamina, stamina - Self.Stamina); };
         Classes.Shover.Shoved += onShove;
-        Input.ActionPress("forward");
-        for (int i = 0; i < 180 && !pushed; i++) await Frames(1);
-        Input.ActionRelease("forward");
+        // Sprint contact alone must NOT push (timed input required).
+        Input.ActionPress("forward"); Input.ActionPress("sprint");
+        for (int i = 0; i < 180; i++) await Frames(1);
+        Check("Sprinting into a foe does not push", !pushed, $"{foe.GlobalPosition.DistanceTo(stood):0.0} m");
+        // Timed dash press at contact = shoulder push.
+        await Tap("dash");
+        for (int i = 0; i < 120 && !pushed; i++) await Frames(1);
+        Input.ActionRelease("forward"); Input.ActionRelease("sprint");
         float exposed = Self.Exposed;
         await Frames(40);
         Classes.Shover.Shoved -= onShove;
-        Check("Running into a foe pushes them", pushed && foe.GlobalPosition.DistanceTo(stood) > 0.7f, $"{foe.GlobalPosition.DistanceTo(stood):0.0} m");
+        Check("Timed dash push shoves them", pushed && foe.GlobalPosition.DistanceTo(stood) > 0.7f, $"{foe.GlobalPosition.DistanceTo(stood):0.0} m");
         Check("It costs stamina", stamina > 15f && energy > 0.05f, $"{stamina:0} and {energy * 100f:0}%");
         await Place(Open);
         Self.Restore();

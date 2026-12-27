@@ -121,12 +121,15 @@ public partial class ClassController
         if (next != from) PartCalled?.Invoke(next);
     }
 
+    // Host-driven lean (boxing lean rig: hold lean + left stick, feet planted)
+    public BodyLean HostLean { get; set; }
+
     // How the upper body leans: the class's own, in behind a called blow, and down after one that goes for the legs
     public BodyLean Lean
     {
         get
         {
-            var own = (Kit?.Lean ?? default) + AvoidLean;
+            var own = (Kit?.Lean ?? default) + AvoidLean + HostLean;
             if (Striker.Current is not { Whole: false, Both: false, On: null } strike || strike is not ({ Clip: null } or { Aimed: true, Lands: > 0f })) return own;
             bool low = ZoneFor(false, strike.Left) is BodyZone.LeftLeg or BodyZone.RightLeg;
             if (!low && (Called == null || BlowPoint(strike) == null)) return own;

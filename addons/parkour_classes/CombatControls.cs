@@ -10,7 +10,7 @@ namespace ParkourClasses;
 // scene state, so tests pin the numbers. Numbers are first guesses for
 // his run: jab fast/low stamina, hook slow/high, haymaker slowest.
 public enum SwingDir { Overhead, Right, Left, Rising, Thrust, RightLow, LeftLow, Low }
-public enum PunchKind { None, Jab, Cross, Hook, Uppercut, Haymaker }
+public enum PunchKind { None, Jab, Cross, Hook, Uppercut, Haymaker, Overhand, Hookercut }
 
 public static class CombatControls
 {

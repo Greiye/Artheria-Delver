@@ -251,7 +251,7 @@ public partial class ClassController : Node
         if (slide != null) { Kit.Forget(PadSlot.RB); Striker.Cancel(); Self.Guarding = false; }
         Leap(dt);
         if (InCombat && !Duck()) Kit.Tick(dt, wishDir);
-        Self.HeadShift = (Kit.Lean + AvoidLean).Head(Self.Facing);
+        Self.HeadShift = (Kit.Lean + AvoidLean + HostLean).Head(Self.Facing);
         TickSword(dt);
         Striker.Tick(dt);
 

@@ -17,7 +17,7 @@ public partial class CaptureTest : Node
 
     public override void _Ready()
     {
-        try { Defaults(); HudToggle(); Output(); HeadlessSafety(); Avi(); }
+        try { Defaults(); HudToggle(); Output(); HeadlessSafety(); Avi(); Recorder(); Replay(); Overlay(); }
         catch (Exception e) { _bad++; GD.Print("FAIL  " + e); }
         GD.Print(_bad == 0 ? "ALL PASSED" : _bad + " FAILED");
         GetTree().Quit(_bad == 0 ? 0 : 1);
@@ -35,6 +35,7 @@ public partial class CaptureTest : Node
         var tool = Make();
         Check(tool.PhotoKey == Key.P && tool.RecordKey == Key.V && tool.HideKey == Key.H, "default keys P/V/H");
         Check(tool.Fps == 30 && tool.MaxWidth == 1280 && tool.MaxSeconds == 120f && tool.ConvertToMp4, "clip defaults 30fps/1280/120s/mp4");
+        Check(tool.Options.Height == 720 && tool.Options.MaxFileMb == 23 && tool.Options.AutoSplit && tool.Options.InputOverlay, "recorder defaults 720p/23MB/split/overlay");
         Check(tool.Prefix == "capture" && tool.Folder == "" && !tool.IsRecording && tool.Layer == 100, "prefix/folder/idle/layer defaults");
         Check(InputMap.HasAction(CaptureNode.PhotoAction) && InputMap.HasAction(CaptureNode.RecordAction)
             && InputMap.HasAction(CaptureNode.HideAction), "photo/record/hide actions bound in _Ready");
@@ -83,6 +84,64 @@ public partial class CaptureTest : Node
         tool.StopRecording(); // no-op when idle
         Check(!tool.IsRecording && !saved, "toggle/stop idle no-ops, no Saved event");
         tool.QueueFree();
+    }
+
+    private void Recorder()
+    {
+        var o = new RecorderOptions();
+        Check(o.Width == 1280 && o.BitrateKbps == 4000, $"720p30 medium = 1280 wide, 4000 kbps ({o.BitrateKbps})");
+        Check(Math.Abs(o.EstimateMb(46) - 23) < 0.01, $"46s @4000kbps = 23MB ({o.EstimateMb(46):0.00})");
+        Check(o.ChunkSeconds < 46 && o.ChunkSeconds > 40, $"chunk seconds under cap with headroom ({o.ChunkSeconds:0.0})");
+        var ranges = o.ChunkRanges(o.ChunkFrames * 2 + 10);
+        Check(ranges.Count == 3 && ranges[0] == (0, o.ChunkFrames) && ranges[2].End == o.ChunkFrames * 2 + 10,
+            "split ranges cover all frames, none over chunk size");
+        Check(o.ChunkRanges(10).Count == 1 && o.ChunkRanges(0).Count == 0, "short/empty recordings: 1 / 0 ranges");
+        o.AutoSplit = false;
+        Check(o.ChunkRanges(999999).Count == 1, "auto-split off = one range");
+        Check(RecorderOptions.PartPath("clip.avi", 2, 3) == "clip_002.avi" && RecorderOptions.PartPath("clip.avi", 1, 1) == "clip.avi",
+            "part naming _002, single keeps name");
+        var hi = new RecorderOptions { Height = 1080, Fps = 60, Quality = RecorderQuality.High };
+        var lo = new RecorderOptions { Height = 480, Fps = 24, Quality = RecorderQuality.Low };
+        Check(hi.BitrateKbps > o.BitrateKbps && lo.BitrateKbps < o.BitrateKbps, "bitrate scales with res/fps/quality");
+        // Persist round-trip (restores defaults after, so later runs stay clean)
+        var tool = Make();
+        tool.Options.Height = 480; tool.Options.MaxFileMb = 10; tool.Options.AutoSplit = false;
+        tool.SaveOptions();
+        var tool2 = Make();
+        Check(tool2.Options.Height == 480 && tool2.Options.MaxFileMb == 10 && !tool2.Options.AutoSplit, "options persist across instances");
+        tool2.Options.Height = 720; tool2.Options.MaxFileMb = 23; tool2.Options.AutoSplit = true;
+        tool2.SaveOptions();
+        tool.QueueFree(); tool2.QueueFree();
+    }
+
+    private void Replay()
+    {
+        string path = ProjectSettings.GlobalizePath("user://capture-test.replay.json");
+        var r = new ReplayFile { Version = "0.1.0", Seed = 42, Fps = 30, MarkSeconds = 7.5 };
+        r.Events.Add(new ReplayEvent { Frame = 3, Kind = "key", Code = (int)Key.Space, Pressed = true });
+        r.Checkpoints.Add(new ReplayCheckpoint { Frame = 150, State = "pos=1,2,3" });
+        r.Save(path);
+        var loaded = ReplayFile.Load(path);
+        Check(loaded.Seed == 42 && loaded.Events.Count == 1 && loaded.Checkpoints[0].State == "pos=1,2,3" && loaded.MarkSeconds == 7.5,
+            "replay save/load round-trip");
+        Check(new FileInfo(path).Length < 100_000, "replay file tiny");
+        File.Delete(path);
+    }
+
+    private void Overlay()
+    {
+        var img = Image.CreateEmpty(640, 360, false, Image.Format.Rgb8);
+        img.Fill(Colors.Black);
+        OverlayPainter.Paint(img, new InputSnapshot
+        {
+            Buttons = new[] { true, false, false, false, false, false, false, true },
+            LeftX = 1, LeftY = 0, Seconds = 65.3,
+        });
+        bool painted = false;
+        for (int y = 280; y < 360 && !painted; y++)
+            for (int x = 0; x < 200; x++)
+                if (img.GetPixel(x, y).G > 0.9f) { painted = true; break; }
+        Check(painted, "input overlay paints pressed button/stick pixels bottom-left");
     }
 
     private void Avi()

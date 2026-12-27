@@ -37,3 +37,22 @@ godot --headless --fixed-fps 60 --path . res://tests/capture_test.tscn
 Keep the host surface tiny: node + signals + files on disk. New capture
 modes (replay buffer, comic export) start as output-format additions
 behind the same node, not new host wiring.
+
+## Recorder export options (2026-12-26)
+
+Recorder button opens options, persisted to `user://capture_tool.cfg`:
+resolution 480/720/1080, fps 24/30/60, quality Low/Medium/High, format
+MP4 (ffmpeg, hard `-maxrate` ceiling) or AVI (MJPEG), max file MB
+(default 23), auto-split on/off (default on: sequential `_001`, `_002`...
+each <= cap, no dropped frames at the cut), input overlay on exported
+frames (default on), multi-cam main+top+side split-screen (default off;
+two extra viewport renders while recording). Panel shows MB/min estimate
+and split interval before recording; saved message lists actual sizes.
+Defaults: 720p30 Medium MP4, ~30 MB/min, split every ~42 s at 23 MB.
+
+Mark key (M) timestamps a bug moment; MP4 export centers +-5 s on it
+(AVI writes a `.mark.txt`). Every clip writes `<clip>.replay.json`:
+inputs + seed + version + 5 s state checkpoints (host `Seed`/`Checkpoint`
+hooks); `PlayReplay(path)` re-injects inputs in-engine, `StepReplay()`
+advances one frame for paused inspection. Bug bundle (F10) zips clip
+part(s) + replay + `godot.log` + screenshot + `state.json`.

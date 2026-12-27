@@ -87,12 +87,23 @@ public partial class StartMenu : Control
         "PR #1 (2026-12-23) — Play recorded movement sounds",
     ];
 
+    // A module only starts when the systems it stands on are on in this run.
+    private static readonly System.Collections.Generic.Dictionary<string, string[]> ModuleNeeds = new()
+    {
+        ["chapter1"] = ["chapter1"], ["chapter1-part1"] = ["chapter1"], ["chapter1-part2"] = ["chapter1"],
+        ["chapter1-part3"] = ["chapter1"], ["chapter1-part4"] = ["chapter1"],
+        ["arena"] = ["classes"], ["swords"] = ["classes", "weapons"],
+        ["weapons"] = ["weapons"], ["crafting"] = ["crafting"], ["buildings"] = ["building"],
+    };
+
     private static bool _started;
 
     private Label _blurb;
     private TextureRect _view;
     private VBoxContainer _list;
     private PanelContainer _changesPanel;
+    private SystemsScreen _systems;
+    private Button _systemsButton;
     private Button _changesButton, _changesClose;
     private bool _leaving;
 
@@ -135,6 +146,8 @@ public partial class StartMenu : Control
 
     public override void _Ready()
     {
+        OptionsStore.IsolateForTests(SceneFilePath);
+        SystemRegistry.EnsureLoaded();
         PauseMenu.UsePad();
         Lay();
         MenuSounds.Hear(this);
@@ -145,6 +158,7 @@ public partial class StartMenu : Control
         {
             // The map loads the building itself
             if (arg.StartsWith("--building=")) { var tree = GetTree(); Callable.From(() => Enter(tree, Map)).CallDeferred(); return; }
+            if (arg == "--systems") { Callable.From(() => _systems.Open()).CallDeferred(); return; }
             if (arg.StartsWith("--module=") && Array.Find(Modules, m => m.Id == arg["--module=".Length..]) is { } asked) { var tree = GetTree(); Callable.From(() => Go(tree, asked)).CallDeferred(); return; }
         }
     }
@@ -192,6 +206,9 @@ public partial class StartMenu : Control
         _changesButton = Entry("Version changes", "Merged PR history for this build.", "");
         _changesButton.Pressed += ShowChanges;
         _list.AddChild(_changesButton);
+        _systemsButton = Entry("Systems", "Turn whole systems on or off: classes, enemies, the chapter, sound. Big systems apply on restart.", "");
+        _systemsButton.Pressed += () => _systems.Open();
+        _list.AddChild(_systemsButton);
         var credits = Entry("Credits", Credits, "");
         credits.Pressed += () => _blurb.Text = Credits;
         _list.AddChild(credits);
@@ -199,7 +216,7 @@ public partial class StartMenu : Control
         quit.Pressed += () => GetTree().Quit();
         _list.AddChild(quit);
         // Down goes entry by entry. Left to itself it goes to the class list, which is as wide as its longest name.
-        var entries = Modules.Select(m => (Button)_list.FindChild(m.Id, true, false)).Append(_changesButton).Append(credits).Append(quit).ToArray();
+        var entries = Modules.Select(m => (Button)_list.FindChild(m.Id, true, false)).Append(_systemsButton).Append(_changesButton).Append(credits).Append(quit).ToArray();
         for (int i = 0; i < entries.Length; i++)
         {
             var next = entries[(i + 1) % entries.Length];   // down from Quit wraps to the top, up from the top to Quit
@@ -225,7 +242,14 @@ public partial class StartMenu : Control
         version.GrowVertical = GrowDirection.Begin;
 
         BuildChangesPanel();
+        _systems = new SystemsScreen();
+        _systems.Closed = () => _systemsButton.GrabFocus();
+        AddChild(_systems);
         first.GrabFocus();
+        var diff = SystemRegistry.ProfileDiff();
+        if (diff.Count > 0)
+            _blurb.Text = "This profile was last played with a different set of systems: "
+                + string.Join("; ", diff) + ". Open Systems to go back, or carry on as-is.";
     }
 
     private void BuildChangesPanel()
@@ -305,7 +329,16 @@ public partial class StartMenu : Control
     private async void Pick(Module module)
     {
         if (_leaving) return;
+        if (ModuleNeeds.TryGetValue(module.Id, out var needs)
+            && needs.FirstOrDefault(n => !SystemRegistry.IsOn(n)) is { } missing)
+        {
+            _blurb.Text = $"{module.Title} needs the {SystemCards.Of(missing).Name} system, which is off. "
+                + "Turn it on in Systems, then restart the game.";
+            SystemRegistry.Log(missing, $"{module.Id} not started: system is off");
+            return;
+        }
         _leaving = true;
+        SystemRegistry.StampProfile();
         _blurb.Text = "Loading " + module.Title.ToLowerInvariant();
         var tree = GetTree();
         for (int i = 0; i < 2; i++) await ToSignal(tree, SceneTree.SignalName.ProcessFrame);

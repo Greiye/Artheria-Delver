@@ -34,6 +34,7 @@ public partial class DemoPlayer
 
     private void PutOutProps()
     {
+        if (!SystemRegistry.IsOn("props")) { SystemRegistry.Log("props", "off: no props placed"); return; }
         GetParent().AddChild(PropSpots = new PropSpots { Name = "Props" });
         void Put(PropKind kind, Vector3 middle, float x, float z, float yaw = 0f, float up = 0f) => PropSpots.Add(kind, middle + new Vector3(x, up, z), yaw);
         // The station: a table laid for a brawl, things to throw, and a stack to bring down

@@ -33,6 +33,36 @@ public partial class Chapter1
 
     private void SystemsReady()
     {
+        // Off means not made: no torch lights, no monster models, no loot, no labels.
+        if (SystemRegistry.IsOn("torch")) SystemRegistry.Run("torch", MakeLights);
+        if (SystemRegistry.IsOn("monsters")) SystemRegistry.Run("monsters", MakeMonsters);
+        if (SystemRegistry.IsOn("loot")) SystemRegistry.Run("loot", MakeLoot);
+        // Traversal set dressing: bounce mushrooms Floor 1, anchors, checkpoint totem.
+        foreach (var at in new[] { new Vector3(-3, 0.25f, -20), new Vector3(3, 0.25f, -13) })
+        {
+            AddChild(new MeshInstance3D { Position = at, Mesh = new SphereMesh { Radius = 0.9f, Height = 0.7f, Material = Paint(new Color(0.25f, 0.85f, 0.75f)) } });
+            Label("bounce", at + new Vector3(0, 0.9f, 0), new Color(0.6f, 1f, 0.9f));
+        }
+        Label("rope anchor (E)", new(-6.5f, -8.6f, 40), new Color(1f, 0.9f, 0.6f));
+        Label("grapple point (E)", new(0, -6.8f, 47), new Color(1f, 0.9f, 0.6f));
+        Label("checkpoint totem", new(3, -10.6f, 9), new Color(0.8f, 1f, 0.8f));
+        Prop("ruin-pedestal.glb", new(3, -12, 9));
+        if (SystemRegistry.IsOn("noise-map"))
+        {
+            _noiseLabel = new Label { Name = "NoiseDebug" };
+            _noiseLabel.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
+            _noiseLabel.AddThemeFontSizeOverride("font_size", 16);
+            _ui.AddChild(_noiseLabel);
+            _mapLabel = new Label { Name = "SketchMap", HorizontalAlignment = HorizontalAlignment.Right };
+            _mapLabel.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+            _mapLabel.AddThemeFontSizeOverride("font_size", 16);
+            _ui.AddChild(_mapLabel);
+        }
+        _systemsReady = true;
+    }
+
+    private void MakeLights()
+    {
         _torch = new OmniLight3D { Name = "TorchLight", LightColor = new(1f, 0.62f, 0.30f), ShadowEnabled = false, OmniRange = 9f, LightEnergy = 0f };
         AddChild(_torch);
         for (int i = 0; i < 4; i++)
@@ -44,6 +74,10 @@ public partial class Chapter1
         AddChild(_coreLight);
         _flareLight = new OmniLight3D { LightColor = new(1f, 0.3f, 0.2f), ShadowEnabled = false, OmniRange = 12f, LightEnergy = 0f };
         AddChild(_flareLight);
+    }
+
+    private void MakeMonsters()
+    {
         _sentinelNode = Prop("monster-sentinel.glb", new(-4, -12, 20));
         _sporeNode = Prop("monster-mushnub.glb", new(4, -12, 28));
         _batNode = Prop("monster-bat.glb", _batHome);
@@ -51,31 +85,16 @@ public partial class Chapter1
         AddChild(_slamRing);
         _puffBall = Ball(new Color(0.4f, 0.95f, 0.8f), 0.45f);
         _flareBall = Ball(new Color(1f, 0.35f, 0.2f), 0.18f);
+    }
+
+    private void MakeLoot()
+    {
         // Loot: relics passive, consumable, lore tablets (environmental text).
         AddPickup(new(-5, 0.6f, -18), "relic-cap", "Relic: deep-lung charm (+stamina cap)");
         AddPickup(new(5, -11.4f, 36), "relic-slow", "Relic: still-water bead (slow-time lasts longer)");
         AddPickup(new(-5, -11.4f, 48), "consumable", "Sporecap tonic (stamina restored)");
         AddPickup(new(3, 0.6f, -9), "lore1", "Tablet: 'We fed the guardian our names. It kept the battery.'");
         AddPickup(new(-4, -11.4f, 30), "lore2", "Tablet: 'Dust falls where the wall is lying.'");
-        // Traversal set dressing: bounce mushrooms Floor 1, anchors, checkpoint totem.
-        foreach (var at in new[] { new Vector3(-3, 0.25f, -20), new Vector3(3, 0.25f, -13) })
-        {
-            AddChild(new MeshInstance3D { Position = at, Mesh = new SphereMesh { Radius = 0.9f, Height = 0.7f, Material = Paint(new Color(0.25f, 0.85f, 0.75f)) } });
-            Label("bounce", at + new Vector3(0, 0.9f, 0), new Color(0.6f, 1f, 0.9f));
-        }
-        Label("rope anchor (E)", new(-6.5f, -8.6f, 40), new Color(1f, 0.9f, 0.6f));
-        Label("grapple point (E)", new(0, -6.8f, 47), new Color(1f, 0.9f, 0.6f));
-        Label("checkpoint totem", new(3, -10.6f, 9), new Color(0.8f, 1f, 0.8f));
-        Prop("ruin-pedestal.glb", new(3, -12, 9));
-        _noiseLabel = new Label { Name = "NoiseDebug" };
-        _noiseLabel.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
-        _noiseLabel.AddThemeFontSizeOverride("font_size", 16);
-        _ui.AddChild(_noiseLabel);
-        _mapLabel = new Label { Name = "SketchMap", HorizontalAlignment = HorizontalAlignment.Right };
-        _mapLabel.SetAnchorsPreset(Control.LayoutPreset.TopRight);
-        _mapLabel.AddThemeFontSizeOverride("font_size", 16);
-        _ui.AddChild(_mapLabel);
-        _systemsReady = true;
     }
 
     private MeshInstance3D Ball(Color c, float r)
@@ -96,13 +115,13 @@ public partial class Chapter1
     {
         if (!_systemsReady) return;
         float speed = new Vector2(Player.Velocity.X, Player.Velocity.Z).Length();
-        NoiseNow = MonsterBehavior.NoiseRadius(speed, Player.IsSprinting, Player.Motor.IsCrouching);
-        _noiseLabel.Text = Now is Phase.Floor1 or Phase.Floor2 or Phase.Golem ? $"noise {NoiseNow:0}m  torch {TorchBurn * 100:0}%" : "";
-        TorchTick(dt);
-        MonsterTick(dt);
+        NoiseNow = MonsterBehavior.NoiseRadius(speed, Player.IsSprinting, Player.Motor.IsCrouching) * Chapter1Rules.NoiseScale;
+        if (_noiseLabel != null) _noiseLabel.Text = Now is Phase.Floor1 or Phase.Floor2 or Phase.Golem ? $"noise {NoiseNow:0}m  torch {TorchBurn * 100:0}%" : "";
+        if (_torch != null) TorchTick(dt);
+        if (_sentinelNode != null) MonsterTick(dt);
         PickupTick();
-        MapTick();
-        if (_flareAt > 0f) { _flareAt -= dt; _flareLight.LightEnergy = Mathf.Max(0f, _flareAt); _flareBall.Visible = _flareAt > 0f; }
+        if (_mapLabel != null) MapTick();
+        if (_flareAt > 0f && _flareLight != null) { _flareAt -= dt; _flareLight.LightEnergy = Mathf.Max(0f, _flareAt); _flareBall.Visible = _flareAt > 0f; }
         if (_coreLight != null) _coreLight.LightEnergy = Now == Phase.Golem ? 1.2f + 0.8f * Mathf.Sin(Time * 4f) : 0.4f;
         // Bounce mushrooms.
         if (Now == Phase.Floor1 && Player.Velocity.Y <= 0.5f)
@@ -115,7 +134,7 @@ public partial class Chapter1
         bool lit = Loan.Length > 0 && Now is Phase.Floor1 or Phase.Floor2 or Phase.Golem or Phase.Gold or Phase.Floor3;
         if (lit && TorchBurn > 0f) TorchBurn = Mathf.Max(0f, TorchBurn - dt / 120f);
         foreach (var b in _braziers)
-            if (At.DistanceTo(b) < 2.4f && TorchBurn < 1f) { TorchBurn = 1f; Say("Torch relit", "Brazier flame catches. 2 minutes of light."); }
+            if (At.DistanceTo(b) < 2.4f && TorchBurn < 1f) { TorchBurn = 1f; Say("Torch relit", "Brazier flame catches."); }
         _torch.Position = At + new Vector3(0, 1.6f, 0);
         float flicker = 0.9f + 0.1f * Mathf.Sin(Time * 23f) * Mathf.Sin(Time * 7.3f);
         _torch.LightEnergy = lit ? 1.7f * TorchBurn * flicker : 0f;
@@ -150,7 +169,7 @@ public partial class Chapter1
         if (_slamAt > 0f && (_slamAt -= dt) <= 0f)
         {
             _slamRing.Visible = false;
-            if (At.DistanceTo(_slamRing.Position) < 3.2f) Hurt(Chapter1Rules.TrapPower(26f), "Slammed");
+            if (At.DistanceTo(_slamRing.Position) < 3.2f) Hurt(Chapter1Rules.TrapPower(26f) * Chapter1Rules.MonsterDamageScale, "Slammed");
         }
         // Sporecap: ranged puff.
         float dP = At.DistanceTo(_sporeNode.Position);
@@ -165,7 +184,7 @@ public partial class Chapter1
             _puffAt += dt;
             _puffPos = _puffPos.Lerp(At + new Vector3(0, 1f, 0), dt * 2.2f);
             _puffBall.Position = _puffPos;
-            if (_puffPos.DistanceTo(At + new Vector3(0, 1f, 0)) < 0.9f) { _puffAt = -1f; _puffBall.Visible = false; Hurt(Chapter1Rules.TrapPower(18f), "Spore puff"); }
+            if (_puffPos.DistanceTo(At + new Vector3(0, 1f, 0)) < 0.9f) { _puffAt = -1f; _puffBall.Visible = false; Hurt(Chapter1Rules.TrapPower(18f) * Chapter1Rules.MonsterDamageScale, "Spore puff"); }
             else if (_puffAt > 3f) { _puffAt = -1f; _puffBall.Visible = false; }
         }
         // Screecher: noise-hunt swoop.
@@ -183,7 +202,7 @@ public partial class Chapter1
                 + new Vector3(0, Mathf.Sin(t * Mathf.Pi) * -1.2f, 0);
             if (t >= 1f)
             {
-                if (At.DistanceTo(_batNode.Position) < 2f) Hurt(Chapter1Rules.TrapPower(16f), "Swooped");
+                if (At.DistanceTo(_batNode.Position) < 2f) Hurt(Chapter1Rules.TrapPower(16f) * Chapter1Rules.MonsterDamageScale, "Swooped");
                 _swoopAt = -1f; _batNode.Position = _batHome;
             }
         }
@@ -215,7 +234,7 @@ public partial class Chapter1
             _pickupNodes[i].QueueFree(); _pickups.RemoveAt(i); _pickupNodes.RemoveAt(i);
             switch (id)
             {
-                case "relic-cap": Relics.Add(id); Self.StaminaCap = Mathf.Min(1f, Self.StaminaCap + 0.08f); Say("Relic", "Deep-lung charm: stamina cap up."); break;
+                case "relic-cap": Relics.Add(id); Self.StaminaCap = Mathf.Min(1f, Self.StaminaCap + Chapter1Rules.RelicStaminaBonus); Say("Relic", "Deep-lung charm: stamina cap up."); break;
                 case "relic-slow": Relics.Add(id); Chapter1Rules.SlowTimeAssist += 0.5f; Say("Relic", "Still-water bead: slow-time drains slower."); break;
                 case "consumable": Self.Stamina = 100f * Self.StaminaCap; Say("Tonic", "Stamina restored."); break;
                 case "lore1": Say("Tablet", "'We fed the guardian our names. It kept the battery.'"); break;
@@ -252,6 +271,7 @@ public partial class Chapter1
         }
         if (key.Keycode == Key.G && Now is Phase.Floor2 or Phase.Golem or Phase.Floor3)
         {
+            if (_flareBall == null || _flareLight == null) { Say("No flare", "Torch and monster systems are off."); return true; }
             _flareAt = 6f;
             _flareBall.Position = At + new Vector3(0, 0.4f, -4f);
             _flareLight.Position = _flareBall.Position;

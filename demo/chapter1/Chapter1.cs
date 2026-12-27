@@ -45,6 +45,11 @@ public partial class Chapter1 : Node3D
 
     public static Chapter1 Open(DemoPlayer player, int part = 0)
     {
+        if (!SystemRegistry.IsOn("chapter1"))
+        {
+            SystemRegistry.Log("chapter1", "not opened: system is off");
+            return null;
+        }
         var map = player.GetParent();
         if (map.GetNodeOrNull<Chapter1>("Chapter1") is { } old) return old;
         var chapter = new Chapter1 { Name = "Chapter1", Player = player, Position = Site, Part = part };

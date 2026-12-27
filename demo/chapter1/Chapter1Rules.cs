@@ -59,6 +59,11 @@ public static class Chapter1Rules
     public static float TrapDamageScale = 1f;    // 0.25..1.5
     public static float SlowTimeAssist = 1f;     // >1 drains charge slower
     public static float TextScale = 1f;          // 0.8..1.6 subtitle/UI text
+    // Per-system settings from the Systems screen (persisted in options.cfg).
+    public static float MonsterDamageScale = 1f; // 0..3, monster hits only
+    public static float RelicStaminaBonus = 0.08f;
+    public static float TorchBurnSeconds = 120f;
+    public static float NoiseScale = 1f;         // 0..2, how far monsters hear you
 
     public static float TrapPower(float basePower) => basePower * Math.Clamp(TrapDamageScale, 0.25f, 1.5f);
     public static float TorchRadius(float burn01) => 2f + 7f * Math.Clamp(burn01, 0f, 1f);

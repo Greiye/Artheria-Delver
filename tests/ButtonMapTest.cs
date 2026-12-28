@@ -246,12 +246,14 @@ public partial class ButtonMapTest : Node
         Check("The Bard keeps D-pad chords from ragdolling or changing mode",
             playing && !_player.Motor.IsRagdolling && _player.Motor.Mode == mode);
         await Pick("slowmo", true);
-        await Pad(JoyButton.DpadUp);
-        Check("The menu changes the real ones", ButtonMap.Name("slowmo", true) == "D-pad up" && ButtonMap.Name(DemoPlayer.HealAction, true) == "D-pad left", Page.Said);
+        await Pad(JoyButton.Paddle1);
+        Check("The unbound action takes a free pad button",
+            ButtonMap.Name("slowmo", true) == "Paddle1" && ButtonMap.Name(DemoPlayer.HealAction, true) == "D-pad up"
+            && !Page.Said.Contains("Moved"), Page.Said);
         await Close();
         _player.UseClass("");
         await Frames(2);
-        Check("They are there when it stops", ButtonMap.Name("slowmo", true) == "D-pad up" && ButtonMap.Name("slowmo", false) == "X", ButtonMap.Name("slowmo", true));
+        Check("They are there when it stops", ButtonMap.Name("slowmo", true) == "Paddle1" && ButtonMap.Name("slowmo", false) == "X", ButtonMap.Name("slowmo", true));
         Reset();
     }
 

@@ -26,7 +26,7 @@ public static class SkillBook
         ("Weapons", ["Fighter", "Rogue", "Duelist", "Staff Fighter", "Shieldbearer", "Stick Fighter"]),
         ("Ranged and gadgets", ["Ranger", "Gunslinger", "Trapper", "Tinkerer"]),
         ("Magic", ["Wizard", "Sorcerer", "Cartomancer", "Bard"]),
-        ("Movement", ["Gymnast", "Generalist"]),
+        ("Movement", ["Parkour", "Gymnast", "Generalist"]),
         ("Professions (WIP)", ["Sword-rider", "Literal Trickster"]),
     ];
 

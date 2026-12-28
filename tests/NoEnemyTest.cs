@@ -54,13 +54,23 @@ public partial class NoEnemyTest : Node
 
     private async Task Play(string name)
     {
-        // Straight from traversal
-        foreach (var slot in new[] { PadSlot.LT, PadSlot.RT })
+        if (name == "Parkour")
         {
-            await Fresh(name, false);
-            string did = await Press(slot);
-            Check($"{name}: {slot} draws and acts at once", Classes.InCombat && did != "", $"{(Classes.InCombat ? "drawn" : "weapons away")}, {did}");
+            foreach (var slot in new[] { PadSlot.LT, PadSlot.RT })
+            {
+                await Fresh(name, false);
+                string did = await Press(slot);
+                Check($"{name}: {slot} stays movement-only", !Classes.InCombat && did == "", $"{(Classes.InCombat ? "drawn" : "weapons away")}, {did}");
+            }
         }
+        else
+            // Straight from traversal
+            foreach (var slot in new[] { PadSlot.LT, PadSlot.RT })
+            {
+                await Fresh(name, false);
+                string did = await Press(slot);
+                Check($"{name}: {slot} draws and acts at once", Classes.InCombat && did != "", $"{(Classes.InCombat ? "drawn" : "weapons away")}, {did}");
+            }
 
         await Fresh(name, true);
         await Frames(150);     // whatever the presses above left flying

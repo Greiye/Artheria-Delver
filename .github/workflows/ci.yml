@@ -105,6 +105,7 @@ jobs:
           - mocap_boxing_test
           - music_test
           - no_enemy_test
+          - overlay_test
           - pad_sheet_test
           - parkour_kit_test
           - persistence_test

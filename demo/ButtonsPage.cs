@@ -23,7 +23,7 @@ public partial class ButtonsPage : VBoxContainer
         One("Moving", "Go limp", "ragdoll", Climb), One("Moving", "Prone", "prone", Parkour), One("Moving", "Use a health kit (hold, when shared)", DemoPlayer.HealAction),
         One("Camera and screen", "Look up", "look_up"), One("Camera and screen", "Look down", "look_down"), One("Camera and screen", "Look left", "look_left"), One("Camera and screen", "Look right", "look_right"),
         One("Camera and screen", "Change the view", "camera_view"), One("Camera and screen", "Camera follow distance", "camera_mod", Parkour),
-        One("Camera and screen", "Controller input visualizer", "hud_controller"), One("Camera and screen", "Show or hide HUD", "hud_all"),
+        One("Camera and screen", "Gamepad overlay", "hud_controller"), One("Camera and screen", "Injury overlay", DemoPlayer.InjuryHudAction), One("Camera and screen", "Show or hide HUD", "hud_all"),
         One("Camera and screen", "Start over", "reset"), One("Camera and screen", "Slow motion", "slowmo"),
         One("Camera and screen", "Photo", CaptureTool.CaptureTool.PhotoAction), One("Camera and screen", "Record", CaptureTool.CaptureTool.RecordAction), One("Camera and screen", "Hide the text", CaptureTool.CaptureTool.HideAction),
         One("Camera and screen", "Agility up", "agility_up"), One("Camera and screen", "Agility down", "agility_down"),

@@ -899,7 +899,7 @@ hud_controller={
 "meta_pressed": false,
 "pressed": false,
 "keycode": 0,
-"physical_keycode": 80,
+"physical_keycode": 4194332,
 "key_label": 0,
 "unicode": 0,
 "location": 0,

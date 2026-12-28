@@ -179,6 +179,7 @@ public partial class PauseMenu : CanvasLayer
             Toggle(movement, name, () => motor.Allows(set), on => motor.Moves = on ? motor.Moves | set : motor.Moves & ~set);
         Toggle(movement, "Limb climbing", () => motor.LimbClimbing, on => motor.LimbClimbing = on);
         Toggle(movement, "Vault by itself (Default mode)", () => motor.AutoVault, on => motor.AutoVault = on);
+        Toggle(movement, "Strict landings (Parkour class)", () => motor.StrictLandings, on => motor.StrictLandings = on);
         Toggle(movement, "Take cover by itself", () => motor.AutoCover, on => motor.AutoCover = on);
         Toggle(movement, "Tucked side aerials", () => animator.TuckedAerials, on => animator.TuckedAerials = on);
         Choice(movement, () => "Flip with left or right", ["Hardest you can", "Cartwheel", "One-handed cartwheel", "Side aerial"], () => (int)motor.SideMove, i => motor.SideMove = (SideMove)i);

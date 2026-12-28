@@ -16,11 +16,11 @@ public sealed class ParkourKit : ClassKit
     [
         new("", "Movement-focused class; the parkour stance and recovery controls stay available.",
         [
-            (PadPart.RT, "Prime a vault; hold longer to charge a plyo jump"),
+            (PadPart.RT, "Prime a vault. Hold longer for power, aim with the left stick, let go to jump"),
             (PadPart.FaceRight, "B: recovery roll; with RT at a drop: dive roll"),
             (PadPart.LB, "Flow; hold LB+RB and release to recenter"),
             (PadPart.RB, "Air-spin modifier"),
-            (PadPart.RightStick, "Air rotation and tuck"),
+            (PadPart.RightStick, "In the air: turn. It keeps turning; A tucks to go faster, let go to open up"),
             (PadPart.Down, "Hold with right stick up or down to adjust camera distance"),
         ]),
     ];

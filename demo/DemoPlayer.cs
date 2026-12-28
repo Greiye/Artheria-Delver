@@ -67,6 +67,7 @@ public partial class DemoPlayer : CharacterBody3D
     // Diegetic by default: stamina and grip are read from breathing, posture and shaking hands.
     // The bar, the grip ring and move-name flashes are training/debug, behind this one toggle.
     private bool _metersOnScreen;
+    public PowerMeter Power { get; private set; }
     public bool MetersOnScreen
     {
         get => _metersOnScreen;
@@ -217,6 +218,7 @@ public partial class DemoPlayer : CharacterBody3D
         AddChild(self);
         AddChild(striker);
         AddChild(Classes = new ClassController { Motor = Motor, Self = self, Striker = striker, Weapons = Weapons });
+        AddChild(Power = new PowerMeter { Motor = Motor });
         AddChild(Classes.Shover = new Shover { Motor = Motor, Classes = Classes });
         Classes.Shover.Shoved += _ => { Flash("Shove"); HitSounds.Play("punch", GlobalPosition + Vector3.Up * 1.3f, -2f, 0.8f); };
         AddChild(HitSounds = Weapons.Sounds = new HitSounds());
@@ -367,7 +369,7 @@ public partial class DemoPlayer : CharacterBody3D
         PadSlot.LT when PropHands.AimText != "" => PropHands.AimText,
         PadSlot.RT when PropHands.AttackText != "" => PropHands.AttackText,
         PadSlot.LT => Weapons.Current == Weapon.Hammer ? "" : Weapons.Current != Weapon.None ? "Aim" : MoveList.Fill(_usingPad ? "Weapon: {weapon_next}" : "Weapon: {pistol}, {knife}, {hammer}", _usingPad),
-        PadSlot.RT when Motor.PrimeStanceEnabled && Weapons.Current == Weapon.None => Motor.IsPlyoCharging ? "Plyo charge" : "Prime vault (hold)",
+        PadSlot.RT when Motor.PrimeStanceEnabled && Weapons.Current == Weapon.None => Motor.IsPlyoCharging ? Motor.ManualPower ? $"Power {Motor.PowerMeter * 100f:0}%" : "Plyo charge" : "Prime vault (hold)",
         PadSlot.RT => Weapons.Current switch { Weapon.Pistol => "Shoot", Weapon.Knife => Weapons.IsAiming ? "Throw" : "Slash", Weapon.Hammer => "Swing", _ => "" },
         _ => "",
     };
@@ -624,6 +626,8 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.FlowEnabled = parkourControls && !Classes.InCombat && Classes.Kit?.Actions.Any(action => action.Slot == PadSlot.LB) != true;
         Motor.SpinModifierEnabled = parkourControls && !Classes.InCombat && Classes.Kit?.Actions.Any(action => action.Slot == PadSlot.RB) != true;
         Motor.PrecisionModeEnabled = parkourControls;
+        Motor.ManualPower = Classes.Kit is ParkourKit;
+        Power.Hidden = !_allHudVisible;
         Motor.RollAction = parkourControls ? "roll" : "";
         Motor.RagdollInputEnabled = Classes.Kit is not ParkourClasses.BardKit { Playing: true };
         float yaw = Rotation.Y;

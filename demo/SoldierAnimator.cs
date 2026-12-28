@@ -131,9 +131,15 @@ public partial class SoldierAnimator : Node
         {
             (_landing, _landClock, _landTime) = (hard, 0f, 0.25f + 0.4f * hard);
             if (!motor.IsMantling && Current is "jump_air" or "wall_kick_air" or "jump_up" or "jump_stride_left" or "jump_stride_right") _lock = 0f;
+            if (LandsStanding(motor)) { _lock = 0f; OneShot("land", 0f, 0.86f, motor.ScaleDuration(0.8f), 0.08f); }
         };
         Player.Jumped += () => Leap(new Vector2(Player.Velocity.X, Player.Velocity.Z).Length() > 1.4f);
     }
+
+    // Down on both feet and not going anywhere: the knees fold and straighten as they were captured. Any step cuts it short
+    private bool LandsStanding(ParkourMotor motor) => motor.FreeToAct && !motor.IsCrouching && !Player.Classes.KitHasButtons && !Player.Weapons.IsRaised
+        && Player.WipClip == null && (Player.Velocity with { Y = 0f }).Length() < 0.5f && (_sinceAir < 0.1f || Current is "jump_up" or "jump_air");
+    private float _sinceAir = 1f;   // since a jump clip that comes down on both feet. The motor tells of a landing a step after the feet are down
 
     [Export] public bool TuckedAerials { get; set; }     // side aerials balled up rather than with the legs out straight. Slide, held at any point of it, does the other
 
@@ -242,6 +248,12 @@ public partial class SoldierAnimator : Node
         if (classes.InCombat && classes.Kit.Prop != ParkourClasses.KitProp.None) return classes.Kit.Prop == ParkourClasses.KitProp.Staff ? 1.2f : 0.8f;
         return (Player.Weapons.IsAiming ? 1f - 0.5f * Player.Weapons.FirstPerson : 1f) * Player.Weapons.Current switch { ParkourWeapons.Weapon.None => 0f, ParkourWeapons.Weapon.Hammer => 1.3f, _ => 0.7f };
     }
+    [Export] public bool SurfaceLock { get; set; } = true;     // the body is drawn to a hold the arms are too short for: see BodyPull
+    private BodyPull _pull;
+
+    // The holds it is on for so far: ledges, climbing up onto one, and the speed vault
+    private bool Pulls(ParkourMotor motor) => SurfaceLock && (motor.IsHanging && !motor.OneHanded || motor.IsMantling || motor.IsVaulting && motor.Vault == VaultKind.Speed);
+
     private PoseInertia _inertia;
     public LedgeHands Hands { get; private set; }
 
@@ -269,6 +281,7 @@ public partial class SoldierAnimator : Node
         AddChild(Hints = new MoveHint { Motor = motor });
         var hands = Hands = new LedgeHands { Motor = motor, Ik = ik };
         AddChild(hands);
+        _pull = new BodyPull { Ik = ik };
         AddChild(Player.Weapons = new ParkourWeapons.ParkourWeapons { Motor = motor, Ik = ik, Hands = hands, Skeleton = skeleton, Camera = Player.Camera.GetNode<Camera3D>("SpringArm/Camera") });
     }
 
@@ -284,6 +297,7 @@ public partial class SoldierAnimator : Node
         _feet.Suspended = Player.WipClip != null;   // the WIP clip owns the feet (sword stance, butterfly scissor)
 
         if (Current == "back_dive" && _lock <= 0f && motor.IsSupine && !motor.IsDiving) LieBack();      // before the body is turned below, so that both change at once
+        _sinceAir = Current is "jump_up" or "jump_air" ? 0f : _sinceAir + dt;
         Turn(dt, v, speed, motor);
         LeanToWall(dt, speed, motor);
         Tilt(dt, motor, speed);
@@ -424,7 +438,7 @@ public partial class SoldierAnimator : Node
         }
 
         // Touching down ends a jump clip early, but not a roll or dash
-        if (onFloor && Current == "wall_kick") _lock = 0f;
+        if (onFloor && Current == "wall_kick" || Current == "land" && (speed > 0.5f || !onFloor)) _lock = 0f;
         if (Current is "push_up" or "sit_up" && !motor.IsRising) _lock = 0f;
         if (_lock > 0f || motor.IsMantling) return;
 
@@ -661,7 +675,7 @@ public partial class SoldierAnimator : Node
         float arc = motor.IsVaulting ? Mathf.Sin(motor.VaultProgress * Mathf.Pi) : 0f, spin = 0f, dive = 0f;
         if (motor.IsVaulting)
         {
-            if (motor.Vault == VaultKind.Speed) roll = -0.32f * arc * (Player.Weapons.IsRaised ? -1f : motor.VaultSide);
+            if (motor.Vault == VaultKind.Speed) (roll, pivot) = (0.5f * arc * (Player.Weapons.IsRaised ? -1f : motor.VaultSide), 0.95f); // shoulders over the hand that is down, legs up on the other side
             else if (motor.Vault is VaultKind.Lazy or VaultKind.Spin) roll = -0.28f * arc * motor.VaultSide;
             else if (motor.Vault == VaultKind.Kong) { dive = 0.95f * Mathf.Sin(Mathf.Pow(motor.VaultProgress, 0.7f) * Mathf.Pi); pivot = 0.8f; }
             if (motor.Vault == VaultKind.Spin) spin = Mathf.Tau * Mathf.SmoothStep(0.1f, 0.95f, motor.VaultProgress) * motor.VaultSide;
@@ -697,7 +711,7 @@ public partial class SoldierAnimator : Node
         // Knees give on landing, by how hard it was, then straighten; the first steps of a run lean into it
         _landClock = Mathf.Min(_landClock + dt, 10f);
         float give = _landClock < _landTime && Player.IsOnFloor() && !motor.IsRolling && !motor.IsFlipping ? Mathf.Sin(Mathf.Pi * Mathf.Sqrt(_landClock / _landTime)) : 0f;
-        _landDip = Mathf.Lerp(_landDip, give * (0.05f + 0.4f * _landing), 1f - Mathf.Exp(-30f * dt));
+        _landDip = Mathf.Lerp(_landDip, give * (0.05f + 0.4f * _landing) * (Current == "land" ? 0.25f : 1f), 1f - Mathf.Exp(-30f * dt));
         _startLean = Mathf.Lerp(_startLean, motor.IsStarting && speed > 1f ? 0.24f : 0f, 1f - Mathf.Exp(-(motor.IsStarting ? 20f : 6f) * dt));
         _dip = Mathf.Lerp(_dip, motor.IsSkidding ? 0.11f * (1f - 0.7f * motor.SkidProgress) : 0f, 1f - Mathf.Exp(-14f * dt)); // knees bent; StepFeet keeps the feet on the ground
         _lunge = Mathf.Lerp(_lunge, motor.IsLunging && !_backward ? 0.45f : 0f, 1f - Mathf.Exp(-14f * dt));
@@ -773,7 +787,8 @@ public partial class SoldierAnimator : Node
         _tiltOffset = (Vector3.Up - up) * pivot + Vector3.Up * (lift - _stanceDip);
         _feet.Dropped = _dip + _landDip + _feet.HipDrop + (Player.IsOnFloor() ? Reel.HipDrop + Slip.HipDrop : 0f);
         _feet.Ahead = Player.IsOnFloor() ? Player.GlobalBasis.Inverse() * Player.Classes.Self.Facing * Player.Classes.HipsAhead : Vector3.Zero;
-        Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Vector3.Up * Player.WipVisualLift + Player.GlobalBasis.Inverse() * Player.Smoother.Offset + Player.Camera.Settle + _feet.Ahead;
+        Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Vector3.Up * Player.WipVisualLift + Player.GlobalBasis.Inverse() * Player.Smoother.Offset + Player.Camera.Settle + _feet.Ahead
+            + Player.GlobalBasis.Inverse() * _pull.Step(Player.GlobalPosition, Pulls(motor), dt);
         if (motor.FlipTwist == 0f) return;
         // A twist turns about the body's own length, through the hips, whatever way up they are
         if (_hipsBone < 0) (_hipsBone, _neckBone) = (Bone("Hips"), Bone("Neck"));

@@ -10,7 +10,7 @@ public partial class LedgeHands : Node
     public HandIK Ik { get; set; }
     public float HandSpacing { get; set; } = 0.19f;     // each hand from the body's centre line
     public float StepLength { get; set; } = 0.15f;
-    public Vector2 WristOffset { get; set; } = new(0.03f, 0.03f); // out from the wall, up from the ledge
+    public Vector2 WristOffset { get; set; } = new(0.01f, 0.04f); // out from the wall, up from the ledge
 
     public bool TouchWalls { get; set; } = true;        // a hand goes to a wall close by, when it has nothing else to do
     public bool HandsFree { get; set; } = true;         // set by the host: false while fighting or aiming
@@ -167,6 +167,16 @@ public partial class LedgeHands : Node
             Vector3 side = Motor.VaultDirection.Cross(Vector3.Up);
             bool left = RightHandBusy || Motor.VaultSide < 0f;
             float hold = Mathf.SmoothStep(0.05f, 0.25f, Motor.VaultProgress) * (1f - Mathf.SmoothStep(0.55f, 0.75f, Motor.VaultProgress));
+            if (Motor.Vault == VaultKind.Speed)
+            {
+                // Down ahead of the body, flat on the top, and it stays there until the body has gone by
+                hold = Mathf.SmoothStep(0.12f, 0.32f, Motor.VaultProgress) * (1f - Mathf.SmoothStep(0.62f, 0.8f, Motor.VaultProgress));
+                Vector3 fingers = (Motor.VaultDirection + side * (left ? -0.6f : 0.6f)).Normalized();
+                var flat = HandIK.Palm(Motor.VaultHandPoint + side * (left ? -VaultHandSide : VaultHandSide) + Vector3.Up * 0.05f, hold, fingers, Vector3.Down, !left);
+                flat.Joint = side * (left ? -0.4f : 0.4f) - Motor.VaultDirection + Vector3.Up * 0.2f;     // the elbow gives backward, not into the wall
+                (Ik.Left, Ik.Right) = left ? (flat, default) : (default(HandIK.Hand), flat);
+                return;
+            }
             var plant = new HandIK.Hand { Target = Motor.VaultHandPoint + side * (left ? -VaultHandSide : VaultHandSide) + Vector3.Up * 0.05f, Weight = Motor.IsVaultFlip ? 0f : hold };
             if (Motor.Vault is VaultKind.Kong or VaultKind.Handspring)
             {
@@ -205,9 +215,15 @@ public partial class LedgeHands : Node
         // Failing hands tremble
         _shake += dt;
         float tremble = Motor.IsHanging ? 0.012f * Mathf.Clamp(1f - Motor.Grip / 0.3f, 0f, 1f) : 0f;
-        Ik.Left = new HandIK.Hand { Target = _at[0] + Vector3.Up * tremble * Mathf.Sin(_shake * 61f), Weight = _weight };
-        Ik.Right = new HandIK.Hand { Target = _at[1] + Vector3.Up * tremble * Mathf.Sin(_shake * 53f), Weight = _weight };
+        (Ik.Left, Ik.Right) = (Gripping(0, tremble * Mathf.Sin(_shake * 61f)), Gripping(1, tremble * Mathf.Sin(_shake * 53f)));
         for (int i = 0; i < 2; i++) Touch(i, dt);
+    }
+
+    // Laid over the edge, fingers in along the top and palm down on it
+    private HandIK.Hand Gripping(int hand, float shake)
+    {
+        if (_weight <= 0f) return new HandIK.Hand { Target = _at[hand] };
+        return HandIK.Palm(_at[hand] + Vector3.Up * shake, _weight, (-Normal + Vector3.Up * 0.15f).Normalized(), (Vector3.Down - Normal * 0.15f).Normalized(), hand == 1);
     }
 
     public float ClimbPhase { get; set; } = -1f;    // set by the host while running up a wall: 0..1 through two steps

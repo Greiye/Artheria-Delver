@@ -129,6 +129,15 @@ public partial class StepFeet : Node
         return foot;
     }
 
+    // Lifted clear of the obstacle for as long as it is above it
+    private HandIK.Hand Over(string name)
+    {
+        Vector3 ankle = Ankle(name), top = Motor.VaultHandPoint;
+        float near = Mathf.Min(0.2f, Motor.VaultDepth * 0.5f), along = (ankle - top).Dot(Motor.VaultDirection);
+        float above = Mathf.SmoothStep(-near - 0.55f, -near - 0.2f, along) * (1f - Mathf.SmoothStep(0.15f, 0.5f, along - Motor.VaultDepth + near));
+        return new HandIK.Hand { Shift = Vector3.Up * Mathf.Max(top.Y + 0.14f - ankle.Y, 0f) * above };
+    }
+
     private bool _left;
     private float _plant, _skid, _climb;
     private float _turn = 1f, _turnTime;
@@ -243,6 +252,11 @@ public partial class StepFeet : Node
             return;
         }
         _plant = 0f;
+        if (Motor.IsVaulting && Motor.Vault == VaultKind.Speed)
+        {
+            (Ik.Left, Ik.Right) = (Over("LeftFoot"), Over("RightFoot"));
+            return;
+        }
         _skid = Mathf.MoveToward(_skid, Motor.IsSkidding && Motor.SkidProgress < 0.8f ? 1f : 0f, (float)delta * 9f);
         if (_skid > 0f && Motor.Body.IsOnFloor() && !Motor.IsSteppingUp)
         {

@@ -22,7 +22,7 @@ public partial class BasketballCourt : Node3D
 
     public static TestStations.Station[] Stations() =>
     [
-        new("Basketball court", "The court makes you a Basketball Player until you leave. {class_lb} calls for the ball. Hold {class_x}, let go in the green. The right stick is for dribble moves", 10, Origin + new Vector3(6.6f, 0.1f, 0.4f), Mathf.Pi),
+        new("Basketball court", "Step on: the court makes you a Basketball Player until you leave it. {class_lb} calls for the ball. Hold {class_x}, let go in the green. The right stick is for dribble moves", 10, Origin + new Vector3(-9.2f, 0.1f, 1.5f), Mathf.Pi),
     ];
 
     public override void _Ready()
@@ -138,8 +138,6 @@ public partial class BasketballCourt : Node3D
         Arc(new(0f, Long - free), 1.8f, Mathf.Pi, Mathf.Tau, w, high);
         Arc(new(0f, 0f), 1.8f, 0f, Mathf.Pi, w, high);
         Arc(new(0f, HoopAt), ShotMath.ThreeLine, Mathf.Pi - 0.23f, Mathf.Tau + 0.23f, w, high);
-        YardSign.Sign(this, new Vector3(-Wide * 0.5f - 1f, 2.4f, 1f), "Basketball court\nEveryone here is a Basketball Player", 44, YardSign.Paint);
-        YardSign.Post(this, new Vector3(-Wide * 0.5f - 1f, 0f, 1f), 2.1f);
     }
 
     private void Arc(Vector2 middle, float radius, float from, float to, float wide, float high)

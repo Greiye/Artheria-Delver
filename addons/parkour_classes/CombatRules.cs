@@ -53,7 +53,7 @@ public static class CombatRules
     public const float BlockedPoise = 0.6f, RestAfter = 2f, RestedRegrowth = 12f;      // of a blocked blow's; seconds unhurt, and a second after that
     public const float PushPasses = 2.5f, PushFells = 5f, PushPoise = 35f, PushStun = 0.6f;    // m/s, m/s: one person knocked into another
     public const float FeintCost = 8f;      // all that takes back a blow already begun
-    public const float SlowPace = 0.5f, HastePace = 1.25f, BurnDamage = 2f, BurnEvery = 0.5f;
+    public const float SlowPace = 0.5f, HastePace = 1.25f, HasteBlows = 1.15f, PerLevel = 0.05f, BurnDamage = 2f, BurnEvery = 0.5f;     // PerLevel: more of each for every level of a song past the first
 
     // The light flinch at any hit that hurts. The heavy are stunned for less, and not at all by a small stun.
     public static float StunOn(float weight, float stun, float damage)

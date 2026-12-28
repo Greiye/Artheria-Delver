@@ -326,13 +326,22 @@ The other classes fight to `FightMusic`: war drums that build as the fight gets 
 
 The Bard's notes are real ones, written on a staff in the top right corner. The right stick is a wheel of the eight notes of the scale, after Wandersong: 1 is straight down, then clockwise 2 down-left, 3 left, 4 up-left, 5 up, 6 up-right, 7 right, 8 down-right. While it plays it never moves the camera.
 
-**Fight songs.** Hold **LT** and push the stick on the beat or halfway between, while you move, dodge or run up a wall. The wheel lights the next note. Four notes cast a song for 8 seconds within 12 m, each phrase of four after that starts the 8 seconds again and adds a level, up to 3. A wrong or late note takes a level away, and a stun ends it. One song at a time.
+**Fight songs.** Hold **LT** and push the stick on the beat or halfway between, while you move, dodge or run up a wall. The wheel lights the next note. Four notes, a beat each, cast a song for 8 seconds within 12 m. On the next beat its verse begins, in the tune's own rhythm: the notes slide to a line under the wheel, long ones with a tail, rests as gaps. It goes round by itself, so you can rest, fight and come back in. Each phrase is judged once it is over:
+
+| Notes right, within 0.13 s | |
+|---|---|
+| 80% or more | 8 seconds again and a level more, up to 3 |
+| 50% or more | 8 seconds again |
+| Less | A level less, and at level 1 the song ends. Not if you came in halfway |
+| None tried | Nothing |
+
+Only the start of a note counts, not how long you hold it. A stun ends the song. One song at a time.
 
 | Song | Tune | Opening | Levels 1, 2, 3 |
 |---|---|---|---|
 | March | When the Saints | 1 3 4 5 | You and allies move 25, 30, 35% faster and strike 15, 20, 25% faster |
 | Anthem | Ode to Joy | 3 3 4 5 | You and allies hit 25, 30, 35% harder |
-| Lullaby | Brahms' Lullaby | 3 3 5 3 | Foes at 50, 45, 40% pace |
+| Lullaby, in 3/4 | Brahms' Lullaby | 3 3 5 3 | Foes at 50, 45, 40% pace |
 | Drums | | 1 5 1 5 | Every beat 4, 6, 8 damage within 6 m |
 
 **Rituals.** **L3** plants the feet and starts a metronome, after the Wind Waker. The note you hold sounds on every beat, the middle rests, and the left stick sets the time: 3/4, left 4/4, right 6/4. A stun breaks it off.
@@ -353,6 +362,9 @@ The buttons are an instrument to play anything on meanwhile, with or without an 
 | Octave | D-pad up, down | C, X |
 | Notes, chords of the key, major, minor | D-pad left | V |
 | Lute, flute, violin, harp, drum | D-pad right | B |
+
+A verse is a line of [ABC](https://abcnotation.com) text in `BardSongs`, read by `Verse`: `C` to `c` are notes 1 to 8, `z` a rest, `G3/2` a beat and a half, `|` a bar and `||` the end of a phrase. A test holds every one to what a thumb can do in a fight: 0.33 s between pushes, under 2 a second on average, no more than 4 quick ones in a row.
+If a TV or a wireless pad is late, set `BardKit.Delay`: "Bard's sound delay" in the demo's pause menu under Sound. "Stick speed test" beside it, and at its stand next to the dojo, measures that delay and how fast your thumb is (`demo/StickTest.cs`).
 
 `BardSongs` has the tunes: `SongRun` and `RitualRun` recognise them, `NoteWheel` reads the stick and `WheelView` draws it.
 Key, scale, band and staff are in the demo's pause menu under Sound (`BardKit.Key`, `Band`, `ShowStaff`). `BandSounds` makes every note in code, in tune, `MusicKey` spells them and `StaffView` draws them; none of the three needs a Bard.

@@ -61,7 +61,7 @@ public sealed partial class EnemyBrain
     {
         (_host, _squad, _home, _facing) = (host, squad, home, facing);
         _book = EnemyPlaybook.For(host.Kit.Definition.Name);
-        _hands = new PadScript(host.Pad, () => host.CanAct, () => host.Kit?.As<BardKit>() is not { } bard || bard.ToBeat < 0.05f);
+        _hands = new PadScript(host.Pad, () => host.CanAct, () => host.Kit?.As<BardKit>() is not { } bard || bard.ToBeat < 0.05f, () => host.Kit?.As<BardKit>()?.NoteDue ?? -1);
         _look = GD.Randf() * 0.1f;      // so they don't all look round on the same frame
         _side = GD.Randf() < 0.5f ? -1f : 1f;
         Face = facing;

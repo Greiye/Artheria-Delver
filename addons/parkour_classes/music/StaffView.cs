@@ -32,7 +32,8 @@ public partial class StaffView : Control
     private Font _font;
 
     public int Meter { get; set; } = 4;                     // beats to a bar
-    public (double At, Pitch Note)[] Coming { get; set; } = [];      // still to be played, right of the pen
+    public int BarFrom { get; set; }                         // a beat that a bar begins on
+    public (double At, Pitch? Note, double Length)[] Coming { get; set; } = [];      // still to be played, right of the pen. No note is a rest
     private float Now => Coming.Length > 0 ? Wide * 0.5f : Wide - 58f;      // where the pen is
     public double Beat { get; set; }
     public string Title { get; set; } = "";
@@ -56,7 +57,7 @@ public partial class StaffView : Control
     // Length in beats, or 0 for as long as it is until the next one
     public void Write(Pitch[] notes, Color color, int octave = 0, double length = 0)
     {
-        int bar = (int)Math.Floor(Beat / Meter + 0.03);
+        int bar = (int)Math.Floor((Beat - BarFrom) / Meter + 0.03);
         if (bar != _bar) { _altered.Clear(); _bar = bar; }
         var signs = notes.Select(n =>
         {
@@ -95,10 +96,12 @@ public partial class StaffView : Control
         Clef(new(27f, Line + 3f * Gap));
         int signs = Math.Abs(_key.Fifths);
         for (int i = 0; i < signs; i++) Sign(_key.Fifths > 0 ? "#" : "b", new(46f + i * 8f, Y((_key.Fifths > 0 ? SharpSteps : FlatSteps)[i])), Ink);
-        float left = 58f + signs * 8f;
+        float left = 74f + signs * 8f;
+        Text(new(left - 18f, Line + 2f * Gap - 2f), Meter.ToString(), 18, Ink);
+        Text(new(left - 18f, Line + 4f * Gap - 2f), "4", 18, Ink);
 
         DrawLine(new(Now, Line - 8f), new(Now, Line + 4f * Gap + 8f), Lit with { A = 0.35f }, 2f);
-        for (double bar = Math.Floor(Beat / Meter) * Meter; X(bar) - 16f > left; bar -= Meter) DrawLine(new(X(bar) - 16f, Line), new(X(bar) - 16f, Line + 4f * Gap), Faint, 1.5f);
+        for (double bar = BarFrom + (Math.Floor((Beat - BarFrom) / Meter) + (Coming.Length > 0 ? 2 : 0)) * Meter; X(bar) - 16f > left; bar -= Meter) if (X(bar) < Wide) DrawLine(new(X(bar) - 16f, Line), new(X(bar) - 16f, Line + 4f * Gap), Faint, 1.5f);
 
         Written before = null;
         foreach (var note in _notes)
@@ -113,11 +116,14 @@ public partial class StaffView : Control
             if (note.Chord != "") Text(new(x - 6f, 48f), Plain(note.Chord), 14, Lit with { A = ink.A });
             else Text(new(x - 5f, 48f), Plain(note.Notes[0].Name), 12, ink with { A = ink.A * 0.7f });
         }
-        foreach (var (at, note) in Coming)
+        foreach (var (at, note, length) in Coming)
         {
-            if (X(at) > Wide - 20f) break;
-            Chord(new Written { At = at, Notes = [note], Signs = [""] }, X(at), 1, Lit with { A = 0.55f });
-            Text(new(X(at) - 5f, 48f), note.Name, 12, Lit with { A = 0.55f });
+            float x = X(at);
+            if (x < Now - 20f) continue;
+            if (x > Wide - 20f) break;
+            if (note is not { } pitch) { Rest(new(x, Line + 2f * Gap), length, Lit with { A = 0.55f }); continue; }
+            Chord(new Written { At = at, Notes = [pitch], Signs = [""] }, x, length, Lit with { A = 0.55f });
+            Text(new(x - 5f, 48f), pitch.Name, 12, Lit with { A = 0.55f });
         }
         for (int i = 0; i < Hints.Length; i++) Text(new(12f, High - 8f - (Hints.Length - 1 - i) * 17f), Hints[i], 12, i == Hints.Length - 1 ? Faint : Ink with { A = 0.8f });
     }
@@ -135,6 +141,7 @@ public partial class StaffView : Control
             for (int s = 28; s >= steps[i]; s -= 2) DrawLine(new(x - 9f, Y(s)), new(x + 9f, Y(s)), Faint with { A = Mathf.Max(ink.A * 0.6f, 0f) }, 1f);
             Head(new(x, y), hollow, whole, ink);
             Sign(w.Signs[i], new(x - 13f, y), ink);
+            if (Dotted(length)) DrawCircle(new(x + 11f, y - (steps[i] % 2 == 0 ? Gap * 0.5f : 0f)), 1.8f, ink, true, -1f, true);
         }
         if (whole) return;
         float low = Y(steps.Min()), high = Y(steps.Max());
@@ -147,6 +154,15 @@ public partial class StaffView : Control
             Vector2 at = tip + new Vector2(0f, way * flag * 7f);
             DrawPolyline([at, at + new Vector2(4f, way * 6f), at + new Vector2(7f, way * 10f), at + new Vector2(6f, way * 17f)], ink, 1.8f, true);
         }
+    }
+
+    private static bool Dotted(double length) => Math.Abs(length - 1.5) < 0.01 || Math.Abs(length - 3) < 0.01 || Math.Abs(length - 0.75) < 0.01;
+
+    // A zigzag for a beat, a hook for half of one
+    private void Rest(Vector2 at, double length, Color ink)
+    {
+        if (length < 0.8) { DrawCircle(at + new Vector2(-3f, -4f), 2.2f, ink, true, -1f, true); DrawPolyline([at + new Vector2(-3f, -3f), at + new Vector2(4f, -6f), at + new Vector2(-1f, 9f)], ink, 1.6f, true); }
+        else DrawPolyline([at + new Vector2(-3f, -13f), at + new Vector2(3f, -5f), at + new Vector2(-2f, 0f), at + new Vector2(4f, 7f), at + new Vector2(-2f, 6f), at + new Vector2(1f, 13f)], ink, 2.2f, true);
     }
 
     private void Head(Vector2 at, bool hollow, bool whole, Color ink)

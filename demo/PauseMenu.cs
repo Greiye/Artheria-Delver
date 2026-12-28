@@ -343,6 +343,8 @@ public partial class PauseMenu : CanvasLayer
         Choice(sound, () => "Bard's scale", ["Major", "Minor"], () => BardKit.Minor ? 1 : 0, i => BardKit.Minor = i == 1);
         Choice(sound, () => "Bard's band", ["Off", "In fights", "Always"], () => (int)BardKit.Band, i => BardKit.Band = (BardBand)i);
         Toggle(sound, "Bard's staff", () => BardKit.ShowStaff, on => BardKit.ShowStaff = on);
+        Slide(sound, () => $"Bard's sound delay: {BardKit.Delay * 1000f:0} ms", 0, 300, 10, () => Mathf.Round(BardKit.Delay * 1000f), v => BardKit.Delay = (float)v / 1000f);
+        Press(sound, "Stick speed test", () => StickTest.Begin(this).TreeExited += Refresh);
         Toggle(sound, "Hall ambience", () => Player.Ambience.VolumeDb > -60f, on => Player.Ambience.VolumeDb = on ? -4f : -80f);
         foreach (var bus in AudioBuses.All)
         {

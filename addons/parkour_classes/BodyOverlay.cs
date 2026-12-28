@@ -27,9 +27,8 @@ public partial class BodyOverlay : Control
         Part(BodyZone.RightLeg, BodyArt.RightLeg, new(444f, 900f), true), Same("right foot", BodyArt.RightFoot),
     ];
 
-    public const float Wide = 360f, High = 340f;
-    private const float Tall = 286f, Scale_ = Tall / BodyArt.High, Sharp = 2f;
-    private static readonly Color Back = new(0.05f, 0.07f, 0.1f, 0.72f);
+    public const float Wide = 290f, High = 216f;
+    private const float Tall = 176f, Scale_ = Tall / BodyArt.High, Sharp = 2f;
     private static readonly Color Well = new(0.45f, 0.75f, 0.4f), Hurt = new(0.95f, 0.8f, 0.3f), Bad = new(0.95f, 0.5f, 0.25f), Gone = new(0.8f, 0.15f, 0.12f), Blood = new(1f, 0.2f, 0.2f);
     private static readonly Dictionary<string, Texture2D> _art = new();
     private Font _font;
@@ -57,7 +56,7 @@ public partial class BodyOverlay : Control
         if (w.Pace < 0.995f) bits.Add($"Speed -{(1f - w.Pace) * 100f:0}%");
         if (w.LegsHurt > 0) bits.Add("no sprint");
         if (w.Force < 0.995f) bits.Add($"blows -{(1f - w.Force) * 100f:0}%");
-        if (w.Unsteady > 1.005f) bits.Add($"shots spread x{w.Unsteady:0.0}");
+        if (w.Unsteady > 1.005f) bits.Add($"spread x{w.Unsteady:0.0}");
         if (w.Dazed) bits.Add("dazed");
         string all = string.Join(", ", bits);
         return all == "" ? "" : char.ToUpper(all[0]) + all[1..];
@@ -92,7 +91,7 @@ public partial class BodyOverlay : Control
     private static Texture2D Art(string path, bool line)
     {
         if (_art.TryGetValue(path, out var made)) return made;
-        string look = line ? "fill='#10161d' stroke='#aab4c0' stroke-width='6'" : "fill='#fff'";
+        string look = line ? "fill='#10161d' stroke='#aab4c0' stroke-width='8'" : "fill='#fff'";
         using var image = new Image();
         var error = image.LoadSvgFromString($"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {BodyArt.Wide} {BodyArt.High}' width='{BodyArt.Wide}' height='{BodyArt.High}'><path {look} d='{path}'/></svg>", Scale_ * Sharp);
         return _art[path] = error == Error.Ok ? ImageTexture.CreateFromImage(image) : null;
@@ -100,7 +99,6 @@ public partial class BodyOverlay : Control
 
     public override void _Draw()
     {
-        DrawRect(new Rect2(Vector2.Zero, Size), Back);
         float beat = Mathf.Sin(Time.GetTicksMsec() * 0.008f) * 0.5f + 0.5f;
         var body = new Rect2((Wide - BodyArt.Wide * Scale_) * 0.5f, 10f, BodyArt.Wide * Scale_, Tall);
         void Paint(string path, bool line, Color color) { if (Art(path, line) is { } art) DrawTextureRect(art, body, false, color); }
@@ -117,31 +115,43 @@ public partial class BodyOverlay : Control
             }
             Paint(region.Path, false, shade);
         }
-        foreach (var region in Regions)
+        // Down each side from the top, below one another where two parts are level
+        _told.Clear();
+        foreach (var region in Regions) if (region.Of?.Invoke(Of) is { Said: not "" } state) _told.Add((region, state));
+        _told.Sort((a, b) => a.Region.At.Y.CompareTo(b.Region.At.Y));
+        float left = 0f, right = 0f;
+        foreach (var (region, state) in _told)
         {
-            if (region.Of?.Invoke(Of) is not { Said: not "" } state) continue;
             Vector2 at = body.Position + region.At * Scale_;
-            float edge = region.Right ? body.End.X + 4f : body.Position.X - 4f, end = region.Right ? Wide - 8f : 8f, room = Mathf.Abs(end - edge);
-            Color ink = state.Bleed == 2 || state.Broken || state.Health <= 0f ? Bad : Hurt;
-            DrawLine(at, new Vector2(edge, at.Y), ink with { A = 0.8f }, 1.5f, true);
-            DrawCircle(at, 3f, ink);
-            if (state.Broken) Crack(at);
+            float edge = region.Right ? body.End.X + 6f : body.Position.X - 6f, room = body.Position.X - 6f, x = region.Right ? edge : 0f;
             var side = region.Right ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-            float x = Mathf.Min(edge, end);
-            DrawString(_font, new Vector2(x, at.Y - 1f), char.ToUpper(region.Name[0]) + region.Name[1..], side, room, 14, Colors.White);
-            DrawMultilineString(_font, new Vector2(x, at.Y + 14f), state.Said, side, room, 13, 2, ink);
+            float y = Mathf.Max(at.Y, (region.Right ? right : left) + 13f), high = _font.GetMultilineStringSize(state.Said, side, room, 12, 2).Y;
+            if (region.Right) right = y + high; else left = y + high;
+            Color ink = state.Bleed == 2 || state.Broken || state.Health <= 0f ? Bad : Hurt;
+            DrawLine(at, new Vector2(edge, y - 4f), Colors.Black with { A = 0.6f }, 3f, true);
+            DrawLine(at, new Vector2(edge, y - 4f), ink, 1.5f, true);
+            if (state.Broken) Crack(at); else DrawCircle(at, 2.5f, ink);
+            Write(new Vector2(x, y), char.ToUpper(region.Name[0]) + region.Name[1..], side, room, 13, Colors.White);
+            Write(new Vector2(x, y + 13f), state.Said, side, room, 12, ink);
         }
         string costs = Costs(Of.Wounds);
         string below = !Wounds.Enabled ? $"Health {Of.Health:0}. Body part health is off" : costs != "" ? costs : Of.Wounds.Bleeding ? "Losing blood" : "";
-        DrawString(_font, new Vector2(8f, 18f), "Left", HorizontalAlignment.Left, -1f, 11, Colors.White with { A = 0.45f });
-        DrawString(_font, new Vector2(8f, 18f), "Right", HorizontalAlignment.Right, Wide - 16f, 11, Colors.White with { A = 0.45f });
-        DrawMultilineString(_font, new Vector2(8f, High - 24f), below, HorizontalAlignment.Center, Wide - 16f, 13, 2, Colors.White);
+        Write(new Vector2(0f, Mathf.Max(Tall + 24f, Mathf.Max(left, right) + 14f)), below, HorizontalAlignment.Center, Wide, 12, Colors.White);
+    }
+
+    private readonly List<(BodyRegion Region, RegionState State)> _told = new();
+
+    // Outlined, as there is nothing behind it but the game
+    private void Write(Vector2 at, string text, HorizontalAlignment side, float room, int size, Color color)
+    {
+        DrawMultilineStringOutline(_font, at, text, side, room, size, 2, 5, Colors.Black);
+        DrawMultilineString(_font, at, text, side, room, size, 2, color);
     }
 
     private void Crack(Vector2 at)
     {
-        Vector2[] line = [at + new Vector2(-12f, 3f), at + new Vector2(-4f, -4f), at + new Vector2(2f, 4f), at + new Vector2(12f, -3f)];
-        DrawPolyline(line, Colors.Black, 6f, true);
-        DrawPolyline(line, Colors.White, 3f, true);
+        Vector2[] line = [at + new Vector2(-8f, 2f), at + new Vector2(-3f, -3f), at + new Vector2(2f, 3f), at + new Vector2(8f, -2f)];
+        DrawPolyline(line, Colors.Black, 4.5f, true);
+        DrawPolyline(line, Colors.White, 2f, true);
     }
 }

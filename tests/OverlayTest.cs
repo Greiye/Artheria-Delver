@@ -74,6 +74,13 @@ public partial class OverlayTest : Node
         Check("And what they cost", BodyOverlay.Costs(wounds).StartsWith("Speed -30%, no sprint"), BodyOverlay.Costs(wounds));
         await Frames(30);
         await Shot("3-injured");
+        if (_out != null)
+        {
+            Wounds.Roll = () => 0f;
+            wounds.Take(90f, Wounds.All, true, false);      // everything at once, for the labels
+            Wounds.Roll = rules;
+            await Shot("4-everything");
+        }
         BodyOverlay.Regions.Add(new("jaw", BodyArt.Head, new(362f, 240f), false, _ => new(0.2f, 0, true, false, "broken")));
         Check("A new region is one line", body.Told().Last() == ("jaw", "broken"));
         BodyOverlay.Regions.RemoveAt(BodyOverlay.Regions.Count - 1);

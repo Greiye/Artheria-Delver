@@ -181,7 +181,7 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.CatLeaped += () => Flash("Cat leap");
         Motor.TicTacked += () => Flash("Tic-tac");
         Motor.CornerSwung += () => Flash("Corner swing");
-        Motor.LedgeLowered += () => Flash("Drop to hang");
+        Motor.LedgeLowered += () => { Flash("Drop to hang"); _turnToLedge = true; };
         Motor.ZipStarted += () => Flash("Zip line");
         Motor.PipeGrabbed += () => Flash("Pipe hang");
         Motor.SlideHopped += () => Flash("Slide-hop");
@@ -719,6 +719,9 @@ public partial class DemoPlayer : CharacterBody3D
         foreach (var foe in _grabbed) if (IsInstanceValid(foe)) foe.Stunned = Mathf.Max(foe.Stunned, 0.4f);
     }
 
+    [Export] public float LedgeTurnSpeed { get; set; } = 5f;        // radians a second the view turns to the wall on a drop to hang
+    private bool _turnToLedge;
+
     private void Look(float dt)
     {
         // Boxer in combat: the right stick is punches/head/guard, never
@@ -746,6 +749,15 @@ public partial class DemoPlayer : CharacterBody3D
             else Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-aim.X, -aim.Z), Mathf.Min(LockTurnSpeed, Classes.Striker.TurnRate) * dt), 0f);
         }
         else if (!Motor.IsWallJumping && !Classes.Calling) RotateY(-stick.X * StickLookSpeed.X * dt);
+        // Climbing down over an edge turns the body to the wall. The view comes along, or the wall is right in front of the
+        // camera and hides the body. Looking round takes it back.
+        _turnToLedge &= Motor.IsOnLedge && !Classes.FacesTarget && Mathf.Abs(rawStick.X) < 0.2f;
+        if (_turnToLedge)
+        {
+            float wall = Mathf.Atan2(Motor.LedgeNormal.X, Motor.LedgeNormal.Z);
+            Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, wall, LedgeTurnSpeed * dt), 0f);
+            _turnToLedge = Mathf.Abs(Mathf.AngleDifference(Rotation.Y, wall)) > 0.01f;
+        }
         if (Classes.Called is { } part && Classes.Calling)
         {
             // The stick picks the part, and the camera keeps them in view, a little toward it

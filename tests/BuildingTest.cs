@@ -389,14 +389,14 @@ public partial class BuildingTest : Node
     }
 
     // Walls all round and a roof over every station of the test hall (the campaign has a site of its own and starts in the street;
-    // the stat yard's four stations stand outdoors on their own slab south of the hall, by design), and the way from hall to hall is open
+    // the stat yard's four stations stand outdoors on their own slab south of the hall, by design, and so does the basketball court), and the way from hall to hall is open
     private async Task Indoors()
     {
         await Frames(1);
         var space = _player.GetWorld3D().DirectSpaceState;
         bool Hits(Vector3 from, Vector3 to) => space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to)).Count > 0;
         var yard = TestYard.Stations();
-        var hall = TestStations.All.Where(s => s.Position != TavernCampaign.Start && !yard.Concat(WipBay.Stations()).Any(y => y.Title == s.Title)).ToArray();
+        var hall = TestStations.All.Where(s => s.Position != TavernCampaign.Start && !yard.Concat(WipBay.Stations()).Concat(BasketballCourt.Stations()).Any(y => y.Title == s.Title)).ToArray();
         var outside = hall.Where(s => !Hits(s.Position + Vector3.Up * 2f, s.Position + Vector3.Up * 30f)
             || new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back }.Any(d => !Hits(s.Position + Vector3.Up, s.Position + Vector3.Up + d * 200f))).Select(s => s.Title).ToArray();
         Check("Every hall station is indoors", outside.Length == 0, outside.Length == 0 ? $"{hall.Length} stations" : string.Join(", ", outside));

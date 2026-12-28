@@ -33,6 +33,9 @@ Every recording is offered under CC0 (public domain) on OpenGameArt or Freesound
 | R22-41-Whittle Wood with Knife.wav by craigsmith | https://freesound.org/s/481889/ | whittling |
 | R17-45-Wood Carving.wav by craigsmith | https://freesound.org/s/481852/ | sawing, tearing wood |
 | Flint Strike by Za-Games | https://freesound.org/s/539973/ | knapping, pecking |
+| Bouncing Basketball by DigPro120 | https://freesound.org/s/859910/ | ball bounce |
+| basketball through hoop.wav by 21100495 | https://freesound.org/s/655323/ | ball through the net |
+| Basketball backboard.wav by PerMagnusLindborg | https://freesound.org/s/324247/ | ball on the backboard |
 | 68 workshop sounds | https://opengameart.org/content/68-workshop-sounds | traps, arrows, bench, stump |
 | 31 pings and metal filing sounds | https://opengameart.org/content/31-pings-and-metal-filing-sounds | sword on walls, parry |
 | Fantasy weapons and apparel SFX library | https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library | sword draw, away, clash, lock, arrows, tool swap |

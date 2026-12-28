@@ -163,7 +163,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     }
 
     // The soldier's clothes are pieces of their own that share one texture. Without a color for the pants they keep theirs
-    private static void DressSoldier(Node3D model, Color shirt, Color? pants)
+    public static void DressSoldier(Node3D model, Color shirt, Color? pants)
     {
         foreach (var node in model.FindChildren("*", "MeshInstance3D", true, false))
         {

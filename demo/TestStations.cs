@@ -88,7 +88,8 @@ public partial class TestStations : Node3D
         new(TavernCampaign.Title, "Walk through the tavern, beat the waves in the back room, then the boss", 8, TavernCampaign.Start, Mathf.Pi),
         .. BuildingYard.Stations(),
         .. TestYard.Stations(),
-        .. WipBay.Stations(),
+        .. BasketballCourt.Stations(),
+        .. WipBay.Stations(),       // last: these put a class on, which then has the say over agility
     ];
 
     public int Current { get; private set; }
@@ -97,6 +98,8 @@ public partial class TestStations : Node3D
     public override void _Ready()
     {
         AddChild(new TestYard { Player = Player });   // the stat yard, south of the hall
+        if (SystemRegistry.IsOn("basketball"))
+            AddChild(new BasketballCourt { Player = Player, Name = "BasketballCourt" });
         if (SystemRegistry.IsOn("wip-professions"))
             AddChild(Wip = new WipBay { Player = Player });   // fenced WIP bay, south of the stat yard
         else SystemRegistry.Log("wip-professions", "off: WIP bay not built");

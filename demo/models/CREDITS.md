@@ -36,6 +36,7 @@ The boxing and karate clips are motion capture of real fighters from the [CMU Gr
 | karate_back_stance, karate_block | 135_10 (the block mirrored) |
 | karate_lunge_punch, karate_reverse_punch | 135_06, 135_02 |
 | karate_round_kick, karate_side_kick | 135_07, 135_11 |
+| ball_jump_shot, ball_layup | 124_05, 124_06 |
 
 The CC0 licence covers the Mesh2Motion animations only, not the soldier model or its textures.
 

@@ -94,7 +94,7 @@ public partial class ClassController : Node
     public float Grip => 1f / (Self.Weight * Self.Weight);
 
     // The body faces where the camera looks, or the target, rather than where it walks
-    public bool FacesView => InCombat && KitHasButtons;
+    public bool FacesView => InCombat && KitHasButtons && Kit.FacesLook;
 
     // Turned toward the target by the lock. Someone in your own arms is in front already, so the camera is yours again.
     public bool FacesTarget => FacesView && IsInstanceValid(Target) && Target.HeldBy != Self;

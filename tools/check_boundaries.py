@@ -23,6 +23,7 @@ NAMESPACES = {
     "parkour_weapons": "ParkourWeapons",
     "weapon_crafting": "WeaponCrafting",
     "parkour_dialogue": "ParkourDialogue",
+    "parkour_sports": "ParkourSports",
 }
 
 # Module folder -> other module folders it may reference.
@@ -36,6 +37,7 @@ ALLOWED = {
     "parkour_weapons": {"parkour_movement"},
     "weapon_crafting": {"parkour_weapons"},  # WeaponFamiliarity only
     "parkour_classes": {"parkour_movement", "parkour_weapons", "agent_ai"},
+    "parkour_sports": {"parkour_movement", "parkour_weapons", "parkour_classes"},
     "parkour_dialogue": set(),  # DialogueManagerRuntime (vendored) only
 }
 

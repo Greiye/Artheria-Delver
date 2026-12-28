@@ -101,9 +101,9 @@ public partial class PauseMenu : CanvasLayer
         ClassPicker = new OptionButton { TooltipText = "Class" };
         foreach (var name in DemoPlayer.ClassNames) ClassPicker.AddItem(name == "None" ? "No class" : name);
         ClassPicker.ItemSelected += i => { Player.UseClass(DemoPlayer.ClassNames[(int)i]); OptionsStore.Save("class"); Refresh(); };
-        OptionsStore.Register("class", () => Player.Classes.Kit?.Definition.Name ?? "None", v => Player.UseClass(v.AsString()));
+        OptionsStore.Register("class", () => Player.HomeClass, v => Player.UseClass(v.AsString()));
         ClassPicker.FocusEntered += () => ShowGroup(-1);
-        _sync.Add(() => ClassPicker.Select(Mathf.Max(0, System.Array.IndexOf(DemoPlayer.ClassNames, Player.Classes.Kit?.Definition.Name))));
+        _sync.Add(() => ClassPicker.Select(Mathf.Max(0, System.Array.IndexOf(DemoPlayer.ClassNames, Player.HomeClass))));
         left.AddChild(ClassPicker);
         left.AddChild(new HSeparator());
         _reference = Press(left, "Moves and buttons", () => { });

@@ -262,6 +262,9 @@ public partial class SoldierAnimator : Node
         AddChild(_feet = new StepFeet { Motor = motor, Ik = legs, Inertia = _inertia });
         skeleton.AddChild(Legs = new LooseLegs { Motor = motor });
         skeleton.AddChild(new ParkourRagdoll { Motor = motor });
+        // Last of all, but not where hands or feet are on something on purpose
+        LimbClearance.Add(skeleton, Player, () => motor.IsHolding || motor.IsLimbClimbing || motor.IsWallRunning || motor.IsWallClimbing || motor.IsHandstanding || motor.IsSqueezing,
+            () => motor.IsVaulting || motor.IsMantling || motor.IsOnLedge || motor.IsSteppingUp, () => motor.IsCrawling || motor.IsSliding || motor.IsRolling, () => motor.IsRagdolling);
         AddChild(Sounds = new MoveSounds { Motor = motor, Skeleton = skeleton });
         Player.Jumped += () => Sounds.Play("jump");
         AddChild(Impacts = new ImpactFx { Motor = motor, Camera = Player.Camera });

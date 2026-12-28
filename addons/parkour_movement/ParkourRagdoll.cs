@@ -45,6 +45,7 @@ public partial class ParkourRagdoll : SkeletonModifier3D
     public float Tuck { get; private set; }             // 0..1
     public float SpinSpeed => IsActive ? _parts[0].Body.AngularVelocity.Length() : 0f;
     public Vector3 Center => IsActive ? _parts[0].Body.GlobalPosition : Vector3.Zero;
+    [Export(PropertyHint.Layers3DPhysics)] public uint ClutterMask { get; set; } = 2;      // chairs, stools and boxes: walked through, but not fallen through
     public float WorstImpact { get; private set; }
     private float _falling;
 
@@ -172,7 +173,7 @@ public partial class ParkourRagdoll : SkeletonModifier3D
             float inertia = mass * (length * length / 12f + 0.008f);
             var body = new RigidBody3D
             {
-                Name = name, Mass = mass, Inertia = Vector3.One * inertia, CollisionLayer = 0, CollisionMask = Motor.WorldMask, ContinuousCd = true, CanSleep = false,
+                Name = name, Mass = mass, Inertia = Vector3.One * inertia, CollisionLayer = 0, CollisionMask = Motor.WorldMask | ClutterMask, ContinuousCd = true, CanSleep = false,
                 PhysicsMaterialOverride = _skin, LinearDampMode = RigidBody3D.DampMode.Replace, AngularDampMode = RigidBody3D.DampMode.Replace,
                 LinearDamp = 0f, AngularDamp = 0.05f,
             };

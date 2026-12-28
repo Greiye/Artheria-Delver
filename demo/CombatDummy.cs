@@ -109,6 +109,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             () => FloatingLabels.Instance?.LockedBody?.Invoke() == this ? FloatPriority.LockedStatus : FloatPriority.NpcName,
             MarkColor);
         LastOn(skeleton);
+        LimbClearance.Add(skeleton, this, () => Combatant.HeldPoseWeight > 0.05f, () => false, () => IsCrawling || _floored, () => false);
         Play("idle");
         _anim.Advance(GD.Randf() * 2f);
 

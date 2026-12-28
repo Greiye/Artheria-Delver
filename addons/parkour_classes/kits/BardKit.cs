@@ -22,20 +22,27 @@ public partial class BardKit : ClassKit
     public const float Beat = 0.67f, SongTime = 8f;
     private const float Window = 0.13f, HalfWindow = 0.08f, SongReach = 12f, MoveGain = 6f, NoteGain = 6f, BlowCost = 8f, LongestPause = 3f, Hard = 0.25f;     // seconds, metres, crescendo, stamina, beats, and a stun that breaks a song
 
-    private readonly SongRun _run = new();
+    private readonly SongRun _run = new(Window / Beat);
     private readonly NoteWheel _wheel = new();
     private readonly HashSet<Combatant> _touched = new();       // who the song that is on works on
     private int _picked;
+    private int _barFrom;           // a beat that a bar of the band begins on
     private float _beat, _songLeft;
     private bool _wasFree = true;
 
     public float Crescendo { get; private set; }
     public Song? Singing => _run.Now;
     public int SongLevel => _run.Level;
+    public static float Delay { get; set; }                     // seconds that sound and screen come late, and the player's notes with them
+    private double Felt => Host.Pad == null ? Position - Delay / Beat : Position;       // the beat they heard as they pushed
+    // For whoever plays by the clock: the note of the verse to push now, 0 for not yet, -1 when no song is on
+    public int NoteDue => _run.Now == null ? -1 : _run.At(_run.Next(Position)) is var note && note.At - Position < 0.03 ? note.Step : 0;
     public float ToBeat => Mathf.Min(_beat, Beat - _beat);      // seconds to the nearest one
     public bool OnBeat => ToBeat <= Window;
-    public bool InTime => OnBeat || Mathf.Abs(_beat - Beat * 0.5f) <= HalfWindow;       // halfway counts too
+    private bool InTime => Mathf.PosMod((float)Felt, 1f) * Beat is var past && (Mathf.Min(past, Beat - past) <= Window || Mathf.Abs(past - Beat * 0.5f) <= HalfWindow);       // halfway counts too
     public bool Raised { get; private set; }                    // the right stick is the instrument's
+
+    private int SongMeter => _run.Verse?.Meter ?? 4;
 
     public override bool TriggersInMotion => true;
     public override bool ClaimsFlick => Raised || Playing;
@@ -64,7 +71,7 @@ public partial class BardKit : ClassKit
         PadLayer.Of("", "In combat, triggers in every move", (PadSlot.X, "Swing the instrument"), (PadSlot.RB, "Dodge"),
             (PadSlot.LB, "Next song: tap. Hold to pick"), (PadSlot.LT, "Raise the instrument (hold): the right stick plays notes"), (PadSlot.RT, "Finale: spends the crescendo"), (PadSlot.L3, "Ritual, or play freely: feet planted")),
         new("+LT", "while LT is held", [(PadPart.RightStick, "Notes 1 to 8: 1 is down, then clockwise up the scale. In time with the beat")]),
-        new("+LB", "while LB is held", [.. BardSongs.Songs.Select((s, i) => (SongParts[i], $"{s.Name}: {Spaced(s.Steps[..BardSongs.Phrase])}, {s.Does}"))]),
+        new("+LB", "while LB is held", [.. BardSongs.Songs.Select((s, i) => (SongParts[i], $"{s.Name}: {Spaced(s.Steps)}, {s.Does}"))]),
         new("L3", "in a ritual or playing freely, L3 to stop",
         [
             (PadPart.RightStick, "Hold a note: it sounds on every beat"), (PadPart.LeftStick, "Time: 3/4, left 4/4, right 6/4"),
@@ -76,9 +83,9 @@ public partial class BardKit : ClassKit
     // The song that picking it with LB held would take
     private static readonly PadPart[] SongParts = [PadPart.FaceLeft, PadPart.FaceTop, PadPart.FaceRight, PadPart.RB];
     private static string Spaced(string steps) => string.Join(" ", steps.ToCharArray());
-    public override string SheetNote => $"Four notes in time are a song; play on and it grows. Rituals are in 3/4: {string.Join(", ", BardSongs.Rituals.Select(r => $"{r.Name} {Spaced(r.Steps)}"))}.";
+    public override string SheetNote => $"Four notes in time are a song; play its verse and it grows. Rituals are in 3/4: {string.Join(", ", BardSongs.Rituals.Select(r => $"{r.Name} {Spaced(r.Steps)}"))}.";
     public override string Status => Playing ? $"Playing the {Instrument.ToString().ToLower()} in {Meter}/4{(_ritual.Shown is { } rite ? $"   {rite.Tune.Name} {rite.Place}/{rite.Tune.Steps.Length}" : "")}"
-        : $"Crescendo {Crescendo:0}   {(OnBeat ? "( o )" : "  .  ")}   {(_run.Now is { } song ? $"{Names[(int)song]} {_run.Level}, {_songLeft:0.0} s" : $"{Names[_picked]}: {Spaced(BardSongs.Songs[_picked].Steps[..BardSongs.Phrase])}, {BardSongs.Songs[_picked].Does}")}";
+        : $"Crescendo {Crescendo:0}   {(OnBeat ? "( o )" : "  .  ")}   {(_run.Now is { } song ? $"{Names[(int)song]} {_run.Level}, {_songLeft:0.0} s" : $"{Names[_picked]}: {Spaced(BardSongs.Songs[_picked].Steps)}, {BardSongs.Songs[_picked].Does}")}";
 
     public override void Equip() { (Crescendo, _beat) = (0f, 0f); SetUpStage(); }
     public override void Exit()
@@ -95,6 +102,7 @@ public partial class BardKit : ClassKit
     {
         if ((_beat += dt) >= Beat) { _beat -= Beat; _beats++; OnTheBeat(); }
         TickMusic();
+        Judge();
         if (Self.Stunned > Hard) Shaken();
         if (_run.Now != null && (_songLeft -= dt) <= 0f) EndSong();
         Crescendo = Mathf.Max(0f, Crescendo - 0.8f * dt);
@@ -117,7 +125,7 @@ public partial class BardKit : ClassKit
         CombatFx.Ring(Self.Body, feet, 1.1f, new Color(Crescendo > 66f ? CombatFx.Gold : CombatFx.Arcane, 0.7f), Beat * 0.6f);
         if (Playing) RitualBeat(feet);
         else if (Band == BardBand.Off) Host.Sound("beat", feet, -3f);
-        if (_beats % 4 == 0) BandBar();
+        if (Mathf.PosMod(_beats - _barFrom, SongMeter) == 0) BandBar();
         if (_run.Now == Song.Drums) Blast(feet + Vector3.Up, 6f, new HitInfo { Damage = 2f + 2f * _run.Level, Poise = 8f }, CombatFx.Fire, volume: -10f);
     }
 
@@ -140,7 +148,7 @@ public partial class BardKit : ClassKit
         else if (!up) { Lower(); return; }
         Raised = true;
         if (Position - _lastNote > LongestPause) _run.Forget();
-        int step = _wheel.Begin(Stick, dt, _run.Wanted(_picked));
+        int step = _wheel.Begin(Stick, dt, _run.Wanted(Felt, _picked));
         if (_struck.Count > 0) step = _struck.Dequeue();
         if (step > 0) Note(step);
     }
@@ -156,21 +164,33 @@ public partial class BardKit : ClassKit
     private void Note(int step)
     {
         bool inTime = InTime;
+        int next = _run.Now != null ? _run.Next(Felt) : 0;
+        double length = _run.Now != null ? _run.At(next).Length : 1;
         _lastNote = Position;
         _stage.Wheel.Ring(step);
-        SoundStep(step, inTime ? 0f : -5f, Beat * 0.8f, inTime ? Colors.White : new Color(0.65f, 0.65f, 0.7f));
         Host.StayInCombat();
         var was = _run.Now;
-        var heard = _run.Hear(step, inTime);
-        if (heard is Heard.Fits or Heard.Cast or Heard.Phrase) Gain(NoteGain);
-        switch (heard)
+        var heard = _run.Hear(step, Felt, inTime);
+        bool good = heard != Heard.Nothing || (was == null && inTime);
+        if (heard == Heard.Cast || !_run.WasHit(next)) length = 1;
+        SoundStep(step, good ? 0f : -5f, Beat * 0.9f * (float)length, good ? Colors.White : new Color(0.65f, 0.65f, 0.7f), length);
+        if (heard != Heard.Nothing) Gain(NoteGain);
+        if (heard != Heard.Cast) return;
+        if (was != _run.Now) Release();
+        (_songLeft, _picked) = (SongTime, (int)_run.Now);
+        // The band goes over to its time with the verse
+        _barFrom = (int)(_run.Start + _run.Verse.Pickup);
+        _cues.RemoveAll(c => c.At > _run.Start - 0.1);
+        Perform();
+    }
+
+    // What the last phrase was worth
+    private void Judge()
+    {
+        switch (_run.Tick(Felt))
         {
-            case Heard.Cast or Heard.Phrase:
-                if (was != _run.Now) Release();
-                (_songLeft, _picked) = (SongTime, (int)_run.Now);
-                Perform();
-                break;
-            case Heard.Slipped: Reach(_songLeft); break;
+            case Heard.Stronger or Heard.Kept: _songLeft = SongTime; Perform(); break;
+            case Heard.Weaker: Reach(_songLeft); break;
             case Heard.Broke: Release(); Host.Say("The song falls apart"); break;
         }
     }

@@ -885,6 +885,7 @@ public partial class AllClassesTest : Node
         await Play("1515");
         await Frames(60);
         Check("Drums hit on every beat", kit.Singing == Song.Drums && Dealt >= 4f, $"{kit.Singing}, {Dealt}");
+        await Until(() => kit.Singing == null, 600);      // on its own beat again, not the verse's
         await Play("3353");
         Check("The Lullaby slows, and the drums stop", kit.Singing == Song.Lullaby && Foe.Slowed > 0f, $"{kit.Singing}, slowed {Foe.Slowed:0.0}");
         Self.Health = 50f;

@@ -83,6 +83,7 @@ public partial class TestStations : Node3D
         new("Sword yard", "With any class, {shared_sword} draws the sword. Hold {sword_steer} and the right stick or the mouse steers the blade, {sword_swing} swings from there. The post attacks from every side, the lamp shows which", 8, DemoPlayer.SwordYard, 0f),
         new("Enemies that fight", "They chase, attack, block and dodge with classes of their own. Pick a class yourself, then lock on with {shared_lock}. The pause menu has their switches", 8, DemoPlayer.FoeArena, 0f),
         new("Dojo: summon enemy / ally", "Stand at a button and press {interact}: one fighter of your current class, 8 per side, 10 minutes each. Lever sets summoned enemies passive", 8, Dojo.Center + new Vector3(0f, 0f, 13.5f), 0f),
+        new("Stick speed test", "Press {interact} at the stand: how fast your thumb plays the Bard's wheel, and how late your TV and pad are", 8, StickStand + new Vector3(0f, 0.1f, 1.7f), 0f),
         new("Allies beside you", "Two allies follow you and fight whoever you lock on to with {shared_lock}. They have a green ring and arrow. The pause menu has their switches", 8, DemoPlayer.AllyArena, 0f),
         new("Props", "With nothing in hand, {attack} picks up what glows. A light one: {attack} swings it, hold {aim} and {attack} to throw it, tap {aim} to put it down. A crate or barrel is only thrown. All of it breaks", 10, DemoPlayer.PropYard + new Vector3(0f, 0.1f, 1.5f), 0f),
         new(TavernCampaign.Title, "Walk through the tavern, beat the waves in the back room, then the boss", 8, TavernCampaign.Start, Mathf.Pi),
@@ -92,12 +93,16 @@ public partial class TestStations : Node3D
         .. WipBay.Stations(),       // last: these put a class on, which then has the say over agility
     ];
 
+    private static Vector3 StickStand => Dojo.Center with { Y = 0f } + new Vector3(8f, 0f, 13.5f);
+
     public int Current { get; private set; }
     public WipBay Wip { get; private set; }
 
     public override void _Ready()
     {
         AddChild(new TestYard { Player = Player });   // the stat yard, south of the hall
+        YardSign.Pedestal(this, StickStand, 0.95f);
+        AddChild(new Interactable { Position = StickStand, AnchorHeight = 1.5f, Prompt = () => "Stick speed test", Act = () => StickTest.Begin(this) });
         if (SystemRegistry.IsOn("basketball"))
             AddChild(new BasketballCourt { Player = Player, Name = "BasketballCourt" });
         if (SystemRegistry.IsOn("wip-professions"))

@@ -49,7 +49,7 @@ public partial class BardKit
 
     private void SetUpStage()
     {
-        (_beats, _bar, _ritual) = (0, 0, RitualRun.Empty);
+        (_beats, _bar, _barFrom, _ritual) = (0, 0, 0, RitualRun.Empty);
         _stage = new BardStage { Position = Vector3.Up * 1.2f };
         _stage.PianoKey += PlayKey;
         _stage.OctaveStep += by => _octave = Mathf.Clamp(_octave + by, -1, 1);
@@ -85,7 +85,7 @@ public partial class BardKit
         (staff.Key, staff.Beat) = (Key, Position);
         staff.Title = $"{Key.Name}   {Instrument}";
         staff.Settings = Playing ? $"{KindNames[(int)_kind]}   Octave {(_octave > 0 ? "+1" : _octave < 0 ? "-1" : "0")}" : _run.Now is { } song ? BardSongs.Songs[(int)song].Title : "";
-        staff.Meter = Playing ? Meter : 4;
+        (staff.Meter, staff.BarFrom) = Playing ? (Meter, _bar) : (SongMeter, _barFrom);
         staff.Hints = !Playing ? [$"{PadLayout.Name(PadSlot.LT, !_stage.ByKeys)}: songs    {PadLayout.Name(PadSlot.L3, !_stage.ByKeys)}: rituals and free play"]
             : [_stage.ByKeys ? "Ritual: 1 to 8 or flick the mouse. Time: left and right arrows" : "Ritual: right stick holds the note, left stick sets the time",
                 _stage.ByKeys ? "A to K white keys, W E T Y U black    X C octave   V chords   B instrument   Z leave" : "D-pad: up, down octave    left chords    right instrument"];
@@ -98,26 +98,52 @@ public partial class BardKit
         wheel.Visible = (Raised || Playing) && Host.Pad == null;
         if (!wheel.Visible) return;
         (wheel.Stick, wheel.Pulse) = (HeldNote is > 0 and var held && Stick.Length() < NoteWheel.Rest ? NoteWheel.Way(held) : Stick, _beat / Beat);
-        if (Raised)
+        wheel.Strong = Mathf.PosMod(_beats - (Playing ? _bar : _barFrom), Playing ? Meter : SongMeter) == 0;
+        wheel.Lane = null;
+        if (Raised && _run.Now != null && !_run.Strayed) ShowVerse();
+        else if (Raised)
         {
-            (wheel.Tune, wheel.Place) = _run.Shown(_picked);
-            wheel.Title = $"{wheel.Tune.Name}: {wheel.Tune.Does}{(_run.Now != null && !_run.Strayed ? $"   {_run.Level}/{SongRun.Strongest}" : "")}";
-            (wheel.Next, wheel.Starts) = (wheel.Tune.Steps[wheel.Place] - '0', []);
+            (wheel.Tune, wheel.Place) = _run.Opening(_picked);
+            (wheel.Title, wheel.Next, wheel.Starts) = ($"{wheel.Tune.Name}: {wheel.Tune.Does}", wheel.Tune.Steps[wheel.Place] - '0', []);
         }
         else if (Meter == BardSongs.Meter && _ritual.Shown is { } rite) (wheel.Tune, wheel.Place, wheel.Title, wheel.Next, wheel.Starts) = (rite.Tune, rite.Place, $"{rite.Tune.Name}: {rite.Tune.Does}   {Meter}/4", rite.Tune.Steps[rite.Place] - '0', []);
         else (wheel.Tune, wheel.Title, wheel.Next, wheel.Starts) = (null, $"{Meter}/4{(Meter == BardSongs.Meter ? "" : ": free play")}", 0, Meter == BardSongs.Meter ? RitualStarts : []);
-        ShowComing(wheel.Tune, wheel.Place);
+        if (wheel.Lane == null) ShowComing(wheel.Tune, wheel.Place);
     }
     private static readonly (int, string)[] RitualStarts = [.. BardSongs.Rituals.Select(r => (r.Steps[0] - '0', r.Name))];
+
+    // The verse slides past the wheel, and over the staff, in its own rhythm
+    private readonly List<WheelView.Bead> _lane = new();
+    private int _shownNote = -1;
+    private void ShowVerse()
+    {
+        var (wheel, verse, song) = (_stage.Wheel, _run.Verse, BardSongs.Songs[(int)_run.Now]);
+        double at = Felt;
+        int next = _run.Next(at);
+        var due = _run.At(next);
+        (wheel.Tune, wheel.Starts, wheel.Title, wheel.Next) = (null, [], $"{song.Name}: {song.Does}   {_run.Level}/{SongRun.Strongest}", due.At - at < 1.2 ? due.Step : 0);
+        _lane.Clear();
+        for (int n = System.Math.Max(0, next - 4); _run.At(n) is var note && note.At < at + WheelView.Ahead; n++)
+            _lane.Add(new(note.Step, (float)(note.At - at), (float)note.Length, _run.WasHit(n) ? 1 : note.At < at - _run.Window ? -1 : 0));
+        (wheel.Lane, wheel.LaneBar, wheel.LaneMeter) = (_lane, (float)(_barFrom - at), verse.Meter);
+        if (next == _shownNote) return;
+        (_shownNote, _shownTune) = (next, null);
+        var coming = new List<(double, Pitch?, double)>();
+        double first = _run.Start + System.Math.Max(0, System.Math.Floor((at - _run.Start) / verse.Length)) * verse.Length;
+        for (double lap = first; lap < at + 9; lap += verse.Length)
+            foreach (var (step, from, length) in verse.All)
+                if (lap + from is var when && when >= System.Math.Min(due.At, at) - 0.01 && when < at + 9 && (step == 0 || when >= due.At - 0.01)) coming.Add((when, step > 0 ? Key.Degree(step) : null, length));
+        _stage.Staff.Coming = [.. coming];
+    }
 
     // The next few notes on the staff, a beat each
     private int _shownPlace = -1, _shownBeat;
     private Tune _shownTune;
     private void ShowComing(Tune tune, int place)
     {
-        if (tune == _shownTune && place == _shownPlace && _beats == _shownBeat) return;
-        (_shownTune, _shownPlace, _shownBeat) = (tune, place, _beats);
-        _stage.Staff.Coming = tune == null ? [] : [.. Enumerable.Range(0, Mathf.Min(4, tune.Steps.Length - place)).Select(i => (_beats + 1.0 + i, Key.Degree(tune.Steps[place + i] - '0')))];
+        if (_shownNote < 0 && tune == _shownTune && place == _shownPlace && _beats == _shownBeat) return;
+        (_shownTune, _shownPlace, _shownBeat, _shownNote) = (tune, place, _beats, -1);
+        _stage.Staff.Coming = tune == null ? [] : [.. Enumerable.Range(0, Mathf.Min(4, tune.Steps.Length - place)).Select(i => (_beats + 1.0 + i, (Pitch?)Key.Degree(tune.Steps[place + i] - '0'), 1.0))];
     }
 
     private void Write(Pitch[] notes, Color color, int octave = 0, double length = 0)
@@ -134,11 +160,11 @@ public partial class BardKit
         return [Key.Degree(degree), Key.Degree(degree + 2), Key.Degree(degree + 4)];
     }
 
-    private void SoundStep(int step, float volume, float seconds, Color color)
+    private void SoundStep(int step, float volume, float seconds, Color color, double length = 1)
     {
         Pitch pitch = Key.Degree(step);
         _stage.Play(Instrument, pitch, volume, null, seconds);
-        Write([pitch], color);
+        Write([pitch], color, 0, length);
     }
 
     // Home, wide and loud
@@ -154,6 +180,13 @@ public partial class BardKit
     {
         if (Band == BardBand.Off || (Playing && (Band != BardBand.Always || Meter != 4))) return;
         double bar = _beats;
+        if (!Playing && SongMeter == 3)
+        {
+            foreach (float at in new[] { 0f, 1f, 2f }) _cues.Add(new(bar + at, Instrument.Drum, [Key.Degree(at == 0f ? 1 : 5)], at == 0f ? -10f : -14f, 0.5f));
+            if (Crescendo >= 15f) foreach (float at in new[] { 1f, 2f }) _cues.Add(new(bar + at, Instrument.Lute, BarChord(), -13f, 0.5f));
+            if (Crescendo >= 50f) _cues.Add(new(bar, Instrument.Violin, [BarChord()[2]], -17f, 3f));
+            return;
+        }
         foreach (float at in new[] { 0f, 1.5f, 2f, 3f }) _cues.Add(new(bar + at, Instrument.Drum, [Key.Degree(at == 3f ? 5 : 1)], at == 3f ? -13f : -10f, 0.5f));
         if (Crescendo >= 15f) foreach (float at in new[] { 0f, 2f, 2.5f, 3f }) _cues.Add(new(bar + at, Instrument.Lute, BarChord(), -13f, 0.5f));
         if (Crescendo >= 50f) _cues.Add(new(bar, Instrument.Violin, [BarChord()[2]], -17f, 4f));
@@ -181,7 +214,7 @@ public partial class BardKit
         if (_sweepRest > 0f) return;
         _sweep += new Vector2(by.X, -by.Y);
         if (_sweep.Length() < MousePush) return;
-        int step = NoteWheel.At(_sweep, Raised ? _run.Wanted(_picked) : Meter == BardSongs.Meter ? _ritual.Wanted : []);
+        int step = NoteWheel.At(_sweep, Raised ? _run.Wanted(Felt, _picked) : Meter == BardSongs.Meter ? _ritual.Wanted : []);
         (_sweep, _sweepRest) = (Vector2.Zero, MouseRest);
         if (Raised) _struck.Enqueue(step); else _flicked = step;
     }

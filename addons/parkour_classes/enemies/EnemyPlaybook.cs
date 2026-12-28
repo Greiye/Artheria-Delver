@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace ParkourClasses;
 
 // Something an enemy of a class knows how to do, as buttons. "X X Y" is three presses, each when the last allows it. "RT+X" holds RT and
-// presses X, "LT*0.9 LT+RT" holds LT that long and presses RT without letting go, "~0.4" waits, and "n3" is a Bard's third note, on the next beat with LT held.
+// presses X, "LT*0.9 LT+RT" holds LT that long and presses RT without letting go, "~0.4" waits, and "n3" is a Bard's third note, on the next beat with LT held, and "v4" four notes of the verse.
 public sealed record EnemyMove(string Buttons, float From, float To, float Weight = 1f, float Every = 0f)
 {
     public bool Prop { get; init; }     // only with something near to go and pick up
@@ -15,8 +15,8 @@ public sealed record EnemyPlaybook(float Stand, EnemyMove[] Moves, string Guard 
 {
     public bool KeepsAway => Stand > 4f;
 
-    // A song's opening, which casts it, and the phrases after
-    private static string Sung(Song song, int phrases = 1) => string.Join(" ", System.Linq.Enumerable.Select(BardSongs.Songs[(int)song].Steps[..(phrases * BardSongs.Phrase)], c => "n" + c));
+    // A song's opening, which casts it, and so many notes of its verse
+    private static string Sung(Song song, int verse = 0) => string.Join(" ", System.Linq.Enumerable.Select(BardSongs.Songs[(int)song].Steps, c => "n" + c)) + (verse > 0 ? $" v{verse}" : "");
 
     private static readonly Dictionary<string, EnemyPlaybook> Books = new()
     {
@@ -39,7 +39,7 @@ public sealed record EnemyPlaybook(float Stand, EnemyMove[] Moves, string Guard 
         ["Sorcerer"] = new(8f, [new("X X X", 3f, 20f, 2f), new("RT*0.95", 4f, 20f, 2f, 3f), new("Y X X", 4f, 16f, 1f, 9f), new("B", 0f, 2.6f, 5f, 3f)]),
         ["Wizard"] = new(9f, [new("X Y RT", 4f, 20f, 2f, 2f), new("B Y RT", 4f, 18f, 2f, 3f), new("X B B RT", 4f, 14f, 1f, 6f), new("LB Y RT", 4f, 16f, 1f, 5f), new("Y X RT", 0f, 3.5f, 4f, 2f)]),
         ["Cartomancer"] = new(6f, [new("RT", 2f, 16f, 3f), new("LT", 3f, 16f, 2f), new("B", 2f, 12f, 1f, 5f), new("X X", 0f, 1.7f, 5f)]),
-        ["Bard"] = new(3.4f, [new("X X", 0f, 1.5f, 4f), new(Sung(Song.March), 0f, 14f, 2f, 12f), new(Sung(Song.Anthem), 0f, 14f, 2f, 12f), new(Sung(Song.Lullaby), 0f, 11f, 2f, 12f), new(Sung(Song.Drums, 2), 0f, 5f, 3f, 10f), new("RT", 0f, 4f, 2f, 8f)]),
+        ["Bard"] = new(3.4f, [new("X X", 0f, 1.5f, 4f), new(Sung(Song.March), 0f, 14f, 2f, 12f), new(Sung(Song.Anthem, 4), 0f, 14f, 2f, 12f), new(Sung(Song.Lullaby), 0f, 11f, 2f, 12f), new(Sung(Song.Drums, 8), 0f, 5f, 3f, 10f), new("RT", 0f, 4f, 2f, 8f)]),
         ["Trapper"] = new(4.5f, [new("RT", 2.5f, 9f, 2f, 3f), new("Y", 0f, 6f, 1f, 5f), new("X X", 0f, 1.7f, 4f)]),
         ["Tinkerer"] = new(6f, [new("RT", 0f, 14f, 2f, 16f), new("Y", 0f, 14f, 2f, 16f), new("X", 0f, 1.6f, 3f), new("B", 3f, 14f, 0.5f, 9f)]),
         ["Stick Fighter"] = new(2.5f, [new("X Y X Y", 0f, 1.5f, 3f), new("X X Y", 0f, 1.5f, 2f), new("Y Y X", 0f, 1.5f, 2f), new("RT*0.7", 0f, 1.45f, 1f, 5f), new("B", 0f, 1.5f, 1f, 4f), new("LB", 0f, 1.7f, 0.5f, 8f)], "LT*0.7"),
@@ -65,13 +65,15 @@ public sealed class PadScript
     public bool Playing => _at < _steps.Length;
 
     private readonly Func<bool> _beat;      // whether a note begun now is on it
+    private readonly Func<int> _due;        // the note of the verse to play now, 0 for none yet, -1 when no song is on
+    private int _notes;
     private const float NoteTap = 0.12f, NoteGap = 0.3f;
 
-    public PadScript(VirtualPad pad, Func<bool> canAct, Func<bool> beat = null) => (_pad, _canAct, _beat) = (pad, canAct, beat);
+    public PadScript(VirtualPad pad, Func<bool> canAct, Func<bool> beat = null, Func<int> due = null) => (_pad, _canAct, _beat, _due) = (pad, canAct, beat, due);
 
     public void Play(string buttons) { Stop(); _steps = buttons.Split(' '); }
 
-    public void Stop() { _pad.UpAll(); _pad.Look = default; (_steps, _at, _time, _waited, _down) = ([], 0, 0f, 0f, false); }
+    public void Stop() { _pad.UpAll(); _pad.Look = default; (_steps, _at, _time, _waited, _down, _notes) = ([], 0, 0f, 0f, false, 0); }
 
     public void Tick(float dt)
     {
@@ -79,6 +81,7 @@ public sealed class PadScript
         string step = _steps[_at];
         if (step[0] == '~') { if ((_time += dt) >= Number(step[1..])) Next(); return; }
         if (step[0] == 'n') { Note(step[1] - '0', dt); return; }
+        if (step[0] == 'v') { Sing((int)Number(step[1..]), dt); return; }
 
         var parts = step.Split('*');
         var slots = Array.ConvertAll(parts[0].Split('+'), Enum.Parse<PadSlot>);
@@ -108,8 +111,19 @@ public sealed class PadScript
         }
         if (_time < NoteTap) return;
         _pad.Look = default;
-        if (_at + 1 < _steps.Length && _steps[_at + 1][0] != 'n') _pad.Up(PadSlot.LT);
+        if (_at + 1 < _steps.Length && _steps[_at + 1][0] is not ('n' or 'v')) _pad.Up(PadSlot.LT);
         Next();
+    }
+
+    private void Sing(int notes, float dt)
+    {
+        _time += dt;
+        if (_down) { if (_time >= NoteTap) (_pad.Look, _down) = (default, false); return; }
+        int due = _due?.Invoke() ?? -1;
+        if (due < 0 || _notes >= notes) { Stop(); return; }
+        _pad.Down(PadSlot.LT);
+        if (due == 0 || _time < NoteTap * 2f) return;
+        (_pad.Look, _down, _time, _notes) = (NoteWheel.Way(due), true, 0f, _notes + 1);
     }
 
     private void Next() { (_at, _time, _down) = (_at + 1, 0f, false); if (!Playing) _pad.UpAll(); }

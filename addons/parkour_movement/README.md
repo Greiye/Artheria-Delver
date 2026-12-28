@@ -23,6 +23,10 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
 - Support nodes, all optional: `ParkourCamera`, `ParkourRagdoll`,
   `MoveSounds`, `SlowMotion`, `ZipLine`, `ButtonMap`/`PadButtons`,
   `MoveList` (menu data).
+- Ragdoll joints keep to human ranges of motion (`ParkourRagdoll.Legal`).
+  `ParkourRagdoll.JointForced(joint, degrees)` tells when the ground or a hold
+  bent one at least 15° past its range, e.g. `"Left knee", 32`. Nothing uses it
+  yet; it is meant for injuries.
 
 The demo binds queued locomotion actions in `project.godot`: RT primes vaults
 and charges plyo jumps, RB is the air-spin modifier (and retains its grounded

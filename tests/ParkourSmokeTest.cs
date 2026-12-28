@@ -426,6 +426,9 @@ public partial class ParkourSmokeTest : Node
         Input.ActionRelease("forward");
         bool hung = await Until(() => motor.IsHanging, 120);
         Check("Climbs down over an edge to hang", lowering && hung && Mathf.Abs(motor.LedgePoint.Y - 4f) < 0.05f && _player.GlobalPosition.Y < 2.3f, $"{lowering}, {hung}, feet at {_player.GlobalPosition.Y:0.0} m");
+        await Frames(45);
+        float off = Mathf.RadToDeg((-_player.GlobalBasis.Z).AngleTo(-motor.LedgeNormal)), room = _player.Camera.Arm.GetHitLength();
+        Check("The view turns to the wall, with the body in sight", motor.IsHanging && off < 2f && room > 1.5f, $"{off:0} degrees off, camera {room:0.0} m away");
         await Place(new Vector3(-17f, 4.05f, -14f), 10, ToEast);
         Input.ActionPress("forward");
         await Frames(3);

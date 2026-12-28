@@ -228,18 +228,24 @@ public partial class PerfTest : Node
     {
         for (int i = 0; i < warmup; i++) { perFrame?.Invoke(); await Frames(1); }
         var times = new double[frames];
+        var made = new long[frames];
         long alloc0 = GC.GetAllocatedBytesForCurrentThread();
         int gc0 = GC.CollectionCount(0), gc1 = GC.CollectionCount(1), gc2 = GC.CollectionCount(2);
         long last = Stopwatch.GetTimestamp();
         for (int i = 0; i < frames; i++)
         {
+            long before = GC.GetAllocatedBytesForCurrentThread();
             perFrame?.Invoke();
             await Frames(1);
+            made[i] = GC.GetAllocatedBytesForCurrentThread() - before;
             long now = Stopwatch.GetTimestamp();
             times[i] = (now - last) * 1000.0 / Stopwatch.Frequency;
             last = now;
         }
         double allocKb = (GC.GetAllocatedBytesForCurrentThread() - alloc0) / 1024.0 / frames;
+        // A few big frames, which load or build something, or the same a little every frame
+        var most = Enumerable.Range(0, frames).OrderByDescending(i => made[i]).Take(5).ToArray();
+        GD.Print($"PERF {name}: most in a frame {string.Join(", ", most.Select(i => $"{made[i] / 1024} KB at {i} ({times[i]:0.0} ms)"))}, median {made.Order().ElementAt(frames / 2) / 1024.0:0.0} KB");
         Array.Sort(times);
         double avg = times.Average(), median = times[frames / 2], p95 = times[(int)(frames * 0.95)], max = times[^1];
         GD.Print($"PERF {name} | avg {avg:0.00} ms | median {median:0.00} ms | p95 {p95:0.00} ms | max {max:0.00} ms | alloc {allocKb:0.0} KB/frame | GC {GC.CollectionCount(0) - gc0}/{GC.CollectionCount(1) - gc1}/{GC.CollectionCount(2) - gc2} | nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0} | objects {Performance.GetMonitor(Performance.Monitor.ObjectCount):0} | draw calls {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):0} | static {Performance.GetMonitor(Performance.Monitor.MemoryStatic) / 1048576.0:0.0} MB");

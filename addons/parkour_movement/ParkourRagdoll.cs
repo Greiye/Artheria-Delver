@@ -39,11 +39,13 @@ public partial class ParkourRagdoll : SkeletonModifier3D
     public bool IsRollingOver { get; private set; }     // from the back onto the front, before getting up
 
     public event Action<string, float> Impact;          // body part and speed lost, m/s
+    public event Action<string, float> JointForced;     // which joint ("Left knee") was bent past its range and at most how many degrees, told once it is back
 
     public bool IsActive { get; private set; }
     public float Tuck { get; private set; }             // 0..1
     public float SpinSpeed => IsActive ? _parts[0].Body.AngularVelocity.Length() : 0f;
     public Vector3 Center => IsActive ? _parts[0].Body.GlobalPosition : Vector3.Zero;
+    [Export(PropertyHint.Layers3DPhysics)] public uint ClutterMask { get; set; } = 2;      // chairs, stools and boxes: walked through, but not fallen through
     public float WorstImpact { get; private set; }
     private float _falling;
 
@@ -51,7 +53,8 @@ public partial class ParkourRagdoll : SkeletonModifier3D
     {
         public string Name;
         public int Bone;
-        public Part Parent;
+        public Part Parent, Below;      // Below: the next one out, of a limb
+        public float Past;              // degrees over its range, at the worst since it last was within
         public RigidBody3D Body;
         public float Inertia, Grip;
         public Vector3 Wanted, Spin;
@@ -94,9 +97,11 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         ("RightArm", "RightArm", "RightForeArm", "Chest", 2.5f, 0.05f),
         ("RightHand", "RightForeArm", "RightHand", "RightArm", 2f, 0.045f),
         ("LeftThigh", "LeftUpLeg", "LeftLeg", "Hips", 8f, 0.075f),
-        ("LeftShin", "LeftLeg", "LeftFoot", "LeftThigh", 5f, 0.055f),
+        ("LeftShin", "LeftLeg", "LeftFoot", "LeftThigh", 4f, 0.055f),
         ("RightThigh", "RightUpLeg", "RightLeg", "Hips", 8f, 0.075f),
-        ("RightShin", "RightLeg", "RightFoot", "RightThigh", 5f, 0.055f),
+        ("RightShin", "RightLeg", "RightFoot", "RightThigh", 4f, 0.055f),
+        ("LeftFoot", "LeftFoot", "LeftToeBase", "LeftShin", 1f, 0.035f),
+        ("RightFoot", "RightFoot", "RightToeBase", "RightShin", 1f, 0.035f),
     };
 
     public override void _Ready()
@@ -168,7 +173,7 @@ public partial class ParkourRagdoll : SkeletonModifier3D
             float inertia = mass * (length * length / 12f + 0.008f);
             var body = new RigidBody3D
             {
-                Name = name, Mass = mass, Inertia = Vector3.One * inertia, CollisionLayer = 0, CollisionMask = Motor.WorldMask, ContinuousCd = true, CanSleep = false,
+                Name = name, Mass = mass, Inertia = Vector3.One * inertia, CollisionLayer = 0, CollisionMask = Motor.WorldMask | ClutterMask, ContinuousCd = true, CanSleep = false,
                 PhysicsMaterialOverride = _skin, LinearDampMode = RigidBody3D.DampMode.Replace, AngularDampMode = RigidBody3D.DampMode.Replace,
                 LinearDamp = 0f, AngularDamp = 0.05f,
             };
@@ -191,6 +196,7 @@ public partial class ParkourRagdoll : SkeletonModifier3D
             };
             _parts.Add(part);
             if (part.Parent == null) continue;
+            part.Parent.Below = part;
             var joint = new PinJoint3D { Position = start };
             _root.AddChild(joint);
             joint.NodeA = joint.GetPathTo(part.Parent.Body);
@@ -402,7 +408,7 @@ public partial class ParkourRagdoll : SkeletonModifier3D
             Vector3 v = part.Body.LinearVelocity;
             float knock = (v - part.LastVelocity - fall).Length();
             part.LastVelocity = v;
-            if (_time < 0.1f || knock < 3f || part.Name is not ("Hips" or "Chest" or "Head" or "LeftShin" or "RightShin" or "LeftHand" or "RightHand")) continue;
+            if (_time < 0.1f || knock < 3f || part.Name is not ("Hips" or "Chest" or "Head" or "LeftShin" or "RightShin" or "LeftFoot" or "RightFoot" or "LeftHand" or "RightHand")) continue;
             if (part.Name is "Hips" or "Chest" or "Head")
             {
                 WorstImpact = Mathf.Max(WorstImpact, knock);
@@ -451,7 +457,9 @@ public partial class ParkourRagdoll : SkeletonModifier3D
             Quaternion now = (part.Parent.Body.Quaternion.Inverse() * part.Body.Quaternion).Normalized();
             Quaternion over = (part.Parent.Body.Quaternion * Legal(part, now) * part.Body.Quaternion.Inverse()).Normalized();
             if (over.W < 0f) over = -over;
-            if (over.GetAngle() is > 0.02f and var past)
+            float past = over.GetAngle();
+            Force(part, Mathf.RadToDeg(past));
+            if (past > 0.02f)
             {
                 part.Wanted = over.GetAxis() * Mathf.Min(past * 0.3f / dt, 16f);
                 part.Grip = 1.6f;
@@ -469,7 +477,52 @@ public partial class ParkourRagdoll : SkeletonModifier3D
                 part.Parent.Spin -= impulse / part.Parent.Inertia;
             }
         foreach (var part in _parts) part.Body.AngularVelocity = part.Spin;
+        Unbend();
     }
+
+    private const float Give = 0.17f;       // radians a joint yields. With less, the body keeps shifting where it lies
+
+    // Speeds alone let a hard push through: what is still bent too far is turned back about the joint, the lighter side more
+    private void Unbend()
+    {
+        foreach (var part in _parts)
+        {
+            if (part.Parent is not { } above) continue;
+            Quaternion now = Between(above, part), over = (above.Body.Quaternion * Legal(part, now) * part.Body.Quaternion.Inverse()).Normalized();
+            if (over.W < 0f) over = -over;
+            float past = over.GetAngle();
+            if (past < Give) continue;
+            Vector3 axis = over.GetAxis(), joint = part.Body.GlobalTransform * part.BoneOrigin;
+            float turn = (past - Give) * 0.5f, share = part.Inertia / (part.Inertia + above.Inertia);
+            Swing(part, axis, turn * (1f - share), joint);
+            Swing(above, axis, -turn * share, joint);
+        }
+    }
+
+    private static void Swing(Part part, Vector3 axis, float angle, Vector3 about)
+    {
+        var turn = new Basis(axis, angle);
+        Transform3D at = part.Body.GlobalTransform;
+        part.Body.GlobalTransform = new Transform3D((turn * at.Basis).Orthonormalized(), about + turn * (at.Origin - about));
+    }
+
+    // The push of the ground or a hold can still bend a joint too far for a moment. The most of it is told when the joint is back
+    private const float ForcedFrom = 15f;       // degrees: less is only the give of the joint
+
+    private void Force(Part part, float degrees)
+    {
+        if (degrees >= 2f) { part.Past = Mathf.Max(part.Past, degrees); return; }
+        if (part.Past >= ForcedFrom) JointForced?.Invoke(JointOf(part.Name), part.Past);
+        part.Past = 0f;
+    }
+
+    private static string JointOf(string part) => part switch
+    {
+        "Chest" => "Back", "Head" => "Neck",
+        "LeftArm" => "Left shoulder", "RightArm" => "Right shoulder", "LeftHand" => "Left elbow", "RightHand" => "Right elbow",
+        "LeftThigh" => "Left hip", "RightThigh" => "Right hip", "LeftShin" => "Left knee", "RightShin" => "Right knee",
+        "LeftFoot" => "Left ankle", "RightFoot" => "Right ankle", _ => part,
+    };
 
     // A held limb goes straight out. A hand that has hold of something pulls the body up while slide is held.
     private void Steer(Part part, bool pull, ref Quaternion target)
@@ -498,7 +551,8 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         _ => Quaternion.Identity,
     };
 
-    // The nearest rotation the joint allows, relative to the parent and measured from the rest pose
+    // The nearest rotation the joint allows, relative to the parent and measured from the rest pose. The ranges are the usual
+    // ones of a healthy adult (AAOS), in degrees
     private static Quaternion Legal(Part part, Quaternion now)
     {
         if (now.W < 0f) now = -now;
@@ -507,11 +561,35 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         {
             case "LeftShin" or "RightShin": return Hinge(now, Vector3.Right, 135f, part.RestDirection, 8f);
             case "LeftHand" or "RightHand": return Hinge(now, new Vector3(-0.8f, -side * 0.6f, 0f).Normalized(), 145f, part.RestDirection, 70f);
-            case "LeftThigh" or "RightThigh": return Cone(now, part.RestDirection, -125f, 20f, side > 0f ? -25f : -55f, side > 0f ? 55f : 25f, 30f);
-            case "LeftArm" or "RightArm": return Cone(now, part.RestDirection, -178f, 50f, side > 0f ? -40f : -178f, side > 0f ? 178f : 40f, 80f);
-            case "Head": return Cone(now, part.RestDirection, -45f, 50f, -35f, 35f, 60f);
-            default: return Cone(now, part.RestDirection, -25f, 65f, -30f, 30f, 35f);
+            case "LeftThigh" or "RightThigh": return Cone(now, part.RestDirection, -HipBend(part), 20f, side > 0f ? -25f : -45f, side > 0f ? 45f : 25f, 35f);
+            case "LeftArm" or "RightArm": return Shoulder(now, part.RestDirection, side);
+            case "LeftFoot" or "RightFoot": return Cone(now, part.RestDirection, -20f, 50f, -15f, 15f, 10f);
+            case "Head": return Cone(now, part.RestDirection, -50f, 45f, -35f, 35f, 65f);
+            default: return Cone(now, part.RestDirection, -20f, 60f, -25f, 25f, 30f);
         }
+    }
+
+    // The hamstrings stop a straight leg well before a bent one
+    private static float HipBend(Part thigh)
+        => thigh.Below == null ? 120f : Mathf.Lerp(80f, 120f, Mathf.Clamp(About(Between(thigh, thigh.Below), Vector3.Right) / (Mathf.Pi * 0.5f), 0f, 1f));
+
+    private static Quaternion Between(Part above, Part below) => (above.Body.Quaternion.Inverse() * below.Body.Quaternion).Normalized();
+
+    // By where the arm points: anywhere in front and to the side, behind the chest only when it hangs, and across only in front of it
+    private static Quaternion Shoulder(Quaternion now, Vector3 along, float side)
+    {
+        Vector3 way = (now * along).Normalized();
+        Quaternion swing = new Quaternion(along, way).Normalized();
+        float twist = About((swing.Inverse() * now).Normalized(), along) * side;        // positive turns the hand in to the belly
+        float back = way.Y < 0f ? Mathf.Lerp(0.42f, 0.77f, -way.Y) : Mathf.Lerp(0.42f, 0.17f, way.Y);       // sines of 25, 50 and 10 degrees
+        float z = Mathf.Max(way.Z, -back), x = Mathf.Max(way.X * side, -0.1f - 0.6f * Mathf.Max(z, 0f));
+        if (z != way.Z || x != way.X * side)
+        {
+            float flat = Mathf.Sqrt(x * x + z * z);
+            if (flat > 1f) (x, z, flat) = (x / flat, z / flat, 1f);
+            swing = new Quaternion(along, new Vector3(x * side, (way.Y > 0f ? 1f : -1f) * Mathf.Sqrt(1f - flat * flat), z).Normalized()).Normalized();
+        }
+        return (swing * new Quaternion(along, Clamped(twist, -60f, 80f) * side)).Normalized();
     }
 
     private static float Clamped(float radians, float from, float to) => Mathf.Clamp(radians, Mathf.DegToRad(from), Mathf.DegToRad(to));
@@ -535,7 +613,9 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         if (swing.W < 0f) swing = -swing;
         float angle = swing.GetAngle();
         Vector3 way = angle > 0.0001f ? swing.GetAxis() * angle : Vector3.Zero;
-        way = new Vector3(Clamped(way.X, minX, maxX), way.Y, Clamped(way.Z, minZ, maxZ));
+        // An ellipse, not a box: nobody bends all the way forward and all the way sideways at once
+        float x = way.X / Mathf.DegToRad(way.X < 0f ? -minX : maxX), z = way.Z / Mathf.DegToRad(way.Z < 0f ? -minZ : maxZ), far = Mathf.Sqrt(x * x + z * z);
+        way = new Vector3(way.X, Clamped(way.Y, -15f, 15f), way.Z) * new Vector3(far > 1f ? 1f / far : 1f, 1f, far > 1f ? 1f / far : 1f);
         angle = way.Length();
         swing = angle > 0.0001f ? new Quaternion(way / angle, angle) : Quaternion.Identity;
         return (swing * new Quaternion(along, Clamped(About(now, along), -twist, twist))).Normalized();
@@ -577,6 +657,7 @@ public partial class ParkourRagdoll : SkeletonModifier3D
                 if (reach || spread) return Aim(new Vector3(side, 0.15f, 0f));
                 if (tuck) return Aim(new Vector3(side * 0.3f, -0.75f, 0.6f));
                 return Aim(back ? new Vector3(side * 0.35f, 1f, 0f) : forward ? new Vector3(side * 0.5f, -0.3f, 0.8f) : new Vector3(side * 0.8f, -0.4f, 0.4f));
+            case "LeftFoot" or "RightFoot": return Bend(tuck ? 0f : 20f);     // loose, the toes point a little
             default: // forearms: bend across the front from straight
                 if (reach || spread || back || (tuck && forward)) return Quaternion.Identity;
                 return new Quaternion(new Vector3(-0.8f, -side * 0.6f, 0f).Normalized(), Mathf.DegToRad(tuck ? 85f : 35f));

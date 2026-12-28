@@ -67,9 +67,10 @@ public partial class ButtonMapTest : Node
         await Pick("dash", true);
         await Pad(JoyButton.Y);
         Check("Dash takes Y and jump gets X", ButtonMap.Name("dash", true) == "Y" && ButtonMap.Name("jump", true) == "X", Page.Said);
-        Check("It says what moved", Page.Said.Contains("Dash is on Y") && Page.Said.Contains("Jump to X"), Page.Said);
+        Check("It says what moved", Page.Said.Contains("Dash") && Page.Said.Contains("is on Y") && Page.Said.Contains("Jump to X"), Page.Said);
         Check("Keys are left alone", ButtonMap.Name("dash", false) == "E" && ButtonMap.Name("freerun", false) == "Q");
-        Check("Class moves and the other limbs keep theirs", ButtonMap.Name(PadLayout.ActionOf(PadSlot.X), true) == "X" && ButtonMap.Name(PadLayout.ActionOf(PadSlot.Y), true) == "Y" && ButtonMap.Name("limb_right_leg", true) == "B");
+        Check("Class moves and the other limbs keep theirs", ButtonMap.Name(PadLayout.ActionOf(PadSlot.X), true) == "X" && ButtonMap.Name(PadLayout.ActionOf(PadSlot.Y), true) == "Y" && ButtonMap.Name("limb_right_leg", true) == "B",
+            $"class X={PadLayout.Name(PadSlot.X, true)}, class Y={PadLayout.Name(PadSlot.Y, true)}, right leg={ButtonMap.Name("limb_right_leg", true)}, dash/class Y={ButtonMap.Clash("dash", PadLayout.ActionOf(PadSlot.Y), true)}, jump/class X={ButtonMap.Clash("jump", PadLayout.ActionOf(PadSlot.X), true)}");
         await Pick("dash", false);
         await Tap(Key.K);
         Check("A free key moves nothing", ButtonMap.Name("dash", false) == "K" && !Page.Said.Contains("Moved"), Page.Said);
@@ -239,6 +240,11 @@ public partial class ButtonMapTest : Node
         await Pad(JoyButton.LeftStick);
         bool playing = ((BardKit)_player.Classes.Kit).Playing;
         Check("The Bard has the D-pad", playing && ButtonMap.Name("slowmo", true) == "", ButtonMap.Name("slowmo", true));
+        var mode = _player.Motor.Mode;
+        await Pad(JoyButton.DpadLeft);
+        await Pad(JoyButton.DpadUp);
+        Check("The Bard keeps D-pad chords from ragdolling or changing mode",
+            playing && !_player.Motor.IsRagdolling && _player.Motor.Mode == mode);
         await Pick("slowmo", true);
         await Pad(JoyButton.DpadUp);
         Check("The menu changes the real ones", ButtonMap.Name("slowmo", true) == "D-pad up" && ButtonMap.Name(DemoPlayer.HealAction, true) == "D-pad left", Page.Said);

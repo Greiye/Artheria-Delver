@@ -29,6 +29,7 @@ public partial class PadPanel : Control
     public bool HideBars { get; set; }                                      // health and stamina, there otherwise whatever else is shown
     public bool Minimal { get; set; }                                       // clip UI: small bars only, no control list
     public bool UiHidden { get; set; }
+    public bool HudLayerHidden { get; set; }
     public System.Func<string> Extra { get; set; }                          // at the right end of that line
 
     // L3 stays the host's sprint unless the class takes it
@@ -48,7 +49,7 @@ public partial class PadPanel : Control
     public override void _Process(double delta)
     {
         _bare = Minimal || (Classes.Kit == null && !AlwaysShown);
-        Visible = !UiHidden && (!_bare || !HideBars);
+        Visible = !HudLayerHidden && !UiHidden && (!_bare || !HideBars);
         if (Visible) QueueRedraw();
         if (Classes.Kit?.Overlay == _overlay) return;
         if (IsInstanceValid(_overlay)) RemoveChild(_overlay);

@@ -173,7 +173,7 @@ public partial class ParkourCamera : Node3D
         float side = ClearSide(Mathf.Lerp(_now.Side, Mathf.Min(_now.Side, IndoorSide), Enclosed));
         _side = side < _side ? side : Mathf.Lerp(_side, side, 1f - Mathf.Exp(-8f * dt));
         Arm.Position = Vector3.Right * _side;
-        Arm.SpringLength = Mathf.Lerp(_now.Distance, Mathf.Min(_now.Distance, IndoorDistance), Enclosed);
+        Arm.SpringLength = Mathf.Max(0f, Mathf.Lerp(_now.Distance, Mathf.Min(_now.Distance, IndoorDistance), Enclosed) + _followDistanceOffset);
         // Momentum widens the view a little
         _rush = Mathf.Lerp(_rush, SpeedEffects ? Motor?.Momentum ?? 0f : 0f, 1f - Mathf.Exp(-3f * dt));
         _sprint = Mathf.Lerp(_sprint, Sprinting && SpeedEffects ? 1f - Enclosed : 0f, 1f - Mathf.Exp(-5f * dt));
@@ -207,7 +207,16 @@ public partial class ParkourCamera : Node3D
     [Export] public float IndoorDistance { get; set; } = 2.2f;      // how far back the camera stays in a small room
     [Export] public float IndoorSide { get; set; } = 0.3f;
     [Export] public float IndoorEase { get; set; } = 0.4f;          // seconds, so that a doorway doesn't make it jump
+    [Export] public float FollowDistanceAdjustSpeed { get; set; } = 4f;
+    [Export] public float FollowDistanceAdjustLimit { get; set; } = 4f;
     public float Enclosed { get; private set; }                     // 0 in the open, 1 in a small room
+    private float _followDistanceOffset;
+
+    public void AdjustFollowDistance(float direction, float delta)
+    {
+        _followDistanceOffset = Mathf.Clamp(_followDistanceOffset + direction * FollowDistanceAdjustSpeed * delta,
+            -FollowDistanceAdjustLimit, FollowDistanceAdjustLimit);
+    }
 
     private float _shut;
     private int _nextRay;

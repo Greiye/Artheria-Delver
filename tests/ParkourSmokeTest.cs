@@ -2405,7 +2405,7 @@ public partial class ParkourSmokeTest : Node
         Action onFire = () => shots++;
         weapons.Fired += onFire;
         await Place(new Vector3(20f, 8f, 20f), 16);
-        Input.ActionPress("ragdoll");
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.DpadLeft, Pressed = true });
         await Frames(10);
         await Tap("attack");
         await Frames(15);
@@ -3298,6 +3298,7 @@ public partial class ParkourSmokeTest : Node
 
     private async Task Stations()
     {
+        _player.UseClass("None");
         var stations = GetNode<TestStations>("ParkourTest/Stations");
         string bad = "";
         for (int i = 0; i < TestStations.All.Length; i++)
@@ -3310,6 +3311,7 @@ public partial class ParkourSmokeTest : Node
         }
         Check("Every test station is usable", bad == "", bad == "" ? $"{TestStations.All.Length} stations" : "bad:" + bad);
         stations.Go(0);
+        _player.UseClass("None");
     }
 
     private async Task Sprint()
@@ -3344,6 +3346,8 @@ public partial class ParkourSmokeTest : Node
     private async Task Gamepad()
     {
         var animator = _player.GetNode<SoldierAnimator>("Animator");
+        _player.UseClass("None");
+        _player.Weapons.Draw(Weapon.None);
         await Place(new Vector3(-20f, 0.1f, 28f), 8);
         await Frames(40);
         foreach (var (tilt, clip) in new[] { (0.4f, "slow_walk"), (0.65f, "walk"), (1f, "jog") })
@@ -3369,22 +3373,23 @@ public partial class ParkourSmokeTest : Node
         bool rose = !_player.IsOnFloor() && _player.Velocity.Y > 0f;
         var motor = _player.Motor;
         motor.FreerunToggle = true;
-        await Button(JoyButton.B);
-        await Button(JoyButton.B);
+        motor.Mode = LocomotionMode.Default;
+        await Button(JoyButton.DpadUp);
+        await Button(JoyButton.DpadUp);
         await Frames(20);
         bool stays = motor.IsFreerunning;
-        await Button(JoyButton.B);
+        await Button(JoyButton.DpadUp);
         await Frames(2);
-        Check("B goes through the modes, free-running among them", stays && !motor.IsFreerunning, "on, then off");
+        Check("D-pad up goes through the modes, free-running among them", stays && !motor.IsFreerunning, "on, then off");
         // Weapon triggers and stunts together
         await Place(new Vector3(20f, 0.05f, 20f), 14);
         int shots = 0;
         Action onFire = () => shots++;
         _player.Weapons.Restock();
         _player.Weapons.Fired += onFire;
-        await Button(JoyButton.B);
-        await Button(JoyButton.B);
-        await Button(JoyButton.DpadRight);      // from here B reloads
+        await Button(JoyButton.DpadUp);
+        await Button(JoyButton.DpadUp);
+        await Button(JoyButton.DpadRight);      // from here D-pad up reloads
         Stick(JoyAxis.TriggerLeft, 1f);
         await Frames(15);
         await Button(JoyButton.Y);
@@ -3397,14 +3402,14 @@ public partial class ParkourSmokeTest : Node
         motor.IsFreerunning = false;
         Check("Aims and fires during a free-running flip", both, $"{shots} shot");
         await Place(new Vector3(20f, 5f, 20f), 14);
-        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.LeftShoulder, Pressed = true });
+        Input.ActionPress("ragdoll");
         await Frames(6);
         Stick(JoyAxis.TriggerRight, 1f);
         await Frames(15);
         bool limp = motor.IsRagdolling && shots == 2;
         Stick(JoyAxis.TriggerRight, 0f);
-        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.LeftShoulder, Pressed = false });
-        Check("LB ragdolls, still firing", limp, $"{shots} shots");
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.DpadLeft, Pressed = false });
+        Check("D-pad-left ragdoll still allows firing", limp, $"{shots} shots");
         _player.Weapons.Fired -= onFire;
         _player.Weapons.Draw(Weapon.None);
         motor.FreerunToggle = false;

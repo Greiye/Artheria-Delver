@@ -111,7 +111,7 @@ public partial class DemoPlayer
         bool fullSpectrumBoxer = Classes.Kit is BoxerKit && Classes.InCombat;
         if (!fullSpectrumBoxer) ReadModeRadial(dt);
         SoftTarget = Classes.Kit is BoxerKit ? Classes.Target : SoftLock.Pick(Classes.Self);
-        bool r2 = Input.IsActionPressed("attack");
+        bool r2 = Input.IsActionPressed("attack") && !(Motor.PrimeStanceEnabled && Input.IsActionPressed(Motor.PrimeStanceAction));
         // Soft lock: face nearest foe in cone while R2 held / attacking.
         if (Classes.Kit is not BoxerKit && (r2 || Classes.Striker.IsBusy) && SoftTarget != null)
         {
@@ -131,7 +131,8 @@ public partial class DemoPlayer
 
     private void ReadModeRadial(float dt)
     {
-        bool pressed = InputMap.HasAction(Motor.FreerunAction) && Input.IsActionPressed(Motor.FreerunAction);
+        bool dpadClaimed = Classes.Kit is ParkourClasses.BardKit { Playing: true };
+        bool pressed = !dpadClaimed && InputMap.HasAction(Motor.FreerunAction) && Input.IsActionPressed(Motor.FreerunAction);
         bool open = CombatControls.RadialTick(ref _modeHeld, pressed, dt, out bool tapped);
         if (open && !_modeWheel.IsOpen) _modeWheel.Open(Motor.Mode);
         if (_modeWheel.IsOpen)
@@ -551,7 +552,7 @@ public partial class DemoPlayer
         {
             QteKind.LedgeDrop => Input.IsActionJustPressed("slide"),
             QteKind.VaultThrow => Input.IsActionJustPressed("grapple_throw"),
-            QteKind.FallRoll => Input.IsActionJustPressed("slide"),
+            QteKind.FallRoll => Input.IsActionJustPressed(Motor.RollAction),
             _ => Input.IsActionJustPressed("jump"),
         };
         var result = QteRules.Judge(_qteKind, _qteTime, pressed);

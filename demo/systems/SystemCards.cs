@@ -1,6 +1,7 @@
 using System;
 using ParkourClasses;
 using ParkourMovement;
+using ParkourSports;
 
 // The ID card every toggleable system carries, RimWorld-style: name, what it does,
 // what it needs (Deps), what it cannot run with (Conflicts), whether flipping it
@@ -103,6 +104,12 @@ public static class SystemCards
             ["core"], [], Restart: false, Locked: false, DefaultOn: true, []),
         new("debug", "Debug mode", "Top stats on screen, nothing runs out. For testing.",
             ["core"], [], Restart: false, Locked: false, DefaultOn: false, []),
+        new("basketball", "Basketball court", "Half a court beside the stat yard. Whoever steps on it is a Basketball Player until they leave.",
+            ["classes"], [], Restart: true, Locked: false, DefaultOn: true,
+            [S("basketball.manual-dribble", "Dribbling (0 automatic, 1 a press for every bounce)", 0, 1, 1,
+                () => BasketballKit.Rules.ManualDribble ? 1 : 0, v => BasketballKit.Rules.ManualDribble = v > 0.5),
+             S("basketball.hoop-camera", "View follows the hoop (0 off, 1 on)", 0, 1, 1,
+                () => BasketballKit.Rules.HoopCamera ? 1 : 0, v => BasketballKit.Rules.HoopCamera = v > 0.5)]),
         new("wip-professions", "WIP professions", "Sword-rider and Literal Trickster in the fenced WIP bay in the training range. Never in the dungeon. Off, the bay is not built.",
             ["classes"], [], Restart: true, Locked: false, DefaultOn: true, []),
     ];

@@ -17,6 +17,8 @@ public partial class PropHands : Node
     public ShaderMaterial Glow { get; set; }                // put over the one in reach
 
     [Export] public float Reach { get; set; } = 1.3f;       // metres from the middle of the body to the prop's edge
+    [Export] public float CatchReach { get; set; } = 1.1f;  // metres from the chest, and seconds ahead of it, at which something thrown can be caught
+    [Export] public float CatchTime { get; set; } = 0.14f;
     [Export] public float HeavyPace { get; set; } = 0.6f;
     public StringName AttackAction { get; set; } = "attack";
     public StringName AimAction { get; set; } = "aim";
@@ -49,7 +51,7 @@ public partial class PropHands : Node
         ProcessPriority = 1;
         Classes.Props = this;
         // Ahead of the class, which would draw its weapons at the same press
-        Classes.Taken = slot => Listens && slot switch { PadSlot.RT => Held != null || Near != null, PadSlot.LT => Held != null, _ => false };
+        Classes.Taken = slot => Listens && slot switch { PadSlot.RT => Held != null || Near != null || Incoming() != null, PadSlot.LT => Held != null, _ => false };
     }
 
     // Nothing else in them
@@ -71,6 +73,20 @@ public partial class PropHands : Node
             (best, least) = (prop, gap + side * 0.8f);
         }
         return best;
+    }
+
+    // A light one on its way through the air to here, a moment off: attack catches it
+    public Prop Incoming()
+    {
+        if (Held != null || !HandsFree) return null;
+        Vector3 chest = Self.Body.GlobalPosition + Vector3.Up * 1.1f;
+        foreach (var prop in Prop.All)
+        {
+            if (prop is not { CanLift: true, Kind.Heavy: false } || prop.Thrower == Self || prop.LinearVelocity.LengthSquared() <= 9f) continue;
+            Vector3 to = chest - prop.GlobalPosition;
+            if (to.Length() < CatchReach + prop.LinearVelocity.Length() * CatchTime && to.AngleTo(prop.LinearVelocity) < 0.7f && Self.Facing.Dot(-to) > 0f) return prop;
+        }
+        return null;
     }
 
     // Somewhere to go and get one. Null when there is none this near
@@ -202,7 +218,7 @@ public partial class PropHands : Node
     private void Buttons(float dt)
     {
         bool attack = Input.IsActionJustPressed(AttackAction), aim = Input.IsActionPressed(AimAction);
-        if (Held == null) { IsAiming = false; _aimFor = 0f; if (attack && Near != null) Take(Near); return; }
+        if (Held == null) { IsAiming = false; _aimFor = 0f; if (attack && (Incoming() ?? Near) is { } prop) Take(prop); return; }
         if (attack) { if (aim || Held.Kind.Heavy) { _aimFor = Tap; Throw(); } else Swing(); }
         if (aim) _aimFor += dt;
         else

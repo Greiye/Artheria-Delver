@@ -29,6 +29,7 @@ forbidden. `demo/` may reference every addon; addons must never reference
 | `addons/weapon_crafting` | `WeaponCrafting` | parkour_weapons (`WeaponFamiliarity` only) | crafting bench + pure core |
 | `addons/parkour_dialogue` | `ParkourDialogue` | — (vendored Dialogue Manager v4.3.0 only) | dialogue service/state/balloon/Talkable |
 | `addons/parkour_classes` | `ParkourClasses` | parkour_movement, parkour_weapons, agent_ai | classes, combat, enemies/allies |
+| `addons/parkour_sports` | `ParkourSports` | parkour_classes, parkour_movement, parkour_weapons | basketball: ball, hoop, player class, passer |
 
 Enforced by `tools/check_boundaries.py` (stdlib Python, scans
 `addons/**/*.cs` for cross-module namespace and demo references):

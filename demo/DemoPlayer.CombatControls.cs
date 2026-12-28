@@ -110,6 +110,7 @@ public partial class DemoPlayer
     {
         bool fullSpectrumBoxer = Classes.Kit is BoxerKit && Classes.InCombat;
         if (!fullSpectrumBoxer) ReadModeRadial(dt);
+        if (Classes.Kit is ParkourSports.BasketballKit) { ReadBoxing(dt); return; }     // the triggers and the stick are for the ball
         SoftTarget = Classes.Kit is BoxerKit ? Classes.Target : SoftLock.Pick(Classes.Self);
         bool r2 = Input.IsActionPressed("attack") && !(Motor.PrimeStanceEnabled && Input.IsActionPressed(Motor.PrimeStanceAction));
         // Soft lock: face nearest foe in cone while R2 held / attacking.

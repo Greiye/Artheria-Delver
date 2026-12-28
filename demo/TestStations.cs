@@ -89,6 +89,7 @@ public partial class TestStations : Node3D
         .. BuildingYard.Stations(),
         .. TestYard.Stations(),
         .. WipBay.Stations(),
+        .. BasketballCourt.Stations(),
     ];
 
     public int Current { get; private set; }
@@ -97,6 +98,8 @@ public partial class TestStations : Node3D
     public override void _Ready()
     {
         AddChild(new TestYard { Player = Player });   // the stat yard, south of the hall
+        if (SystemRegistry.IsOn("basketball"))
+            AddChild(new BasketballCourt { Player = Player, Name = "BasketballCourt" });
         if (SystemRegistry.IsOn("wip-professions"))
             AddChild(Wip = new WipBay { Player = Player });   // fenced WIP bay, south of the stat yard
         else SystemRegistry.Log("wip-professions", "off: WIP bay not built");

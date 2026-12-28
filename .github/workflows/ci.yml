@@ -66,6 +66,7 @@ jobs:
           - agent_ai_test
           - all_classes_test
           - ally_test
+          - basketball_test
           - body_part_test
           - building_test
           - button_map_test

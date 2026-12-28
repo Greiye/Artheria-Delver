@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bake fighting moves from the CMU motion capture library onto the soldier's and KORI's rig.
 
-Usage: retarget_bvh.py BVH_DIR model.glb [model.glb ...]
+Usage: retarget_bvh.py [--only=clip,clip] BVH_DIR model.glb [model.glb ...]
 
 BVH_DIR holds the files named in CLIPS, from https://github.com/una-dinosauria/cmu-mocap (data/013/13_17.bvh and so on).
 The models are changed in place: their other clips stay. Run it on both, and again after either is rebuilt.
@@ -32,6 +32,11 @@ STANCES = {
     "box_stance": ("15_13", 29.8, 30.55, 15, True),
     "karate_front_stance": ("135_04", 1.2, 2.5, -3, False),
     "karate_back_stance": ("135_10", 15.2, 16.4, -15, False),
+}
+# name: file, from, to, degrees, mirrored. Played once, and the body stays over its own spot and on the ground: the game does the running and the jump
+MOVES = {
+    "ball_jump_shot": ("124_05", 2.85, 3.85, 70, False),
+    "ball_layup": ("124_06", 2.75, 3.75, 10, False),
 }
 FPS = 30
 KEEP_PATH = 0.3     # of how far the hips travel: ParkourMotor moves the body
@@ -93,7 +98,8 @@ def bake(model, clips):
         if typ == "SCALAR": a.update(min=[float(arr.min())], max=[float(arr.max())])
         j["accessors"].append(a); return len(j["accessors"]) - 1
 
-    for name, (cap, source, keys, yaw, mirror, loop) in clips.items():
+    for name, (cap, source, keys, yaw, mirror, kind) in clips.items():
+        loop, still = kind == "loop", kind == "still"
         F = len(source); R, P = cap.pose(source); face = axis(1, -float(yaw)); flip = [1, -1, -1, 1]
         world, height = {}, cap.rest[cap.id["Hips"]][1] - cap.rest[cap.id["LeftToeBase"]][1]
         for bone, sb in BONES.items():
@@ -114,7 +120,7 @@ def bake(model, clips):
         scale = tp[id["Hips"]][0][1] / height
         hips = rot(np.tile(face, (F, 1)), P[cap.id["Hips"]]) * scale
         if mirror: hips = hips * [-1, 1, 1]
-        away = hips - (hips.mean(0) if loop else hips[0]); hips = np.stack([away[:, 0] * KEEP_PATH, hips[:, 1], away[:, 2] * KEEP_PATH], 1)
+        away = hips - (hips.mean(0) if loop else hips[0]); keep = 0 if still else KEEP_PATH; hips = np.stack([away[:, 0] * keep, hips[:, 1], away[:, 2] * keep], 1)
         hips[:, [0, 2]] += tp[id["Hips"]][0][[0, 2]]
         local, cur = {}, {}
         for i in rig.order:
@@ -126,7 +132,7 @@ def bake(model, clips):
             else: cur[i] = mul(pr, np.tile(rig.n[i].get("rotation", [0, 0, 0, 1]), (F, 1)))
         _, at = rig.fk(F, local, {id["Hips"]: hips - (tp[id["Hips"]][0] - np.array(rig.n[id["Hips"]]["translation"]))})
         drop = np.min([at[id[s + n]][:, 1] - tp[id[s + n]][0][1] for s in ("Left", "Right") for n in ("Foot", "ToeBase")], 0)
-        hips[:, 1] -= np.median(drop)
+        hips[:, 1] -= drop if still else np.median(drop)
         hips -= tp[id["Hips"]][0] - np.array(rig.n[id["Hips"]]["translation"])
 
         tin, samplers, channels = add(keys, "SCALAR"), [], []
@@ -167,11 +173,16 @@ def compact(j, b, out):
 
 
 if __name__ == "__main__":
+    only = sys.argv.pop(1)[7:] if sys.argv[1].startswith("--only=") else ""
     folder, *models = sys.argv[1:]; caps, clips = {}, {}
     def cap(name): return caps.setdefault(name, None) or caps.__setitem__(name, Capture(os.path.join(folder, name + ".bvh"))) or caps[name]
     keys = np.linspace(0, 1, FPS + 1)
-    for name, (file, lands, before, yaw, mirror) in STRIKES.items(): clips[name] = (cap(file), lands - before + keys * before * 3, keys, yaw, mirror, False)
+    if only:
+        for table in (STRIKES, STANCES, MOVES):
+            for name in [n for n in table if n not in only.split(",")]: del table[name]
+    for name, (file, lands, before, yaw, mirror) in STRIKES.items(): clips[name] = (cap(file), lands - before + keys * before * 3, keys, yaw, mirror, "strike")
     for name, (file, start, end, yaw, mirror) in STANCES.items():
         n = round((end - start) * FPS); ease = (1 - np.cos(np.linspace(0, 2 * np.pi, 2 * n + 1))) / 2
-        clips[name] = (cap(file), start + ease * (end - start), np.arange(2 * n + 1) / FPS, yaw, mirror, True)
+        clips[name] = (cap(file), start + ease * (end - start), np.arange(2 * n + 1) / FPS, yaw, mirror, "loop")
+    for name, (file, start, end, yaw, mirror) in MOVES.items(): clips[name] = (cap(file), start + keys * (end - start), keys, yaw, mirror, "still")
     for model in models: bake(model, clips); print(model, os.path.getsize(model))

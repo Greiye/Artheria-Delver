@@ -43,6 +43,7 @@ public abstract partial class ClassKit
     public virtual bool ClaimsFlick => false;           // flicking the right stick is the class's
     public virtual bool TakesLook => false;             // the camera leaves the right stick and mouse alone, and Swept hears the mouse
     public virtual void Swept(Vector2 by) { }
+    public virtual bool FacesLook => true;              // in combat the body faces where the camera looks. Off, where it walks
     public virtual Hold Hold => null;                   // for a class that takes hold of people
     public virtual bool HandsFull => false;             // holding someone, so there is no hand for a sword
 

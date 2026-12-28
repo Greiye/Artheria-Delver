@@ -15,6 +15,19 @@ public partial class ParkourKitTest : Node
         var player = scene.GetNode<DemoPlayer>("Player");
         await Frames(5);
 
+        var visualizer = scene.FindChildren("*", "Control", true, false)
+            .OfType<ControllerInputVisualizer>()
+            .FirstOrDefault();
+        Check("A hidden controller visualizer does not poll each frame", visualizer != null && !visualizer.Visible && !visualizer.IsProcessing());
+        if (visualizer != null)
+        {
+            visualizer.SetDisplayed(true);
+            bool shownAndProcessing = visualizer.Visible && visualizer.IsProcessing();
+            visualizer.SetDisplayed(false);
+            Check("Showing and hiding the controller visualizer starts and stops polling",
+                shownAndProcessing && !visualizer.Visible && !visualizer.IsProcessing());
+        }
+
         var namedKit = DemoPlayer.KitNamed("Parkour");
         var classBindings = System.Enum.GetValues<PadSlot>()
             .ToDictionary(slot => slot, slot => ButtonMap.BindingCodes(PadLayout.ActionOf(slot)));

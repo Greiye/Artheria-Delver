@@ -2201,7 +2201,9 @@ public partial class ParkourSmokeTest : Node
         await ToRow("Magic moves");
         await Button(JoyButton.A);
         string pad = menu.MovesText;
-        Check("Gamepad toggles magic in the menu", !_player.Motor.AllowMagic && pad.Contains("Hold A. A rises") && !pad.Contains("not bound"), "off, gamepad buttons shown");
+        Check("Gamepad toggles magic in the menu",
+            !_player.Motor.AllowMagic && pad.Contains("Hold A. A rises") && ButtonMap.Name("slowmo", false) == "X" && ButtonMap.Name("slowmo", true) == "",
+            $"magic={_player.Motor.AllowMagic}, focus={Lit()}, {pad}");
         await Button(JoyButton.A);
         await Button(JoyButton.B);
         string back = Lit();

@@ -6,7 +6,7 @@ namespace ParkourClasses;
 public sealed class ParkourKit : ClassKit
 {
     public override ClassDefinition Definition { get; } =
-        new("Parkour", 8, 1f, MoveSet.All, [], 100f) { Shirt = new(0.1f, 0.62f, 0.48f) };
+        new("Parkour", 8, 1f, MoveSet.All, [], 100f) { Shirt = new(0.25f, 0.85f, 0.15f) };
 
     public override KitAction[] Actions { get; } = [];
     public override string Label(PadSlot slot) => "";

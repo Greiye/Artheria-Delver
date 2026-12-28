@@ -90,11 +90,13 @@ jobs:
           - hit_impact_test
           - jiu_jitsu_test
           - lines_test
+          - locomotion_input_test
           - menu_test
           - mix_test
           - music_test
           - no_enemy_test
           - pad_sheet_test
+          - parkour_kit_test
           - prop_test
           - sim_spike_test
           - smoke_test

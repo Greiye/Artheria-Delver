@@ -145,7 +145,7 @@ public partial class FixNotesTest : Node
         Motor.AutoVault = false;
         Motor.Mode = LocomotionMode.Default;
         string Pad(string action) => ButtonMap.Name(action, true);
-        Check("Xbox buttons: jump Y, low A, mode B", Pad("jump") == "Y" && Pad("slide") == "A" && Pad("freerun") == "B" && Pad("reload") == "B", $"{Pad("jump")} {Pad("slide")} {Pad("freerun")}");
+        Check("Xbox buttons: jump Y, low A, mode D-pad up", Pad("jump") == "Y" && Pad("slide") == "A" && Pad("freerun") == "D-pad up" && Pad("reload") == "B", $"{Pad("jump")} {Pad("slide")} {Pad("freerun")}");
     }
 
     private async Task Fighting()

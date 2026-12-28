@@ -24,6 +24,7 @@ public sealed class WeaponItem
     public bool Taken { get; internal set; }    // from an enemy
     public int Count { get; internal set; } = 1;    // knives: how many of it are in hand
     public int Rounds { get; internal set; }        // pistols
+    public bool IsOwn => !Id.Contains('#');         // the one its character started with, or one just like it
     public MadeWeapon Made { get; init; }           // null for a usual one
 
     private static string KindOf(Weapon slot) => slot switch { Weapon.Pistol => WeaponFamiliarity.Pistol, Weapon.Hammer => WeaponFamiliarity.Hammer, Weapon.Sword => WeaponFamiliarity.Sword, _ => WeaponFamiliarity.Knife };

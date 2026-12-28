@@ -18,7 +18,7 @@ public partial class DemoPlayer
         PropHands.Dropped += _ => Flash("Put down");
         Prop.AnyBroke += HearBreak;
         Prop.Knocked += HearKnock;
-        TreeExiting += () => { Prop.AnyBroke -= HearBreak; Prop.Knocked -= HearKnock; PropKind.Forget(); };
+        TreeExiting += () => { Prop.AnyBroke -= HearBreak; Prop.Knocked -= HearKnock; PropKind.Forget(); LooseWeapon.ForgetKinds(); };
         CallDeferred(nameof(PutOutProps));
     }
 

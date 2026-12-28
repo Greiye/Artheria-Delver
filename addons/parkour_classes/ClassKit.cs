@@ -229,7 +229,7 @@ public abstract partial class ClassKit
         }
     }
 
-    public string Why(string action) => action != _dodge ? Host.Disarmed > 0f ? $"Weapon back in {Host.Disarmed:0.0} s" : WhyNot(action) : !Ready("dodge") ? Wait("Dodge", "dodge") : "";
+    public string Why(string action) => action != _dodge ? Host.Disarmed > 0f ? Host.WeaponBack("Weapon", Host.Disarmed) : WhyNot(action) : !Ready("dodge") ? Wait("Dodge", "dodge") : "";
     private string _dodge;
 
     public virtual bool Plants => true;                 // hardly any stick and it ducks, leans or lifts a leg on the spot

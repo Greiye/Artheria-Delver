@@ -76,6 +76,7 @@ public sealed partial class EnemyBrain
             Behavior.When(() => !Able, Behavior.Do(_ => { Doing = Self.IsAlive ? "reeling" : ""; _hands.Stop(); })),
             Behavior.When(() => Fighting && Lame, Behavior.Do(FightLow)),
             Behavior.When(() => _guard > 0f, Behavior.Do(Defend)),
+            Behavior.When(() => GetsWeapon, Behavior.Do(FetchWeapon)),
             Behavior.When(() => _hands.Playing, Behavior.Do(Attack)),
             Behavior.When(() => Heals, Behavior.Do(PatchUp)),
             Behavior.When(() => Lagging, Behavior.Do(GoHome)),
@@ -337,6 +338,7 @@ public sealed partial class EnemyBrain
     {
         if (IsBoxer) { BoxingApproach(dt); return; }
         float far = ToFoe.Length();
+        if (_host.IsUnarmed) { Brawl(far); return; }
         if (_next == null || (_tryFor -= dt) <= 0f) (_next, _tryFor) = (Pick(far), 3f);
         if (_next == null) { Circle(dt); return; }
         if (_next.Prop && FetchProp(far)) return;
@@ -406,6 +408,42 @@ public sealed partial class EnemyBrain
         if (move == EnemyBoxing.Move.BodyShot) Wish = -ToFoe.Normalized() * 0.8f;   // stick back: body punch
         _boxCounter = 0f;
         _hands.Play(EnemyBoxing.ButtonsFor(move));
+        _squad.Began(this);
+        _rest = Tuning.Rest;
+    }
+
+    // Its weapon was knocked away: to the nearest it can use, its own or not. One it can't get to is given up
+    private const float FetchPatience = 8f, ArmsReach = 1.1f;
+    private LooseWeapon _wanted;
+    private float _fetching;
+
+    private bool GetsWeapon
+    {
+        get
+        {
+            if (!_host.IsUnarmed) { _fetching = 0f; return false; }
+            return _fetching < FetchPatience && (_wanted = LooseWeapon.Nearest(Self, Tuning.Chase ? 12f : 4f)) != null;
+        }
+    }
+
+    private void FetchWeapon(float dt)
+    {
+        _hands.Stop();
+        (_next, HasTurn, Doing) = (null, false, "going for a weapon");
+        Vector3 to = Flat(_wanted.GlobalPosition - Here);
+        if (to.Length() < ArmsReach && Mathf.Abs(_wanted.GlobalPosition.Y - Here.Y) < 1.9f && !_host.Striker.IsBusy && _wanted.ArmWith(Self)) { _rest = Mathf.Max(_rest, Tuning.Reaction); return; }
+        if ((_fetching += dt) >= FetchPatience) { Self.Dropped = null; return; }
+        if (to.Length() > 0.1f) (Face, Wish, Run) = (to, to.Normalized(), to.Length() > 2f);
+    }
+
+    // Nothing to go and get: with the fists, until there is another
+    private void Brawl(float far)
+    {
+        Face = ToFoe;
+        if (far > 1.2f) { if (Tuning.Chase || Here.DistanceTo(Home) < 3f + Slack) (Doing, Wish, Run) = ("closing in", ToFoe.Normalized(), far > 3.5f); return; }
+        Doing = "bare hands";
+        if (!_host.CanPunch || Self.Facing.AngleTo(ToFoe) > 0.3f) return;
+        _host.Punch();
         _squad.Began(this);
         _rest = Tuning.Rest;
     }

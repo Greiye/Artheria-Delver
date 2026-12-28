@@ -83,7 +83,8 @@ public partial class Prop : RigidBody3D, IDamageable
         Vector3 e = Extent;
         switch (Kind.Form)
         {
-            case PropForm.Box: yield return (new BoxShape3D { Size = e * 2f }, Vector3.Zero); break;
+            // No thinner than this, or it sinks into the floor
+            case PropForm.Box: yield return (new BoxShape3D { Size = (e * 2f).Max(0.06f) }, Vector3.Zero); break;
             case PropForm.Barrel: yield return (new CylinderShape3D { Radius = Radius, Height = e.Y * 2f }, Vector3.Zero); break;
             case PropForm.Table:
                 yield return (new BoxShape3D { Size = new(e.X * 2f, 0.12f, e.Z * 2f) }, new(0f, e.Y - 0.06f, 0f));
@@ -319,7 +320,7 @@ public partial class Prop : RigidBody3D, IDamageable
         Vector3 from = fighter.Body.GlobalPosition;
         foreach (var prop in All)
         {
-            if (prop is not { Carrier: null, IsBroken: false }) continue;
+            if (prop is not { Carrier: null, IsBroken: false } or LooseWeapon) continue;       // nor what lies under their feet
             Vector3 at = prop.GlobalPosition;
             if (at.Y - prop.Extent.Y > from.Y + 2.1f || at.Y + prop.Extent.Y < from.Y || !CombatRules.InReach(from, fighter.Facing, strike.Range, strike.Arc, at, prop.Radius)) continue;
             Vector3 way = ((at - from) with { Y = 0f }).Normalized();

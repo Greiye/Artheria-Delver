@@ -33,7 +33,7 @@ public partial class KitProps : Node
         _left = want == KitProp.Sticks ? ParkourWeapons.WeaponModels.InHand(Skeleton, Make(want), "Left") : null;
     }
 
-    // Out of the hand and across the floor, for this long
+    // Out of the hand and across the floor, for this long. Only for show: with DropRules.Real it is a LooseWeapon instead
     public static void Fling(ClassKit kit, ClassController from, float seconds)
     {
         var self = from.Self;
@@ -53,7 +53,7 @@ public partial class KitProps : Node
     }
 
     // Held at the origin, pointing along -Z, thumb up
-    private static Node3D Make(KitProp prop)
+    internal static Node3D Make(KitProp prop)
     {
         var root = new Node3D();
         Material wood = CombatFx.Matt(new(0.36f, 0.2f, 0.1f)), pale = CombatFx.Matt(new(0.72f, 0.52f, 0.3f)), iron = CombatFx.Matt(new(0.6f, 0.62f, 0.66f), 0.8f);

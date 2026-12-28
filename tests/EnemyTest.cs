@@ -259,6 +259,7 @@ public partial class EnemyTest : Node
 
     private async Task Defends()
     {
+        GD.Seed(7);     // which dodge a foe picks is chance
         Tuning.Attack = false;
         _player.Classes.Use(new FighterKit());
         async Task<(int Turned, int Landed)> Turned(float chance, bool block, bool dodge)
@@ -327,6 +328,7 @@ public partial class EnemyTest : Node
     // Every class finds its way to the player and hurts them, with what it is meant to use
     private async Task Fights(string name)
     {
+        GD.Seed(7);     // the foe chooses by chance; each class gets the same luck every run
         var foe = await One(name, 9f);
         Tuning.Damage = 1f;
         foe.Combatant.Resting = true;

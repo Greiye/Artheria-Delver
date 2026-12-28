@@ -47,11 +47,12 @@ stumble) or a bail (limp). `StrictLandings`, off by default, narrows the
 angles, stops turns from levelling out, and asks for a timed roll after a drop.
 
 The selectable Parkour class is movement-only and enables these controls
-alongside the full movement set. Without a class, the same controls remain
-available. Other classes keep their own button layouts and take priority over
+alongside the full movement set. Without a class movement is simple and
+automatic: vaults and rolls come by themselves. Other classes keep their own button layouts and take priority over
 overlapping locomotion actions while selected.
 
-To avoid simultaneous legacy actions, freerun mode moves to D-pad up,
+To avoid simultaneous legacy actions, freerun mode moves to D-pad up
+(tap; holding it uses a health kit),
 ragdoll to D-pad left, and slow motion remains on keyboard X. Ragdoll, mode,
 and camera controls yield while the Bard is playing, when the class owns the
 D-pad. RT prime is disabled when a weapon or class action owns the trigger;

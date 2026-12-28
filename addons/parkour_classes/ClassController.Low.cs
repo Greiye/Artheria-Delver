@@ -27,7 +27,7 @@ public partial class ClassController
 
     private bool Duck()
     {
-        if (Pad != null || !Ducks || !CanDodge || Avoiding != Avoid.None || !Input.IsActionJustPressed(PadLayout.ActionOf(PadSlot.A))) return false;
+        if (Pad != null || !Ducks || !CanDodge || Avoiding != Avoid.None || !Input.IsActionJustPressed(ButtonMap.Id(PadLayout.ActionOf(PadSlot.A)))) return false;
         return Kit.TryDuck();
     }
 

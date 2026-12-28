@@ -235,9 +235,9 @@ public partial class FixNotesTest : Node
         Input.ActionRelease("aim");
         int rounds = weapons.Ammo;
         var mode = Motor.Mode;
-        await Hold("reload", "freerun");
+        await Hold("reload");
         await Until(() => weapons.Ammo == weapons.MagazineSize, 240);
-        Check("With the pistol out the mode button reloads", rounds < weapons.MagazineSize && weapons.Ammo == weapons.MagazineSize && Motor.Mode == mode, $"{rounds} to {weapons.Ammo}, {Motor.Mode}");
+        Check("With the pistol out B reloads", rounds < weapons.MagazineSize && weapons.Ammo == weapons.MagazineSize && Motor.Mode == mode, $"{rounds} to {weapons.Ammo}, {Motor.Mode}");
         weapons.Draw(Weapon.None);
         await Frames(3);
     }

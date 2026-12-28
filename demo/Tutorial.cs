@@ -103,11 +103,11 @@ public partial class Tutorial : CanvasLayer
         _freerun |= Player.Motor.Mode == LocomotionMode.Freerun;
         // Broad detection (step 7 stuck): any dodge/lean, any shove/grapple, any swing counts.
         _dodged |= Player.Classes.Avoiding != Avoid.None || Player.Classes.Self.Avoiding != Avoid.None
-            || Input.IsActionPressed("lean_dodge");
+            || Input.IsActionPressed(ButtonMap.Id("lean_dodge"));
         _shoved |= Player.Classes.Shover.IsShoving || Player.LastCombatMove == "Grapple throw";
         _struck |= Player.Classes.Sword.IsBusy || Player.Weapons.IsSwinging;
-        _tried |= Player.Classes.InCombat && Input.IsActionJustPressed("jump");   // not BlocksJump: Fighter/pad never sets it, lesson stuck
-        _reloaded |= Player.Weapons.IsReloading || (Player.Weapons.Current == Weapon.Pistol && Player.Weapons.Ammo > 0 && Input.IsActionJustReleased("reload"));
+        _tried |= Player.Classes.InCombat && Input.IsActionJustPressed(ButtonMap.Id("jump"));   // not BlocksJump: Fighter/pad never sets it, lesson stuck
+        _reloaded |= Player.Weapons.IsReloading || (Player.Weapons.Current == Weapon.Pistol && Player.Weapons.Ammo > 0 && Input.IsActionJustReleased(ButtonMap.Id("reload")));
         if (!_lessons[Step].Done()) return;
         _text.Text = "Good";
         _praise = 1.2f;

@@ -153,6 +153,7 @@ public partial class GameModeTest : Node
         Kits.Infinite = true;
         await Tap("heal", 160);
         Check("Infinite kits never run out", Self.Health > 79f && Kits.Count == 0, $"{Self.Health:0}");
+        await OnePress();
         Kits.Infinite = false;
         Kits.Count = 1;
         Kits.Delve = true;
@@ -193,6 +194,30 @@ public partial class GameModeTest : Node
         _player.GlobalPosition = at ?? Open;
         _player.Rotation = Vector3.Zero;
         await Frames(10);
+    }
+
+    // The pad's D-pad up is both the mode's and the health kit's
+    private async Task OnePress()
+    {
+        async Task Up(int frames)
+        {
+            Input.ActionPress("freerun");
+            Input.ActionPress("heal");
+            await Frames(frames);
+            Input.ActionRelease("freerun");
+            Input.ActionRelease("heal");
+            await Frames(2);
+        }
+        var motor = _player.Motor;
+        var mode = motor.Mode;
+        Self.Health = 40f;
+        await Up(5);
+        Check("D-pad up tapped changes the mode and uses no kit", motor.Mode != mode && !Kits.IsUsing, $"{mode} to {motor.Mode}");
+        mode = motor.Mode;
+        await Up(40);
+        Check("Held, it uses a kit and leaves the mode", motor.Mode == mode && Kits.IsUsing, $"{mode} to {motor.Mode}");
+        motor.Mode = ParkourMovement.LocomotionMode.Default;
+        await Frames(170);
     }
 
     private async Task Tap(string action, int after)

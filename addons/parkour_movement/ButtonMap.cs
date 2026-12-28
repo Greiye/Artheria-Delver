@@ -142,6 +142,14 @@ public static class ButtonMap
     // True once per press. An event of a trigger or stick says it is pressed again and again
     public static bool Hit(InputEvent e, StringName action) => e is InputEventJoypadMotion ? e.IsActionPressed(action) && Input.IsActionJustPressedByEvent(action, e) : e.IsActionPressed(action);
 
+    // The engine's own name for an action, kept: made from text each time, every one is garbage for the collector, and a player asks for dozens a frame
+    public static StringName Id(string action)
+    {
+        if (!_ids.TryGetValue(action, out var id)) _ids[action] = id = action;
+        return id;
+    }
+    private static readonly Dictionary<string, StringName> _ids = [];
+
     public static bool Share(string a, string b, InputEvent e) => InputMap.HasAction(a) && InputMap.HasAction(b) && e.IsAction(a) && e.IsAction(b);
 
     // "" when it has none there

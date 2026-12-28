@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
@@ -29,6 +30,7 @@ public partial class CampaignTest : Node
         _player = _map.GetNode<DemoPlayer>("Player");
         await Frames(2);
         _player.UseClass("Fighter");
+        GD.Seed(7);     // who comes in a wave, and what they do, is chance
         int part = 0;
         foreach (var arg in OS.GetCmdlineUserArgs()) if (arg.StartsWith("--part=")) part = arg[7..].ToInt();
         try
@@ -254,14 +256,20 @@ public partial class CampaignTest : Node
         await Frames(30);
         Check($"The attack button picks up a {prop.Kind.Name}", _player.PropHands.Held == prop, $"near {_player.PropHands.Near?.Kind.Name}, free {_player.PropHands.HandsFree}");
         float health = foe.Combatant.Health;
+        foe.Combatant.Fool(60f);        // a bottle is good for one blow, so it mustn't be dodged
+        int swings = 0;
+        var met = new Dictionary<HitResult, int>();
+        foe.Combatant.Struck += (_, result, _) => met[result] = met.GetValueOrDefault(result) + 1;
         for (int i = 0; i < 600 && foe.Combatant.Health >= health; i++)
         {
             Vector3 to = foe.GlobalPosition - _player.GlobalPosition;
             _player.Rotation = new(0f, Mathf.Atan2(-to.X, -to.Z), 0f);
-            if (to.Length() < 1.9f) _player.PropHands.Swing();
+            // One that keeps its distance would never come within reach
+            if (i % 60 == 59 && to.Length() > 1.9f) _player.GlobalPosition = foe.GlobalPosition + foe.GlobalPosition.DirectionTo(_player.GlobalPosition) with { Y = 0f } * 1.3f + Vector3.Up * 0.05f;
+            if (to.Length() < 1.9f && _player.PropHands.Swing()) swings++;
             await Frames(1);
         }
-        Check("It hurts an enemy", foe.Combatant.Health < health, $"{health:0} to {foe.Combatant.Health:0}");
+        Check("It hurts an enemy", foe.Combatant.Health < health, $"{health:0} to {foe.Combatant.Health:0}, {foe.Kind} {foe.Brain.Doing}, {swings} swings, {string.Join(" ", met)}, holding {_player.PropHands.Held?.Kind.Name ?? "nothing"}");
         _game.Restart();
         await Frames(5);
         Check("Starting over empties the hands", _player.PropHands.Held == null, "");

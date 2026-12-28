@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using ParkourMovement;
@@ -95,6 +96,27 @@ public partial class PowerJumpTest : Node
         Check("Forgiving: the same finds its feet", await Turn(false, 12, false) == LandingGrade.Clean, Said);
         Check("Forgiving: half over, let go in time, is no bail", await Turn(false, 30, false) != LandingGrade.Bail, Said);
         Motor.StrictLandings = false;
+        // On the map's own floor, which is thin enough to be left lying under
+        var limp = (ParkourRagdoll)_player.FindChildren("*", "", true, false).First(n => n is ParkourRagdoll);
+        float lowest = 100f;
+        foreach (int push in new[] { 32, 40, 48 })
+        {
+            Motor.StrictLandings = true;
+            await Place(new Vector3(50f, 0.05f, 36f));
+            await Frames(25);
+            _grades.Clear();
+            Input.ActionPress("prime_stance");
+            await Frames(78);
+            Input.ActionRelease("prime_stance");
+            await Frames(3);
+            Input.ActionPress("look_down"); Input.ActionPress("slide");
+            await Frames(push);
+            Input.ActionRelease("look_down"); Input.ActionRelease("slide");
+            for (int i = 0; i < 90; i++) { await Frames(1); lowest = Mathf.Min(lowest, Mathf.Min(_player.GlobalPosition.Y, limp.IsActive ? limp.Center.Y : 1f)); }
+            Check($"Bail after {push} frames of turning", _grades.Contains(LandingGrade.Bail), Said);
+        }
+        Motor.StrictLandings = false;
+        Check("A bail stays on the floor", lowest > -0.3f, $"{lowest:0.00} m");
         async Task<float> Over(bool tuck)
         {
             await Place(Open + Vector3.Up * 12f);

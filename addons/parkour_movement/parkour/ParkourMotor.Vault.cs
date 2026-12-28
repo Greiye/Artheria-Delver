@@ -29,6 +29,7 @@ public partial class ParkourMotor
     public bool IsVaultFlip => Vault == VaultKind.Flip;
     public float VaultSide { get; private set; } = 1f;              // the hand that goes down: 1 right, -1 left
     [Export] public float KongSpeed { get; set; } = 6f;
+    public float VaultDepth { get; private set; }                   // from its near face to its far one, metres
     public float VaultDuration => _vaultDuration;
     public float VaultProgress => Mathf.Clamp(_vaultTime / _vaultDuration, 0f, 1f);
     public Vector3 VaultDirection { get; private set; }
@@ -72,6 +73,7 @@ public partial class ParkourMotor
             : speed > KongSpeed && row.Rating >= AgilityTable.Normal + 1 && (height > 0.7f || back - front > 0.5f) ? VaultKind.Kong : VaultKind.Speed;
         VaultDirection = dir;
         VaultHandPoint = feet + dir * (front + Mathf.Min(0.2f, (back - front) * 0.5f)) + Vector3.Up * height;
+        VaultDepth = back - front;
         _vaultStart = feet;
         _vaultEnd = landing;
         float length = Flat(landing - feet).Length();

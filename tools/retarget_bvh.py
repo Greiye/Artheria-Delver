@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake fighting moves from the CMU motion capture library onto the soldier's and KORI's rig.
+"""Bake moves from the CMU motion capture library onto the soldier's and KORI's rig.
 
 Usage: retarget_bvh.py [--only=clip,clip] BVH_DIR model.glb [model.glb ...]
 
@@ -38,6 +38,22 @@ MOVES = {
     "ball_jump_shot": ("124_05", 2.85, 3.85, 70, False),
     "ball_layup": ("124_06", 2.75, 3.75, 10, False),
 }
+# name: file, start of a stride, how long the stride takes, degrees, mirrored. Loops over that one stride: the seam is faded over what came before it
+GAITS = {
+    "walk": ("35_01", 0.375, 1.125, -0.6, False),
+    "jog": ("127_08", 0.208, 0.608, 176.9, False),
+}
+# name: file, take-off, touch-down, degrees, mirrored. The arc is taken out, since the game does the jump
+JUMPS = {
+    "jump_stride_right": ("127_27", 0.54, 1.04, 180, True),
+    "jump_stride_left": ("127_27", 0.54, 1.04, 180, False),
+    "jump_up": ("13_39", 1.38, 1.89, 1.5, False),
+}
+# name: file, touch-down, standing again, degrees, mirrored. Played at the speed it was done
+LANDINGS = {
+    "land": ("13_39", 1.87, 2.75, -3.9, False),
+}
+SEAM = 0.12         # seconds a gait takes to fade back into its own start
 FPS = 30
 KEEP_PATH = 0.3     # of how far the hips travel: ParkourMotor moves the body
 BONES = {"Hips": "Hips", "Spine": "LowerBack", "Spine1": "Spine", "Spine2": "Spine1", "Neck": "Neck", "Head": "Head"}
@@ -99,7 +115,7 @@ def bake(model, clips):
         j["accessors"].append(a); return len(j["accessors"]) - 1
 
     for name, (cap, source, keys, yaw, mirror, kind) in clips.items():
-        loop, still = kind == "loop", kind == "still"
+        loop, still, gait, jump = (kind == k for k in ("loop", "still", "gait", "jump"))
         F = len(source); R, P = cap.pose(source); face = axis(1, -float(yaw)); flip = [1, -1, -1, 1]
         world, height = {}, cap.rest[cap.id["Hips"]][1] - cap.rest[cap.id["LeftToeBase"]][1]
         for bone, sb in BONES.items():
@@ -120,7 +136,10 @@ def bake(model, clips):
         scale = tp[id["Hips"]][0][1] / height
         hips = rot(np.tile(face, (F, 1)), P[cap.id["Hips"]]) * scale
         if mirror: hips = hips * [-1, 1, 1]
-        away = hips - (hips.mean(0) if loop else hips[0]); keep = 0 if still else KEEP_PATH; hips = np.stack([away[:, 0] * keep, hips[:, 1], away[:, 2] * keep], 1)
+        away = hips - (hips.mean(0) if loop else hips[0]); keep = 0 if still or jump else KEEP_PATH
+        if gait:    # what is left once the steady part of the run is out of it is the sway
+            keep, seam = 1, F - len(keys); steady = (hips[-1] - hips[seam]) / (F - 1 - seam); away = hips - np.arange(F)[:, None] * steady; away = away - away[seam:].mean(0)
+        hips = np.stack([away[:, 0] * keep, hips[:, 1], away[:, 2] * keep], 1)
         hips[:, [0, 2]] += tp[id["Hips"]][0][[0, 2]]
         local, cur = {}, {}
         for i in rig.order:
@@ -132,7 +151,16 @@ def bake(model, clips):
             else: cur[i] = mul(pr, np.tile(rig.n[i].get("rotation", [0, 0, 0, 1]), (F, 1)))
         _, at = rig.fk(F, local, {id["Hips"]: hips - (tp[id["Hips"]][0] - np.array(rig.n[id["Hips"]]["translation"]))})
         drop = np.min([at[id[s + n]][:, 1] - tp[id[s + n]][0][1] for s in ("Left", "Right") for n in ("Foot", "ToeBase")], 0)
-        hips[:, 1] -= drop if still else np.median(drop)
+        if jump: hips[:, 1] = np.linspace(hips[0, 1] - drop[0], hips[-1, 1] - drop[-1], F)
+        else: hips[:, 1] -= drop if still else np.percentile(drop, 15) if gait else np.median(drop)
+        if gait:    # the end of the stride fades into what led up to its start, so the last frame is the first
+            into = np.linspace(0, 1, seam + 1)[:, None]; into = into * into * (3 - 2 * into)
+            def close(a, turn=False):
+                a = a.copy(); end, start = a[-seam - 1:], a[:seam + 1]
+                if turn: start = np.where((end * start).sum(1, keepdims=True) < 0, -start, start)
+                mix = end * (1 - into) + start * into; a[-seam - 1:] = mix / np.linalg.norm(mix, axis=1, keepdims=True) if turn else mix
+                return a[seam:]
+            hips = close(hips); local = {i: close(q, True) for i, q in local.items()}
         hips -= tp[id["Hips"]][0] - np.array(rig.n[id["Hips"]]["translation"])
 
         tin, samplers, channels = add(keys, "SCALAR"), [], []
@@ -178,11 +206,17 @@ if __name__ == "__main__":
     def cap(name): return caps.setdefault(name, None) or caps.__setitem__(name, Capture(os.path.join(folder, name + ".bvh"))) or caps[name]
     keys = np.linspace(0, 1, FPS + 1)
     if only:
-        for table in (STRIKES, STANCES, MOVES):
+        for table in (STRIKES, STANCES, MOVES, GAITS, JUMPS, LANDINGS):
             for name in [n for n in table if n not in only.split(",")]: del table[name]
     for name, (file, lands, before, yaw, mirror) in STRIKES.items(): clips[name] = (cap(file), lands - before + keys * before * 3, keys, yaw, mirror, "strike")
     for name, (file, start, end, yaw, mirror) in STANCES.items():
         n = round((end - start) * FPS); ease = (1 - np.cos(np.linspace(0, 2 * np.pi, 2 * n + 1))) / 2
         clips[name] = (cap(file), start + ease * (end - start), np.arange(2 * n + 1) / FPS, yaw, mirror, "loop")
     for name, (file, start, end, yaw, mirror) in MOVES.items(): clips[name] = (cap(file), start + keys * (end - start), keys, yaw, mirror, "still")
+    for name, (file, start, stride, yaw, mirror) in GAITS.items():
+        n = round(stride * FPS * 2); step = stride / n; seam = round(SEAM / step)     # twice as many frames: feet at a run are quick
+        clips[name] = (cap(file), start + np.arange(-seam, n + 1) * step, np.arange(n + 1) * step, yaw, mirror, "gait")
+    for name, (file, start, end, yaw, mirror) in JUMPS.items(): clips[name] = (cap(file), start + keys * (end - start), keys, yaw, mirror, "jump")
+    for name, (file, start, end, yaw, mirror) in LANDINGS.items():
+        n = round((end - start) * FPS); clips[name] = (cap(file), np.linspace(start, end, n + 1), np.linspace(0, end - start, n + 1), yaw, mirror, "still")
     for model in models: bake(model, clips); print(model, os.path.getsize(model))

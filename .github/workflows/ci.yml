@@ -110,6 +110,7 @@ jobs:
           - persistence_test
           - power_jump_test
           - prop_test
+          - ragdoll_joint_test
           - sim_spike_test
           - skill_tree_test
           - smoke_test

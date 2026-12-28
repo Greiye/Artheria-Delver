@@ -33,6 +33,9 @@ public sealed record HitInfo
     public Vector3? At { get; init; }
     public BodyZone[] On { get; init; }
     public bool Cuts { get; init; }                 // can leave them bleeding
+    public bool Boxing { get; init; }               // a boxer's punch: four zones only, guard arms take no wound
+    public bool BodyShot { get; init; }             // boxing height: lower torso rather than head
+    public bool LeftHand { get; init; }             // which hand threw it, for the anatomical side
     public Vector3? Along { get; init; }            // the way the edge went through them, for the mark it leaves. None: a point
 
     // Seconds of each, when it isn't blocked

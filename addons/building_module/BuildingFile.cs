@@ -13,6 +13,10 @@ public sealed record BuildingBox(Transform3D At, Vector3 Size, Color Color, Colo
 // Furniture, baked to simple shapes: b box, c cylinder, s sphere, t torus.
 public sealed record BuildingShape(char Shape, Transform3D At, float[] Dims, Color Color, bool Glows);
 
+// A dungeon prop placed in the sandbox: real GLB model, see BuildingProps. At is its floor
+// position and yaw; the model origin is floor-centre, as in the sandbox.
+public sealed record BuildingProp(string Type, Transform3D At, BuildingPropDef Def);
+
 // Gameplay data from the sandbox: entrance, loot, objective, station…
 public sealed record BuildingMarker(string Kind, Vector3 Position, JsonElement Data)
 {
@@ -33,6 +37,7 @@ public sealed class BuildingFile
     public List<BuildingShape> Fittings { get; } = new();
     public List<BuildingBox> FittingSolids { get; } = new();
     public List<BuildingMarker> Markers { get; } = new();
+    public List<BuildingProp> Props { get; } = new();
     public List<string> Skipped { get; } = new();           // pieces this reader doesn't know
 
     // Colours and footstep sounds of core/catalog.js MATERIALS
@@ -68,6 +73,7 @@ public sealed class BuildingFile
         file.ReadBoxes(world);
         if (file.Solids.Count == 0) throw new FormatException("The building file has no blocks, walls or pieces");
         if (wrapped && root.TryGetProperty("fittings", out var fittings)) file.ReadFittings(fittings);
+        file.ReadProps(world);
         foreach (var m in Rows(world, "markers"))
             if (m.ValueKind == JsonValueKind.Object) file.Markers.Add(new(Text(m, "kind"), new(Number(m, "x"), Number(m, "y"), Number(m, "z")), m.Clone()));
         file.Settle(wrapped ? Text(root, "front") : "-z");
@@ -77,8 +83,9 @@ public sealed class BuildingFile
     private void ReadBoxes(JsonElement world)
     {
         float cell = Number(world, "cell", 0.5f), thin = Number(world, "thin", 0.15f);
-        string[] mats = Rows(world, "mats").Select(m => m.GetString()).ToArray();
-        (string color, string surface) Material(JsonElement row, int at) => Materials.GetValueOrDefault(mats.ElementAtOrDefault(row[at].GetInt32()) ?? "", ("#9a9c95", "stone"));
+        var mats = new List<string>();
+        foreach (var m in Rows(world, "mats")) mats.Add(m.GetString());
+        (string color, string surface) Material(JsonElement row, int at) => Materials.GetValueOrDefault(row[at].GetInt32() is var mi && mi >= 0 && mi < mats.Count ? mats[mi] ?? "" : "", ("#9a9c95", "stone"));
         string Paint(JsonElement row, int at, string plain) => row.GetArrayLength() > at && row[at].ValueKind == JsonValueKind.String ? row[at].GetString() : plain;
 
         // Cells go in once by surface for collision and once by colour for looks
@@ -157,9 +164,27 @@ public sealed class BuildingFile
         return false;
     }
 
+    // Dungeon props ride in the save's decor rows; ordinary furniture is already baked into
+    // fittings, so only prop types are picked up here. A prop this reader doesn't know is
+    // named in Skipped like any unknown piece; other decor is left to the fittings bake.
+    private void ReadProps(JsonElement world)
+    {
+        foreach (var d in Rows(world, "decor"))
+        {
+            if (d.ValueKind != JsonValueKind.Object) continue;
+            string type = Text(d, "type");
+            if (!type.StartsWith("prop")) continue;
+            if (!BuildingProps.TryGet(type, out var def)) { Skipped.Add(type); continue; }
+            Vector3 pos = d.TryGetProperty("pos", out var p) && p.ValueKind == JsonValueKind.Object
+                ? new(Number(p, "x"), Number(p, "y"), Number(p, "z")) : Vector3.Zero;
+            Props.Add(new(type, new(new Basis(Vector3.Up, Number(d, "yaw")), pos), def));
+        }
+    }
+
     private void ReadFittings(JsonElement fittings)
     {
-        Color[] colors = Rows(fittings, "colors").Select(c => Html(c.GetString())).ToArray();
+        var colors = new List<Color>();
+        foreach (var c in Rows(fittings, "colors")) colors.Add(Html(c.GetString()));
         // Parts that change with the power are drawn as baked, except for what one state hides: the lever of a switch
         // stands at "off", and shutter doors are rolled up so that no way in is closed for good
         var hidden = new HashSet<int>();
@@ -170,15 +195,15 @@ public sealed class BuildingFile
         {
             index++;
             string shape = row[0].GetString();
-            float[] v = row.EnumerateArray().Skip(3).Select(n => n.GetSingle()).ToArray();
+            float[] v = Floats(row, 3);
             int dims = shape switch { "b" or "c" => 3, "s" => 1, "t" => 2, _ => -1 };
             if (hidden.Contains(index) || v.Length != 7 + dims) continue;
             var at = new Transform3D(new Basis(new Quaternion(v[3], v[4], v[5], v[6]).Normalized()), new(v[0], v[1], v[2]));
-            Fittings.Add(new(shape[0], at, v[7..], colors.ElementAtOrDefault(row[1].GetInt32()), row[2].GetInt32() != 0));
+            Fittings.Add(new(shape[0], at, v[7..], row[1].GetInt32() is var ci && ci >= 0 && ci < colors.Count ? colors[ci] : default, row[2].GetInt32() != 0));
         }
         foreach (var row in Rows(fittings, "solids"))
         {
-            float[] v = row.EnumerateArray().Select(n => n.GetSingle()).ToArray();
+            float[] v = Floats(row, 0);
             if (v.Length == 7) FittingSolids.Add(new(new(new Basis(Vector3.Up, v[6]), new(v[0], v[1], v[2])), new(v[3], v[4], v[5]), Colors.White, Colors.White, "wood", "furniture"));
         }
     }
@@ -201,13 +226,17 @@ public sealed class BuildingFile
             for (int i = 0; i < list.Count; i++) list[i] = list[i] with { At = move * list[i].At };
         for (int i = 0; i < Fittings.Count; i++) Fittings[i] = Fittings[i] with { At = move * Fittings[i].At };
         for (int i = 0; i < Markers.Count; i++) Markers[i] = Markers[i] with { Position = move * Markers[i].Position };
+        for (int i = 0; i < Props.Count; i++) Props[i] = Props[i] with { At = move * Props[i].At };
     }
 
     // Joins neighbouring cells into as few boxes as a simple sweep finds. Walls only join along and up, never sideways.
     private static IEnumerable<(Vector3I from, Vector3I count)> Merge(HashSet<Vector3I> cells, bool sideways)
     {
         var left = new HashSet<Vector3I>(cells);
-        foreach (var at in cells.OrderBy(c => c.Y).ThenBy(c => c.Z).ThenBy(c => c.X))
+        var sorted = new Vector3I[cells.Count];
+        cells.CopyTo(sorted);
+        Array.Sort(sorted, static (a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.Z != b.Z ? a.Z.CompareTo(b.Z) : a.X.CompareTo(b.X));
+        foreach (var at in sorted)
         {
             if (!left.Contains(at)) continue;
             var n = Vector3I.One;
@@ -234,7 +263,22 @@ public sealed class BuildingFile
         }
     }
 
-    private static Color Html(string text) => Color.FromString(text ?? "", new Color(0.6f, 0.6f, 0.6f));
+    // The same handful of paint colours repeat for every box; parse each once
+    private static readonly Dictionary<string, Color> HtmlCache = new();
+    private static Color Html(string text)
+    {
+        text ??= "";
+        if (!HtmlCache.TryGetValue(text, out var color)) HtmlCache[text] = color = Color.FromString(text, new Color(0.6f, 0.6f, 0.6f));
+        return color;
+    }
+    private static float[] Floats(JsonElement row, int skip)
+    {
+        int n = row.GetArrayLength() - skip;
+        if (n <= 0) return Array.Empty<float>();
+        var v = new float[n];
+        for (int i = 0; i < n; i++) v[i] = row[skip + i].GetSingle();
+        return v;
+    }
     private static string Text(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
     private static float Number(JsonElement e, string name, float otherwise = 0f) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : otherwise;
     private static IEnumerable<JsonElement> Rows(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray() : Enumerable.Empty<JsonElement>();

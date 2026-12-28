@@ -718,13 +718,23 @@ public partial class FeelSmokeTest : Node
         bool pushed = false;
         Action<Combatant> onShove = _ => { pushed = true; (energy, stamina) = (energy - Motor.Stamina, stamina - Self.Stamina); };
         Classes.Shover.Shoved += onShove;
-        Input.ActionPress("forward");
-        for (int i = 0; i < 180 && !pushed; i++) await Frames(1);
-        Input.ActionRelease("forward");
+        // Sprint contact alone must NOT push (timed input required).
+        Input.ActionPress("forward"); Input.ActionPress("sprint");
+        for (int i = 0; i < 180; i++) await Frames(1);
+        Check("Sprinting into a foe does not push", !pushed, $"{foe.GlobalPosition.DistanceTo(stood):0.0} m");
+        // Back off and come in again: the timed press lands as you reach them, at sprint
+        // speed. Pressing while pinned against them is the weak push by design (no
+        // run-up, 0.5 m), not the timed one this checks.
+        await Place(Open);
+        Input.ActionPress("forward"); Input.ActionPress("sprint");
+        for (int i = 0; i < 180 && _player.GlobalPosition.DistanceTo(foe.GlobalPosition) > 2.2f; i++) await Frames(1);
+        await Tap("dash");
+        for (int i = 0; i < 120 && !pushed; i++) await Frames(1);
+        Input.ActionRelease("forward"); Input.ActionRelease("sprint");
         float exposed = Self.Exposed;
         await Frames(40);
         Classes.Shover.Shoved -= onShove;
-        Check("Running into a foe pushes them", pushed && foe.GlobalPosition.DistanceTo(stood) > 0.7f, $"{foe.GlobalPosition.DistanceTo(stood):0.0} m");
+        Check("Timed dash push shoves them", pushed && foe.GlobalPosition.DistanceTo(stood) > 0.7f, $"{foe.GlobalPosition.DistanceTo(stood):0.0} m");
         Check("It costs stamina", stamina > 15f && energy > 0.05f, $"{stamina:0} and {energy * 100f:0}%");
         await Place(Open);
         Self.Restore();
@@ -748,6 +758,7 @@ public partial class FeelSmokeTest : Node
         await Frames(10);
         await Tap("shared_lock");
         await Frames(20);
+        _player.Camera.AddPitch(-_player.Camera.Pitch);   // look level at the fresh foe: the grab takes the part the camera aims at, and the suplex leaves it pitched down at the wrists
         return (foe, (GrapplerKit)Classes.Kit);
     }
 
@@ -872,13 +883,13 @@ public partial class FeelSmokeTest : Node
 
     private async Task Buttons()
     {
-        Check("Buttons are named as on the YXBA pad", PadButtons.Name(JoyButton.A) == "B" && PadButtons.Name(JoyButton.B) == "A" && PadButtons.Name(JoyButton.X) == "Y" && PadButtons.Name(JoyButton.Y) == "X", "B at the bottom, A on the right");
+        Check("Buttons are named as on the Xbox pad", PadButtons.Name(JoyButton.A) == "A" && PadButtons.Name(JoyButton.B) == "B" && PadButtons.Name(JoyButton.X) == "X" && PadButtons.Name(JoyButton.Y) == "Y", "A at the bottom, Y on top");
         var left = TestStations.All.Where(s => MoveList.Fill(s.Hint, true).Contains('{') || MoveList.Fill(s.Hint, true).Contains("not bound") || MoveList.Fill(s.Hint, false).Contains("not bound")).Select(s => s.Title).ToArray();
         Check("Every station names real buttons", left.Length == 0, left.Length == 0 ? $"{TestStations.All.Length} stations" : string.Join(", ", left));
         await Place(Open);
         await Frames(20);
         var pad = _player.Pad;
-        string standing = pad.TextFor(PadSlot.B);
+        string standing = pad.TextFor(PadSlot.A);
         await Tap("prone");
         await Frames(40);
         Check("The panel follows what the player is doing", pad.Visible && standing.StartsWith("Crouch") && pad.TextFor(PadSlot.X) == "Roll onto back" && pad.JumpText() == "Stand up", $"{standing}; {pad.TextFor(PadSlot.X)}");

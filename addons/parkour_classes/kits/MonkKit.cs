@@ -40,6 +40,7 @@ public class MonkKit : ClassKit
     private string _string = "";
 
     public override bool TriggersInMotion => true;
+    public override PadSlot? LeapSlot => PadSlot.B;
     public override string WeaponInHand => Fists;
     public override KitPose Pose => Self.Parrying > 0f || (Held("monk_parry") && Host.KitHasButtons) || (Power && !InMotion) ? new(KitPoseKind.Guard) : default;
     // Power is for its own strikes, so it brings them along to a mix that has none
@@ -113,8 +114,14 @@ public class MonkKit : ClassKit
         _ => "",
     };
 
+    // A host driving this kit's inputs itself (player boxer Full
+    // Spectrum): legacy buttons stand down entirely — no RB slip step,
+    // no B flying kick, no RT motion strike leaking through.
+    protected virtual bool HostDriven => false;
+
     public override void Tick(float dt, Vector3 wishDir)
     {
+        if (HostDriven) { Toward = Host.KitHasButtons ? wishDir.Dot(Host.LookFlat) : 0f; Always(dt); return; }
         _opening = Mathf.Max(0f, _opening - dt);
         _slipping = Mathf.Max(0f, _slipping - dt);
         if (_stringLeft > 0f && (_stringLeft -= InTempo(dt)) <= 0f) _string = "";
@@ -127,7 +134,7 @@ public class MonkKit : ClassKit
         if (Slip(wishDir)) return;
         if (Defend()) return;
         if (HasStances && Host.KitHasButtons && Pressed("monk_stance")) Stance();
-        if (Striker.IsBusy && Striker.HasLanded && !Iron && Host.IsJumpJustPressed) Striker.Cancel();
+        if (Striker.IsBusy && Striker.HasLanded && !Iron && !Host.BlocksJump && Host.IsJumpJustPressed) Striker.Cancel();
         if (!CanActAnywhere) return;
         if (InMotion && Pressed("monk_power")) { MotionStrike(); return; }
         if (!Host.CanAct) return;
@@ -286,6 +293,7 @@ public class MonkKit : ClassKit
         _bounce -= dt;
         if (!Host.IsJumpJustPressed) return;
         _bounce = 0f;
+        Forget(PadSlot.Y);        // the same button
         Striker.Cancel();
         Host.Motor.ResetAirCounters();
         Host.Motor.Launch(Host.LookFlat * 4.5f + Vector3.Up * 6.5f, 0.1f);

@@ -44,8 +44,11 @@ public partial class ButtonMapTest : Node
         await Open();
         Check("Every action has a line", ButtonMap.Actions.Where(a => a != "pause").All(a => Page.Cell(a, true) != null || Page.Cell(a, false) != null), $"{ButtonMap.Actions.Count()} actions");
         Check("Lines show the buttons", Page.Cell("dash", true).Text == "X" && Page.Cell("dash", false).Text == "E" && Page.Cell("aim", true).Text == "LT" && Page.Cell("sprint_toggle", true).Text == "L3", Page.Cell("dash", true).Text);
-        var entry = _menu.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text == "Buttons");
+        // Buttons nests in System now: in through the category, down to its heading by label
+        var entry = _menu.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text == "System");
         entry.GrabFocus();
+        await Pad(JoyButton.DpadRight);
+        for (int i = 0; i < 60 && (GetViewport().GuiGetFocusOwner() as Button)?.Text != "Buttons"; i++) await Pad(JoyButton.DpadDown);
         await Pad(JoyButton.DpadRight);
         await Pad(JoyButton.DpadDown);
         Check("The pad walks to the lines", GetViewport().GuiGetFocusOwner() == Page.Cell("forward", false), $"{(GetViewport().GuiGetFocusOwner() as Button)?.Text}");
@@ -63,10 +66,11 @@ public partial class ButtonMapTest : Node
     {
         await Pick("dash", true);
         await Pad(JoyButton.Y);
-        Check("Dash takes Y and free-running gets X", ButtonMap.Name("dash", true) == "Y" && ButtonMap.Name("freerun", true) == "X", Page.Said);
-        Check("It says what moved", Page.Said.Contains("Dash is on Y") && Page.Said.Contains("Free-running to X"), Page.Said);
+        Check("Dash takes Y and jump gets X", ButtonMap.Name("dash", true) == "Y" && ButtonMap.Name("jump", true) == "X", Page.Said);
+        Check("It says what moved", Page.Said.Contains("Dash") && Page.Said.Contains("is on Y") && Page.Said.Contains("Jump to X"), Page.Said);
         Check("Keys are left alone", ButtonMap.Name("dash", false) == "E" && ButtonMap.Name("freerun", false) == "Q");
-        Check("Class moves and limbs keep theirs", ButtonMap.Name(PadLayout.ActionOf(PadSlot.X), true) == "X" && ButtonMap.Name("limb_right_leg", true) == "Y");
+        Check("Class moves and the other limbs keep theirs", ButtonMap.Name(PadLayout.ActionOf(PadSlot.X), true) == "X" && ButtonMap.Name(PadLayout.ActionOf(PadSlot.Y), true) == "Y" && ButtonMap.Name("limb_right_leg", true) == "B",
+            $"class X={PadLayout.Name(PadSlot.X, true)}, class Y={PadLayout.Name(PadSlot.Y, true)}, right leg={ButtonMap.Name("limb_right_leg", true)}, dash/class Y={ButtonMap.Clash("dash", PadLayout.ActionOf(PadSlot.Y), true)}, jump/class X={ButtonMap.Clash("jump", PadLayout.ActionOf(PadSlot.X), true)}");
         await Pick("dash", false);
         await Tap(Key.K);
         Check("A free key moves nothing", ButtonMap.Name("dash", false) == "K" && !Page.Said.Contains("Moved"), Page.Said);
@@ -236,13 +240,20 @@ public partial class ButtonMapTest : Node
         await Pad(JoyButton.LeftStick);
         bool playing = ((BardKit)_player.Classes.Kit).Playing;
         Check("The Bard has the D-pad", playing && ButtonMap.Name("slowmo", true) == "", ButtonMap.Name("slowmo", true));
-        await Pick("slowmo", true);
+        var mode = _player.Motor.Mode;
+        await Pad(JoyButton.DpadLeft);
         await Pad(JoyButton.DpadUp);
-        Check("The menu changes the real ones", ButtonMap.Name("slowmo", true) == "D-pad up" && ButtonMap.Name(DemoPlayer.HealAction, true) == "D-pad left", Page.Said);
+        Check("The Bard keeps D-pad chords from ragdolling or changing mode",
+            playing && !_player.Motor.IsRagdolling && _player.Motor.Mode == mode);
+        await Pick("slowmo", true);
+        await Pad(JoyButton.Paddle1);
+        Check("The unbound action takes a free pad button",
+            ButtonMap.Name("slowmo", true) == "Paddle1" && ButtonMap.Name(DemoPlayer.HealAction, true) == "D-pad up"
+            && !Page.Said.Contains("Moved"), Page.Said);
         await Close();
         _player.UseClass("");
         await Frames(2);
-        Check("They are there when it stops", ButtonMap.Name("slowmo", true) == "D-pad up" && ButtonMap.Name("slowmo", false) == "X", ButtonMap.Name("slowmo", true));
+        Check("They are there when it stops", ButtonMap.Name("slowmo", true) == "Paddle1" && ButtonMap.Name("slowmo", false) == "X", ButtonMap.Name("slowmo", true));
         Reset();
     }
 
@@ -372,30 +383,33 @@ public partial class ButtonMapTest : Node
     private async Task Pad(JoyButton button)
     {
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = true });
-        await Frames(2);
+        await ProcessFrames(2);
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = false });
-        await Frames(2);
+        await ProcessFrames(2);
     }
 
-    private async Task Axis(JoyAxis axis, float value) { Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = value }); await Frames(2); }
+    private async Task Axis(JoyAxis axis, float value) { Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = value }); await ProcessFrames(2); }
 
     private async Task Tap(Key key)
     {
         Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true });
-        await Frames(2);
+        await ProcessFrames(2);
         Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = false });
-        await Frames(2);
+        await ProcessFrames(2);
     }
 
     private async Task Mouse(MouseButton button)
     {
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = true });
-        await Frames(2);
+        await ProcessFrames(2);
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = false });
-        await Frames(2);
+        await ProcessFrames(2);
     }
 
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+
+    // Input events dispatch on process frames; headless physics can outrun them, so picks wait here
+    private async Task ProcessFrames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
 
     private void Check(string what, bool ok, string detail = "")
     {

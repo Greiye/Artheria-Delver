@@ -39,6 +39,14 @@ public partial class DemoPlayer
         TakeIn(ally);
     }
 
+    // One the dojo looks after: its own squad, menu switches leave it alone
+    public ClassAlly MakeAlly(string kind, Vector3 at, EnemySquad squad)
+    {
+        var ally = new ClassAlly { Kind = kind, Squad = squad, Player = this, Position = at, Rotation = Rotation };
+        TakeIn(ally);
+        return ally;
+    }
+
     // For the squads of enemies: allies, while the switch has enemies leave them be
     public bool OffLimits(Combatant c) => !AllyTuning.DrawFire && c.Body is ClassAlly;
 

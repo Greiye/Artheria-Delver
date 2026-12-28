@@ -1,0 +1,15 @@
+~ start
+if HasFlag("mira_hired")
+	mira: One-fifty, and I pick my own bunk. Still the deal, delver.
+	=> END
+mira: Two hundred gold, and I watch your back down there. That's my price.
+- [Charisma 12] "One-fifty. And you eat what we eat." [if Charisma >= 12 /]
+	mira: Ha. Fine. One-fifty, and I pick my own bunk.
+	$> SetFlag("mira_hired")
+- "Two hundred it is." [if Gold >= 200 /]
+	mira: Pleasure doing business.
+	$> TakeGold(200)
+	$> SetFlag("mira_hired")
+- Walk away.
+	mira: Door's behind you.
+=> END

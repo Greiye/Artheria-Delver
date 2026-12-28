@@ -30,7 +30,10 @@ public partial class ClassController
     private void TickAvoid(float dt)
     {
         if (Avoiding != Avoid.None && ((_avoid += dt) >= DodgeRules.AvoidTime || !Able || !InCombat)) Avoiding = Avoid.None;
-        Self.Avoiding = _avoid is >= DodgeRules.AvoidFrom and <= DodgeRules.AvoidTo ? Avoiding : Avoid.None;
+        // Host avoid (boxer low-guard leg dodge) wins: it must be set
+        // before strikes resolve this tick, not after.
+        Self.Avoiding = HostAvoid != Avoid.None ? HostAvoid
+            : _avoid is >= DodgeRules.AvoidFrom and <= DodgeRules.AvoidTo ? Avoiding : Avoid.None;
     }
 
     private BodyLean AvoidLean => Avoiding switch

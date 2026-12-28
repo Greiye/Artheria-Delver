@@ -73,7 +73,11 @@ public partial class WeaponBench
     // Raw blanks and bows are seen whole, up to two metres. Carving leans in.
     private (Vector3, Vector3) Overlook()
     {
-        float k = At == Station.Bow || Uncut ? 4.1f : (float)Math.Max(1, PullLength / 0.62), up = k > 3 ? 0.10f : 0;
+        // Frame the ghost silhouette as well as the piece, so the target fits the bench view
+        double frame = PullLength;
+        if (GhostOn && GhostTarget != null && ShapeForms.Ideal(GhostTarget) is { } ideal)
+            frame = Math.Max(frame, ideal.BladeLength + ideal.HaftLength);
+        float k = At == Station.Bow || Uncut ? 4.1f : (float)Math.Max(1, frame / 0.62), up = k > 3 ? 0.10f : 0;
         return (BenchTop + new Vector3(0, 0.55f, 0.62f) * k, BenchTop + new Vector3(0, up, 0.03f));
     }
 

@@ -61,9 +61,9 @@ public partial class PropHands : Node
         Prop best = null;
         float least = float.MaxValue;
         Vector3 from = Self.Body.GlobalPosition;
-        foreach (var node in GetTree().GetNodesInGroup(Prop.Group))
+        foreach (var prop in Prop.All)
         {
-            if (node is not Prop { CanLift: true } prop || (prop.Kind.Heavy && !Motor.FreeToAct) || prop.LinearVelocity.LengthSquared() > 9f) continue;       // not out of the air
+            if (prop is not { CanLift: true } || (prop.Kind.Heavy && !Motor.FreeToAct) || prop.LinearVelocity.LengthSquared() > 9f) continue;       // not out of the air
             Vector3 to = prop.GlobalPosition - from, flat = to with { Y = 0f };
             float gap = flat.Length() - prop.Radius, side = flat.LengthSquared() > 0.01f ? Self.Facing.AngleTo(flat) : 0f;
             if (gap > Reach || to.Y - prop.Extent.Y > 1.9f || to.Y + prop.Extent.Y < -0.3f || (side > 1f && gap > 0.1f)) continue;
@@ -78,14 +78,31 @@ public partial class PropHands : Node
     {
         Prop best = null;
         if (Self.LimpArms > 0 || Self.Crawling) return null;       // couldn't pick it up
-        foreach (var node in GetTree().GetNodesInGroup(Prop.Group))
-            if (node is Prop { CanLift: true } prop && prop.GlobalPosition.DistanceTo(Self.Body.GlobalPosition) is var far && far < within) (best, within) = (prop, far);
+        foreach (var prop in Prop.All)
+            if (prop is { CanLift: true } && prop.GlobalPosition.DistanceTo(Self.Body.GlobalPosition) is var far && far < within) (best, within) = (prop, far);
         return best;
+    }
+
+    // Context-button pickup (X/E): every class, even mid-fight. A drawn
+    // weapon goes away first; ragdoll/ledge/limp still can't.
+    public bool TakeContext(Prop prop)
+    {
+        if (prop is not { CanLift: true } || Held != null || !Self.IsAlive || Self.LimpArms > 0 || Self.Crawling
+            || Self.HeldBy != null || Self.Stunned > 0f || Self.Floored > 0f
+            || Motor.IsRagdolling || Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing) return false;
+        if (Classes.Weapons is { Current: not ParkourWeapons.Weapon.None } weapons) weapons.Draw(ParkourWeapons.Weapon.None);
+        if (Classes.Sword.Drawn) Classes.Sword.Drawn = false;
+        return TakeNow(prop);
     }
 
     public bool Take(Prop prop)
     {
         if (prop is not { CanLift: true } || Held != null || !HandsFree || (prop.Kind.Heavy && !Motor.FreeToAct)) return false;
+        return TakeNow(prop);
+    }
+
+    private bool TakeNow(Prop prop)
+    {
         Held = prop;
         prop.PickUp(Self);
         prop.Broke += Gone;
@@ -105,9 +122,9 @@ public partial class PropHands : Node
     {
         if (Held is not { Kind.Heavy: false } || IsThrowing || Classes.Striker.IsBusy || _taking < 0.6f) return false;
         var kind = Held.Kind;
-        float slow = (0.85f + kind.Mass * 0.05f) * (over ? 1.5f : 1f), hard = over ? 1.7f : 1f;
+        float slow = (0.85f + kind.Heft * 0.05f) * (over ? 1.5f : 1f), hard = over ? 1.7f : 1f;
         _swing = new Strike(1.45f + kind.Length, over ? 1.2f : 1.9f, kind.Blow * hard * Self.Stats.ThrowPower * Prop.Rules.Hurt, 0.2f * slow, 0.34f * slow)
-            { Whole = true, Knockback = 2f + kind.Mass * 0.5f, Poise = (18f + kind.Mass * 4f) * hard, Stun = 0.35f * hard, Floor = over && !(kind.Mass < 2f) ? 0.9f : 0f, OnHit = _ => _wear = over ? 2f : 0.9f };
+            { Whole = true, Knockback = 2f + kind.Heft * 0.5f, Poise = (18f + kind.Heft * 4f) * hard, Stun = 0.35f * hard, Floor = over && !(kind.Heft < 2f) ? 0.9f : 0f, OnHit = _ => _wear = over ? 5f : 0.9f };
         Classes.Striker.Begin(_swing);
         (_swing, _over) = (Classes.Striker.Current, over);
         return true;
@@ -200,7 +217,7 @@ public partial class PropHands : Node
     private void Fling()
     {
         Vector3 from = Held.Skin.GlobalPosition, to = _target ?? Aimed(from);
-        float speed = Mathf.Clamp(18f - Held.Kind.Mass * 0.36f, 7.5f, 16f) * Mathf.Sqrt(Self.Stats.ThrowPower) * Prop.Rules.Throw;
+        float speed = Mathf.Clamp(18f - Held.Kind.Heft * 0.36f, 7.5f, 16f) * Mathf.Sqrt(Self.Stats.ThrowPower) * Prop.Rules.Throw;
         Let(Lob(from, to, speed, Held.GravityScale * ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle()), Self);
     }
 

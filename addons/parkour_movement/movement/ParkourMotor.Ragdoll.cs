@@ -8,6 +8,7 @@ public partial class ParkourMotor
 {
     [ExportGroup("Ragdoll")]
     [Export] public StringName RagdollAction { get; set; } = "ragdoll";     // hold to go limp, let go to recover; optional
+    public bool RagdollInputEnabled { get; set; } = true;
     [Export] public float RagdollFallSpeed { get; set; } = 12.5f;           // about an 8 m drop, at rating 8
     [Export] public float RagdollFallSpeedPerRating { get; set; } = 0.4f;
 
@@ -34,7 +35,7 @@ public partial class ParkourMotor
 
     private void TrackRagdollButton()
     {
-        bool held = StayDown || (InputMap.HasAction(RagdollAction) && Input.IsActionPressed(RagdollAction));
+        bool held = StayDown || (RagdollInputEnabled && InputMap.HasAction(RagdollAction) && Input.IsActionPressed(RagdollAction));
         if (held) RagdollReleased = false;
         else if (RagdollHeld) RagdollReleased = true;
         RagdollHeld = held;
@@ -62,7 +63,7 @@ public partial class ParkourMotor
     private bool CheckRagdoll(Vector3 velocity, bool onFloor)
     {
         if (Ragdoll == null || IsRagdolling || IsFallen) return false;
-        bool asked = InputMap.HasAction(RagdollAction) && Input.IsActionJustPressed(RagdollAction);
+        bool asked = RagdollInputEnabled && InputMap.HasAction(RagdollAction) && Input.IsActionJustPressed(RagdollAction);
         bool tooFast = !onFloor && FallsTooFast(velocity);
         if (!asked && !tooFast) return false;
         Vector3 heading = Flat(velocity).Length() > 1f ? Flat(velocity).Normalized() : Flat(-Body.GlobalBasis.Z).Normalized();

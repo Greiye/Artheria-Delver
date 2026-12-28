@@ -12,6 +12,9 @@ public partial class ParkourMotor
     private bool _peeking;
     private NextMove _peeked;
 
+    // The wish direction from the last Step, for hosts that poll Peek()
+    public Vector3 WishDirection => _wish;
+
     private bool Peeked(Maneuver move, Vector3 point) { _peeked = new NextMove(move, point, !Beyond(move)); return true; }
 
     // Null when a press would be a plain jump, or nothing. Call it from physics; a few times a second is enough.
@@ -49,11 +52,11 @@ public partial class ParkourMotor
         bool mantle = row.Has(Maneuver.Mantle), grab = row.Has(Maneuver.LedgeGrab);
         if (!mantle && !grab) return false;
         Vector3 feet = Body.GlobalPosition, dir = Flat(-Body.GlobalBasis.Z).Normalized(), from = feet + Vector3.Up * 0.5f;
-        if (!Cast(from, from + dir * 1.1f, out Vector3 wall, out Vector3 normal, out _) || Mathf.Abs(normal.Y) > 0.3f || dir.Dot(normal) > -0.6f) return false;
+        if (!Cast(from, from + dir * 1.1f, out Vector3 wall, out Vector3 normal) || Mathf.Abs(normal.Y) > 0.3f || dir.Dot(normal) > -0.6f) return false;
         const float jump = 1.15f; // how much a plain jump lifts them, with a little to spare
         float most = jump + Mathf.Max(mantle ? row.MantleMaxHeight : 0f, grab ? HangReach : 0f);
         Vector3 over = wall + dir * 0.15f;
-        if (!Cast(over with { Y = feet.Y + most }, over with { Y = feet.Y + 1.2f }, out Vector3 top, out Vector3 up, out _) || up.Y < 0.7f) return false;
+        if (!Cast(over with { Y = feet.Y + most }, over with { Y = feet.Y + 1.2f }, out Vector3 top, out Vector3 up) || up.Y < 0.7f) return false;
         if (Hit(top + Vector3.Up * 0.05f, Vector3.Up, 1.2f, out _) || Hit(feet + Vector3.Up * 1.7f, Vector3.Up, 0.6f, out _)) return false;
         return Peeked(mantle && top.Y - feet.Y <= jump + row.MantleMaxHeight && !Beyond(Maneuver.Mantle) || !grab ? Maneuver.Mantle : Maneuver.LedgeGrab, top with { X = wall.X, Z = wall.Z });
     }

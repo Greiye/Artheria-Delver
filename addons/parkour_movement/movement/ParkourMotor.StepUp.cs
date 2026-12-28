@@ -25,12 +25,12 @@ public partial class ParkourMotor
         if (!AutoStepUp || wishDir.LengthSquared() < 0.01f || JumpPressed) return false;
         Vector3 dir = Flat(wishDir).Normalized(), feet = Body.GlobalPosition;
         float speed = Mathf.Max(Flat(result.Velocity).Dot(dir), StepUpMinSpeed);
-        if (!Cast(feet + Vector3.Up * 0.07f, feet + Vector3.Up * 0.07f + dir * (0.45f + speed * 0.05f), out Vector3 face, out Vector3 normal, out _)) return false;
+        if (!Cast(feet + Vector3.Up * 0.07f, feet + Vector3.Up * 0.07f + dir * (0.45f + speed * 0.05f), out Vector3 face, out Vector3 normal)) return false;
         if (normal.Y > 0.7f || dir.Dot(Flat(normal).Normalized()) > -0.5f) return false; // walkable, or passing by
 
         // The first flat top behind the face; a sloping face puts it further in
         float front = Flat(face - feet).Length(), limit = row.StepUpHeight;
-        float Top(float d) => Cast(feet + dir * d + Vector3.Up * (limit + 0.1f), feet + dir * d + Vector3.Down * 0.3f, out Vector3 p, out Vector3 n, out _) && n.Y > 0.7f ? p.Y - feet.Y : -1f;
+        float Top(float d) => Cast(feet + dir * d + Vector3.Up * (limit + 0.1f), feet + dir * d + Vector3.Down * 0.3f, out Vector3 p, out Vector3 n) && n.Y > 0.7f ? p.Y - feet.Y : -1f;
         float edge = 0f, height = 0f;
         for (float d = front + 0.04f; d < front + 0.45f && height < 0.08f; d += 0.08f) (edge, height) = (d, Top(d));
         if (height < 0.08f || height > limit) return false;

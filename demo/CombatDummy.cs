@@ -50,7 +50,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     private bool _onFront;
     protected Vector3 _home;
     private Vector3 _goal;
-    private Label3D _mark;
+    private FloatItem _mark;
+    private string _markText = "";
     private bool _covering;
 
     // One coat of paint for all of them
@@ -99,7 +100,14 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (Armable)
             skeleton.AddChild(new HandSway { Amount = () => !Combatant.Armed || !Combatant.IsAlive || _floored || Striker.IsBusy || Sword is { IsBusy: true } ? 0f : Mode == DummyMode.Knife ? 0.7f : Mode == DummyMode.Hammer ? 1.3f : 1f, Tired = () => 1f - Combatant.Stamina / Combatant.FullStamina });
         Arm();
-        AddChild(_mark = new Label3D { Position = Vector3.Up * 2.05f * Size, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, PixelSize = 0.004f, FontSize = 48, OutlineSize = 14, Modulate = MarkColor });
+        // Status floats through the de-overlap manager: one short label
+        // per NPC (never stacked duplicates), signs carry the detail.
+        FloatingLabels.Ensure(this);
+        _mark = FloatingLabels.Register(
+            () => IsInstanceValid(this) ? GlobalPosition + Vector3.Up * 2.05f * Size : Vector3.Zero,
+            () => IsInstanceValid(this) ? _markText : "",
+            () => FloatingLabels.Instance?.LockedBody?.Invoke() == this ? FloatPriority.LockedStatus : FloatPriority.NpcName,
+            MarkColor);
         LastOn(skeleton);
         Play("idle");
         _anim.Advance(GD.Randf() * 2f);
@@ -110,6 +118,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     }
 
     // The loose limbs go after whatever else poses the body
+    public override void _ExitTree() => FloatingLabels.Unregister(_mark);
+
     protected virtual void LastOn(Skeleton3D skeleton) => LimpLimbs.On(Combatant, skeleton);
 
     protected virtual void Swing(Strike strike)
@@ -372,6 +382,19 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         (Current, _lock) = (clip, seconds);
     }
 
+    // Where the body was on the last two physics ticks, so the model can be drawn in between on a faster screen, as the player's is
+    private Transform3D _before, _latest;
+    private ulong _tick = ulong.MaxValue;
+
+    private Transform3D Between()
+    {
+        ulong tick = Engine.GetPhysicsFrames();
+        if (tick != _tick) (_before, _latest, _tick) = (_tick == ulong.MaxValue ? GlobalTransform : _latest, GlobalTransform, tick);
+        float left = 1f - Mathf.Clamp((float)Engine.GetPhysicsInterpolationFraction(), 0f, 1f);
+        if (_before.Origin.DistanceTo(_latest.Origin) > 0.8f) return _latest;       // put somewhere else, not moved
+        return new Transform3D(new Basis(_latest.Basis.GetRotationQuaternion().Slerp(_before.Basis.GetRotationQuaternion(), left)), _latest.Origin.Lerp(_before.Origin, left));
+    }
+
     public override void _Process(double delta)
     {
         float dt = (float)delta;
@@ -409,7 +432,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (_hammer != null) _hammer.Visible = Combatant.Armed;
 
         // The model faces +Z. Someone who has hold of the body says where it goes
-        var own = new Transform3D(GlobalBasis.Orthonormalized() * new Basis(Vector3.Up, Mathf.Pi), GlobalPosition + Vector3.Down * Sunk);
+        var at = Between();
+        var own = new Transform3D(at.Basis * new Basis(Vector3.Up, Mathf.Pi), at.Origin + Vector3.Down * Sunk);
         float held = Combatant.HeldPoseWeight;
         _legs.Floor = held > 0f || IsCrawling || !IsOnFloor() ? 0f : 0.07f;
         _legs.Left.Shift = _legs.Right.Shift = held > 0f ? Vector3.Zero : Vector3.Up * Sunk;
@@ -419,7 +443,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
         _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f * Size)), own.Origin + Combatant.Shiver);
 
-        _mark.Text = Thought + (!Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Fooled > 0f ? "fooled" : Combatant.Stamina <= 0f ? "winded" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Wounds.Summary() : "");
+        _markText = Thought + (!Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Fooled > 0f ? "fooled" : Combatant.Stamina <= 0f ? "winded" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Wounds.Summary() : "");
     }
 
     // Covers up against a feint, and forgets what it was about to do

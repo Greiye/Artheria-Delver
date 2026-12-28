@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Godot;
 using ParkourClasses;
 using ParkourMovement;
@@ -31,6 +32,17 @@ public partial class DemoPlayer : CharacterBody3D
 
     public string Task { get; set; } = ""; // what to try at the current test station
 
+    // WIP-bay professions (Sword-rider / Literal Trickster) own the root motion
+    // while active inside the bay: the bay sets these each physics frame before
+    // this runs, and normal steering/jump/look stand aside. Null/false = normal.
+    public Vector3? WipVelocity { get; set; }       // horizontal drive; Y used only when WipOwnsVertical
+    public bool WipOwnsVertical { get; set; }
+    public bool WipSuppressLook { get; set; }       // camera auto-follows; right stick is the sword
+    public Quaternion? WipVisualPose { get; set; }  // procedural pose override (butterfly kick)
+    public float WipVisualLift { get; set; }        // metres the model rides above its feet (sword hover stance)
+    public string WipClip { get; set; }             // PoseClips clip the WIP professions scrub by phase; null = normal clips
+    public float WipClipAt { get; set; }            // 0..1 through WipClip
+
     public ParkourWeapons.ParkourWeapons Weapons { get; set; }
     [Export] public MotionSmoother Smoother { get; set; }
     [Export] public SlowMotion SlowMotion { get; set; }
@@ -51,6 +63,22 @@ public partial class DemoPlayer : CharacterBody3D
     [Export] public float LockTurnSpeed { get; set; } = 12f;   // radians per second
 
     public bool IsSprinting { get; private set; }
+
+    // Diegetic by default: stamina and grip are read from breathing, posture and shaking hands.
+    // The bar, the grip ring and move-name flashes are training/debug, behind this one toggle.
+    private bool _metersOnScreen;
+    public bool MetersOnScreen
+    {
+        get => _metersOnScreen;
+        set { _metersOnScreen = value; ApplyMeters(); }
+    }
+
+    public void ApplyMeters()
+    {
+        if (Animator?.Meter != null) Animator.Meter.Enabled = _metersOnScreen;
+        if (GetNodeOrNull<GripMeter>("GripMeter") is { } grip) grip.Enabled = _metersOnScreen;
+        if (!_metersOnScreen) _eventTimer = 0f;
+    }
     public SoldierAnimator Animator => _animator ??= (SoldierAnimator)GetNode("Animator");
     private SoldierAnimator _animator;
 
@@ -58,7 +86,12 @@ public partial class DemoPlayer : CharacterBody3D
     private const float HoldToReset = 0.6f;
     private float _backHeld = -1f;      // seconds, below zero when it isn't
     private bool _usingPad;
+    public bool UsingPad => _usingPad;
+    public CarrySlots Carried { get; private set; }
     private Label _help;
+    private ControllerInputVisualizer _controllerVisualizer;
+    private readonly Dictionary<CanvasItem, bool> _hudVisibility = new();
+    private bool _controllerHudVisible, _allHudVisible = true, _captureChromeWasVisible = true;
     private float _spawnYaw;
     private Vector3 _push;      // knockback in the velocity since last frame
 
@@ -80,10 +113,19 @@ public partial class DemoPlayer : CharacterBody3D
         Hud.GetParent().AddChild(_help);
         _help.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize, 16);
         _help.GrowVertical = Control.GrowDirection.Begin;
+        Hud.GetParent().AddChild(_controllerVisualizer = new ControllerInputVisualizer());
         Motor.Agility ??= new ParkourAgility();
-        PadButtons.NintendoStyle = true; // B at the bottom, A on the right. The menu switches it
+        PadButtons.NintendoStyle = false; // as on an Xbox pad. The menu switches it
+        Motor.AutoVault = GetTree().CurrentScene?.SceneFilePath.StartsWith("res://tests/") != true;
+        AddReload();
         SetUpClasses();
         SetUpMode();
+        ApplyMeters();   // meters off by default: breathing, posture and shaking hands say it
+        Hud.GetParent().AddChild(ModeLight = new ModeLight { Player = this });
+        Hud.GetParent().AddChild(Wheel = new WeaponWheel());
+        SetUpCombatControls();
+        SetUpUiInteract();
+        AddChild(Carried = new CarrySlots { Weapons = Weapons });
         Input.MouseMode = Input.MouseModeEnum.Captured;
         // Skinned mesh AABBs ignore the skeleton's scale, so size from the known model height
         Visual.Scale = Vector3.One * (VisualHeight / ModelHeight);
@@ -93,7 +135,7 @@ public partial class DemoPlayer : CharacterBody3D
 
         Motor.Dashed += () => Flash("Dash");
         Motor.Lunged += () => Flash("Lunge");
-        Weapons.Fired += () => Camera.AddPitch(0.012f * (Weapons.Familiarity?.Kick(Weapons.IdInHand) ?? 1f));
+        Weapons.Fired += () => Camera.Kick(0.012f * (Weapons.Familiarity?.Kick(Weapons.IdInHand) ?? 1f));
         Weapons.Slashed += kind => Flash(kind == 3 ? "Stab" : "Slash");
         Weapons.KnifeThrown += () => Flash("Knife throw");
         Weapons.KnifeTaken += () => Flash("Knife back");
@@ -151,6 +193,8 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.JumpBotched += () => Flash("Weak jump");
         Motor.MoveFailed += move => Flash("Failed " + MoveName(move));
         Motor.LedgeSlipped += () => Flash("Lost grip");
+        Motor.FacingRecenterRequested += RecenterFacing;
+        Motor.PrecisionModeChanged += active => Flash(active ? "Precision mode" : "Precision mode off");
         Motor.RolledOver += () => Flash(Motor.IsSupine ? "On the back" : "On the front");
         Motor.LimbClimbStarted += () => Flash("Limb climbing");
         Motor.Hurt += (amount, cause) =>
@@ -160,7 +204,7 @@ public partial class DemoPlayer : CharacterBody3D
             Flash($"{(cause == "" ? "Hurt" : char.ToUpper(cause[0]) + cause[1..])}, {amount:0} damage");
         };
         CallDeferred(nameof(SpawnEnemies));
-        Motor.Rolled += () => Flash(Motor.Roll switch { RollKind.Forward => "Roll", RollKind.Back => "Back roll", _ => "Side roll" });
+        Motor.Rolled += () => Flash(Motor.Roll switch { RollKind.Dive => "Dive roll", RollKind.Dive360 => "360 dive roll", RollKind.Forward => "Roll", RollKind.Back => "Back roll", _ => "Side roll" });
     }
 
     private void SetUpClasses()
@@ -177,7 +221,8 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.Shover.Shoved += _ => { Flash("Shove"); HitSounds.Play("punch", GlobalPosition + Vector3.Up * 1.3f, -2f, 0.8f); };
         AddChild(HitSounds = Weapons.Sounds = new HitSounds());
         AddChild(Impact = new HitImpact { Self = self, Time = SlowMotion, Impacts = Animator.Impacts, Sounds = HitSounds });
-        AddChild(Ambience = new AudioStreamPlayer { Stream = Looped("res://demo/sounds/hall_loop.wav"), VolumeDb = -4f, Autoplay = true });
+        AudioBuses.Ensure();
+        AddChild(Ambience = new AudioStreamPlayer { Stream = Looped("res://demo/sounds/hall_loop.wav"), VolumeDb = -4f, Autoplay = true, Bus = AudioBuses.Ambience });
         Classes.StanceChanged += () => { if (Classes.Kit?.As<RogueKit>() != null) HitSounds.Play(Classes.InCombat ? "knife_draw" : "knife_away", GlobalPosition + Vector3.Up); }; // daggers aren't one of Weapons' own
         self.Wounds.Worsened += HearBone(self);
         // A brawl with music under it would go over the top
@@ -193,6 +238,8 @@ public partial class DemoPlayer : CharacterBody3D
         };
         striker.Thrown += strike => { if (strike.Lands > 0f) Animator.FollowThrough(strike.Clip, strike.Lands, strike.Recover); };
         Classes.Performed += Animator.PlayMove;
+        Weapons.PutAway += weapon => Animator.PlayMove(weapon switch { Weapon.Pistol => "pistol_away", Weapon.Knife => "knife_away", Weapon.Hammer => "hammer_away", Weapon.Sword => "sword_away", _ => "instrument_away" }, 0.45f);
+        Weapons.ReloadStarted += () => Animator.PlayMove("reload_mag", Mathf.Max(Weapons.ReloadLeft, 0.4f));
         Classes.Heard += (name, at, volume, pitch) => HitSounds.Play(name, at, volume, pitch);
         Motor.Ragdoll.Grabbed += (what, _) => { Flash("Grab"); if (what is CombatDummy foe) _grabbed.Add(foe.Combatant); };
         Motor.Ragdoll.LetGo += _ => { if (!Motor.Ragdoll.IsHolding(0) && !Motor.Ragdoll.IsHolding(1)) _grabbed.Clear(); };
@@ -290,35 +337,42 @@ public partial class DemoPlayer : CharacterBody3D
     // The action each of the panel's rows is outside combat
     private string ActionNow(PadSlot slot) => slot switch
     {
-        PadSlot.LT => MovesLimbs ? "limb_left_hand" : "aim", PadSlot.RT => MovesLimbs ? "limb_right_hand" : "attack",
-        PadSlot.X => MovesLimbs ? "limb_left_leg" : "dash", PadSlot.Y => MovesLimbs ? "limb_right_leg" : "freerun",
-        PadSlot.B => "slide", PadSlot.RB => "flip", PadSlot.LB => "ragdoll", _ => "sprint",
+        PadSlot.LT => MovesLimbs ? "limb_left_hand" : "aim",
+        PadSlot.RT => MovesLimbs ? "limb_right_hand" : Motor.PrimeStanceEnabled && Weapons.Current == Weapon.None ? "prime_stance" : "attack",
+        PadSlot.X => MovesLimbs ? "limb_left_leg" : "dash", PadSlot.Y => "jump",
+        PadSlot.A => "slide", PadSlot.B => MovesLimbs ? "limb_right_leg" : "roll", PadSlot.RB => "flip", PadSlot.LB => "flow", _ => "sprint",
     };
 
     // What the buttons do outside combat, as things stand
     private string ButtonNow(PadSlot slot) => slot switch
     {
         _ when Classes.Self.HeldBy != null || !Classes.Self.IsAlive => "",
-        PadSlot.LB => Motor.IsRagdolling ? "Let go to recover" : "Ragdoll (hold)",
-        PadSlot.B when Motor.IsRagdolling => "Tuck",
+        PadSlot.LB => "Flow state",
+        PadSlot.A when Motor.IsRagdolling => "Tuck",
         PadSlot.LT when MovesLimbs => "Left hand",
         PadSlot.RT when MovesLimbs => "Right hand",
         PadSlot.X when MovesLimbs => "Left leg",
-        PadSlot.Y when MovesLimbs => "Right leg",
+        PadSlot.B when MovesLimbs => "Right leg",
+        PadSlot.Y when Motor.IsRagdolling => "Spread out",
+        PadSlot.Y when MovesLimbs => "Spring up",
         _ when Motor.IsRagdolling => "",
         PadSlot.X => Motor.IsProne ? (Motor.IsSupine ? "Roll onto front" : "Roll onto back") : Motor.IsCrouching ? "" : "Dash, lunge (hold)",
-        PadSlot.Y => Motor.IsFreerunning ? "Free-running off" : "Free-running on",
-        PadSlot.B when Motor.IsFlipping && Motor.Flip is FlipKind.SideLeft or FlipKind.SideRight => Animator.TuckedAerials ? "Straighten (hold)" : "Tuck (hold)",
-        PadSlot.B when Motor.IsOnZip && !Motor.IsZipping => "Slide down",
-        PadSlot.B => Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing ? "Let go" : Motor.IsProne ? "Rise to a crouch" : Motor.IsCrouching ? "Stand, prone (hold)" : IsSprinting || Velocity.Length() > 3.5f ? "Slide" : "Crouch, prone",
-        PadSlot.RB => FlipNow(),
+        PadSlot.Y => Classes.BlocksJump || Weapons.IsAiming ? "" : JumpNow(),
+        PadSlot.B => "Recovery roll",
+        PadSlot.A when Motor.IsFlipping && Motor.Flip is FlipKind.SideLeft or FlipKind.SideRight => Animator.TuckedAerials ? "Straighten (hold)" : "Tuck (hold)",
+        PadSlot.A when Motor.IsOnZip && !Motor.IsZipping => "Slide down",
+        PadSlot.A => Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing ? "Let go" : Motor.IsProne ? "Rise to a crouch" : Motor.IsCrouching ? "Stand, prone (hold)" : IsSprinting || Velocity.Length() > 3.5f ? "Slide" : "Crouch, prone",
+        PadSlot.RB => !IsOnFloor() && Motor.SpinModifierEnabled ? "Spin modifier" : FlipNow(),
         PadSlot.L3 => Motor.UseStamina ? $"Sprint ({Motor.SprintLasts:0} s)" : "Sprint",
         PadSlot.LT when PropHands.AimText != "" => PropHands.AimText,
         PadSlot.RT when PropHands.AttackText != "" => PropHands.AttackText,
         PadSlot.LT => Weapons.Current == Weapon.Hammer ? "" : Weapons.Current != Weapon.None ? "Aim" : MoveList.Fill(_usingPad ? "Weapon: {weapon_next}" : "Weapon: {pistol}, {knife}, {hammer}", _usingPad),
+        PadSlot.RT when Motor.PrimeStanceEnabled && Weapons.Current == Weapon.None => Motor.IsPlyoCharging ? "Plyo charge" : "Prime vault (hold)",
         PadSlot.RT => Weapons.Current switch { Weapon.Pistol => "Shoot", Weapon.Knife => Weapons.IsAiming ? "Throw" : "Slash", Weapon.Hammer => "Swing", _ => "" },
         _ => "",
     };
+
+    private string ModeName => Motor.Mode switch { LocomotionMode.Parkour => "Parkour", LocomotionMode.Freerun => "Free-running", _ => "Default" };
 
     private string FlipNow()
     {
@@ -354,7 +408,7 @@ public partial class DemoPlayer : CharacterBody3D
 
     private string StateNow() => Motor.IsRagdolling ? "limp" : Motor.IsLimbClimbing ? "limb climbing" : Motor.IsSupine ? "prone, face up" : Motor.IsProne ? "prone" : Motor.IsTakingCover ? Motor.IsLowCover ? "behind cover" : "against the wall" : Motor.IsCrouching ? "crouched" : Weapons.Current switch
     {
-        Weapon.Pistol => $"pistol {Rounds}", Weapon.Knife => Weapons.InfiniteKnives ? "knives" : $"knives {Weapons.Knives}", Weapon.Hammer => "hammer", _ => "unarmed",
+        Weapon.Pistol => GameMode.Debug ? $"pistol {Rounds}" : "pistol", Weapon.Knife => Weapons.InfiniteKnives ? "knives" : $"knives {Weapons.Knives}", Weapon.Hammer => "hammer", _ => "unarmed",
     };
 
     // A fighter's blows, whoever throws them
@@ -422,11 +476,17 @@ public partial class DemoPlayer : CharacterBody3D
         return sound;
     }
 
-    public static readonly string[] ClassNames = { "None", "Fighter", "Duelist", "Rogue", "Ranger", "Monk", "Boxer", "Karate", "Taekwondo", "Capoeirista", "Brawler", "Gymnast", "Sorcerer", "Trapper", "Tinkerer", "Bard", "Wizard", "Cartomancer", "Generalist", "Stick Fighter", "Grappler", "Jiu-Jitsu Fighter", "Gunslinger", "Shieldbearer", "Staff Fighter", "Luchador" };
+    // Easiest first, by how tight the timing is and how much there is to keep track of: six easy, eleven in between, eight hard
+    public static readonly string[] ClassNames = { "None", "Parkour", "Brawler", "Fighter", "Shieldbearer", "Boxer", "Karate", "Generalist",
+        "Taekwondo", "Staff Fighter", "Rogue", "Ranger", "Gunslinger", "Monk", "Stick Fighter", "Sorcerer", "Wizard", "Trapper", "Tinkerer",
+        "Grappler", "Jiu-Jitsu Fighter", "Duelist", "Luchador", "Capoeirista", "Bard", "Cartomancer", "Gymnast",
+        // Professions (WIP bay only, never the dungeon) — see ProfessionRegistry
+        "Sword-rider", "Literal Trickster" };
 
-    public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Jiu-Jitsu Fighter" => new JiuJitsuKit(), "Gunslinger" => new GunslingerKit(),
+    public static ClassKit KitNamed(string name) => name switch { "Parkour" => new ParkourKit(), "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Jiu-Jitsu Fighter" => new JiuJitsuKit(), "Gunslinger" => new GunslingerKit(),
         "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Karate" => new KarateKit(), "Taekwondo" => new TaekwondoKit(), "Capoeirista" => new CapoeiristaKit(), "Brawler" => new BrawlerKit(), "Gymnast" => new GymnastKit(),
-        "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), "Stick Fighter" => new StickFighterKit(), "Shieldbearer" => new ShieldbearerKit(), "Staff Fighter" => new StaffFighterKit(), "Luchador" => new LuchadorKit(), _ => null };
+        "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), "Stick Fighter" => new StickFighterKit(), "Shieldbearer" => new ShieldbearerKit(), "Staff Fighter" => new StaffFighterKit(), "Luchador" => new LuchadorKit(),
+        _ => ProfessionRegistry.Make(name) };
 
     // Every class's buttons, for mixing
     public static readonly System.Lazy<Skill[]> Skills = new(() => ClassNames.Select(KitNamed).Where(k => k != null).SelectMany(k => { var skills = SkillBook.Of(k); k.Discard(); return skills; }).ToArray());
@@ -442,6 +502,7 @@ public partial class DemoPlayer : CharacterBody3D
         Loadout = loadout;
         Classes.Use(loadout?.Kit(KitNamed));
         if (GameMode.Debug) ApplyMode();
+        Motor.Mode = Classes.Kit is ParkourKit || Classes.Kit?.Definition.Agility >= 12 ? LocomotionMode.Parkour : LocomotionMode.Default;
         CombatDummy.Dress(Visual, Classes.Kit?.Definition.Shirt);
         if (Classes.Kit?.As<GunslingerKit>() is { } gunslinger) gunslinger.Time = SlowMotion;
         foreach (var kit in Classes.Kit is MixKit mix ? mix.Kits : [Classes.Kit]) if (kit?.Hold is { } hold) Follow(kit, hold);
@@ -507,8 +568,10 @@ public partial class DemoPlayer : CharacterBody3D
             if (Classes.TakesLook) { Classes.Kit.Swept(m.Relative); return; }
             if (Classes.Steering) { Classes.SteerBy(m.Relative); return; }
             if (Classes.Calling) { Classes.CallBy(m.Relative); return; }
-            if (!Motor.IsWallJumping && !Classes.FacesTarget) RotateY(-m.Relative.X * MouseSensitivity);
-            Camera.AddPitch(-m.Relative.Y * MouseSensitivity);
+            if (!Motor.IsWallJumping && !Classes.FacesTarget) RotateY(-m.Relative.X * MouseSensitivity * (Weapons.IsAiming ? AimLookSpeed : 1f));
+            // Locked on (or boxing, stick is punches): no manual pitch.
+            if (!Classes.FacesTarget && !(Classes.InCombat && Classes.Kit is ParkourClasses.BoxerKit))
+                Camera.AddPitch(-m.Relative.Y * MouseSensitivity * (Weapons.IsAiming ? AimLookSpeed : 1f));
         }
         if (e is InputEventJoypadButton || e is InputEventJoypadMotion { AxisValue: > 0.3f or < -0.3f }) _usingPad = true;
         else if (e is InputEventKey or InputEventMouseButton) _usingPad = false;
@@ -541,7 +604,28 @@ public partial class DemoPlayer : CharacterBody3D
         if (_backHeld >= 0f && !Input.IsActionPressed("camera_view")) _backHeld = -1f;
         if (_backHeld >= 0f && (_backHeld += (float)delta) >= HoldToReset) { _backHeld = -1f; Respawn(); }
         float dt = (float)delta;
+        if (Input.IsActionJustPressed("hud_controller"))
+        {
+            _controllerHudVisible = !_controllerHudVisible;
+            _controllerVisualizer?.SetDisplayed(_allHudVisible && _controllerHudVisible);
+        }
+        if (Input.IsActionJustPressed("hud_all"))
+        {
+            _allHudVisible = !_allHudVisible;
+            SetHudLayersVisible(_allHudVisible);
+            _controllerVisualizer?.SetDisplayed(_allHudVisible && _controllerHudVisible);
+        }
+        bool parkourControls = Classes.Kit == null || Classes.Kit is ParkourKit;
+        Motor.PrimeStanceEnabled = parkourControls && Weapons.Current == Weapon.None && !Classes.InCombat
+            && Classes.Kit?.Actions.Any(action => action.Slot == PadSlot.RT) != true;
+        Motor.FlowEnabled = parkourControls && !Classes.InCombat && Classes.Kit?.Actions.Any(action => action.Slot == PadSlot.LB) != true;
+        Motor.SpinModifierEnabled = parkourControls && !Classes.InCombat && Classes.Kit?.Actions.Any(action => action.Slot == PadSlot.RB) != true;
+        Motor.PrecisionModeEnabled = parkourControls;
+        Motor.RollAction = parkourControls ? "roll" : "";
+        Motor.RagdollInputEnabled = Classes.Kit is not ParkourClasses.BardKit { Playing: true };
+        float yaw = Rotation.Y;
         Look(dt / (float)Engine.TimeScale); // looking round stays quick in slow motion
+        Smoother.Turned(Classes.FacesTarget ? Mathf.AngleDifference(yaw, Rotation.Y) : 0f);
         Vector2 input = Input.GetVector("left", "right", "forward", "backward");
         Vector3 wishDir = Motor.Stagger((GlobalBasis * new Vector3(input.X, 0f, input.Y)).Normalized());
 
@@ -551,9 +635,15 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.Sprinting = IsSprinting;
         (Classes.AimPitch, Classes.Running) = (Camera.Pitch, IsSprinting && new Vector2(v.X, v.Z).Length() > BaseRunSpeed * 0.8f);
         Classes.StickPush = input.Length();
+        TickInteract();
         Classes.Tick(dt, wishDir);
+        FinishInteract();
         Motor.MustCrawl = Classes.Self.Crawling;
         HoldMode();
+        ReadReload(dt);
+        ReadWheel(dt);
+        ReadCombatControls(dt);
+        Carried.Shown = Classes.Kit == null;
         KeepHold();
         if (Classes.FlickPull > 0f && HitImpact.Rules.Rumble > 0f) foreach (int pad in Input.GetConnectedJoypads()) Input.StartJoyVibration(pad, Classes.FlickPull * HitImpact.Rules.Rumble, 0f, 0.05f);
         Music.Threatened = _foes.Exists(foe => foe.Combatant.IsAlive && foe.Brain.Fighting);
@@ -584,9 +674,14 @@ public partial class DemoPlayer : CharacterBody3D
         Camera.Sprinting = IsSprinting && new Vector2(v.X, v.Z).Length() > Motor.ScaleGroundSpeed(BaseRunSpeed) * 1.05f;
         float lerp = IsOnFloor() ? GroundLerp * Classes.Grip : Motor.ScaleAirControl(BaseAirLerp);
         Vector3 target = wishDir * speed;
+        if (WipVelocity is { } wip) { target = new Vector3(wip.X, 0f, wip.Z); lerp = 30f; wishDir = Vector3.Zero; }
+        // Boxer grounded steps own the root: pulsed step velocity, taken
+        // near-directly so the plant/push-off grip is not lerped away.
+        if (BoxerStepping) { target = BoxerStepVelocity; lerp = 40f; }
         v.X = Mathf.Lerp(v.X, target.X, 1f - Mathf.Exp(-lerp * dt));
         v.Z = Mathf.Lerp(v.Z, target.Z, 1f - Mathf.Exp(-lerp * dt));
         if (!IsOnFloor()) v.Y -= _gravity * dt;
+        if (WipVelocity is { } wipV && WipOwnsVertical) v.Y = wipV.Y;
         v += _push = Classes.Self.Push;
 
         Motor.FaceView = Camera.View == CameraView.FirstPerson || Weapons.IsRaised || Classes.FacesView;
@@ -595,14 +690,17 @@ public partial class DemoPlayer : CharacterBody3D
         if (!step.TookOver)
         {
             v = step.Velocity;
-            if (step.Jump && !Classes.BlocksJump)
+            bool classLeap = WipVelocity == null && Classes.TakeLeap();
+            bool plyo = WipVelocity == null && step.PlyoJump && !classLeap && !Classes.BlocksJump && !(Weapons.IsAiming && IsOnFloor());
+            if (plyo) v += step.PlyoForwardImpulse;
+            if (WipVelocity == null && (plyo || classLeap || (step.Jump && !Classes.BlocksJump && !(Weapons.IsAiming && IsOnFloor()))))
             {
-                v.Y = JumpVelocity * Motor.JumpScale();
+                v.Y = JumpVelocity * (plyo ? step.PlyoChargeScale : Motor.JumpScale());
                 Jumped?.Invoke();
             }
             Velocity = v;
             MoveAndSlide();
-            Prop.RunInto(this, v);
+            Classes.Shover.Pushed(Prop.RunInto(this, v));
         }
         else _push = Vector3.Zero;
 
@@ -619,8 +717,24 @@ public partial class DemoPlayer : CharacterBody3D
 
     private void Look(float dt)
     {
-        Vector2 stick = Classes.TakesLook || Classes.Steering ? Vector2.Zero : Classes.LookStick;     // the class or the blade has it
+        // Boxer in combat: the right stick is punches/head/guard, never
+        // the camera (Michael, 2026-12-26). Locked on, the camera stays
+        // framed on the enemy; RS up/down must not pitch it away.
+        bool boxerCombat = Classes.InCombat && Classes.Kit is ParkourClasses.BoxerKit;
+        Camera.LevelHorizon = Classes.FacesTarget;
+        bool stickAvailable = !Classes.TakesLook && !Classes.Steering && !Wheel.IsOpen && !boxerCombat && !WipSuppressLook;
+        bool dpadClaimed = Classes.Kit is ParkourClasses.BardKit { Playing: true };
+        bool cameraMod = (Classes.Kit == null || Classes.Kit is ParkourKit) && !dpadClaimed
+            && InputMap.HasAction("camera_mod") && Input.IsActionPressed("camera_mod");
+        Vector2 rawStick = Classes.LookStick;
+        if (cameraMod && stickAvailable) Camera.AdjustFollowDistance(rawStick.Y, dt);
+        bool airSpin = stickAvailable && !IsOnFloor();
+        Motor.AirSpinInput = airSpin ? new Vector2(rawStick.X, cameraMod ? 0f : rawStick.Y) : Vector2.Zero;
+        Vector2 stick = stickAvailable ? rawStick : Vector2.Zero;     // the class or the blade has it
+        if (airSpin) stick.X = 0f;
+        if (cameraMod || airSpin) stick.Y = 0f;
         stick *= stick.Length(); // finer control near the centre
+        stick *= AimLook(_usingPad);
         if (Classes.FacesTarget)
         {
             Vector3 aim = Classes.Aim;
@@ -634,7 +748,13 @@ public partial class DemoPlayer : CharacterBody3D
             Vector3 to = (Classes.Target.PointOn(part) + Classes.Target.PointOn(BodyZone.Torso)) * 0.5f - Camera.Camera.GlobalPosition;
             Camera.AddPitch((Mathf.Atan2(to.Y, (to with { Y = 0f }).Length()) - Camera.Pitch) * (1f - Mathf.Exp(-5f * dt)));
         }
-        else if (!Classes.Calling) Camera.AddPitch(-stick.Y * StickLookSpeed.Y * dt);
+        else if (Classes.FacesTarget && Classes.Target != null)
+        {
+            // Locked: pitch eases to keep the enemy framed, stick or not.
+            Vector3 to = Classes.Target.Body.GlobalPosition + Vector3.Up * 1.1f - Camera.Camera.GlobalPosition;
+            Camera.AddPitch((Mathf.Atan2(to.Y, (to with { Y = 0f }).Length()) - Camera.Pitch) * (1f - Mathf.Exp(-5f * dt)));
+        }
+        else if (!Classes.Calling && !boxerCombat) Camera.AddPitch(-stick.Y * StickLookSpeed.Y * dt);
     }
 
     // How far the stick is pushed sets the gait: slow walk, walk, then run. Keys always push fully.
@@ -642,7 +762,7 @@ public partial class DemoPlayer : CharacterBody3D
     {
         float push = Mathf.Min(input.Length(), 1f);
         if (push < 0.5f || input.Y > -0.3f) _sprintToggled = false;
-        IsSprinting = push > 0.5f && input.Y < -0.3f && (_sprintToggled || Input.IsActionPressed("sprint")) && Classes.Self.Wounds.LegsHurt == 0;
+        IsSprinting = !Motor.PrecisionModeActive && push > 0.5f && input.Y < -0.3f && (_sprintToggled || Input.IsActionPressed("sprint")) && Classes.Self.Wounds.LegsHurt == 0;
         if (IsSprinting) return Motor.ScaleSprintSpeed(BaseRunSpeed);
         if (Input.IsActionPressed("walk")) push = Mathf.Min(push, 0.65f);
 
@@ -651,7 +771,46 @@ public partial class DemoPlayer : CharacterBody3D
             : Mathf.Lerp(WalkSpeed, BaseRunSpeed, (push - 0.65f) / 0.35f);
         // Nobody runs backward: facing the view, stepping back tops out at a quick walk
         if (Motor.FaceView && input.Y > 0.3f) speed = Mathf.Min(speed, BackSpeed);
+        if (Motor.PrecisionModeActive) speed = Mathf.Min(speed, Motor.PrecisionMoveSpeed);
         return Motor.ScaleGroundSpeed(speed);
+    }
+
+    private void RecenterFacing()
+    {
+        Vector3 facing = -Camera.Camera.GlobalBasis.Z;
+        facing.Y = 0f;
+        if (facing.LengthSquared() < 0.01f) return;
+        Rotation = new Vector3(0f, Mathf.Atan2(-facing.X, -facing.Z), 0f);
+    }
+
+    private void SetHudLayersVisible(bool visible)
+    {
+        if (!visible)
+        {
+            _hudVisibility.Clear();
+            foreach (Node child in Hud.GetParent().GetChildren())
+            {
+                if (child is not CanvasItem item || item == _controllerVisualizer) continue;
+                _hudVisibility[item] = item.Visible;
+                if (item is PadPanel panel) panel.HudLayerHidden = true;
+                else item.Visible = false;
+            }
+            if (Capture != null)
+            {
+                _captureChromeWasVisible = Capture.ChromeVisible;
+                Capture.ChromeVisible = false;
+            }
+            return;
+        }
+
+        foreach (var (item, wasVisible) in _hudVisibility)
+        {
+            if (!GodotObject.IsInstanceValid(item)) continue;
+            if (item is PadPanel panel) panel.HudLayerHidden = false;
+            else item.Visible = wasVisible;
+        }
+        _hudVisibility.Clear();
+        if (Capture != null) Capture.ChromeVisible = _captureChromeWasVisible;
     }
 
     private static string MoveName(Maneuver move) => move switch
@@ -681,7 +840,7 @@ public partial class DemoPlayer : CharacterBody3D
         Respawn();
     }
 
-    private void Respawn()
+    public void Respawn()
     {
         GlobalPosition = _spawn;
         Velocity = Vector3.Zero;
@@ -695,6 +854,11 @@ public partial class DemoPlayer : CharacterBody3D
         PropSpots?.Mend();
         _sinceHurt = 100f;
         Classes.StandDown();
+        WipVelocity = null;
+        WipOwnsVertical = WipSuppressLook = false;
+        WipVisualPose = null;
+        WipVisualLift = 0f;
+        WipClip = null;
         Classes.Self.Restore();
         Kits.Refill();
         _push = Vector3.Zero;
@@ -706,54 +870,145 @@ public partial class DemoPlayer : CharacterBody3D
         if (_eventTimer > 0f) _eventTimer -= dt;
         var row = Motor.Row;
         Vector3 flat = new Vector3(Velocity.X, 0f, Velocity.Z);
-        Hud.Text =
-            $"Agility {row.Rating} ({row.Label}){(Motor.AllowMagic ? "   MAGIC" : "")}{(Motor.IsFreerunning ? "   FREE-RUNNING" : "")}\n" +
-            $"Unlocked: {string.Join(", ", row.Unlocked)}\n" +
-            $"Speed {flat.Length():0.0} m/s   Vault {row.VaultHeight:0.00} m   Mantle reach {row.MantleMaxHeight:0.00} m above feet\n" +
-            $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
-            $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n" +
-            (Motor.UseStamina && Motor.Stamina < 1f ? $"Stamina {Motor.Stamina * 100f:0}%\n" : "") +
-            (Motor.LimitedGrip && Motor.Grip < 1f ? $"Grip {Motor.Grip * 100f:0}%, {Motor.Grip * row.GripTime:0} s left\n" : "") +
-            (Motor.IsHanging ? Say("On ledge: sideways to shimmy, {jump} up / to the side / away, {slide} drop") : "") +
-            (Motor.IsLimbClimbing ? Say("Climbing: push to move. Hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} to place one limb. {jump} springs up, {slide} lets go") : "") +
-            (Motor.IsOnBar ? Say("On bar: push with the swing, {jump} lets go, {slide} drops") : "") +
-            (Motor.IsOnPole ? Say("On pole: push toward it to climb, sideways to go round, {jump} leaps, {slide} slides down") : "") +
-            (Motor.IsOnZip ? Say(Motor.IsZipping ? "Sliding: {slide} lets go, {jump} leaps off" : "On a line: push to climb along it, {slide} slides down, {jump} leaps off") : "") +
-            (Motor.IsOnPipe ? Say("On pipe: forward and back move, {jump} climbs on top, or leaps while moving, {slide} drops") : "") +
-            (Motor.IsBalancing ? $"Balance [{Meter(Motor.Lean)}]\n" : "") +
-            (Motor.IsRagdolling ? Say("Limp: {slide} tuck, {jump} spread, hold {ragdoll} to stay limp, let go to recover. {limb_left_hand}, {limb_right_hand}, {limb_left_leg}, {limb_right_leg} move one limb; a hand grabs what it reaches") : "") +
-            (Weapons.Current == Weapon.Pistol ? $"Pistol {(Weapons.IsReloading ? "reloading" : Rounds)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Knife ? $"{(Weapons.Item.Made != null ? Weapons.Item.Name : Weapons.Item.Taken ? "Taken knife" : "Knives")} {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n" : Weapons.Current == Weapon.Hammer ? $"{Weapons.Item.Name}   {FamiliarityText(WeaponInHand)}\n" : "") +
-            (!PropHands.Listening ? "" : PropHands.Held is { } prop ? Say(prop.Kind.Heavy ? $"Carrying a {prop.Kind.Name}: {{attack}} throws, tap {{aim}} to put it down" : $"Holding a {prop.Kind.Name}: {{attack}} swings, hold {{aim}} and {{attack}} to throw, tap {{aim}} to put it down") : PropHands.Near is { } near ? Say($"{{attack}} picks up the {near.Kind.Name}") : "") +
-            (Classes.Kit != null && UseFamiliarity ? $"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n" : "") +
-            (SlowMotion.IsSlow ? "SLOW MOTION\n" : "") +
-            $"Momentum {new string('|', Mathf.RoundToInt(Motor.Momentum * 20f))}\n" +
-            $"Last: {(_eventTimer > 0f ? _lastEvent : "-")}\n" +
-            (Task != "" ? "\n" + MoveList.Fill(Task, _usingPad) : "");
+        // The stat block only changes with the row/magic/freerunning; rebuilding it
+        // (and the unlocked join) every physics frame was steady string churn.
+        if (_hudHeadFor != (row, Motor.AllowMagic, Motor.IsFreerunning))
+        {
+            _hudHeadFor = (row, Motor.AllowMagic, Motor.IsFreerunning);
+            _hudHead =
+                $"Agility {row.Rating} ({row.Label}){(Motor.AllowMagic ? "   MAGIC" : "")}{(Motor.IsFreerunning ? "   FREE-RUNNING" : "")}\n" +
+                $"Unlocked: {string.Join(", ", row.Unlocked)}\n";
+            _hudStats =
+                $"   Vault {row.VaultHeight:0.00} m   Mantle reach {row.MantleMaxHeight:0.00} m above feet\n" +
+                $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
+                $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n";
+        }
+        // Built into a reused StringBuilder and only assigned when the
+        // text actually changed: the old +-chain of interpolated pieces
+        // allocated several intermediate strings every physics frame
+        // (~1.1 KB/frame at idle, perf hunt 2026-12-26). Text is identical.
+        var hud = _hudBuilder;
+        hud.Clear();
+        hud.Append(_hudHead);
+        hud.Append("Speed ");
+        AppendNum(hud, flat.Length(), "0.0");
+        hud.Append(" m/s");
+        hud.Append(_hudStats);
+        if (MetersOnScreen && Motor.UseStamina && Motor.Stamina < 1f)
+        { hud.Append("Stamina "); AppendNum(hud, Motor.Stamina * 100f, "0"); hud.Append("%\n"); }
+        if (MetersOnScreen && Motor.LimitedGrip && Motor.Grip < 1f)
+        { hud.Append("Grip "); AppendNum(hud, Motor.Grip * 100f, "0"); hud.Append("%, "); AppendNum(hud, Motor.Grip * row.GripTime, "0"); hud.Append(" s left\n"); }
+        if (Motor.IsHanging) hud.Append(Say("On ledge: sideways to shimmy, {jump} up / to the side / away, {slide} drop"));
+        if (Motor.IsLimbClimbing) hud.Append(Say("Climbing: push to move. Hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} to place one limb. {jump} springs up, {slide} lets go"));
+        if (Motor.IsOnBar) hud.Append(Say("On bar: push with the swing, {jump} lets go, {slide} drops"));
+        if (Motor.IsOnPole) hud.Append(Say("On pole: forward climbs, back climbs down, sideways to go round, {jump} leaps, {slide} slides down"));
+        if (Motor.IsOnZip) hud.Append(Say(Motor.IsZipping ? "Sliding: {slide} lets go, {jump} leaps off" : "On a line: push to climb along it, {slide} slides down, {jump} leaps off"));
+        if (Motor.IsOnPipe) hud.Append(Say("On pipe: forward and back move, {jump} climbs on top, or leaps while moving, {slide} drops"));
+        if (Motor.IsBalancing) { hud.Append("Balance ["); hud.Append(Meter(Motor.Lean)); hud.Append("]\n"); }
+        if (Motor.IsRagdolling) hud.Append(Say("Limp: {slide} tuck, {jump} spread, hold {ragdoll} to stay limp, let go to recover. {limb_left_hand}, {limb_right_hand}, {limb_left_leg}, {limb_right_leg} move one limb; a hand grabs what it reaches"));
+        if (Weapons.Current == Weapon.Pistol && GameMode.Debug)
+            hud.Append($"Pistol {(Weapons.IsReloading ? "reloading" : Rounds)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n");
+        else if (Weapons.Current == Weapon.Knife)
+            hud.Append($"{(Weapons.Item.Made != null ? Weapons.Item.Name : Weapons.Item.Taken ? "Taken knife" : "Knives")} {(Weapons.InfiniteKnives ? "unlimited" : Weapons.Knives)}   {(Classes.Kit == null ? FamiliarityText(WeaponInHand) : "")}\n");
+        else if (Weapons.Current == Weapon.Hammer)
+            hud.Append($"{Weapons.Item.Name}   {FamiliarityText(WeaponInHand)}\n");
+        if (PropHands.Listening)
+        {
+            if (PropHands.Held is { } prop)
+                hud.Append(PropSay(prop, prop.Kind.Heavy ? 0 : 1));
+            else if (PropHands.Near is { } near)
+                hud.Append(PropSay(near, 2));
+        }
+        if (Classes.Kit != null && UseFamiliarity) hud.Append($"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n");
+        if (SlowMotion.IsSlow) hud.Append("SLOW MOTION\n");
+        hud.Append(MomentumLines[Mathf.Clamp(Mathf.RoundToInt(Motor.Momentum * 20f), 0, 20)]);
+        if (MetersOnScreen) hud.Append(LastLine());
+        if (Task != "") { hud.Append("\n"); hud.Append(MoveList.Fill(Task, _usingPad)); }
+        if (!BuilderEquals(hud, _hudText)) Hud.Text = _hudText = hud.ToString();
         Pad.UsingPad = _usingPad;
-        _help.Text = Help();
+        string help = Help();
+        if (!ReferenceEquals(help, _helpShown)) _help.Text = _helpShown = help;
     }
 
+    private readonly StringBuilder _hudBuilder = new(512);
+    private string _hudText = "", _helpShown;
+    private (string ev, bool live) _lastFor;
+    private string _lastLine = "";
+    private (Prop prop, int branch, bool pad) _propSayFor;
+    private string _propSay = "";
+    private static readonly string[] MomentumLines = Enumerable.Range(0, 21).Select(n => $"Momentum {new string('|', n)}\n").ToArray();
+
+    private static void AppendNum(StringBuilder hud, float value, string format)
+    {
+        Span<char> buf = stackalloc char[32];
+        if (value.TryFormat(buf, out int written, format)) hud.Append(buf[..written]);
+        else hud.Append(value.ToString(format));
+    }
+
+    private static bool BuilderEquals(StringBuilder hud, string text)
+    {
+        if (hud.Length != text.Length) return false;
+        int at = 0;
+        foreach (var chunk in hud.GetChunks())
+        {
+            if (!chunk.Span.SequenceEqual(text.AsSpan(at, chunk.Length))) return false;
+            at += chunk.Length;
+        }
+        return true;
+    }
+
+    private string LastLine()
+    {
+        var key = (_lastEvent, _eventTimer > 0f);
+        if (_lastFor == key) return _lastLine;
+        _lastFor = key;
+        return _lastLine = $"Last: {(key.Item2 ? _lastEvent : "-")}\n";
+    }
+
+    private string PropSay(Prop prop, int branch)
+    {
+        var key = (prop, branch, _usingPad);
+        if (_propSayFor == key) return _propSay;
+        _propSayFor = key;
+        return _propSay = Say(branch switch
+        {
+            0 => $"Carrying a {prop.Kind.Name}: {{attack}} throws, tap {{aim}} to put it down",
+            1 => $"Holding a {prop.Kind.Name}: {{attack}} swings, hold {{aim}} and {{attack}} to throw, tap {{aim}} to put it down",
+            _ => $"{{interact}} picks up the {prop.Kind.Name}",
+        });
+    }
+
+    private (AgilityRow row, bool magic, bool free) _hudHeadFor;
+    private string _hudHead = "", _hudStats = "";
+    private static readonly string[] Bars = Enumerable.Range(0, 21).Select(n => new string('|', n)).ToArray();
+    private (bool pad, bool noKit, int version, bool nintendo) _helpFor;
+    private string _helpText;
+
     private string Help()
+    {
+        var key = (_usingPad, Classes.Kit == null, ButtonMap.Version, PadButtons.NintendoStyle);
+        if (_helpText != null && _helpFor == key) return _helpText;
+        _helpFor = key;
+        return _helpText = HelpText();
+    }
+
+    private string HelpText()
     {
         string walk = string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)));
         string camera = !ButtonMap.Of("reset", _usingPad).Any(e => e.IsAction("camera_view")) ? "{camera_view} camera, {reset} start over" : "{camera_view} camera, hold it to start over";
         return MoveList.Fill(_usingPad
-            ? $"{{weapon_next}} weapon or sword, {{slowmo}} slow motion\n{{heal}} health kit, {{capture_record}} record\n{camera}, {{pause}} pause, moves and test stations"
+            ? $"{{weapon_next}} weapon or sword, hold for the wheel, {{slowmo}} slow motion\n{{heal}} health kit, {{capture_record}} record\n{camera}, {{pause}} pause, moves and test stations"
             : (Classes.Kit == null ? $"{(walk.Length == 10 ? walk.Replace(", ", "") : walk)} move, {{walk}} walk, {{prone}} prone, {{pistol}} pistol, {{knife}} knife, {{hammer}} hammer, {{heal}} health kit, {{slowmo}} slow motion, {{agility_down}} / {{agility_up}} agility\n" : "{shared_sword} sword or the class's own weapons\n")
                 + $"{camera}, {{pause}} pause, moves and test stations\n{{capture_photo}} photo, {{capture_record}} record, {{capture_hide}} hide this", _usingPad);
     }
 
-    private string Say(string text) => MoveList.Fill(text, _usingPad) + "\n";
+    private string Say(string text) => MoveList.Fill(text + "\n", _usingPad);
 
     // A dot sliding between the two ends
-    private static string Meter(float lean)
-    {
-        var bar = new string('-', 21).ToCharArray();
-        bar[Mathf.Clamp(Mathf.RoundToInt((lean + 1f) * 10f), 0, 20)] = 'O';
-        return new string(bar);
-    }
+    private static readonly string[] Meters = Enumerable.Range(0, 21).Select(i => new string('-', i) + "O" + new string('-', 20 - i)).ToArray();
+    private static string Meter(float lean) => Meters[Mathf.Clamp(Mathf.RoundToInt((lean + 1f) * 10f), 0, 20)];
 
     public void Found(string what) { Flash(what); HitSounds.Play("seize", GlobalPosition + Vector3.Up, -4f, 1.4f); }
 
-    public void Flash(string name) { _lastEvent = name; _eventTimer = 1.2f; }
+    public void Flash(string name) { _lastEvent = name; _eventTimer = MetersOnScreen ? 1.2f : 0f; }
 }

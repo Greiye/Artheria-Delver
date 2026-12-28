@@ -28,6 +28,7 @@ public partial class BuildingTest : Node
         try
         {
             Reading();
+            Props();
             await LowWalls();
             await HighWalls();
             await UnderAndThrough();
@@ -83,6 +84,36 @@ public partial class BuildingTest : Node
         var yard = _yard.GetNode<Building>("Yard");
         int bodies = yard.GetChildren().OfType<StaticBody3D>().Count();
         Check("The yard is whole", yard.Data.Skipped.Count == 0 && yard.Data.Markers.Count(m => m.Kind == "station") == 17 && bodies == 19, $"{yard.Data.Solids.Count} solids in {bodies} bodies");
+    }
+
+    private void Props()
+    {
+        string room = Head + "\"cells\":[[0,0,0,0],[1,0,0,0],[0,0,1,0],[1,0,1,0]],\"decor\":[" +
+            "{\"type\":\"propChest\",\"pos\":{\"x\":0.5,\"y\":0.5,\"z\":0.5},\"yaw\":0}," +
+            "{\"type\":\"propBarrel\",\"pos\":{\"x\":0.25,\"y\":0.5,\"z\":0.75},\"yaw\":1.5708}," +
+            "{\"type\":\"propLater\",\"pos\":{\"x\":0,\"y\":0,\"z\":0},\"yaw\":0}," +
+            "{\"type\":\"barrel\",\"pos\":{\"x\":0,\"y\":0,\"z\":0},\"yaw\":0}]}";
+        var file = BuildingFile.Parse(room);
+        Check("Dungeon props are read, unknown props named, furniture left to fittings",
+            file.Props.Count == 2 && file.Props[0].Type == "propChest" && file.Skipped.SequenceEqual(new[] { "propLater" }),
+            $"{file.Props.Count} props, skipped {string.Join(",", file.Skipped)}");
+        Check("Props settle with the building", file.Props[0].At.Origin.IsEqualApprox(new(0f, 0.5f, 0f)), $"{file.Props[0].At.Origin}");
+
+        // Placeholder mode and a missing model both draw a box and keep collision, never crash
+        foreach (bool models in new[] { false, true })
+        {
+            var data = BuildingFile.Parse(room);
+            if (models) data.Props.Add(new("propChest", Transform3D.Identity, new("kaykit-missing.glb", 2, 2, 0.65f, 0.5f)));
+            var building = new Building { PropModels = models };
+            AddChild(building);
+            building.Show(data);
+            int shapes = building.GetChildren().OfType<StaticBody3D>().Sum(b => b.GetChildCount());
+            int boxes = building.GetChildren().OfType<MeshInstance3D>().Count(m => m.Mesh is BoxMesh);
+            Check(models ? "A missing prop model falls back to a box" : "PropModels off draws placeholder boxes",
+                shapes >= data.Props.Count && boxes >= (models ? 1 : data.Props.Count), $"{shapes} shapes, {boxes} boxes for {data.Props.Count} props");
+            RemoveChild(building);
+            building.QueueFree();
+        }
     }
 
     private async Task LowWalls()
@@ -357,16 +388,20 @@ public partial class BuildingTest : Node
         Check("Shimmies round the tower's rim", hung && Motor.IsHanging && turned > 30f, $"{turned:0} degrees round");
     }
 
-    // Walls all round and a roof over every station of the test hall (the campaign has a site of its own and starts in the street), and the way from hall to hall is open
+    // Walls all round and a roof over every station of the test hall (the campaign has a site of its own and starts in the street;
+    // the stat yard's four stations stand outdoors on their own slab south of the hall, by design), and the way from hall to hall is open
     private async Task Indoors()
     {
         await Frames(1);
         var space = _player.GetWorld3D().DirectSpaceState;
         bool Hits(Vector3 from, Vector3 to) => space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to)).Count > 0;
-        var hall = TestStations.All.Where(s => s.Position != TavernCampaign.Start).ToArray();
+        var yard = TestYard.Stations();
+        var hall = TestStations.All.Where(s => s.Position != TavernCampaign.Start && !yard.Any(y => y.Title == s.Title)).ToArray();
         var outside = hall.Where(s => !Hits(s.Position + Vector3.Up * 2f, s.Position + Vector3.Up * 30f)
             || new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back }.Any(d => !Hits(s.Position + Vector3.Up, s.Position + Vector3.Up + d * 200f))).Select(s => s.Title).ToArray();
-        Check("Every station is indoors", outside.Length == 0, outside.Length == 0 ? $"{hall.Length} stations" : string.Join(", ", outside));
+        Check("Every hall station is indoors", outside.Length == 0, outside.Length == 0 ? $"{hall.Length} stations" : string.Join(", ", outside));
+        var roofed = yard.Where(s => Hits(s.Position + Vector3.Up * 2f, s.Position + Vector3.Up * 30f)).Select(s => s.Title).ToArray();
+        Check("The stat yard stations are outdoors", roofed.Length == 0, roofed.Length == 0 ? $"{yard.Length} stations" : string.Join(", ", roofed));
         await Place(new Vector3(-30f, 0.05f, -41f), 8, 0f);
         Input.ActionPress("forward");
         await Until(() => At.Z < -46f, 200);

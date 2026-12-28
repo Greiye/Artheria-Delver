@@ -34,11 +34,11 @@ public partial class ParkourMotor
         _ => MoveSet.Parkour,
     };
 
-    // Arms that can't carry the body: no climbing until they can
-    public bool WeakArms { get => _weakArms; set { if (_weakArms != value) (_weakArms, _allowed) = (value, -1); } }
-    private bool _weakArms;
+	// Arms that can't carry the body: no climbing until they can
+	public bool WeakArms { get => _weakArms; set { if (_weakArms != value) (_weakArms, _allowed) = (value, -1); } }
+	private bool _weakArms;
 
-    // Limbs that can't be used, 0 to 2 of each. One arm still does a cartwheel, one leg still flips but not off a run, and no legs still leave the hands to walk on.
+	// Limbs that can't be used, 0 to 2 of each. One arm still does a cartwheel, one leg still flips but not off a run, and no legs still leave the hands to walk on.
     public int HurtArms { get => _hurtArms; set { if (_hurtArms != value) (_hurtArms, _allowed) = (value, -1); } }
     public int HurtLegs { get => _hurtLegs; set { if (_hurtLegs != value) (_hurtLegs, _allowed) = (value, -1); } }
     private int _hurtArms, _hurtLegs;

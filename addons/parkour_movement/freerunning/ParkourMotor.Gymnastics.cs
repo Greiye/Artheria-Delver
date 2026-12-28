@@ -177,7 +177,7 @@ public partial class ParkourMotor
 
     // The ground at this place, a step up or down included
     private Vector3 Ground(Vector3 at) =>
-        Cast(at + Vector3.Up * 0.9f, at + Vector3.Down * 0.7f, out Vector3 point, out _, out _) ? point : at;
+        Cast(at + Vector3.Up * 0.9f, at + Vector3.Down * 0.7f, out Vector3 point, out _) ? point : at;
 
     // Off one leg at a sprint, the other swinging back over. Keeps the run's speed.
     private bool StartWebster(AgilityRow row, Vector3 forward, ref StepResult result)
@@ -211,7 +211,7 @@ public partial class ParkourMotor
         }
         // A step in the way: the hips are carried up over it
         Vector3 ahead = Body.GlobalPosition + _flipVelocity.Normalized() * 0.5f;
-        if (onFloor && Cast(ahead + Vector3.Up * 0.8f, ahead + Vector3.Down * 0.02f, out Vector3 top, out Vector3 normal, out _) && normal.Y > 0.9f)
+        if (onFloor && Cast(ahead + Vector3.Up * 0.8f, ahead + Vector3.Down * 0.02f, out Vector3 top, out Vector3 normal) && normal.Y > 0.9f)
         {
             float rise = top.Y - Body.GlobalPosition.Y;
             if (rise > 0.05f && rise <= Mathf.Max(row.StepUpHeight, 0.35f)) y = Mathf.Sqrt(2f * Gravity * (rise + 0.06f));

@@ -28,6 +28,8 @@ public partial class TavernCampaign : Node3D
     public int Beaten { get; private set; }
     public float Time { get; private set; }
     public PropSpots Things { get; private set; }                   // the furniture and bottles to fight with
+    public bool SuppressEndScreen { get; set; }                     // Chapter 1: haggle follows the win, no "You win" overlay
+    public bool EndScreenShown => _screen is { Ended: true };
 
     private const float Floor = 0.5f, Away = 90f, Rest = 3f, BossSize = 1.3f;
     private static readonly Color Lamplight = new(1f, 0.72f, 0.42f), Brown = new(0.2f, 0.13f, 0.08f);
@@ -290,7 +292,7 @@ public partial class TavernCampaign : Node3D
         Now = Part.Won;
         foreach (var foe in _foes) if (foe.Combatant.IsAlive) { foe.Combatant.Yielded = ForGood; }
         Task("won");
-        _screen.Win($"{BossName} is down and {TavernName} is yours.", Time, Beaten, Falls);
+        if (!SuppressEndScreen) _screen.Win($"{BossName} is down and {TavernName} is yours.", Time, Beaten, Falls);
     }
 
     private void Clear()
@@ -324,7 +326,7 @@ public partial class TavernCampaign : Node3D
         else (world.Environment, sun.LightEnergy) = (_day, _sun);
     }
 
-    internal static StandardMaterial3D Paint(Color color) => new() { AlbedoColor = color, Roughness = 0.9f };
+    internal static Material Paint(Color color) => BuildingModule.DeltaTextures.Paint(color); // Delta atlas slice
 
     private void HangSign(Vector3 at)
     {

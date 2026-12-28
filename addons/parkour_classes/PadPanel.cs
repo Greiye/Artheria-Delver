@@ -27,6 +27,9 @@ public partial class PadPanel : Control
 
     public bool ShowStatus { get; set; } = true;                            // what the class is up to, or the note. What a press came to is told either way
     public bool HideBars { get; set; }                                      // health and stamina, there otherwise whatever else is shown
+    public bool Minimal { get; set; }                                       // clip UI: small bars only, no control list
+    public bool UiHidden { get; set; }
+    public bool HudLayerHidden { get; set; }
     public System.Func<string> Extra { get; set; }                          // at the right end of that line
 
     // L3 stays the host's sprint unless the class takes it
@@ -45,8 +48,8 @@ public partial class PadPanel : Control
 
     public override void _Process(double delta)
     {
-        _bare = Classes.Kit == null && !AlwaysShown;
-        Visible = !_bare || !HideBars;
+        _bare = Minimal || (Classes.Kit == null && !AlwaysShown);
+        Visible = !HudLayerHidden && !UiHidden && (!_bare || !HideBars);
         if (Visible) QueueRedraw();
         if (Classes.Kit?.Overlay == _overlay) return;
         if (IsInstanceValid(_overlay)) RemoveChild(_overlay);
@@ -58,6 +61,20 @@ public partial class PadPanel : Control
 
     public override void _Draw()
     {
+        if (Minimal)
+        {
+            // Essential indicators only, scaled down: health/stamina bars.
+            Vector2 mo = Size - new Vector2(276f, 52f);
+            DrawRect(new Rect2(mo, 260f, 36f), Back with { A = 0.45f });
+            if (!HideBars)
+            {
+                var me = Classes.Self;
+                Bar(mo + new Vector2(8f, 22f), 118f, me.Health / me.MaxHealth, new Color(0.85f, 0.35f, 0.3f), $"HP {me.Health:0}");
+                Bar(mo + new Vector2(134f, 22f), 118f, me.Stamina / me.MostStamina, new Color(0.45f, 0.75f, 0.4f), $"ST {me.Stamina:0}");
+            }
+            if (IsInstanceValid(Classes.Target) && Classes.Target.IsInsideTree() && Camera != null) Marker(Classes.Target);
+            return;
+        }
         float high = _bare ? 40f : High;
         Vector2 o = Size - new Vector2(Wide + 16f, high + 16f);
         DrawRect(new Rect2(o, Wide, high), Back);
@@ -87,9 +104,9 @@ public partial class PadPanel : Control
         Row(o, 2, false, PadSlot.L3); Row(o, 2, true, PadSlot.Y);
         Row(o, 3, true, PadSlot.X);
         Row(o, 4, true, PadSlot.B);
-        string left = Classes.Kit == null ? CameraAction : ClassController.LockAction, jump = Classes.Kit == null ? Classes.Motor.JumpAction : Classes.JumpAction;
+        string left = Classes.Kit == null ? CameraAction : ClassController.LockAction;
         Row(o, 3, false, left, Classes.Kit == null ? "Camera" : Classes.LockPutsAway ? "Weapons away" : "Lock on");
-        Row(o, 4, false, jump, Classes.BlocksJump ? "" : Classes.KitHasButtons ? "Jump, vault, climb" : JumpText?.Invoke() ?? "Jump, vault, climb");
+        Row(o, 4, false, PadSlot.A);
 
         if (Classes.Broken is { } broken && IsInstanceValid(broken) && Camera != null && !Camera.IsPositionBehind(broken.GlobalPosition))
         {
@@ -121,8 +138,18 @@ public partial class PadPanel : Control
         Vector2 at = o + new Vector2(right ? 258f : 12f, 70f + row * 32f);
         Color color = UsingPad ? PadSheet.ColorOf(name) : PadSheet.ColorOf("");
         if (text == "") color.A = 0.35f;
-        DrawRect(new Rect2(at, wide, 26f), down ? color : color with { A = color.A * 0.25f });
-        DrawRect(new Rect2(at, wide, 26f), color, false, 1.5f);
+        if (UsingPad && name is "A" or "B" or "X" or "Y")
+        {
+            // A face button, as it looks on the pad
+            Vector2 centre = at + new Vector2(wide * 0.5f, 13f);
+            DrawCircle(centre, 13f, down ? color : color with { A = color.A * 0.25f });
+            DrawArc(centre, 12.5f, 0f, Mathf.Tau, 32, color, 2f, true);
+        }
+        else
+        {
+            DrawRect(new Rect2(at, wide, 26f), down ? color : color with { A = color.A * 0.25f });
+            DrawRect(new Rect2(at, wide, 26f), color, false, 1.5f);
+        }
         DrawString(_font, at + new Vector2(0f, 18f), name, HorizontalAlignment.Center, wide, 13, down ? Colors.Black : Colors.White);
         Write(at + new Vector2(wide + 8f, 18f), text == "" ? "-" : text, 14, text == "" ? Faint : Colors.White);
     }
@@ -131,6 +158,9 @@ public partial class PadPanel : Control
     {
         Bar(o + new Vector2(12f, 26f), 230f, self.Health / self.MaxHealth, new Color(0.85f, 0.35f, 0.3f), $"Health {self.Health:0}");
         Bar(o + new Vector2(258f, 26f), 230f, self.Stamina / self.MostStamina, new Color(0.45f, 0.75f, 0.4f), $"Stamina {self.Stamina:0}");
+        // Balance: thin, along the top edge. At nothing it is a stagger
+        DrawRect(new Rect2(o.X + 12f, o.Y + 3f, 476f, 5f), new Color(1f, 1f, 1f, 0.12f));
+        DrawRect(new Rect2(o.X + 12f, o.Y + 3f, 476f * Mathf.Clamp(self.Poise / self.MostPoise, 0f, 1f), 5f), new Color(0.95f, 0.8f, 0.3f, 0.85f));
     }
 
     private void Bar(Vector2 at, float wide, float full, Color color, string text)

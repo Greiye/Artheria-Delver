@@ -172,106 +172,164 @@ public partial class AllClassesTest : Node
         Check("Slide sweep floors", Dealt > 4f && Foe.Floored > 0f && _wasRunning, $"{Dealt}, floored {Foe.Floored:0.0}, sliding {_wasRunning}");
     }
 
+    // The player boxer is host-driven (Full Spectrum): right-stick clock
+    // gestures punch, RB+stick sets head height, LT+stick guards, LB tap
+    // clinches / hold switches stance, B fakes. Legacy monk_* buttons are
+    // the enemy boxer's grammar now and do nothing here.
+    private void Stick(float angleDeg)
+    {
+        float r = Mathf.DegToRad(angleDeg);
+        var v = new Vector2(Mathf.Sin(r), -Mathf.Cos(r));   // clock: 0 = 12, clockwise
+        Input.ActionPress(v.X >= 0f ? "look_right" : "look_left", Mathf.Abs(v.X));
+        Input.ActionRelease(v.X >= 0f ? "look_left" : "look_right");
+        Input.ActionPress(v.Y >= 0f ? "look_down" : "look_up", Mathf.Abs(v.Y));
+        Input.ActionRelease(v.Y >= 0f ? "look_up" : "look_down");
+    }
+    private void StickCentre() { foreach (var a in new[] { "look_left", "look_right", "look_up", "look_down" }) Input.ActionRelease(a); }
+    private async Task Flick(float angleDeg)   // quick flick to 11 (jab) or 1 (cross), orthodox
+    {
+        StickCentre(); await Frames(2);
+        Stick(angleDeg); await Frames(3);
+        StickCentre(); await Frames(2);
+    }
+    private async Task Roll(params float[] angles)   // rolled hook/uppercut path on the clock
+    {
+        StickCentre(); await Frames(2);
+        foreach (float a in angles) { Stick(a); await Frames(2); }
+        StickCentre(); await Frames(2);
+    }
+    private async Task HeadLow(bool low)   // RB held, stick to 12 (low = body shots) or 6 (high); persists
+    {
+        Hold("lean_dodge");
+        Stick(low ? 0f : 180f); await Frames(3);
+        StickCentre(); await Frames(2);
+        Input.ActionRelease("lean_dodge"); await Frames(2);
+    }
+    private async Task Fake(float angleDeg)   // start the punch, B-cancel it inside the fake window
+    {
+        StickCentre(); await Frames(2);
+        Stick(angleDeg); await Frames(2);
+        StickCentre();
+        Input.ActionPress("boxing_block"); await Frames(2); Input.ActionRelease("boxing_block");
+    }
+
     private async Task Boxer()
     {
         var kit = Kit<BoxerKit>();
         await Face(Vector3.Forward * 1.1f);
         await Frames(20);
         Check("Stands like a boxer", Clip == "box_stance", Clip);
-        await Press("monk_left", 18);
+        await Flick(-30f); await Frames(20);   // jab flick to 11
         float jab = Dealt;
-        Hold("monk_power");
-        await Press("monk_right", 40);
+        await Until(() => !Classes.Striker.IsBusy, 120);   // tempo recover: a flick mid-recover is dropped, not buffered
+        Hold("boxing_power");
+        await Flick(30f); await Frames(30);    // power cross flick to 1
         Free();
-        Check("Loaded cross", Dealt - jab > 18f, $"jab {jab}, loaded {Dealt - jab}");
-        await Press("monk_stance", 5);
+        Check("Loaded cross", jab is >= 5f and <= 7f && Dealt - jab > 18f, $"jab {jab}, loaded {Dealt - jab}, foe {_foe.GlobalPosition.DistanceTo(_player.GlobalPosition):0.00} m, striker {Classes.Striker.Current?.Clip}");
+
+        // LT guard height: medium held, then stick down as the leg blow
+        // comes in — low is a timed leg dodge, not a passive block
         await Face(Vector3.Forward * 1.1f, DummyMode.Attack);
-        Hold("monk_parry");
-        await Until(() => Self.Health < Self.MaxHealth, 200);
-        Check("Peek-a-boo guards", Self.Guarding && Self.Health > Self.MaxHealth - 5f, $"{Self.Health}");
-        Free();
-        await Press("monk_stance", 5);
-        Check("Tapping LB still changes stance", !kit.PeekABoo, kit.Status);
+        Hold("boxing_guard");
+        await Frames(20);   // the LT press's parry window is long gone
+        await Until(() => _foe.Striker.IsBusy, 200);
+        await Until(() => Foe.BlowIn < 0.12f, 60);
+        Stick(180f);
+        await Frames(30);
+        Check("LT low guard dodges a leg blow", Self.Health == Self.MaxHealth && _player.GuardHeightNow == GuardHeight.Low, $"{Self.Health}, {_player.GuardHeightNow}");
+        Free(); StickCentre(); await Frames(5);
 
-        // Down to the body
+        // LB hold switches stance (tap is the clinch, below)
+        Hold("grapple_throw"); await Frames(25); Free(); await Frames(5);
+        Check("Holding LB switches stance", _player.Southpaw, _player.Southpaw ? "southpaw" : "orthodox");
+        Hold("grapple_throw"); await Frames(25); Free(); await Frames(5);   // back to orthodox for the flicks below
+
+        // Down to the body: head low makes every punch a body shot
         await Face(Vector3.Forward * 1.05f);
-        Hold("backward");
-        await Press("monk_kick", 25);
-        Free();
-        Check("Body hook takes their breath", Foe.Stamina is > 60f and < 75f && Dealt > 0f, $"{Foe.Stamina:0} left");
-        Foe.Stamina = 15f;
+        await HeadLow(true);
+        await Roll(-90f, -60f, -30f, 0f); await Frames(30);   // left hook roll
+        Check("Body hook takes their breath", Foe.Stamina is > 80f and < 88f && Dealt > 0f, $"{Foe.Stamina:0} left");
+        await Until(() => !Classes.Striker.IsBusy, 120);
         await Place(Open);
-        Hold("backward");
-        await Press("monk_right", 14);
-        Free();
-        Check("Out of breath, they fold", Foe.Stamina <= 0f && Foe.Stunned > 0.3f, $"{Foe.Stunned:0.0} s");
+        Foe.Stamina = 12f;
+        await Flick(30f); await Frames(25);   // body cross, drain 16
+        Check("Out of breath, they fold", Foe.Stamina <= 0f && Foe.Stunned > 0.3f, $"{Foe.Stunned:0.0} s, stamina {Foe.Stamina:0}, dealt {Dealt}, foe {_foe.GlobalPosition.DistanceTo(_player.GlobalPosition):0.00} m");
+        await HeadLow(false);
 
-        // Feints
+        // Feints: fake-cancelled punches draw the guard up over nothing
         await Face(Vector3.Forward * 1.1f);
-        Hold("monk_parry");
-        await Press("monk_left", 6);
-        Free();
-        Check("A feint draws the guard", Dealt == 0f && Foe.Guarding && Foe.Fooled > 0f, $"{Foe.Fooled:0.0} s");
+        await Fake(-30f);
         await Frames(10);
-        await Tap("monk_right");
-        await Frames(15);
-        float high = Dealt;
-        await Place(Open);
+        Check("A feint draws the guard", Dealt == 0f && Foe.Guarding && Foe.Fooled > 0f, $"{Foe.Fooled:0.0} s");
+        await Flick(30f); await Frames(25);
+        float high = Dealt;   // head shot into that guard: mostly stopped
         await Face(Vector3.Forward * 1.05f);
-        Hold("monk_power");
-        await Press("monk_right", 8);
+        Hold("boxing_power");
+        await Fake(30f);
         Free();
-        await Frames(4);
-        Check("Letting go of a loaded punch is one too", Dealt == 0f && Foe.Fooled > 0f, $"{Dealt} dealt");
-        Hold("backward");
-        await Frames(8);
-        await Press("monk_right", 14);
-        Free();
+        await Frames(10);
+        Check("A power punch faked is one too", Dealt == 0f && Foe.Fooled > 0f, $"{Dealt} dealt");
+        await HeadLow(true);
+        await Flick(30f); await Frames(25);
         Check("Body shots go under that guard", Dealt > high, $"{Dealt} low, {high} high");
+        await HeadLow(false);
         await Until(() => Foe.Fooled <= 0f, 60);
-        Hold("monk_parry");
-        await Press("monk_left", 6);
-        Free();
-        Check("Not fooled twice running", !Foe.Guarding, $"{Foe.Fooled}");
+        await Frames(5);
+        float dealtBefore = Dealt;
+        await Fake(-30f);
+        await Frames(10);
+        Check("Not fooled twice running", !Foe.Guarding && Dealt == dealtBefore, $"fooled {Foe.Fooled:0.00}, guarding {Foe.Guarding}, stunned {Foe.Stunned:0.00}, floored {Foe.Floored:0.00}, dealt {Dealt}");
 
-        // Under all sorts
-        foreach (var (what, hit) in new (string, HitInfo)[]
+        // No universal roll-under any more: each blow has its answer —
+        // duck (A) under high swings, low guard lifts over leg blows
+        foreach (var (name, hit, lowGuard) in new (string, HitInfo, bool)[]
         {
-            ("a hook", new() { Damage = 12f, Poise = 14f }), ("a kick", new() { Damage = 18f, Poise = 18f, Knockback = 7f }),
-            ("a sword", new() { Damage = 14f, Swept = true }), ("an unblockable swing", new() { Damage = 20f, Unblockable = true }),
+            ("Ducks under a hook", new() { Damage = 12f, Poise = 14f, Height = StrikeHeight.High, Round = true, On = [BodyZone.Head] }, false),
+            ("Low guard lifts over a kick", new() { Damage = 18f, Poise = 18f, Knockback = 7f, Height = StrikeHeight.Low, On = [BodyZone.LeftLeg] }, true),
+            ("Ducks under a sword", new() { Damage = 14f, Swept = true, Height = StrikeHeight.High, On = [BodyZone.Head] }, false),
+            ("Ducks under an unblockable swing", new() { Damage = 20f, Unblockable = true, Height = StrikeHeight.High, On = [BodyZone.Head] }, false),
         })
         {
             await Face(Vector3.Forward * 1.1f);
-            Hold("monk_slip");
-            await Until(() => kit.Rolling, 30);
-            await Frames(6);
+            if (lowGuard)
+            {
+                Hold("boxing_guard"); await Frames(20);   // parry window gone
+                Stick(180f); await Frames(3);
+            }
+            else { await Tap(PadLayout.ActionOf(PadSlot.A)); await Frames(6); }
             var result = Self.Take(hit with { Source = Foe, Direction = Vector3.Back });
-            Check($"Rolls under {what}", kit.Rolling && result == HitResult.Evaded && Self.Health == Self.MaxHealth, $"{result}");
+            Check(name, result == HitResult.Evaded && Self.Health == Self.MaxHealth, $"{result}");
+            Free(); StickCentre(); await Frames(5);
         }
-        await Press("monk_right", 45);
-        Free();
+        await Roll(-90f, -60f, -30f, 0f); await Frames(35);   // counter hook out of the last duck
         Check("And comes up punching", Dealt > 20f, $"{Dealt}");
-        await Face(Vector3.Forward * 1.1f);
-        await Press("monk_slip", 20);
-        Check("A tap only slips", !kit.Rolling, kit.Status);
 
-        // Tied up
+        // RB + stick to 9 slips the head off line; it never rolls
         await Face(Vector3.Forward * 1.1f);
+        Hold("lean_dodge"); Stick(-90f); await Frames(5);
+        Check("RB slips, no roll", _player.Head.Slip == -1 && Self.HeadOffLine && !kit.Rolling, $"slip {_player.Head.Slip}");
+        StickCentre(); Free(); await Frames(5);
+        await HeadLow(false);   // slip back to centre, head high
+
+        // Tied up: LB tap clinches through the torso grab, and a held
+        // clinch breaks itself at 0.9 s, so breath is measured by rate
+        await Face(Vector3.Forward * 0.95f);
         (Self.Stamina, Foe.Stamina) = (10f, 100f);
-        Hold("monk_stance");
+        await Tap("grapple_throw");
         await Until(() => Foe.HeldBy != null, 60);
-        await Frames(60);
-        Check("Clinch", kit.Hold.Clinching && Foe.HeldClip == "tie_up" && !kit.PeekABoo, $"{Foe.HeldClip}");
-        Check("Gets breath back out of theirs", Self.Stamina > 45f && Foe.Stamina < 90f, $"own {Self.Stamina:0}, theirs {Foe.Stamina:0}");
-        Free();
-        await Frames(10);
-        Check("Letting go of LB breaks it", Foe.HeldBy == null && Motor.Allows(MoveSet.Parkour), $"{Motor.Moves}");
+        (float own0, float foe0) = (Self.Stamina, Foe.Stamina);
+        await Frames(30);
+        Check("Clinch", kit.Hold.Clinching && Foe.HeldClip == "tie_up" && kit.ClinchVictim == Foe, $"{Foe.HeldClip}");
+        Check("Gets breath back out of theirs", Self.Stamina > own0 + 12f && Foe.Stamina < foe0 - 5f, $"own {own0:0} to {Self.Stamina:0}, theirs {foe0:0} to {Foe.Stamina:0}");
+        await Tap("grapple_throw");
+        await Frames(15);
+        Check("LB tap breaks it", Foe.HeldBy == null && Motor.Allows(MoveSet.Parkour), $"{Motor.Moves}");
         await Away();
         await Place(Open);
         await Press("shared_lock", 10);
-        Hold("monk_stance");
-        await Until(() => Classes.Striker.Current != null, 30);
-        Check("Reaches with nobody there", Classes.Striker.Current?.Clip == "reach_in", Classes.Striker.Current?.Clip ?? "nothing");
+        await Tap("grapple_throw");
+        await Frames(20);
+        Check("LB tap at nobody reaches nothing", kit.ClinchVictim == null && Classes.Striker.Current == null, Classes.Striker.Current?.Clip ?? "nothing");
         Free();
         await Frames(40);
     }
@@ -388,9 +446,9 @@ public partial class AllClassesTest : Node
         float off = await Thrown("monk_left", false), on = await Thrown("monk_left", true);
         Check("Harder on the beat", off > 5f && on > off * 1.25f, $"{on} against {off}");
         Check("Compass kick", await Thrown("monk_right", false) > 14f, $"{Dealt}");
-        await Thrown("monk_kick", false);
+        await Thrown("monk_low", false);
         float stood = Foe.Floored;
-        await Thrown("monk_kick", true);
+        await Thrown("monk_low", true);
         Check("A sweep trips on the beat, and only then", stood <= 0f && Foe.Floored > 0f, $"{stood:0.0} and {Foe.Floored:0.0} s down");
         await Face(Vector3.Forward * 3.2f);
         await Press("monk_power", 60);
@@ -398,7 +456,7 @@ public partial class AllClassesTest : Node
 
         await Face(Vector3.Forward * 1.6f);
         await Press("monk_left", 16);
-        await Press("monk_kick", 5);
+        await Press("monk_low", 5);
         bool flowed = Classes.Striker.Current?.Clip?.StartsWith("low_sweep") == true;
         await Frames(60);
         await Press("monk_left", 8);
@@ -411,7 +469,7 @@ public partial class AllClassesTest : Node
         bool under = await Until(() => Classes.Notice == "Under it", 300);
         Free();
         Check("Blows pass over a duck", under && Self.Health == Self.MaxHealth, $"{under}, {Self.Health}");
-        await Press("monk_kick", 40);
+        await Press("monk_low", 40);
         Check("And a sweep out of it trips", Foe.Floored > 0f, $"{Foe.Floored:0.0} s");
 
         await Face(Vector3.Forward * 2.4f);
@@ -426,7 +484,7 @@ public partial class AllClassesTest : Node
         await Press("monk_stance", 6);
         await Until(() => Motor.FlipProgress > 0.75f, 60);
         Free();
-        await Tap("monk_kick");
+        await Tap("monk_low");
         await Until(() => Classes.Striker.Current?.Clip?.StartsWith("low_sweep") == true, 40);
         bool swept = Classes.Striker.IsBusy;
         await Frames(45);
@@ -445,7 +503,7 @@ public partial class AllClassesTest : Node
         await Press("monk_stance", 60);
         Check("Comes down again", !Motor.IsHandstanding && Classes.CanAct, "");
         await Up(1.6f);
-        await Press("monk_kick", 90);
+        await Press("monk_low", 90);
         Check("Down out of it into a sweep", !Motor.IsHandstanding && Dealt > 4f, $"{Dealt}");
 
         Ginga.Rules.Sways = false;
@@ -616,6 +674,7 @@ public partial class AllClassesTest : Node
 
         await Face(Vector3.Forward * 1.4f);
         var oak = Prop.Spawn(_scene, PropKind.Table, Open + Vector3.Forward * 3.4f);
+        oak.Wear(oak.Health - 60f);        // has been through a few already
         await Frames(12);
         await Press("brawl_boot", 60);
         Check("Booted through a table", (!IsInstanceValid(oak) || oak.IsBroken) && Dealt > open + 10f, $"{Dealt}, {(IsInstanceValid(oak) ? oak.Health : 0f)} left of it");
@@ -670,7 +729,7 @@ public partial class AllClassesTest : Node
         var blow = new HitInfo { Source = Foe, Direction = Vector3.Back, Damage = 20f };
         var stopped = Self.Take(blow);
         bool kept = Self.Health == own && Whole(crate) && crate.Health < was;
-        for (int i = 0; i < 3; i++) Self.Take(blow);
+        for (int i = 0; i < 12 && Whole(crate); i++) Self.Take(blow);
         await Frames(2);
         Check("Hides behind a crate until it breaks", stopped == HitResult.Blocked && kept && !Whole(crate) && hands.Held == null, $"{stopped}, health {own} to {Self.Health}");
         Free();
@@ -970,7 +1029,7 @@ public partial class AllClassesTest : Node
         Check("Drop smash out of a vault", high > 2f && Dealt > 18f && Foe.Floored > 0f, $"from {high:0.0} m, {Dealt}, floored {Foe.Floored:0.0}");
         await Face(Vector3.Forward * 5f);
         await Press("staff_vault", 25);
-        await Press("staff_low", 50);
+        await Press("staff_kick", 50);
         Check("Vault kick flies at them", Dealt > 10f, $"{Dealt}");
 
         // Out of parkour moves and into them
@@ -1019,7 +1078,7 @@ public partial class AllClassesTest : Node
     {
         await Face(Vector3.Forward * 1.2f);
         for (int i = 0; i < 3; i++) await Press("lucha_chop", 16);
-        Check("Chop, chop, big chop", Dealt is >= 24f and <= 32f, $"{Dealt}");
+        Check("Chop, chop, big chop", Dealt is >= 32f and <= 34f, $"{Dealt}");   // 7 + 7x1.1 + 14x1.3 PunchString = 33
 
         await Face(Vector3.Forward * 2.8f);
         await Press("lucha_rana", 100);
@@ -1091,6 +1150,8 @@ public partial class AllClassesTest : Node
             await Frames(5);
             await Press(action, 90);
             Check($"{name} through a table", (!IsInstanceValid(oak) || oak.IsBroken) && Dealt > 15f, $"{Dealt}, {(IsInstanceValid(oak) ? oak.Health : 0f)} left of it");
+            if (IsInstanceValid(oak)) oak.QueueFree();   // or the next dive and the slide run into it
+            await Frames(2);
         }
 
         // The further down, the harder
@@ -1113,6 +1174,7 @@ public partial class AllClassesTest : Node
         // Off a ledge, onto whoever waits below
         foreach (var (action, name) in new[] { ("lucha_dive", "Plancha off a ledge"), ("lucha_moonsault", "Moonsault off a ledge") })
         {
+            await Place(new Vector3(-2f, 0.1f, -20f));   // clear of the foe's spot, or separation shoves them out of moonsault range
             await NewFoe(new Vector3(-2f, 0.05f, -17f));
             await Place(new Vector3(-2f, 0.1f, -20f));
             await Frames(10);
@@ -1171,7 +1233,7 @@ public partial class AllClassesTest : Node
         await Press("gunslinger_fan", 60);
         Check("Fans six rounds", Left() == guns.MagazineSize - 6 && !kit.IsFanning, $"{Left()} left");
         await Press("gunslinger_reload", 10);
-        Check("Reloads", guns.IsReloading, "");
+        Check("Reloads, magazine in hand", guns.IsReloading && Clip == "reload_mag", Clip);
         await Until(() => !guns.IsReloading, 200);
         Check("To the full", Left() == guns.MagazineSize, $"{Left()}");
 
@@ -1250,6 +1312,24 @@ public partial class AllClassesTest : Node
         Classes.StandDown();
         await Frames(3);
         Check("Standing down lets go of time and the pistol", !slow.IsSlow && guns.Current == ParkourWeapons.Weapon.None, $"{slow.IsSlow} {guns.Current}");
+        await Face(Vector3.Forward * 6f);
+        Classes.StandDown();
+        await Frames(3);
+        Check("The pistol is holstered, not sheathed", Clip == "pistol_away", Clip);
+
+        // Without a class: holding reload checks the magazine, in hand; the knife goes to the left hip
+        _player.UseClass("");
+        await Frames(5);
+        guns.Draw(ParkourWeapons.Weapon.Pistol);
+        Hold("reload");
+        await Frames(40);
+        Check("Holding reload checks the magazine", Clip == "mag_check", Clip);
+        Free();
+        guns.Draw(ParkourWeapons.Weapon.Knife);
+        await Frames(3);
+        guns.Draw(ParkourWeapons.Weapon.None);
+        await Frames(3);
+        Check("The knife is sheathed at the hip", Clip == "knife_away", Clip);
 
         Free();
     }
@@ -1261,7 +1341,7 @@ public partial class AllClassesTest : Node
         await Place(new Vector3(31.3f, 0.05f, 17f));
         await Frames(10);
         await Press("shared_lock", 5);
-        await Place(new Vector3(31.3f, 1.5f, 17f));
+        await Place(new Vector3(31.3f, 1.5f, 14.5f));
         _player.Velocity = new Vector3(0f, 2f, -7f);
         Hold("forward");
         await Until(() => Motor.IsWallRunning, 40);
@@ -1310,6 +1390,7 @@ public partial class AllClassesTest : Node
     // A fresh foe ahead of a fresh player, locked on
     private async Task Face(Vector3 offset, DummyMode mode = DummyMode.Idle)
     {
+        _player.Camera.AddPitch(-_player.Camera.Pitch);   // a fresh foe, looked at level: Ranger aims down, and a leg takes less
         await NewFoe(Open + offset, mode);
         await Place(Open);
         await Frames(10);

@@ -168,7 +168,7 @@ public partial class Combatant : Node3D
     public Vector3 Push => _knocked + Lunge;        // for the host to add to its own velocity
     public Vector3 Lunge { get; set; }              // m/s, going into a blow of its own
     private Vector3 _knocked;
-    private float _sinceHit;
+    private float _sinceHit = 9f;
 
     public event Action<HitInfo, HitResult, float> Struck;      // the last is the damage taken
     public event Action<HitInfo> Parried;
@@ -209,9 +209,9 @@ public partial class Combatant : Node3D
         if (hit.Source is { Might: not 1f }) damage = Mathf.Round(damage * hit.Source.Might);
         if (Exposed > 0f) damage = Mathf.Round(damage * CombatRules.ExposedMult);
         // A guard is held up with the arms, so they take what gets through
-        var on = blocked ? Wounds.Arms : hit.On ?? [BodyZone.Torso];
+        var on = hit.Boxing ? [hit.BodyShot ? BodyZone.Torso : BodyZone.Head] : blocked ? Wounds.Arms : hit.On ?? [BodyZone.Torso];
         float costs = 1f;
-        if (Wounds.Enabled && !blocked && hit.At is { } point && ZoneAt(point, hit.Along == null ? hit.Direction : default) is { } zone) (on, costs) = ([zone], Wounds.Costs(zone));
+        if (Wounds.Enabled && !blocked && !hit.Boxing && hit.At is { } point && ZoneAt(point, hit.Along == null ? hit.Direction : default) is { } zone) (on, costs) = ([zone], Wounds.Costs(zone));
         var (hurts, shakes) = blocked ? (1f, 1f) : Build?.Invoke(hit, on) ?? (1f, 1f);
         damage = Mathf.Round(damage * costs * hurts);
         float poise = hit.Poise * shakes, armour = Mathf.Max(Armour, Bulk);
@@ -223,6 +223,23 @@ public partial class Combatant : Node3D
         LastHit = on.Length == 1 ? on[0] : null;
         Blow = blocked ? hit with { At = null, Along = null } : hit;
         if (Wounds.Enabled && !Endless) Wounds.Take(damage / costs, on, hit.Cuts && !blocked, false);
+        if (hit.Boxing)
+        {
+            Vector3 toAttacker = from - here;
+            float sideSign = BoxerZones.SideSign(Facing, toAttacker, hit.LeftHand);
+            bool anatomicalLeft = Mathf.Abs(sideSign) < BoxerZones.AmbiguousSide
+                ? LeadLeft == StanceRules.LeadInjured(Wounds.Roll())   // lead side weighted 65/35
+                : sideSign < 0f;
+            LastBoxZone = BoxerZones.ZoneFor(hit.BodyShot, anatomicalLeft);
+            BoxFlash = 0.35f;
+            // A clean punch always reads: flinch, and a crippled head goes down.
+            if (!blocked && damage > 0f)
+            {
+                Stunned = Mathf.Max(Stunned, hit.BodyShot ? 0.10f : 0.16f);
+                if (!hit.BodyShot && Wounds.Enabled && Wounds.Crippled(BodyZone.Head) && IsAlive)
+                    (Floored, Stunned) = (Mathf.Max(Floored, 1.6f), Mathf.Max(Stunned, 1.6f));
+            }
+        }
         _knocked = new Vector3(hit.Direction.X, 0f, hit.Direction.Z).Normalized() * hit.Knockback * (blocked ? 0.4f : 1f) * (hit.Source?.Weight ?? 1f) / Weight;
         (_passed, _sinceHit) = (false, 0f);
         if (blocked)
@@ -278,6 +295,24 @@ public partial class Combatant : Node3D
     private bool _passed;
     public void PassedOn() => _passed = true;       // whoever pushed sees to it
 
+    // Bodies never interpenetrate: inside the clinch minimum each is
+    // eased out, unless one is held/carried (a grapple owns the space).
+    private void Separate(float dt)
+    {
+        if (!IsAlive || HeldBy != null || Carried || Body == null || _sinceHit > 4f) return;   // only in a live exchange, not crowds at rest
+        foreach (var other in _all)
+        {
+            if (other == this || !other.IsAlive || other.HeldBy != null || other.Carried || other.Body == null) continue;
+            Vector3 gap = Body.GlobalPosition - other.Body.GlobalPosition;
+            if (Mathf.Abs(gap.Y) > 1.2f) continue;
+            float dist = (gap with { Y = 0f }).Length();
+            float speed = ClinchRules.SeparationSpeed(dist);
+            if (speed <= 0f) continue;
+            Vector3 away = dist > 0.01f ? (gap with { Y = 0f }) / dist : Facing;
+            _knocked += away * speed * 4f * dt / Weight;   // against the knockback decay, settles near speed/2
+        }
+    }
+
     private void Collide()
     {
         float speed = _knocked.Length();
@@ -306,6 +341,9 @@ public partial class Combatant : Node3D
     public void Heal(float amount) { if (IsAlive) Health = Mathf.Min(MaxHealth, Health + amount); }
 
     public BodyZone? LastHit { get; private set; }  // null when it was more than one part
+    public bool LeadLeft { get; set; } = true;          // boxing stance lead side (orthodox left)
+    public BoxZone? LastBoxZone { get; private set; }   // the anatomical boxing zone last struck
+    public float BoxFlash { get; private set; }         // seconds the struck side still flashes
     public Vector3 Shiver { get; set; }            // HitImpact's: how far to draw the body from where it is
     public HitInfo Blow { get; private set; }           // the one that hurt last, none after a fall
 
@@ -378,6 +416,8 @@ public partial class Combatant : Node3D
     {
         if (Endless && IsAlive) (Health, Stamina) = (MaxHealth, FullStamina);
         Collide();
+        Separate(dt);
+        BoxFlash = Mathf.Max(0f, BoxFlash - dt);
         _knocked *= Mathf.Exp(-8f * dt);
         _sinceHit += dt;
         if (_knocked.LengthSquared() < 0.01f) _knocked = Vector3.Zero;

@@ -37,6 +37,10 @@ public sealed partial class EnemyBrain
     private EnemyMove _next;
     private float _clock, _look, _unseen, _rest, _tryFor, _circle, _stuck, _search, _steer, _react = -1f, _guard, _calm, _known = 1f;
     private int _turn = 1, _blows;
+    private int _boxHead, _boxBody;                  // where the foe's punches have been going
+    private float _boxClinch, _boxCounter;           // clinch time, counter window after a guard/parry
+    private bool IsBoxer => Kind == "Boxer";
+    private readonly bool _southpaw = GD.Randf() < 0.25f;   // boxer stance: lead side weighted for injuries
     private bool _blowSeen, _stepping, _moving;
     private Vector3 _was;
     private Vector3? _planted;                         // how far it pushes the stick to dodge on the spot
@@ -61,18 +65,60 @@ public sealed partial class EnemyBrain
         _look = GD.Randf() * 0.1f;      // so they don't all look round on the same frame
         _side = GD.Randf() < 0.5f ? -1f : 1f;
         Face = facing;
-        Self.Struck += (hit, _, _) => { if (hit.Source is { } source && source.Team != Self.Team && Self.IsAlive) { _squad.Met.Add(source); Mind?.HurtBy(this, source); if (_squad.Minds(source)) Notice(source); } };
+        Self.Struck += (hit, result, _) =>
+        {
+            if (hit.Boxing) { if (hit.BodyShot) _boxBody++; else _boxHead++; if (result == HitResult.Blocked) _boxCounter = BoxingFullSpectrum.CounterWindowSeconds; }
+            if (hit.Source is { } source && source.Team != Self.Team && Self.IsAlive) { _squad.Met.Add(source); Mind?.HurtBy(this, source); if (_squad.Minds(source)) Notice(source); }
+        };
+        Self.Parried += _ => _boxCounter = BoxingFullSpectrum.CounterWindowSeconds;
+        if (IsBoxer) Self.LeadLeft = StanceRules.LeadLeft(_southpaw);
         _tree = Behavior.Select(
             Behavior.When(() => !Able, Behavior.Do(_ => { Doing = Self.IsAlive ? "reeling" : ""; _hands.Stop(); })),
             Behavior.When(() => Fighting && Lame, Behavior.Do(FightLow)),
             Behavior.When(() => _guard > 0f, Behavior.Do(Defend)),
             Behavior.When(() => _hands.Playing, Behavior.Do(Attack)),
+            Behavior.When(() => Heals, Behavior.Do(PatchUp)),
             Behavior.When(() => Lagging, Behavior.Do(GoHome)),
             Behavior.When(() => Fighting && HasTurn && Tuning.Attack && _rest <= 0f, Behavior.Do(Approach)),
             Behavior.When(() => Fighting, Behavior.Do(Circle)),
             Behavior.When(() => Foe != null, Behavior.Do(Search)),
             Behavior.When(() => _doubt != null, Behavior.Do(LookInto)),
             Behavior.Do(GoHome));
+    }
+
+    // Badly hurt, one in so many has a kit and means to use it: it gets away from everyone first. The dice are rolled once
+    public HealthKits Kits { get; init; }
+    public bool WantsKit { get; private set; }
+    private bool _rolled;
+    private const float BadlyHurt = 0.35f, KitRoom = 4f, KitPatience = 12f;
+    private float _healing;
+
+    private bool Heals
+    {
+        get
+        {
+            if (Kits == null || _squad.Leader != null) return false;
+            if (Self.Health > Self.MaxHealth * BadlyHurt && !Kits.IsUsing) { if (Self.Health >= Self.MaxHealth) _rolled = false; return WantsKit = false; }
+            if (!_rolled) (_rolled, WantsKit, _healing) = (true, Self.IsAlive && GD.Randf() < Tuning.HealChance, 0f);
+            if (Withdraws) HasTurn = false;
+            return Withdraws && Foe != null && !_squad.Brains.Exists(b => b != this && b.Kits is { IsUsing: true });
+        }
+    }
+
+    // Out of the fight for as long as that takes, so it neither has nor keeps a turn
+    public bool Withdraws => WantsKit && Kits.Count > 0;
+
+    private void PatchUp(float dt)
+    {
+        _hands.Stop();
+        (Doing, _next) = (Kits.IsUsing ? "patching up" : "getting away to patch up", null);
+        if ((_healing += dt) > KitPatience && !Kits.IsUsing) { WantsKit = false; return; }      // nowhere to go
+        Vector3 away = Vector3.Zero;
+        foreach (var foe in _host.Foes(KitRoom)) away -= Flat(foe.Body.GlobalPosition - Here).Normalized();
+        Face = ToFoe;
+        if (away != Vector3.Zero && !Kits.IsUsing) { (Wish, Run, Face) = (away.Normalized(), true, away); return; }
+        if (away != Vector3.Zero) Wish = away.Normalized() * 0.8f;
+        if (!Kits.IsUsing && Kits.WhyNot() == "") Kits.TryUse();
     }
 
     // Down on the floor or with no arm to hit with, unless it can still shoot
@@ -93,7 +139,16 @@ public sealed partial class EnemyBrain
         _rest -= dt;
         if ((_look -= dt) <= 0f) { _look = 0.1f; Perceive(0.1f); }
         if (Foe != null) Watch(dt);
+        _boxCounter = Mathf.Max(0f, _boxCounter - dt);
+        _boxClinch = Fighting && ToFoe.Length() <= ClinchRules.ClinchRange ? _boxClinch + dt : 0f;
         _tree.Tick(dt);
+        // A boxer clinch breaks itself even without the turn to attack.
+        if (IsBoxer && Fighting && Able && ClinchRules.ShouldBreak(_boxClinch, ToFoe.Length()))
+        {
+            _host.Kit.Hold?.Release();
+            Foe.Shove(-ToFoe.Normalized(), ClinchRules.BreakSpeed);
+            (Wish, Face, Doing, _boxClinch) = (-ToFoe.Normalized() * 0.9f, ToFoe, "breaking the clinch", 0f);
+        }
         if (_host.Sword.Drawn) Fence(dt);
         _hands.Tick(dt);
         if (Wish == Vector3.Zero && Able && !_hands.Playing && OutOfTheWay() is var aside && aside != Vector3.Zero) { Wish = aside; if (Foe == null) Doing = "making way"; }
@@ -280,6 +335,7 @@ public sealed partial class EnemyBrain
 
     private void Approach(float dt)
     {
+        if (IsBoxer) { BoxingApproach(dt); return; }
         float far = ToFoe.Length();
         if (_next == null || (_tryFor -= dt) <= 0f) (_next, _tryFor) = (Pick(far), 3f);
         if (_next == null) { Circle(dt); return; }
@@ -309,6 +365,49 @@ public sealed partial class EnemyBrain
         _squad.Began(this);
         _tryFor = 0f;               // something else next time
         _rest = Tuning.Rest;       // runs while it attacks, so a long string is followed by a short rest
+    }
+
+    // EnemyBoxing wired in: step in, guard the level being attacked,
+    // slip, clinch when winded, break a held clinch, counter off a
+    // guard/parry, cover a crippled head. Played on the kit's buttons.
+    private void BoxingApproach(float dt)
+    {
+        float far = ToFoe.Length();
+        Face = ToFoe;
+        var move = EnemyBoxing.Decide2(far, Self.Stamina, Self.Health / Mathf.Max(1f, Self.MaxHealth),
+            _boxHead, _boxBody, GD.Randf(), _boxClinch, _boxCounter > 0f, Self.Wounds.Crippled(BodyZone.Head));
+        Doing = "boxing: " + move;
+        switch (move)
+        {
+            case EnemyBoxing.Move.BreakClinch:
+                _host.Kit.Hold?.Release();
+                Foe.Shove(-ToFoe.Normalized(), ClinchRules.BreakSpeed);
+                (Wish, _boxClinch, _rest) = (-ToFoe.Normalized() * 0.9f, 0f, 0.4f);
+                return;
+            case EnemyBoxing.Move.Retreat:
+                (Wish, Run, _rest) = (-ToFoe.Normalized(), true, 0.5f);
+                return;
+            case EnemyBoxing.Move.GuardHigh or EnemyBoxing.Move.GuardBody:
+                _hands.Play(EnemyBoxing.ButtonsFor(move));
+                (_guard, _rest) = (0.5f, 0.2f);
+                return;
+            case EnemyBoxing.Move.LeanSlip:
+                _hands.Play(EnemyBoxing.ButtonsFor(move));
+                (_guard, _rest) = (0.3f, 0.15f);
+                return;
+            case EnemyBoxing.Move.Clinch:
+                Wish = ToFoe.Normalized() * 0.8f;
+                _hands.Play(EnemyBoxing.ButtonsFor(move));
+                _rest = Tuning.Rest;
+                return;
+        }
+        if (far > 1.55f) { Doing = "stepping in"; Wish = ToFoe.Normalized(); Run = far > 3.5f; return; }
+        if (!_host.CanAct || Self.Facing.AngleTo(ToFoe) > 0.3f) return;
+        if (move == EnemyBoxing.Move.BodyShot) Wish = -ToFoe.Normalized() * 0.8f;   // stick back: body punch
+        _boxCounter = 0f;
+        _hands.Play(EnemyBoxing.ButtonsFor(move));
+        _squad.Began(this);
+        _rest = Tuning.Rest;
     }
 
     // True while on the way there. With the foe within arm's reach there is no time for it
@@ -353,7 +452,16 @@ public sealed partial class EnemyBrain
         }
         else if (far < stand - 0.6f) Wish = (-ToFoe.Normalized() + Sideways() * 0.5f).Normalized() * (_book.KeepsAway && far < 3f ? 1f : 0.75f);
         else Wish = Sideways() * 0.55f;
+        // A circling boxer keeps its guard up in range instead of
+        // standing passive while a squadmate has the turn.
+        _boxGuardCd -= dt;
+        if (IsBoxer && far < 3.5f && !_hands.Playing && _boxGuardCd <= 0f)
+        {
+            _hands.Play("LT*0.8");
+            _boxGuardCd = 1.6f;
+        }
     }
+    private float _boxGuardCd;
 
     // Someone else has begun on the same foe. When to join in is its own business: now and then almost at once, mostly not
     internal void SeeBegin() { if (!_hands.Playing) _rest = Mathf.Max(_rest, (float)GD.RandRange(0.3, 2.5)); }
@@ -508,7 +616,7 @@ public sealed class EnemySquad(EnemyTuning tuning)
         foreach (var brain in Brains) _since[brain] = brain.HasTurn ? _since.GetValueOrDefault(brain) + dt : 0f;
         if ((_wait -= dt) > 0f) return;
         _wait = 0.25f;
-        foreach (var group in Brains.Where(b => b.Self.IsAlive && b.Fighting).GroupBy(b => b.Foe))
+        foreach (var group in Brains.Where(b => b.Self.IsAlive && b.Fighting && !b.Withdraws).GroupBy(b => b.Foe))
         {
             float Score(EnemyBrain b) => b.Self.GlobalPosition.DistanceTo(group.Key.GlobalPosition) + (b.HasTurn ? _since[b] > Longest ? 4f : -Holding : 0f) + (b.Self.Stunned > 0f ? 3f : 0f);
             int at = 0;

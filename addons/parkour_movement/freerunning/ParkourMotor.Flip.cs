@@ -3,6 +3,8 @@ using Godot;
 
 namespace ParkourMovement;
 
+public enum LocomotionMode { Default, Parkour, Freerun }
+
 public enum FlipKind { Back, SideLeft, SideRight, RoundOff, Front, WallSpin, CartLeft, CartRight, Handspring, Webster, KipUp, Flyaway, KongSpring }
 
 // Front flips, backflips, round-offs and side aerials, from the ground or off a wall. The direction can't be changed in the air.
@@ -41,15 +43,25 @@ public partial class ParkourMotor
 
     public bool IsFreerunning
     {
-        get => Allows(MoveSet.Freerunning) && (FreerunToggle ? _freerunning : InputMap.HasAction(FreerunAction) && Input.IsActionPressed(FreerunAction));
-        set => _freerunning = value;
+        get => Allows(MoveSet.Freerunning) && (FreerunToggle ? Mode == LocomotionMode.Freerun : InputMap.HasAction(FreerunAction) && Input.IsActionPressed(FreerunAction));
+        set { if (value) Mode = LocomotionMode.Freerun; else if (Mode == LocomotionMode.Freerun) Mode = LocomotionMode.Default; }
     }
 
-    private bool _freerunning;
+    // Default vaults by itself, with AutoVault. Parkour takes a press for each, and free-running makes stunts of them
+    [Export] public LocomotionMode Mode { get; set; }
 
+    // Steps on to the next one, past free-running where it isn't allowed
+    public void NextMode() => Mode = Mode switch
+    {
+        LocomotionMode.Default => LocomotionMode.Parkour,
+        LocomotionMode.Parkour when Allows(MoveSet.Freerunning) => LocomotionMode.Freerun,
+        _ => LocomotionMode.Default,
+    };
+
+    public bool ManualMode { get; set; }   // host owns mode switching (radial wheel); button no longer cycles
     private void UpdateFreerun()
     {
-        if (FreerunToggle && InputMap.HasAction(FreerunAction) && Input.IsActionJustPressed(FreerunAction)) _freerunning = !_freerunning;
+        if (!ManualMode && FreerunToggle && InputMap.HasAction(FreerunAction) && Input.IsActionJustPressed(FreerunAction)) NextMode();
     }
 
     private bool FreerunJump => IsFreerunning && JumpPressed;
@@ -177,7 +189,7 @@ public partial class ParkourMotor
         speed = Mathf.Min(speed, 4f * row.MoveSpeed);
         StartFlip(FlipKind.WallSpin, along * speed, WallFlipUp, along, true, ref result);
         Vector3 middle = feet + along * speed * _flipAirTime * 0.5f + Vector3.Up * 1.05f;
-        if (!Cast(middle, middle - normal * 1.2f, out Vector3 point, out _, out _)) point = middle - normal * 0.4f;
+        if (!Cast(middle, middle - normal * 1.2f, out Vector3 point, out _)) point = middle - normal * 0.4f;
         SpinHandPoint = point + normal * 0.04f;
         WallNormal = _lastKickNormal = _lastRunNormal = normal;
         if (IsFlipping) FlipStarted?.Invoke(Flip);
@@ -229,7 +241,7 @@ public partial class ParkourMotor
 
         Vector3 feet = Body.GlobalPosition;
         float left = float.MaxValue, vy = Body.Velocity.Y;
-        if (Cast(feet + Vector3.Up * 0.2f, feet + Vector3.Down * 4f, out Vector3 ground, out _, out _))
+        if (Cast(feet + Vector3.Up * 0.2f, feet + Vector3.Down * 4f, out Vector3 ground, out _))
             left = (vy + Mathf.Sqrt(vy * vy + 2f * Gravity * Mathf.Max(feet.Y - ground.Y, 0f))) / Gravity;
         bool lands = _flipTime + left <= _flipAirTime + 0.15f; // from higher up the flip is over before touchdown
         if (lands)

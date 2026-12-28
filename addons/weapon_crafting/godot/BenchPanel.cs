@@ -16,6 +16,8 @@ public partial class BenchPanel : CanvasLayer
     private ProgressBar _bar; private ColorRect _need;
     private string _ownKey = "";
     private readonly Dictionary<Station, Button> _tabs = new();
+    private OptionButton _ghostPick; private Label _ghostLine; private Button _ghostToggle;
+    private string _ghostFilter = "", _ghostShown = "\0";
 
     public BenchPanel(WeaponBench b) => _b = b;
     public BenchPanel() { }
@@ -32,15 +34,22 @@ public partial class BenchPanel : CanvasLayer
 
         var left = Panel(root, new(16, 60), new(212, 0)); _shelf = (Control)left.GetParent().GetParent();
         Say(left, "Shelf");
-        foreach (var (n, blank, m) in new[] { ("Ash billet", Blank.Billet, "ash"), ("Hickory billet", Blank.Billet, "hickory"), ("Ash club block", Blank.ClubBlock, "ash"), ("Hickory club block", Blank.ClubBlock, "hickory"), ("Flint flake", Blank.Flake, "flint"), ("Granite cobble", Blank.Cobble, "granite") })
-            Press(left, n, () => _b.Take(blank, m));
+        var shelfScroll = new ScrollContainer { CustomMinimumSize = new(0, 168), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; left.AddChild(shelfScroll);
+        var shelfList = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; shelfScroll.AddChild(shelfList);
+        foreach (var (n, blank, m) in new[] { ("Ash billet", Blank.Billet, "ash"), ("Hickory billet", Blank.Billet, "hickory"), ("Oak billet", Blank.Billet, "oak"), ("Bone billet", Blank.Billet, "bone"), ("Ash club block", Blank.ClubBlock, "ash"), ("Hickory club block", Blank.ClubBlock, "hickory"), ("Flint flake", Blank.Flake, "flint"), ("Granite cobble", Blank.Cobble, "granite"), ("Bronze ingot", Blank.Ingot, "bronze"), ("Iron ingot", Blank.Ingot, "iron"), ("Steel ingot", Blank.Ingot, "steel"), ("Oak board", Blank.Board, "oak"), ("Steel board", Blank.Board, "steel") })
+            Small(shelfList, n, () => _b.Take(blank, m));
         var bows = new HBoxContainer(); left.AddChild(bows);
         foreach (var (n, m) in new[] { ("Ash bow", "ash"), ("Hickory bow", "hickory") }) Press(bows, n, () => _b.TakeBow(m));
+        Say(left, "Forge / wood tools");
+        var tools = new GridContainer { Columns = 3 }; left.AddChild(tools);
+        foreach (var (n, act) in new (string, Action)[] { ("Heat U", () => _b.HeatForge()), ("Draw I", () => _b.DrawBench()), ("Flat Y", () => _b.FlattenBench()), ("Fold O", () => _b.FoldBench()), ("Quench P", () => _b.QuenchBench()), ("Temper L", () => _b.TemperBench()), ("Grind /", () => _b.GrindBench()), ("Sand N", () => _b.SandBench()), ("Carve M", () => _b.CarveBench()), ("Bend ,", () => _b.BendBench(-1)), ("Bend .", () => _b.BendBench(1)) })
+            Small(tools, n, act);
         Say(left, "Binding");
         var wraps = new HBoxContainer(); left.AddChild(wraps); var group = new ButtonGroup();
         foreach (var w in Catalog.Wraps.Values) { var t = Press(wraps, w.Id == "cord" ? "Cord" : "Leather", () => _b.WrapId = w.Id); t.ToggleMode = true; t.ButtonGroup = group; t.ButtonPressed = w.Id == _b.WrapId; }
         Say(left, "Yours");
-        _own = new VBoxContainer(); left.AddChild(_own);
+        var ownScroll = new ScrollContainer { CustomMinimumSize = new(0, 96), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; left.AddChild(ownScroll);
+        _own = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; ownScroll.AddChild(_own);
 
         var right = Panel(root, new(-276, 60), new(260, 0)); ((Control)right.GetParent().GetParent()).SetAnchorsPreset(Control.LayoutPreset.TopRight, true);
         _title = Say(right, ""); right.AddChild(_bars = new StatBars { MouseFilter = Control.MouseFilterEnum.Ignore }); _numbers = Say(right, "", 0.92f);
@@ -53,6 +62,17 @@ public partial class BenchPanel : CanvasLayer
         }
         _bar = new ProgressBar { CustomMinimumSize = new(0, 16), MaxValue = 1, Step = 0.001, ShowPercentage = false }; right.AddChild(_bar);
         _bar.AddChild(_need = new ColorRect { Color = new Color("7ddc7a"), Size = new(3, 16) });
+        Say(right, "Ghost form (guide only)");
+        var search = new LineEdit { PlaceholderText = "Search 64 forms...", FocusMode = Control.FocusModeEnum.Click };
+        search.TextChanged += t => { _ghostFilter = t.Trim().ToLowerInvariant(); _ghostShown = "\0"; };
+        right.AddChild(search);
+        var ghostRow = new HBoxContainer(); right.AddChild(ghostRow);
+        _ghostPick = new OptionButton { FocusMode = Control.FocusModeEnum.None, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _ghostPick.ItemSelected += i => { string id = _ghostPick.GetItemMetadata((int)i).AsString(); _b.SetGhostTarget(string.IsNullOrEmpty(id) ? null : id); };
+        ghostRow.AddChild(_ghostPick);
+        _ghostToggle = Press(ghostRow, "Show V", () => { _b.GhostOn = !_b.GhostOn; }); _ghostToggle.ToggleMode = true;
+        _ghostLine = Say(right, "", 0.92f);
+        FillGhost();
 
         var foot = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; foot.AddThemeStyleboxOverride("panel", Back()); root.AddChild(foot);
         foot.SetAnchorsPreset(Control.LayoutPreset.BottomWide); foot.OffsetLeft = 16; foot.OffsetRight = -16; foot.OffsetTop = -78; foot.OffsetBottom = -14;
@@ -72,7 +92,32 @@ public partial class BenchPanel : CanvasLayer
 
     private static Button Press(Node to, string text, Action act) { var b = new Button { Text = text, FocusMode = Control.FocusModeEnum.None, Alignment = HorizontalAlignment.Left }; b.Pressed += act; to.AddChild(b); return b; }
 
-    private static string Called(Part p) => p.Blank switch { Blank.Billet => p.Material.Name + (p.Ops.Count > 0 ? " handle" : " billet"), Blank.ClubBlock => p.Material.Name + " club head", Blank.Flake => p.Material.Name + (p.Ops.Count > 0 ? " blade" : " flake"), _ => p.Material.Name + (p.Ops.Count > 0 ? " hammer head" : " cobble") };
+    private static Button Small(Node to, string text, Action act)
+    {
+        var b = Press(to, text, act);
+        b.CustomMinimumSize = new(0, 25); b.AddThemeFontSizeOverride("font_size", 13);
+        b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        return b;
+    }
+
+    // Grouped by family (the AllFormNames order), filtered by the search box.
+    private void FillGhost()
+    {
+        _ghostPick.Clear();
+        _ghostPick.AddItem("No ghost"); _ghostPick.SetItemMetadata(0, "");
+        string family = null;
+        foreach (string name in ShapeForms.AllFormNames)
+        {
+            if (_ghostFilter != "" && !name.Contains(_ghostFilter)) continue;
+            string fam = ShapeForms.Classify(ShapeForms.Ideal(name)).Family;
+            if (_ghostFilter == "" && fam != family) { family = fam; _ghostPick.AddSeparator(fam); }
+            _ghostPick.AddItem(name); _ghostPick.SetItemMetadata(_ghostPick.ItemCount - 1, name);
+        }
+        for (int i = 0; i < _ghostPick.ItemCount; i++)
+            if (_ghostPick.GetItemMetadata(i).AsString() == (_b.GhostTarget ?? "")) { _ghostPick.Select(i); break; }
+    }
+
+    private static string Called(Part p) => p.Blank switch { Blank.Billet => p.Material.Name + (p.Ops.Count > 0 ? " handle" : " billet"), Blank.ClubBlock => p.Material.Name + " club head", Blank.Flake => p.Material.Name + (p.Ops.Count > 0 ? " blade" : " flake"), Blank.Ingot => p.Material.Name + (p.Ops.Count > 0 ? " blade blank" : " ingot"), Blank.Board => p.Material.Name + (p.Ops.Count > 0 ? " shield board" : " board"), _ => p.Material.Name + (p.Ops.Count > 0 ? " hammer head" : " cobble") };
 
     public void Refresh()
     {
@@ -88,6 +133,11 @@ public partial class BenchPanel : CanvasLayer
             if (_b.At != Station.Bow) foreach (var p in _b.Parts.TakeLast(Math.Max(2, 8 - _b.Weapons.Count))) Press(_own, (p == _b.Handle || p == _b.Head ? "> " : "   ") + Called(p), () => _b.Pick(p));
         }
         _message.Text = _b.Message; _shelf.Visible = _b.At != Station.Range;
+        if (_ghostShown != _ghostFilter + "|" + _b.GhostTarget) { _ghostShown = _ghostFilter + "|" + _b.GhostTarget; FillGhost(); }
+        _ghostToggle.SetPressedNoSignal(_b.GhostOn);
+        _ghostLine.Text = _b.GhostTarget == null ? "Pick a form; shape toward its ghost. PgUp/PgDn cycles."
+            : _b.Current == null ? $"Target: {_b.GhostTarget}. Take a blank to shape."
+            : $"Target {_b.GhostTarget}: {_b.GhostSimilarity:F0}% there.\nNow: {_b.LiveFormName}" + (_b.LiveFormName == _b.GhostTarget ? (_b.GhostSimilarity >= FormTracker.Sufficient ? "  (sufficient shape)" : "  (named it, keep shaping)") : "");
         bool weapon = _b.At is Station.Stump or Station.Bind;
         var show = _b.At == Station.Stump ? _b.Held : _b.Handle != null && _b.Head != null && Weapon.Refuses(_b.Handle, _b.Head) == null ? (_b.Held?.Handle == _b.Handle && _b.Held?.Head == _b.Head ? _b.Held : Weapon.Preview(_b.Handle, _b.Head)) : null;
         bool bow = _b.At is Station.Bow or Station.Range; var it = _b.Bow;
@@ -116,6 +166,8 @@ public partial class BenchPanel : CanvasLayer
             Station.Bench when _b.CanPull && _b.Current.Ops.Count == 0 => $"Drag an end, or - and =, to pull it from 20 cm to 2 m.  Then drag along the wood to shave.  Enter: finish it as a {Forms.Get(WeaponKind.Plain, _b.Current.Size).Name}.",
             Station.Bow => "Drag a limb tip, or - and =, to pull the bow.  Swap the string and grip on the right.  F5: save.  6: shoot it.",
             Station.Range => "Hold to draw, let go to loose, tap for a quick shot.  WASD: walk.  C: crouch.  T: arrow.  F: pick up.  R: refill.  1 to 5: back to the benches.",
+            Station.Bench when _b.Current?.Material.Kind == MaterialKind.Metal => "U: heat.  I: draw out.  Y: hammer flat.  O: fold.  , .: bend.  Drag or /: grind edges.  P: quench.  L: temper.  S: saw.  Z: undo.  V: ghost.  PgUp/PgDn: ghost form.",
+            Station.Bench when _b.Current?.Blank == Blank.Board => "N: sand.  M: carve.  , .: bend.  S: saw at cursor.  Q/E: roll.  Z: undo.  V: ghost.  PgUp/PgDn: ghost form.",
             Station.Bench => $"Drag along the wood to shave ({(_b.Current?.Grain == -1 ? "right to left" : "left to right")} follows the grain).  Wheel: pressure {_b.Pressure * 100:F0}%.  Q/E: roll.  S: saw at the cursor.  Z: undo.  G: outline.",
             Station.Mat when _b.Current?.Blank == Blank.Cobble => "Hold on the stone to tap a groove.  Q/E: roll.  Z: undo.  G: outline.",
             Station.Mat => $"Hold near the edge to draw back, release to strike.  Wheel: angle {_b.Angle:F0} deg.  T: {(_b.Antler ? "antler tine" : "hammerstone")}.  F: turn over.  R: other edge.  Z: undo.",
@@ -131,7 +183,10 @@ public partial class BenchPanel : CanvasLayer
         double mid = (p.Ends.lo + p.Ends.hi) / 2;
         if (p.Blank == Blank.Flake) s += $"\nWidth  {p.Width(mid) * 1000:F0} mm\nThickness  {p.Width(mid, Math.PI / 2) * 1000:F1} mm\nEdge angle  {p.EdgeAngle:F0} deg\nSharpness  {p.Sharpness * 100:F0}%";
         else if (p.Blank == Blank.Billet) s += $"\nThickness  {p.Thinnest(mid) * 1000:F0} to {Enumerable.Range(0, 8).Max(k => p.Width(mid, k * Math.PI / 8)) * 1000:F0} mm" + (p.Crack > 0.05 ? $"\nCracked  {p.Crack * 100:F0}%" : "");
+        else if (p.Blank is Blank.Ingot or Blank.Board) s += $"\nWidth  {p.Width(mid) * 1000:F0} mm\nSharpness  {p.Sharpness * 100:F0}%";
         else s += $"\n{(p.Blank == Blank.Cobble ? "Groove" : "Neck")}  {p.Groove * 1000:F1} mm deep";
+        if (p.Material.Kind == MaterialKind.Metal) s += $"\nHeat  {p.Heat * 100:F0}%   Hard  {p.Hardness * 100:F0}%   Brittle  {p.Brittleness * 100:F0}%\nFolds  {p.Folds}   Curve  {p.Curvature:+0.00;-0.00;0}";
+        if (p.Finish > 0 || p.Material.Kind is MaterialKind.Wood or MaterialKind.Bone) s += $"\nFinish  {p.Finish * 100:F0}%";
         return s;
     }
 

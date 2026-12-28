@@ -23,6 +23,7 @@ public partial class StepFeet : Node
     [Export] public bool LockFeet { get; set; } = true;         // a foot that is down stays put until it lifts
     [Export] public float LockSlack { get; set; } = 0.3f;      // how far the body may leave it behind, metres
     public float ClimbPhase { get; set; } = -1f;                // set by the host while running up a wall: 0..1 through two steps
+    public bool Suspended { get; set; }                         // host's clip owns the feet (WIP sword stance): no planting or ground fit
 
     private readonly Vector3[] _down = new Vector3[2], _behind = new Vector3[2], _was = new Vector3[2];
     private readonly float[] _hold = new float[2];
@@ -145,12 +146,29 @@ public partial class StepFeet : Node
 
     public void StopTurn() => _turn = 1f;
 
+    // Bone indices are resolved once: GetBoneName marshals a fresh string per bone,
+    // and Ankle runs several times a frame, so the scan was ~17 KB/frame of strings.
+    private Skeleton3D _ankleSkeleton;
+    private int _leftFoot = -2, _rightFoot = -2;
+
+    private int FootBone(Skeleton3D sk, string name)
+    {
+        if (!ReferenceEquals(_ankleSkeleton, sk)) { _ankleSkeleton = sk; _leftFoot = _rightFoot = -2; }
+        ref int cached = ref name == "LeftFoot" ? ref _leftFoot : ref _rightFoot;
+        if (cached == -2)
+        {
+            cached = -1;
+            for (int i = 0; i < sk.GetBoneCount(); i++)
+                if (sk.GetBoneName(i).EndsWith(name)) { cached = i; break; }
+        }
+        return cached;
+    }
+
     private Vector3 Ankle(string name)
     {
         var sk = Ik.GetSkeleton();
-        for (int i = 0; i < sk.GetBoneCount(); i++)
-            if (sk.GetBoneName(i).EndsWith(name)) return sk.GlobalTransform * sk.GetBoneGlobalPose(i).Origin;
-        return sk.GlobalPosition;
+        int bone = FootBone(sk, name);
+        return bone >= 0 ? sk.GlobalTransform * sk.GetBoneGlobalPose(bone).Origin : sk.GlobalPosition;
     }
 
     private HandIK.Hand Stepping(Vector3 from, string name, float t)
@@ -176,19 +194,22 @@ public partial class StepFeet : Node
     private void Lead()
     {
         // Whichever foot is already further forward leads
-        var sk = Ik.GetSkeleton();
         Vector3 ahead = Motor.StepPoint - Motor.Body.GlobalPosition;
-        float Reach(string name)
-        {
-            for (int i = 0; i < sk.GetBoneCount(); i++)
-                if (sk.GetBoneName(i).EndsWith(name)) return (sk.GlobalTransform * sk.GetBoneGlobalPose(i).Origin).Dot(ahead);
-            return 0f;
-        }
+        float Reach(string name) => FootBone(Ik.GetSkeleton(), name) >= 0 ? Ankle(name).Dot(ahead) : 0f;
         _left = Reach("LeftFoot") > Reach("RightFoot");
     }
 
     public override void _Process(double delta)
     {
+        if (Suspended)
+        {
+            Ik.Floor = 0f;
+            (Ik.Left, Ik.Right) = (default, default);
+            _planted[0] = _planted[1] = false;
+            _hold[0] = _hold[1] = 0f;
+            HipDrop = 0f;
+            return;
+        }
         Ik.Floor = Motor.Body.IsOnFloor() && !(Motor.IsRagdolling || Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing || Motor.IsMantling || Motor.IsVaulting
             || Motor.IsFlipping || Motor.IsHandstanding || Motor.IsWallClimbing || Motor.IsWallRunning) ? 0.07f : 0f;
         Fit((float)delta);

@@ -1,0 +1,226 @@
+name: CI
+
+# Build, headless test suites, perf budgets, and a Windows export.
+# NOTE: main at 2c97bc8 has 18 failing all_classes checks (Luchador dive
+# bug, fixed in the parallel feature PR) and a BuildingProps compile error
+# (fixed in this branch by cherry-pick). CI is expected red on
+# all_classes_test until the feature PR merges; merge order: feature PR
+# first, then this one. No suite is skipped or weakened to go green.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.8-stable
+  GODOT_ZIP: Godot_v4.8-stable_mono_linux_x86_64.zip
+  GODOT_BIN: Godot_v4.8-stable_mono_linux_x86_64/Godot_v4.8-stable_mono_linux.x86_64
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  build:
+    name: Build + boundaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Cache Godot
+        uses: actions/cache@v4
+        with:
+          path: godot
+          key: godot-${{ env.GODOT_VERSION }}-mono-linux
+      - name: Download Godot (if not cached)
+        run: |
+          if [ ! -x "godot/$GODOT_BIN" ]; then
+            mkdir -p godot
+            curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/$GODOT_ZIP"
+            unzip -q godot.zip -d godot
+          fi
+          "godot/$GODOT_BIN" --version
+      - name: dotnet build
+        run: dotnet build --nologo
+      - name: Module boundary check
+        run: |
+          if [ -f tools/check_boundaries.py ]; then
+            python3 tools/check_boundaries.py
+          else
+            echo "::notice::tools/check_boundaries.py not present yet (feat/module-contracts PR); boundary step activates when it merges."
+          fi
+      - name: Import project (headless)
+        run: '"godot/$GODOT_BIN" --headless --path . --import'
+
+  test:
+    name: Test ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - agent_ai_test
+          - all_classes_test
+          - ally_test
+          - body_part_test
+          - building_test
+          - button_map_test
+          - called_shot_test
+          - campaign_test
+          - class_select_test
+          - class_test
+          - context_test
+          - crafting_bench_test
+          - crafting_core_test
+          - dialogue_test
+          - duelist_test
+          - enemy_test
+          - familiarity_play_test
+          - familiarity_test
+          - feel_test
+          - fix_notes_more_test
+          - fix_notes_test
+          - game_mode_test
+          - grappling_test
+          - gymnastics_test
+          - hit_impact_test
+          - jiu_jitsu_test
+          - lines_test
+          - locomotion_input_test
+          - menu_test
+          - mix_test
+          - music_test
+          - no_enemy_test
+          - pad_sheet_test
+          - parkour_kit_test
+          - prop_test
+          - sim_spike_test
+          - smoke_test
+          - sound_test
+          - stick_fighter_test
+          - strategy_test
+          - stretch_bench_test
+          - stretch_test
+          - sword_test
+          - tempo_test
+          - training_test
+          - trial_test
+          - wall_grab_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Cache Godot
+        uses: actions/cache@v4
+        with:
+          path: godot
+          key: godot-${{ env.GODOT_VERSION }}-mono-linux
+      - name: Download Godot (if not cached)
+        run: |
+          if [ ! -x "godot/$GODOT_BIN" ]; then
+            mkdir -p godot
+            curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/$GODOT_ZIP"
+            unzip -q godot.zip -d godot
+          fi
+      - name: Build + import
+        run: |
+          dotnet build --nologo -v q
+          "godot/$GODOT_BIN" --headless --path . --import
+      - name: Run ${{ matrix.suite }}
+        run: '"godot/$GODOT_BIN" --headless --fixed-fps 60 --path . res://tests/${{ matrix.suite }}.tscn'
+
+  perf:
+    name: Perf budgets (gate alloc + median; avg/p95 report-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Cache Godot
+        uses: actions/cache@v4
+        with:
+          path: godot
+          key: godot-${{ env.GODOT_VERSION }}-mono-linux
+      - name: Download Godot (if not cached)
+        run: |
+          if [ ! -x "godot/$GODOT_BIN" ]; then
+            mkdir -p godot
+            curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/$GODOT_ZIP"
+            unzip -q godot.zip -d godot
+          fi
+      - name: Build + import
+        run: |
+          dotnet build --nologo -v q
+          "godot/$GODOT_BIN" --headless --path . --import
+      # Harness has its own provisional avg<33.4ms checks; under CI/shared
+      # CPU those can fail while budgets pass, so the budget checker below
+      # is the deciding step.
+      - name: Run perf harness
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          "godot/$GODOT_BIN" --headless --fixed-fps 60 --path . res://tests/perf_test.tscn | tee perf.log
+      - name: Check perf budgets
+        run: python3 tools/check_perf_budgets.py perf.log tests/perf_budgets.json
+      - name: Upload perf log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-log
+          path: perf.log
+          if-no-files-found: ignore
+
+  export-windows:
+    name: Export Windows .exe
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Cache Godot + templates
+        uses: actions/cache@v4
+        with:
+          path: |
+            godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-mono-linux-templates
+      - name: Download Godot + export templates (if not cached)
+        run: |
+          if [ ! -x "godot/$GODOT_BIN" ]; then
+            mkdir -p godot
+            curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/$GODOT_ZIP"
+            unzip -q godot.zip -d godot
+          fi
+          TEMPLATES="$HOME/.local/share/godot/export_templates/4.8.stable.mono"
+          if [ ! -f "$TEMPLATES/windows_release_x86_64.exe" ]; then
+            curl -fsSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/Godot_v4.8-stable_mono_export_templates.tpz"
+            mkdir -p "$TEMPLATES"
+            unzip -q -o templates.tpz -d templates_unzip
+            cp -r templates_unzip/templates/* "$TEMPLATES"/
+          fi
+          ls "$TEMPLATES" | head
+      - name: Build + import
+        run: |
+          dotnet build --nologo -v q
+          "godot/$GODOT_BIN" --headless --path . --import
+      - name: Export Windows Desktop
+        run: |
+          mkdir -p build/windows
+          "godot/$GODOT_BIN" --headless --path . --export-release "Windows Desktop" build/windows/ParkourMovement.exe
+          ls -lh build/windows
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ParkourMovement-windows
+          path: build/windows
+          if-no-files-found: error

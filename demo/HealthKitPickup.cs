@@ -12,15 +12,31 @@ public partial class HealthKitPickup : Node3D
     private float _gone;
     private Node3D _box;
 
-    public override void _Ready() { AddChild(_box = Box(1f)); _box.Position = Vector3.Up * 0.12f; }
+    public override void _Ready()
+    {
+        AddChild(_box = Box(1f));
+        _box.Position = Vector3.Up * 0.12f;
+        AddChild(new Interactable
+        {
+            Range = 2.2f, AnchorHeight = 0.7f,
+            Prompt = () => "Pick up health kit",
+            Enabled = () => IsThere,
+            Act = () => { if (Player.Kits.Take()) Consume(); },
+        });
+    }
+
+    private void Consume()
+    {
+        _gone = Back;
+        _box.Visible = false;
+        Player.Found("Health kit");
+    }
 
     public override void _PhysicsProcess(double delta)
     {
         if (!IsThere) { _gone -= (float)delta; _box.Visible = IsThere; return; }
         if (!IsInstanceValid(Player) || Player.GlobalPosition.DistanceTo(GlobalPosition) > Reach || !Player.Kits.Take()) return;
-        _gone = Back;
-        _box.Visible = false;
-        Player.Found("Health kit");
+        Consume();
     }
 
     // A white box with a red cross on top and in front

@@ -11,7 +11,7 @@ public partial class ParkourMotor
     [Export] public float WallReach { get; set; } = 0.8f;
     [Export] public float MinLedgeHeight { get; set; } = 0.6f;
     [Export] public float ClimbExitSpeed { get; set; } = 2.5f;  // carried out of a mantle or ledge climb while pushing on
-    [Export] public float MantleBaseDuration { get; set; } = 0.45f;
+    [Export] public float MantleBaseDuration { get; set; } = 0.65f;
     [Export(PropertyHint.Layers3DPhysics)] public uint WorldMask { get; set; } = 1;
 
     public event Action MantleStarted;
@@ -52,7 +52,7 @@ public partial class ParkourMotor
 
         // 1) Wall at chest height
         Vector3 chest = feet + Vector3.Up * ChestHeight;
-        if (!Cast(chest, chest + fwd * WallReach, out Vector3 wallPoint, out Vector3 face, out _)) return false;
+        if (!Cast(chest, chest + fwd * WallReach, out Vector3 wallPoint, out Vector3 face)) return false;
 
         // 2) Top surface just past the wall face, within reach
         float maxH = row.MantleMaxHeight;
@@ -62,7 +62,7 @@ public partial class ParkourMotor
         for (float d = 0.25f; d < 0.8f && !found; d += 0.2f)
         {
             Vector3 from = new Vector3(wallPoint.X, feet.Y + maxH + 0.3f, wallPoint.Z) + fwd * d;
-            found = Cast(from, new Vector3(from.X, feet.Y + MinLedgeHeight, from.Z), out surface, out Vector3 up, out _)
+            found = Cast(from, new Vector3(from.X, feet.Y + MinLedgeHeight, from.Z), out surface, out Vector3 up)
                 && up.Y > 0.7f && surface.Y - feet.Y >= MinLedgeHeight && surface.Y - feet.Y <= maxH;
             if (face.Y < 0.1f) break;
         }
@@ -70,7 +70,7 @@ public partial class ParkourMotor
 
         // 3) Headroom above the ledge
         Vector3 head = surface + Vector3.Up * 0.05f;
-        if (Cast(head, head + Vector3.Up * 1.8f, out _, out _, out _)) return false;
+        if (Cast(head, head + Vector3.Up * 1.8f, out _, out _)) return false;
 
         top = surface + Vector3.Up * 0.02f;
         _mantleNormal = Flat(face).Normalized();

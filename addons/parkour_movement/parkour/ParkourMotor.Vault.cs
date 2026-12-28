@@ -4,7 +4,7 @@ using Godot;
 namespace ParkourMovement;
 
 // Vaulting: jump while running at a low, thin obstacle carries the body over it without losing speed.
-// With AutoVault on, agile characters do it without the jump.
+// With AutoVault on, the Default mode does it without the jump.
 // Picked to suit the approach: a foot on top when slow, both hands and a dive when fast at something big, sideways when
 // coming in at an angle. Free-running turns them into a front flip, or a spin at an angle.
 public enum VaultKind { Speed, Step, Kong, Lazy, Flip, Spin, Handspring }
@@ -18,7 +18,7 @@ public partial class ParkourMotor
     [Export] public float VaultBaseDuration { get; set; } = 0.6f;   // shortest, before agility
 
     [Export] public bool AutoVault { get; set; }              // off: a vault always takes a press
-    [Export] public int AutoVaultRating { get; set; } = 12;         // from this agility, running at an obstacle is enough
+    [Export] public int AutoVaultRating { get; set; } = 1;          // from this agility, and once vaulting is unlocked, running at an obstacle is enough
     [Export] public float AutoVaultSpeed { get; set; } = 3.5f;
 
     public event Action VaultStarted;
@@ -45,18 +45,21 @@ public partial class ParkourMotor
         Vector3 flat = Flat(result.Velocity);
         float speed = flat.Length();
         // Free-running keeps the choice of a flip, so it still waits for the button
-        bool auto = AutoVault && row.Rating >= AutoVaultRating && !IsFreerunning && speed > AutoVaultSpeed && Flat(wishDir).Dot(flat.Normalized()) > 0.7f;
+        bool auto = AutoVault && row.Rating >= AutoVaultRating && Mode == LocomotionMode.Default && speed > AutoVaultSpeed && Flat(wishDir).Dot(flat.Normalized()) > 0.7f;
         // Free-running, the flip button goes over it on the hands
         bool spring = VaultSprings && IsFreerunning && !JumpPressed && Input.IsActionJustPressed(FlipAction) && Row.Has(Maneuver.Handspring) && Allows(Maneuver.Handspring);
-        if (!auto && !spring && !JumpPressed) return false;
+        bool primed = IsVaultPrimed;
+        if (!auto && !spring && !JumpPressed && !primed) return false;
         if (speed < VaultMinSpeed || wishDir.Dot(flat) <= 0f) return false;
         Vector3 dir = flat.Normalized(), feet = Body.GlobalPosition;
-        if (!FindVault(row, feet, dir, 0.6f + speed * 0.15f, out float front, out float back, out float height, out Vector3 landing)) return false;
+        float probeDistance = primed ? speed * 0.35f : 0.6f + speed * 0.15f;
+        if (!FindVault(row, feet, dir, probeDistance, out float front, out float back, out float height, out Vector3 landing)) return false;
 
         if (_peeking) return Peeked(Maneuver.Vault, feet + dir * (front + 0.1f) + Vector3.Up * height);
         IsVaulting = true;
-        Cast(feet + Vector3.Up * 0.35f, feet + Vector3.Up * 0.35f + dir * (front + 0.5f), out _, out Vector3 face, out _);
+        Cast(feet + Vector3.Up * 0.35f, feet + Vector3.Up * 0.35f + dir * (front + 0.5f), out _, out Vector3 face);
         face = Flat(face).Normalized();
+        if (primed && dir.Dot(-face) < 0.70f) { IsVaulting = false; return false; }
         bool angled = dir.Dot(-face) < 0.92f;
         VaultSide = angled && dir.Cross(Vector3.Up).Dot(-face) < 0f ? -1f : 1f;
         // Through a window: a dive, whatever the speed
@@ -94,7 +97,7 @@ public partial class ParkourMotor
     {
         front = back = height = 0f;
         landing = default;
-        if (!Cast(feet + Vector3.Up * 0.35f, feet + Vector3.Up * 0.35f + dir * reach, out Vector3 face, out Vector3 normal, out _)) return false;
+        if (!Cast(feet + Vector3.Up * 0.35f, feet + Vector3.Up * 0.35f + dir * reach, out Vector3 face, out Vector3 normal)) return false;
         if (normal.Y is < -0.3f or > 0.7f || dir.Dot(Flat(normal).Normalized()) > -0.6f) return false; // sloping and rounded faces count, ramps don't
         front = Flat(face - feet).Length();
 
@@ -103,7 +106,7 @@ public partial class ParkourMotor
         for (float s = front + 0.05f; ; s += 0.1f)
         {
             if (s > front + VaultMaxDepth) return false;
-            if (!Cast(feet + dir * s + Vector3.Up * scan, feet + dir * s, out Vector3 top, out _, out _)) { back = s; break; }
+            if (!Cast(feet + dir * s + Vector3.Up * scan, feet + dir * s, out Vector3 top, out _)) { back = s; break; }
             float h = top.Y - feet.Y;
             if (height > 0f && h < height - 0.3f) { back = s; break; }
             height = Mathf.Max(height, h);
@@ -115,7 +118,7 @@ public partial class ParkourMotor
         if (Hit(feet + over, dir, back + 0.7f, out _)) return false;
         landing = feet + dir * (back + 0.6f);
         // Lands on the ground beyond, or drops off from take-off height if it is further down
-        if (Cast(landing + Vector3.Up * scan, landing - Vector3.Up * 0.6f, out Vector3 ground, out _, out _)) landing.Y = ground.Y + 0.02f;
+        if (Cast(landing + Vector3.Up * scan, landing - Vector3.Up * 0.6f, out Vector3 ground, out _)) landing.Y = ground.Y + 0.02f;
         return landing.Y < feet.Y + height - 0.2f && Fits(landing);
     }
 

@@ -113,7 +113,10 @@ public class ShieldbearerKit : ClassKit
     // ---- Raise shield: stops what it is held in front of. Raised just in time, it turns the blow aside, or sends a shot back
 
     public bool IsRaised { get; private set; }
-    public bool IsLow => Host.Called is { } part ? part is BodyZone.LeftLeg or BodyZone.RightLeg : GrapplerKit.PartAt(Host.AimPitch) is BodyPart.Wrists or BodyPart.Ankles;
+    // Locked on, the camera pitch is the lock's framing, not the player's
+    // aim (ZoneFor says the same), so it must not drop the shield low by
+    // itself: only a called leg does. Unlocked, looking down still does.
+    public bool IsLow => Host.Called is { } part ? part is BodyZone.LeftLeg or BodyZone.RightLeg : !Host.Calling && GrapplerKit.PartAt(Host.AimPitch) is BodyPart.Wrists or BodyPart.Ankles;
     public bool IsWhole => IsCharging || Self.Height < 1.5f || !ShieldRules.Aimed || !Wounds.Enabled;     // small enough behind it, or nothing to choose
     private float _lowered = 1f;      // seconds since the button was last held
 
@@ -121,7 +124,7 @@ public class ShieldbearerKit : ClassKit
     {
         bool held = Held("shield_raise"), able = HasShield && Self.Stunned <= 0f && Self.HeldBy == null && !Host.Motor.IsRolling;
         // It stays up through a bash, but not while it is swung by the rim
-        IsRaised = held && able && (Striker.Current is null or { Left: true, Across: false, WindUp: <= 0.19f });
+        IsRaised = held && able && (Striker.Current is null or { Left: true, Across: false, Written: <= 0.19f });
         if (IsRaised) Pressed("shield_raise");
         if (IsRaised && _lowered > Rearm) Self.Parrying = Mathf.Max(Self.Parrying, ShieldRules.PerfectWindow);
         _lowered = held ? 0f : _lowered + dt;

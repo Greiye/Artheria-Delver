@@ -19,6 +19,13 @@ public sealed class PropRules
 public partial class Prop : RigidBody3D, IDamageable
 {
     public const string Group = "props";
+
+    // Every live prop, registered on ready (and re-registered on re-entry).
+    // Per-frame scans iterate this instead of GetNodesInGroup, whose
+    // marshalled Array<Node> + wrappers allocated ~1.7 KB/frame between
+    // PropHands.Find and the context-button tick (perf hunt 2026-12-26).
+    public static readonly List<Prop> All = new();
+    private bool _readied;
     public const float Safe = 3.5f;         // m/s it can be stopped from without harm
     private const uint World = 1, Struck = 2;
     private const int MostPieces = 120;
@@ -50,8 +57,13 @@ public partial class Prop : RigidBody3D, IDamageable
         return prop;
     }
 
+    public override void _EnterTree() { if (_readied && !All.Contains(this)) All.Add(this); }
+    public override void _ExitTree() => All.Remove(this);
+
     public override void _Ready()
     {
+        _readied = true;
+        All.Add(this);
         AddToGroup(Group);
         SetMeta("surface", Kind.Surface);
         Extent = Kind.Mesh.GetAabb().Size * 0.5f;
@@ -153,16 +165,19 @@ public partial class Prop : RigidBody3D, IDamageable
     }
 
     // Walked or run into, at this speed
-    public void Shove(Vector3 way, float speed)
+    // The heavier, the slower it goes. Returns the push it took, in kg m/s
+    public float Shove(Vector3 way, float speed)
     {
-        if (Freeze || IsBroken) return;
-        float lacks = Mathf.Min(speed, 7f) * 0.6f - LinearVelocity.Dot(way);
-        if (lacks <= 0f) return;
+        if (Freeze || IsBroken) return 0f;
+        float lacks = Mathf.Min(speed, 7f) * 0.6f * Mathf.Min(1f, Mathf.Sqrt(EasyMass / Mass)) - LinearVelocity.Dot(way);
+        if (lacks <= 0f) return 0f;
         _ours = true;
         Sleeping = false;
         ApplyCentralImpulse(way * lacks * Mass);
-        if (speed > 5f) Wear((speed - 5f) * 4f, way * speed * 0.5f);
+        if (speed > HarmSpeed) Wear((speed - HarmSpeed) * 4f, way * speed * 0.5f);
+        return lacks * Mass;
     }
+    private const float EasyMass = 12f, HarmSpeed = 8f;      // up to this many kg is pushed along freely; running into it harms it from this speed
 
     // Along the floor at someone's shins, or if it is too heavy for that, half a metre
     public void Kick(Vector3 way, Combatant by)
@@ -189,14 +204,16 @@ public partial class Prop : RigidBody3D, IDamageable
     }
 
     // After a body has moved: what it walked into gives way. v: how fast it meant to go
-    public static void RunInto(CharacterBody3D body, Vector3 v)
+    public static float RunInto(CharacterBody3D body, Vector3 v)
     {
+        float pushed = 0f;
         for (int i = 0; i < body.GetSlideCollisionCount(); i++)
         {
             var hit = body.GetSlideCollision(i);
             for (int k = 0; k < hit.GetCollisionCount(); k++)
-                if (hit.GetCollider(k) is Prop prop && hit.GetNormal(k) is { Y: < 0.5f } normal && (-normal with { Y = 0f }).Normalized() is var way && v.Dot(way) is > 0.5f and var speed) prop.Shove(way, speed);
+                if (hit.GetCollider(k) is Prop prop && hit.GetNormal(k) is { Y: < 0.5f } normal && (-normal with { Y = 0f }).Normalized() is var way && v.Dot(way) is > 0.5f and var speed) pushed += prop.Shove(way, speed);
         }
+        return pushed;
     }
 
     public override void _IntegrateForces(PhysicsDirectBodyState3D state)
@@ -245,8 +262,8 @@ public partial class Prop : RigidBody3D, IDamageable
         if (source == null || source.Team != person.Team)
             person.Take(new HitInfo
             {
-                Source = source, Direction = (was with { Y = 0f }).Normalized(), Damage = Kind.Blow * hard * Rules.Hurt, Knockback = 2f + Mathf.Min(Mass, 25f) * 0.25f * hard, Stun = 0.35f * hard,
-                Poise = 20f + Mass * 1.5f, Floor = Kind.Heavy && hard > 0.6f ? 1.4f : 0f, Ranged = true, At = GlobalPosition,
+                Source = source, Direction = (was with { Y = 0f }).Normalized(), Damage = Kind.Blow * hard * Rules.Hurt, Knockback = 2f + Mathf.Min(Kind.Heft, 25f) * 0.25f * hard, Stun = 0.35f * hard,
+                Poise = 20f + Kind.Heft * 1.5f, Floor = Kind.Heavy && hard > 0.6f ? 1.4f : 0f, Ranged = true, At = GlobalPosition,
             });
         Knocked?.Invoke(this, GlobalPosition, was.Length());
         Thrower = null;
@@ -300,9 +317,9 @@ public partial class Prop : RigidBody3D, IDamageable
     {
         if (strike.Cry || strike.Only != null) return;
         Vector3 from = fighter.Body.GlobalPosition;
-        foreach (var node in fighter.GetTree().GetNodesInGroup(Group))
+        foreach (var prop in All)
         {
-            if (node is not Prop { Carrier: null, IsBroken: false } prop) continue;
+            if (prop is not { Carrier: null, IsBroken: false }) continue;
             Vector3 at = prop.GlobalPosition;
             if (at.Y - prop.Extent.Y > from.Y + 2.1f || at.Y + prop.Extent.Y < from.Y || !CombatRules.InReach(from, fighter.Facing, strike.Range, strike.Arc, at, prop.Radius)) continue;
             Vector3 way = ((at - from) with { Y = 0f }).Normalized();
@@ -317,9 +334,9 @@ public partial class Prop : RigidBody3D, IDamageable
     // An explosion, a shock wave or a spell
     public static void Blast(Combatant self, Vector3 at, float radius, float damage, float arc = 7f, Vector3 facing = default)
     {
-        foreach (var node in self.GetTree().GetNodesInGroup(Group))
+        foreach (var prop in All)
         {
-            if (node is not Prop { Carrier: null, IsBroken: false } prop || prop.GlobalPosition.DistanceTo(at) > radius + prop.Radius) continue;
+            if (prop is not { Carrier: null, IsBroken: false } || prop.GlobalPosition.DistanceTo(at) > radius + prop.Radius) continue;
             Vector3 way = prop.GlobalPosition - at;
             if (arc < 6.2f && facing.AngleTo(way with { Y = 0f }) > arc * 0.5f) continue;
             prop.TakeBlow(Mathf.Max(damage, 4f), prop.GlobalPosition, (way.Normalized() + Vector3.Up * 0.4f).Normalized());

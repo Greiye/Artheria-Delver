@@ -147,7 +147,7 @@ public abstract partial class ClassKit
         return Mix.ButtonOf(this, home) is { } slot && Live(slot) && (Listens || home is PadSlot.LT or PadSlot.RT) ? Mix.ActionOn(slot) : null;
     }
     private bool Listens => Host.KitHasButtons || (KeepsButtons && Host.TriggersLive);
-    protected bool Live(PadSlot slot) => !Host.SwordTakes(slot) && !(slot == ClassController.ContextSlot && Host.ContextTakes) && (Listens || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
+    protected bool Live(PadSlot slot) => !Host.Muted(slot) && !Host.SwordTakes(slot) && !(slot == ClassController.ContextSlot && Host.ContextTakes) && (Listens || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
     internal PadSlot? SlotOf(string action) => Array.Find(Actions, a => a.Name == action)?.Slot;
     internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
 
@@ -192,6 +192,26 @@ public abstract partial class ClassKit
         if (tapped) Pressed(action);
         if (tapped && count < 2) Host.Say("Nothing else to pick");
         return tapped ? (now + 1) % count : now;
+    }
+
+    // As if its button had just been pressed
+    internal void Hear(PadSlot slot) { if (ActionOn(slot) is { } action) _presses[action] = Memory; }
+    // The button whose move, in the air, is this class's leaping attack. Null for a class that has none
+    public virtual PadSlot? LeapSlot => null;
+
+    // Straight down on the spot, under whatever swings at the head
+    internal bool TryDuck()
+    {
+        if (!Ready("dodge")) return false;
+        Host.Strain();
+        Striker.Cancel();
+        Host.Sword.Cancel();
+        Self.Spend(DodgeRules.AvoidCost);
+        Self.Guarding = false;
+        Host.BeginAvoid(Vector3.Zero);
+        Host.JustDodged();
+        Cool("dodge", DodgeRules.AvoidWait);
+        return true;
     }
 
     internal virtual void ForgetPresses() => _presses.Clear();

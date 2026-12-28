@@ -38,6 +38,8 @@ public partial class SoldierAnimator : Node
     private float _crawlTime;
     private float _strafe;     // -1 or 1 while side-stepping with the body square to the view
     private float _yaw = Mathf.Pi;
+    private float _blade;       // boxer stance blade yaw, smoothed
+    public float BladeYaw => _blade;
 
     public override void _Ready()
     {
@@ -64,7 +66,7 @@ public partial class SoldierAnimator : Node
         motor.Rolled += () =>
         {
             float time = motor.RollDuration;
-            if (motor.Roll == RollKind.Forward) OneShot("forward_roll", 0f, 0.99f, time);
+            if (motor.Roll is RollKind.Forward or RollKind.Dive or RollKind.Dive360) OneShot("forward_roll", 0f, 0.99f, time);
             else if (motor.Roll == RollKind.Back) OneShot("back_roll", 0f, 0.99f, time);
             else { Play("crouch_idle", 1f, 0.1f); _lock = time; }
             _wasAirborne = false; };
@@ -139,6 +141,7 @@ public partial class SoldierAnimator : Node
     private string AerialClip(FlipKind kind) => AerialClip(kind, _tucked);
     private bool _tucked;
     private float _tuckTurn;
+    private float _stanceLean, _stanceDip;
     private float _supine;      // 0 on the front, 1 on the back
     private bool _together;     // landed on something small, and hasn't moved off yet
 
@@ -253,7 +256,7 @@ public partial class SoldierAnimator : Node
         skeleton.AddChild(Slip = new ParkourClasses.SlipBody());
         var ik = new HandIK();
         skeleton.AddChild(ik);
-        skeleton.AddChild(Sway = new HandSway { Amount = WeaponWeight, Tired = () => Mathf.Max(motor.Exertion, 1f - Player.Classes.Self.Stamina / Player.Classes.Self.FullStamina) });
+        skeleton.AddChild(Sway = new HandSway { Amount = WeaponWeight, Tired = () => Mathf.Max(motor.Exertion, 1f - Player.Classes.Self.Stamina / Player.Classes.Self.FullStamina), Grip = () => motor.LimitedGrip && motor.IsGripping ? motor.Grip : 1f });
         var legs = StepFeet.LegIk();
         skeleton.AddChild(legs);
         AddChild(_feet = new StepFeet { Motor = motor, Ik = legs, Inertia = _inertia });
@@ -262,7 +265,7 @@ public partial class SoldierAnimator : Node
         AddChild(Sounds = new MoveSounds { Motor = motor, Skeleton = skeleton });
         Player.Jumped += () => Sounds.Play("jump");
         AddChild(Impacts = new ImpactFx { Motor = motor, Camera = Player.Camera });
-        AddChild(Meter = new StaminaMeter { Motor = motor });
+        AddChild(Meter = new StaminaMeter { Motor = motor, Enabled = Player.MetersOnScreen });
         AddChild(Hints = new MoveHint { Motor = motor });
         var hands = Hands = new LedgeHands { Motor = motor, Ik = ik };
         AddChild(hands);
@@ -277,7 +280,8 @@ public partial class SoldierAnimator : Node
         float speed = new Vector2(v.X, v.Z).Length();
 
         Upper.ViewDirection = -Player.Camera.GlobalBasis.Z;
-        Upper.Attention = Player.Weapons.IsRaised || Player.Camera.Inside > 0.5f || motor.IsHolding ? 0f : 1f;
+        Upper.Attention = Player.WipClip != null || Player.Weapons.IsRaised || Player.Camera.Inside > 0.5f || motor.IsHolding ? 0f : 1f;
+        _feet.Suspended = Player.WipClip != null;   // the WIP clip owns the feet (sword stance, butterfly scissor)
 
         if (Current == "back_dive" && _lock <= 0f && motor.IsSupine && !motor.IsDiving) LieBack();      // before the body is turned below, so that both change at once
         Turn(dt, v, speed, motor);
@@ -299,6 +303,9 @@ public partial class SoldierAnimator : Node
         if (motor.IsMantling || motor.IsOnLedge || motor.IsVaulting || motor.IsHolding) (_leaping, _airClip) = (false, "jump_air"); // that jump is over
 
         ShapeFlip(motor);
+        // WIP professions scrub their own PoseClips by mechanic phase (deploy,
+        // ride/carve/pulse, ollie, kickflip, bail, butterfly kick)
+        if (Player.WipClip is { } wipClip) { _moveTime = 0f; _wasAirborne |= !onFloor; Hold(wipClip, Player.WipClipAt); return; }
         if (motor.IsFallen || motor.IsFlipping || motor.IsRagdolling) { _moveTime = 0f; return; }
         if ((_moveTime -= dt) > 0f) { _wasAirborne |= !onFloor; return; }
         if (Wrestled is { Victim: not null } hold && (hold.Ground != ParkourClasses.GroundPosition.None || hold.Locked != null || hold.Move == ParkourClasses.HoldMove.Swing))
@@ -441,7 +448,10 @@ public partial class SoldierAnimator : Node
         if (speed > 0.4f) _together = false;
         if (speed < 0.15f && (_together || motor.IsBalancing)) { Play(_together || motor.BeamDirection == Vector3.Zero ? "feet_together" : "beam_idle", 1f, 0.25f); return; }
 
-        if (Player.Classes is { KitHasButtons: true, Kit.StandsIn: { } stance } && (speed <= 0.15f || stance.Walks) && !motor.IsBalancing)
+        // Stance clip at rest and while guard-creeping (slow); faster
+        // steps use gait clips with guard hands over them.
+        if (Player.Classes is { KitHasButtons: true, Kit.StandsIn: { } stance }
+            && (speed <= 0.15f || stance.Walks || (Player.Classes.Self.Guarding && speed <= 0.7f)) && !motor.IsBalancing)
         {
             Play(stance.Clip, stance.Rate, 0.15f);
             if (stance.At > 0f && Mathf.Abs(stance.At - (float)_anim.CurrentAnimationPosition) is > 0.08f and < 0.92f) _anim.Seek(stance.At, true);
@@ -664,6 +674,11 @@ public partial class SoldierAnimator : Node
             roll = Mathf.Tau * t * t * (3f - 2f * t) * (motor.Flip == FlipKind.SideRight ? 1f : -1f);
             pivot = 0.95f; // turn around the hips
         }
+        else if (motor.IsRolling && motor.Roll == RollKind.Dive360)
+        {
+            roll = Mathf.Tau * Mathf.SmoothStep(0f, 1f, motor.RollProgress);
+            pivot = 0.5f;
+        }
         else if (motor.IsRolling && motor.Roll is RollKind.Left or RollKind.Right)
         {
             roll = Mathf.Tau * Mathf.SmoothStep(0f, 1f, motor.RollProgress) * (motor.Roll == RollKind.Right ? 1f : -1f);
@@ -686,7 +701,14 @@ public partial class SoldierAnimator : Node
         _startLean = Mathf.Lerp(_startLean, motor.IsStarting && speed > 1f ? 0.24f : 0f, 1f - Mathf.Exp(-(motor.IsStarting ? 20f : 6f) * dt));
         _dip = Mathf.Lerp(_dip, motor.IsSkidding ? 0.11f * (1f - 0.7f * motor.SkidProgress) : 0f, 1f - Mathf.Exp(-14f * dt)); // knees bent; StepFeet keeps the feet on the ground
         _lunge = Mathf.Lerp(_lunge, motor.IsLunging && !_backward ? 0.45f : 0f, 1f - Mathf.Exp(-14f * dt));
-        pitch = _climbLean + _lunge + dive + _brace + _skidLean + _startLean + _landDip * 1.1f;
+        _stanceLean = Mathf.Lerp(_stanceLean, motor.IsPlyoCharging ? 0.24f : motor.IsVaultPrimed ? 0.13f : 0f, 1f - Mathf.Exp(-20f * dt));
+        _stanceDip = Mathf.Lerp(_stanceDip, motor.IsPlyoCharging ? 0.075f : motor.IsVaultPrimed ? 0.025f : 0f, 1f - Mathf.Exp(-20f * dt));
+        pitch = _climbLean + _lunge + dive + _brace + _skidLean + _startLean + _landDip * 1.1f + _stanceLean;
+        if (!Player.IsOnFloor() && !motor.IsFlipping && !motor.IsRolling && !motor.IsVaulting)
+        {
+            pitch += motor.AirSpinRotation.Y;
+            spin += motor.AirSpinRotation.X;
+        }
 
         if (motor.IsFlipping && motor.Flip == FlipKind.RoundOff)
         {
@@ -717,7 +739,17 @@ public partial class SoldierAnimator : Node
             pivot = 0.95f;
             Player.Visual.Quaternion = new Quaternion(Vector3.Up.Cross(heading).Normalized(), Mathf.Tau * motor.FlipProgress) * new Quaternion(Vector3.Up, _yaw);
         }
-        else Player.Visual.Rotation = new Vector3(pitch, _yaw + spin, _roll + Mathf.Pi * over);
+        else
+        {
+            // Boxer stance is visible: bladed, lead shoulder forward,
+            // mirrored in southpaw; switching animates through square.
+            float bladeGoal = Player.Classes is { InCombat: true, Kit: ParkourClasses.BoxerKit }
+                ? ParkourClasses.StanceRules.Blade(Player.Southpaw) : 0f;
+            _blade = Mathf.MoveToward(_blade, bladeGoal, dt * 3.2f);
+            Player.Visual.Rotation = new Vector3(pitch, _yaw + spin + _blade, _roll + Mathf.Pi * over);
+            // WIP professions pose procedurally (butterfly kick flat spin) until mocap lands
+            if (Player.WipVisualPose is { } wipPose) { Player.Visual.Quaternion = wipPose; pivot = 0.95f; }
+        }
         if (motor.IsOnBar) _tipPivot = 0.9f; else if (motor.IsBalancing) _tipPivot = 0f; // and stays there while it straightens up
         if (motor.IsOnBar) _tip = new Quaternion(Vector3.Up.Cross(motor.SwingForward).Normalized(), -motor.SwingAngle);
         else if (motor.IsBalancing) _tip = _tip.Slerp(new Quaternion(Vector3.Up.Cross(motor.BeamSide).Normalized(), 0.45f * motor.Lean), 1f - Mathf.Exp(-12f * dt)).Normalized();
@@ -737,10 +769,10 @@ public partial class SoldierAnimator : Node
             if (_tipPivot > 0f && !motor.IsVaulting) pivot = _tipPivot;
         }
         Vector3 up = Player.Visual.Basis.Y.Normalized();
-        _tiltOffset = (Vector3.Up - up) * pivot + Vector3.Up * lift;
+        _tiltOffset = (Vector3.Up - up) * pivot + Vector3.Up * (lift - _stanceDip);
         _feet.Dropped = _dip + _landDip + _feet.HipDrop + (Player.IsOnFloor() ? Reel.HipDrop + Slip.HipDrop : 0f);
         _feet.Ahead = Player.IsOnFloor() ? Player.GlobalBasis.Inverse() * Player.Classes.Self.Facing * Player.Classes.HipsAhead : Vector3.Zero;
-        Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Player.GlobalBasis.Inverse() * Player.Smoother.Offset + Player.Camera.Settle + _feet.Ahead;
+        Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Vector3.Up * Player.WipVisualLift + Player.GlobalBasis.Inverse() * Player.Smoother.Offset + Player.Camera.Settle + _feet.Ahead;
         if (motor.FlipTwist == 0f) return;
         // A twist turns about the body's own length, through the hips, whatever way up they are
         if (_hipsBone < 0) (_hipsBone, _neckBone) = (Bone("Hips"), Bone("Neck"));

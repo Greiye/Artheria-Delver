@@ -54,18 +54,29 @@ public partial class MenuTest : Node
             var menu = Now<StartMenu>();
             await Wait(3);
             for (int i = 0; i < n; i++) await Pad(JoyButton.DpadDown);
+            await Until(() => menu.GetViewport().GuiGetFocusOwner()?.Name == module.Id, 60);   // focus can land a frame late under load
             var lit = menu.GetViewport().GuiGetFocusOwner();
             Check($"{module.Title}: {n} down on the pad", lit?.Name == module.Id, lit?.Name);
             await Pad(JoyButton.A);
+            if (module.Id is "chapter1" or "chapter1-part1")
+            {
+                // The starting class screen comes first; A again selects the highlighted archetype.
+                var select = menu.GetNode<ClassSelectScreen>("ClassSelect");
+                Check($"{module.Title}: class screen first", await Until(() => select.Visible));
+                await Pad(JoyButton.A);
+            }
             Check($"{module.Title}: opens", await Until(() => tree.CurrentScene?.SceneFilePath == module.Scene), tree.CurrentScene?.SceneFilePath);
             await Wait(40);
             if (module.Scene == StartMenu.Bench) { await Pad(JoyButton.Start); }
+            else if (module.Id == "skilltree") { await Pad(JoyButton.B); }
             else
             {
                 var player = tree.CurrentScene.GetNode<DemoPlayer>("Player");
                 var stations = tree.CurrentScene.GetNode<TestStations>("Stations");
                 string title = TestStations.All[stations.Current].Title;
-                bool there = module.Id == "random" ? player.Task.StartsWith("Random course") : player.GlobalPosition.DistanceTo(TestStations.All[stations.Current].Position) < 2f;
+                bool there = module.Id == "random" ? player.Task.StartsWith("Random course")
+                    : module.Id.StartsWith("chapter1") ? tree.CurrentScene.GetNodeOrNull<Chapter1>("Chapter1") != null
+                    : player.GlobalPosition.DistanceTo(TestStations.All[stations.Current].Position) < 2f;
                 Check($"{module.Title}: stands there", there, $"{title}, {player.GlobalPosition}");
                 if (module.Id == "climbing") Check("Limb climbing is on", player.Motor.LimbClimbing);
                 if (module.Id == "arena") Check("With the class picked", player.Classes.Kit?.Definition.Name == StartMenu.ArenaClass);
@@ -112,6 +123,7 @@ public partial class MenuTest : Node
         Check("Each weapon has its own file", WeaponBench.Newest(CraftedWeapons.Folder, 9).Count() == 4);
         // A bow, shot on the range beside the bench
         await Pad(JoyButton.DpadRight);
+        await Until(() => bench.At == Station.Bow, 60);
         Check("D-pad goes on to the bow", bench.At == Station.Bow, bench.At.ToString());
         for (int i = 0; i < 4; i++) await Pad(JoyButton.LeftShoulder, 1);
         double limbs = bench.Bow.Length;

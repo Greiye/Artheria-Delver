@@ -11,6 +11,7 @@ public partial class ParkourMotor
     [Export] public float RollSpeed { get; set; } = 5f;         // slowest a roll travels
     [Export] public float RollBaseDuration { get; set; } = 0.6f;
     [Export] public float RollFollowSpeed { get; set; } = 2.5f;  // slower than this, the held direction picks the roll
+    [Export] public float DiveProbeDistance { get; set; } = 0.65f;
 
     public bool StaysUp { get; set; }                           // lands on the feet however hard, for whoever wants to stick it
 
@@ -28,6 +29,39 @@ public partial class ParkourMotor
     private float _rollAirTime;
     private Vector3 _rollVelocity;
 
+    private bool TryStartBufferedRoll(float dt, bool onFloor, AgilityRow row, Vector3 wishDir, ref StepResult result)
+    {
+        if (!_locomotionInput.IsRollBuffered) return false;
+        if (IsRolling)
+        {
+            _locomotionInput.TryConsumeRoll();
+            return false;
+        }
+
+        bool dive360 = !onFloor && SpinModifierHeld;
+        Vector3 flat = Flat(result.Velocity);
+        Vector3 facing = AirFacing.LengthSquared() > 0.01f ? Flat(AirFacing).Normalized() : Flat(-Body.GlobalBasis.Z).Normalized();
+        Vector3 direction = flat.LengthSquared() > 0.01f ? flat.Normalized() : Flat(wishDir).Normalized();
+        if (direction.LengthSquared() < 0.01f) direction = facing;
+        bool dive = onFloor && IsVaultPrimed && IsDropAhead(direction);
+        if (!dive360 && !onFloor) return false;
+        if (onFloor && (IsDashing || IsCrouching || !FreeToAct)) return false;
+        if (!_locomotionInput.TryConsumeRoll()) return false;
+
+        float speed = flat.Length();
+        if (dive360) StartRoll(direction, facing, speed, row, forcedKind: RollKind.Dive360);
+        else if (dive) StartRoll(direction, facing, speed, row, forcedKind: RollKind.Dive);
+        else TryStartRoll(result.Velocity, wishDir, row);
+        return IsRolling && StepRoll(dt, onFloor, ref result);
+    }
+
+    private bool IsDropAhead(Vector3 direction)
+    {
+        if (direction.LengthSquared() < 0.01f) return false;
+        Vector3 from = Body.GlobalPosition + direction * DiveProbeDistance + Vector3.Up * 0.25f;
+        return !Cast(from, from - Vector3.Up * 1.1f, out _, out _);
+    }
+
     // A roll always travels the way the body is falling: over the shoulder when that is backward, sideways when it is to
     // the side. Coming down nearly straight, the held direction decides; with none it goes forward, or back from a wall.
     private void TryStartRoll(Vector3 velocity, Vector3 wishDir, AgilityRow row)
@@ -42,7 +76,7 @@ public partial class ParkourMotor
 
     private bool RoomToRoll(Vector3 dir) => !Hit(Body.GlobalPosition + Vector3.Up * ChestHeight, dir, 1.2f, out _);
 
-    private void StartRoll(Vector3 dir, Vector3 facing, float speed, AgilityRow row, float seconds = 0f)
+    private void StartRoll(Vector3 dir, Vector3 facing, float speed, AgilityRow row, float seconds = 0f, RollKind? forcedKind = null)
     {
         if (!RoomToRoll(dir)) return; // land normally
         float ahead = dir.Dot(facing);
@@ -50,6 +84,7 @@ public partial class ParkourMotor
         if (ahead < -0.7f) (Roll, RollFacing) = (RollKind.Back, -dir);
         else if (ahead < 0.5f) (Roll, RollFacing) = dir.Dot(facing.Cross(Vector3.Up)) > 0f ? (RollKind.Right, side) : (RollKind.Left, -side);
         else (Roll, RollFacing) = (RollKind.Forward, dir);
+        if (forcedKind is { } forced) Roll = forced;
 
         IsRolling = true;
         _rollTimer = RollDuration = seconds > 0f ? seconds : ScaleDuration(RollBaseDuration);
@@ -67,7 +102,8 @@ public partial class ParkourMotor
         _rollAirTime = onFloor ? 0f : _rollAirTime + dt;
         bool blocked = Body.IsOnWall() && _rollVelocity.Normalized().Dot(Body.GetWallNormal()) < -0.7f;
         if (blocked && onFloor && CrashInto(_rollVelocity, ScaleGroundSpeed(CrashSpeed), 0.45f, ref result)) return true;
-        if (_rollTimer <= 0f || _rollAirTime > 0.1f || blocked)
+        bool airExpired = _rollAirTime > 0.1f && Roll is not (RollKind.Dive or RollKind.Dive360);
+        if (_rollTimer <= 0f || airExpired || blocked)
         {
             bool prone = _rollTimer <= 0f && onFloor && Input.IsActionPressed(SlideAction);
             EndRoll();

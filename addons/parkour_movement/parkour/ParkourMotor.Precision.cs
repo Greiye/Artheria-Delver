@@ -54,7 +54,7 @@ public partial class ParkourMotor
         up = air = 0f;
         Vector3 feet = Body.GlobalPosition;
         const float none = -99f;
-        float Top(Vector3 at) => Cast(at + Vector3.Up * 1.4f, at + Vector3.Down * 3f, out Vector3 p, out _, out _) ? p.Y - feet.Y : none;
+        float Top(Vector3 at) => Cast(at + Vector3.Up * 1.4f, at + Vector3.Down * 3f, out Vector3 p, out _) ? p.Y - feet.Y : none;
 
         float reach = fastest * 1.1f, before = 0f;
         for (float s = 0.3f; s < reach; s += 0.1f)

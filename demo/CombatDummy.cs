@@ -444,7 +444,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
         _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f * Size)), own.Origin + Combatant.Shiver);
 
-        _markText = Thought + (!Combatant.IsAlive ? "" : Combatant.Staggered > 0f ? "staggered" : Combatant.Fooled > 0f ? "fooled" : Combatant.Stamina <= 0f ? "winded" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Wounds.Summary() : "");
+        _markText = Thought + (!Combatant.IsAlive ? "" : Combatant.Asleep > 0f ? "asleep" : Combatant.Staggered > 0f ? "staggered" : Combatant.Fooled > 0f ? "fooled" : Combatant.Stamina <= 0f ? "winded" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Wounds.Summary() : "");
     }
 
     // Covers up against a feint, and forgets what it was about to do

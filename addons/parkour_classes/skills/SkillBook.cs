@@ -34,6 +34,7 @@ public static class SkillBook
     private static readonly Dictionary<string, string> Names = new()
     {
         ["Taekwondo.LB"] = "Kick height", ["Trapper.Y"] = "Set a trap", ["Trapper.RT"] = "Throw a trap", ["Tinkerer.B"] = "Fit a part", ["Cartomancer.RT"] = "Play a card",
+        ["Bard.LB"] = "Next song", ["Bard.LT"] = "Raise the instrument",
         ["Generalist.X"] = "Light attack with the tool", ["Generalist.Y"] = "Heavy attack with the tool", ["Generalist.RT"] = "Use the tool",
     };
 
@@ -48,7 +49,7 @@ public static class SkillBook
         ["Wizard.LT"] = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.LB], ["Wizard.RT"] = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.LB],
         ["Sorcerer.LB"] = [PadSlot.RT], ["Sorcerer.Y"] = [PadSlot.X, PadSlot.RT],
         ["Cartomancer.LB"] = [PadSlot.RT], ["Cartomancer.Y"] = [PadSlot.RT, PadSlot.B],
-        ["Bard.LB"] = [PadSlot.LT, PadSlot.L3], ["Bard.LT"] = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.L3], ["Bard.RT"] = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.L3],
+        ["Bard.LB"] = [PadSlot.LT], ["Bard.RT"] = [PadSlot.LT],
         ["Generalist.LB"] = [PadSlot.X, PadSlot.Y, PadSlot.RT], ["Generalist.LT"] = [PadSlot.X, PadSlot.Y, PadSlot.RT],
     };
 

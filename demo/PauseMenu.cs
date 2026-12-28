@@ -321,6 +321,8 @@ public partial class PauseMenu : CanvasLayer
         Toggle(screen, "First-person tilt", () => Player.Camera.FirstPersonTilt, on => Player.Camera.FirstPersonTilt = on);
         Toggle(screen, "Motion smoothing", () => Player.Smoother.Enabled, on => Player.Smoother.Enabled = on);
         Toggle(screen, "Move hints", () => animator.Hints.Enabled, on => animator.Hints.Enabled = on);
+        Toggle(screen, "Gamepad overlay", () => Player.PadShown, on => Player.PadShown = on);
+        Toggle(screen, "Injury overlay", () => Player.InjuriesShown, on => Player.InjuriesShown = on);
         Toggle(screen, "Moves panel without a class", () => Player.Pad.AlwaysShown, on => Player.Pad.AlwaysShown = on);
         Toggle(screen, "Pad labels: B at the bottom", () => PadButtons.NintendoStyle, on => PadButtons.NintendoStyle = on);
         Toggle(screen, "Meters on screen", () => Player.MetersOnScreen, on => Player.MetersOnScreen = on);

@@ -38,6 +38,15 @@ public partial class HandIK : SkeletonModifier3D
     public Vector3 LeftWas { get; private set; }
     public Vector3 RightWas { get; private set; }
 
+    // How far each hand or foot was left from its target at full stretch, world space
+    public Vector3 LeftShort { get; private set; }
+    public Vector3 RightShort { get; private set; }
+
+    // Where the arms or legs hang from in the animation, world space, and how long one is at a comfortable stretch: see BodyPull
+    public Vector3 LeftRoot { get; private set; }
+    public Vector3 RightRoot { get; private set; }
+    public float Length { get; private set; }
+
     private int[] _left, _right;
 
     public override void _Ready()
@@ -62,24 +71,31 @@ public partial class HandIK : SkeletonModifier3D
     {
         if (_left[2] >= 0) LeftWas = GetSkeleton().GetBoneGlobalPose(_left[2]).Origin;
         if (_right[2] >= 0) RightWas = GetSkeleton().GetBoneGlobalPose(_right[2]).Origin;
-        Solve(_left, Left);
-        Solve(_right, Right);
+        if (_left[2] >= 0 && _right[2] >= 0)
+        {
+            var sk = GetSkeleton();
+            (Vector3 a, Vector3 b, Vector3 c) = (sk.GetBoneGlobalPose(_left[0]).Origin, sk.GetBoneGlobalPose(_left[1]).Origin, sk.GetBoneGlobalPose(_left[2]).Origin);
+            (LeftRoot, RightRoot) = (sk.GlobalTransform * a, sk.GlobalTransform * sk.GetBoneGlobalPose(_right[0]).Origin);
+            Length = (a.DistanceTo(b) + b.DistanceTo(c)) * sk.GlobalBasis.Scale.X * 0.97f;
+        }
+        LeftShort = Solve(_left, Left);
+        RightShort = Solve(_right, Right);
     }
 
-    private void Solve(int[] bones, Hand hand)
+    private Vector3 Solve(int[] bones, Hand hand)
     {
-        if (Array.IndexOf(bones, -1) >= 0) return;
+        if (Array.IndexOf(bones, -1) >= 0) return Vector3.Zero;
         var sk = GetSkeleton();
         float sunk = Floor > 0f && sk.GlobalBasis.Y.Normalized().Y > 0.97f ? Floor / sk.GlobalBasis.Scale.Y - sk.GetBoneGlobalPose(bones[2]).Origin.Y : 0f;
         if (sunk > 0f) hand.Shift += sk.GlobalBasis.Y * sunk * (1f - Mathf.Min(hand.Weight, 1f));
-        if (hand.Weight <= 0.001f && hand.Shift == Vector3.Zero && hand.Tilt == null) return;
+        if (hand.Weight <= 0.001f && hand.Shift == Vector3.Zero && hand.Tilt == null) return Vector3.Zero;
         Transform3D upper = sk.GetBoneGlobalPose(bones[0]), lower = sk.GetBoneGlobalPose(bones[1]), wrist = sk.GetBoneGlobalPose(bones[2]);
         Vector3 a = upper.Origin, b = lower.Origin, c = wrist.Origin;
         Vector3 target = c.Lerp(sk.GlobalTransform.AffineInverse() * hand.Target, Mathf.Min(hand.Weight, 1f)) + sk.GlobalTransform.AffineInverse().Basis * hand.Shift;
 
         float ab = a.DistanceTo(b), bc = b.DistanceTo(c);
         Vector3 to = target - a;
-        if (to.LengthSquared() < 1e-6f) return;
+        if (to.LengthSquared() < 1e-6f) return Vector3.Zero;
         float over = to.Length() - (ab + bc) * 0.98f;
         if (over > 0f && hand.Reach > 0f)
         {
@@ -142,6 +158,7 @@ public partial class HandIK : SkeletonModifier3D
         sk.SetBoneGlobalPose(bones[0], upper);
         sk.SetBoneGlobalPose(bones[1], lower);
         sk.SetBoneGlobalPose(bones[2], wrist);
+        return sk.GlobalBasis * (target - end);
     }
 
     // How far the thigh is from facing the way its knee bends, less so the straighter the leg, where there is no telling

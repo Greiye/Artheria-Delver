@@ -116,13 +116,16 @@ public partial class Combatant : Node3D
     public float Slowed { get; set; }
     public float Rooted { get; set; }
     public float Hasted { get; set; }
+    public int SongLevel { get; set; } = 1;         // 1 to 3: how strong the song is that hastes, emboldens or slows it
+    public float Quicken => Hasted > 0f ? CombatRules.HasteBlows + CombatRules.PerLevel * (SongLevel - 1) : 1f;     // how much sooner its own attacks are done
+    public float Asleep { get; set; }               // on the floor until this runs out or something hits it
     public float Burning { get; set; }
     public float Lured { get; set; }                // drawn to a noise. Players needn't mind it
     public Vector3 LuredTo { get; set; }
 
     public float Shield { get; set; }               // taken before health
     public float Height { get; set; } = 1.8f;       // how tall it stands just now, for what passes over the low
-    public float Pace => Rooted > 0f ? 0f : (Slowed > 0f ? CombatRules.SlowPace : 1f) * (Hasted > 0f ? CombatRules.HastePace : 1f) * (Crawling ? 1f : Wounds.Pace);
+    public float Pace => Rooted > 0f ? 0f : (Slowed > 0f ? CombatRules.SlowPace - CombatRules.PerLevel * (SongLevel - 1) : 1f) * (Hasted > 0f ? CombatRules.HastePace + CombatRules.PerLevel * (SongLevel - 1) : 1f) * (Crawling ? 1f : Wounds.Pace);
     private float _burn;
 
     public Vector3 HeadShift { get; set; }          // how far a slip has the head from where it would be, metres
@@ -206,6 +209,7 @@ public partial class Combatant : Node3D
         }
         bool blocked = hit.OnBlade || blade || (Guarding && !hit.Unblockable && !((hit.Drain > 0f || FallsForFeints) && Fooled > 0f) && CombatRules.GuardCovers(from, here, Facing) && (Covers?.Invoke(hit) ?? true));
         float damage = hit.OnBlade ? 0f : CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f, blade ? CombatRules.BlockedDamage : Leak);
+        if (hit.Source is { Buffed: > 0f, SongLevel: > 1 } sung) damage = Mathf.Round(damage * (1f + CombatRules.PerLevel * (sung.SongLevel - 1) / CombatRules.BuffedMult));
         if (hit.Source is { Might: not 1f }) damage = Mathf.Round(damage * hit.Source.Might);
         if (Exposed > 0f) damage = Mathf.Round(damage * CombatRules.ExposedMult);
         // A guard is held up with the arms, so they take what gets through
@@ -241,7 +245,7 @@ public partial class Combatant : Node3D
             }
         }
         _knocked = new Vector3(hit.Direction.X, 0f, hit.Direction.Z).Normalized() * hit.Knockback * (blocked ? 0.4f : 1f) * (hit.Source?.Weight ?? 1f) / Weight;
-        (_passed, _sinceHit) = (false, 0f);
+        (_passed, _sinceHit, Asleep) = (false, 0f, 0f);
         if (blocked)
         {
             if (Rebuffs > 0f && !opens && !hit.Ranged) hit.Source?.Unbalance(Rebuffs, 0.3f);
@@ -421,6 +425,7 @@ public partial class Combatant : Node3D
         _knocked *= Mathf.Exp(-8f * dt);
         _sinceHit += dt;
         if (_knocked.LengthSquared() < 0.01f) _knocked = Vector3.Zero;
+        if (Asleep > 0f) (Asleep, Stunned, Floored, Guarding) = (Mathf.Max(0f, Asleep - dt), Mathf.Max(Stunned, 0.15f), Mathf.Max(Floored, 0.15f), false);
         Stunned = Mathf.Max(0f, Stunned - dt);
         Invulnerable = Mathf.Max(0f, Invulnerable - dt);
         Marked = Mathf.Max(0f, Marked - dt);
@@ -431,6 +436,7 @@ public partial class Combatant : Node3D
         Slowed = Mathf.Max(0f, Slowed - dt);
         Rooted = Mathf.Max(0f, Rooted - dt);
         Hasted = Mathf.Max(0f, Hasted - dt);
+        if (Slowed <= 0f && Hasted <= 0f && Buffed <= 0f) SongLevel = 1;
         Lured = Mathf.Max(0f, Lured - dt);
         Breathless = Mathf.Max(0f, Breathless - dt);
         Fooled = Mathf.Max(0f, Fooled - dt);
@@ -459,7 +465,7 @@ public partial class Combatant : Node3D
         Stunned = Invulnerable = Marked = Buffed = Exposed = Floored = Yielded = BlowIn = 0f;
         FaceDown = Tired = false;
         (Avoiding, Lunge) = (Avoid.None, Vector3.Zero);
-        Parrying = Slowed = Rooted = Hasted = Lured = Burning = Staggered = Shield = 0f;
+        Parrying = Slowed = Rooted = Hasted = Lured = Burning = Staggered = Shield = Asleep = 0f;
         Poise = MostPoise;
         HeldPoseWeight = 0f;
         _knocked = Vector3.Zero;

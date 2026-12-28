@@ -594,3 +594,7 @@ where boundary discipline matters most.
 - **Changing:** interface-first — a new class verb starts in `ClassKit`/
   `Combatant` events, then the kit, then demo/menu wiring. Combat timing
   numbers (`CombatTempo`, `DodgeRules`) list old -> new in the PR.
+
+## Overlays
+
+`PadOverlay` draws the gamepad with what each button does right now. It asks the `PadPanel` for the class's slots, so a new class needs nothing; `HostNow` gives it the sticks, D-pad and menu buttons. `BodyOverlay` draws a `Combatant`'s body, coloured by its `Wounds`. A new part (eyes, jaw, an organ) is one more `BodyRegion` in `BodyOverlay.Regions`: a name, an SVG path on `BodyArt`'s page, where its label points, and a function giving its `RegionState`. Both are off until `SetDisplayed(true)`, and don't process while hidden. The demo wires them in `demo/DemoPlayer.Overlays.cs` (F1, F2, or the pause menu).

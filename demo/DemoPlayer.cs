@@ -90,9 +90,8 @@ public partial class DemoPlayer : CharacterBody3D
     public bool UsingPad => _usingPad;
     public CarrySlots Carried { get; private set; }
     private Label _help;
-    private ControllerInputVisualizer _controllerVisualizer;
     private readonly Dictionary<CanvasItem, bool> _hudVisibility = new();
-    private bool _controllerHudVisible, _allHudVisible = true, _captureChromeWasVisible = true;
+    private bool _allHudVisible = true, _captureChromeWasVisible = true;
     private float _spawnYaw;
     private Vector3 _push;      // knockback in the velocity since last frame
 
@@ -114,7 +113,6 @@ public partial class DemoPlayer : CharacterBody3D
         Hud.GetParent().AddChild(_help);
         _help.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize, 16);
         _help.GrowVertical = Control.GrowDirection.Begin;
-        Hud.GetParent().AddChild(_controllerVisualizer = new ControllerInputVisualizer());
         Motor.Agility ??= new ParkourAgility();
         PadButtons.NintendoStyle = false; // as on an Xbox pad. The menu switches it
         Motor.AutoVault = GetTree().CurrentScene?.SceneFilePath.StartsWith("res://tests/") != true;
@@ -126,6 +124,7 @@ public partial class DemoPlayer : CharacterBody3D
         Hud.GetParent().AddChild(Wheel = new WeaponWheel());
         SetUpCombatControls();
         SetUpUiInteract();
+        SetUpOverlays();
         AddChild(Carried = new CarrySlots { Weapons = Weapons });
         Input.MouseMode = Input.MouseModeEnum.Captured;
         // Skinned mesh AABBs ignore the skeleton's scale, so size from the known model height
@@ -610,16 +609,12 @@ public partial class DemoPlayer : CharacterBody3D
         if (_backHeld >= 0f && (_backHeld += (float)delta) >= HoldToReset) { _backHeld = -1f; Respawn(); }
         float dt = (float)delta;
         ReadHeal(dt);
-        if (Input.IsActionJustPressed(ButtonMap.Id("hud_controller")))
-        {
-            _controllerHudVisible = !_controllerHudVisible;
-            _controllerVisualizer?.SetDisplayed(_allHudVisible && _controllerHudVisible);
-        }
+        ReadOverlayKeys();
         if (Input.IsActionJustPressed(ButtonMap.Id("hud_all")))
         {
             _allHudVisible = !_allHudVisible;
             SetHudLayersVisible(_allHudVisible);
-            _controllerVisualizer?.SetDisplayed(_allHudVisible && _controllerHudVisible);
+            ShowOverlays();
         }
         // Without a class movement stays simple: vaults and rolls come by themselves
         bool parkourControls = Classes.Kit is ParkourKit;
@@ -799,7 +794,7 @@ public partial class DemoPlayer : CharacterBody3D
             _hudVisibility.Clear();
             foreach (Node child in Hud.GetParent().GetChildren())
             {
-                if (child is not CanvasItem item || item == _controllerVisualizer) continue;
+                if (child is not CanvasItem item || item == PadView || item == BodyView) continue;
                 _hudVisibility[item] = item.Visible;
                 if (item is PadPanel panel) panel.HudLayerHidden = true;
                 else item.Visible = false;

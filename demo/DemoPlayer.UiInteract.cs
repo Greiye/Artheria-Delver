@@ -79,6 +79,7 @@ public partial class DemoPlayer
             labels.Mode = mode;
             labels.Opacity = Ui.Opacity;
         }
+        ShowOverlays();
     }
 
     // Reused every physics frame: building fresh candidate/spot lists and

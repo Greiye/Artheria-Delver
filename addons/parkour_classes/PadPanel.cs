@@ -16,6 +16,7 @@ public partial class PadPanel : Control
     public Dictionary<PadSlot, string> ParkourText { get; set; } = new();   // what the slots do outside combat
 
     private static readonly Color Faint = new(1f, 1f, 1f, 0.3f), Back = new(0.05f, 0.07f, 0.1f, 0.72f), Lit = new(0.56f, 0.82f, 0.86f);
+    public const float BarsHigh = 64f;                                      // with the list off
     private const float Wide = 500f, High = 236f;
     private Font _font;
     private Control _overlay;                                               // the class's own
@@ -29,6 +30,9 @@ public partial class PadPanel : Control
     public bool HideBars { get; set; }                                      // health and stamina, there otherwise whatever else is shown
     public bool Minimal { get; set; }                                       // clip UI: small bars only, no control list
     public bool UiHidden { get; set; }
+    public bool ListShown { get; set; } = true;                             // off where a PadOverlay tells the buttons
+    public bool FigureShown { get; set; } = true;                           // off where a BodyOverlay shows the wounds
+    public float Raised { get; set; }                                       // how far up the figure goes, out of an overlay's way
     public bool HudLayerHidden { get; set; }
     public System.Func<string> Extra { get; set; }                          // at the right end of that line
 
@@ -75,15 +79,15 @@ public partial class PadPanel : Control
             if (IsInstanceValid(Classes.Target) && Classes.Target.IsInsideTree() && Camera != null) Marker(Classes.Target);
             return;
         }
-        float high = _bare ? 40f : High;
+        float high = _bare ? 40f : ListShown ? High : BarsHigh;
         Vector2 o = Size - new Vector2(Wide + 16f, high + 16f);
         DrawRect(new Rect2(o, Wide, high), Back);
         var self = Classes.Self;
         if (!HideBars) Bars(o, self);
         if (_bare) return;
-        if (Wounds.Enabled)
+        if (Wounds.Enabled && FigureShown)
         {
-            Vector2 box = o + new Vector2(Wide - 78f, -152f);      // over the panel's right end, out of the player's way
+            Vector2 box = o + new Vector2(Wide - 78f, -152f - Raised);      // over the panel's right end, out of the player's way
             DrawRect(new Rect2(box, 78f, 146f), Back);
             Figure(box + new Vector2(39f, 8f), 0.7f, self.Wounds, false);
             string[] lines = self.Wounds.Summary().Split(", ", System.StringSplitOptions.RemoveEmptyEntries);
@@ -98,15 +102,7 @@ public partial class PadPanel : Control
 
         if (Extra?.Invoke() is { Length: > 0 } extra) DrawString(_font, o + new Vector2(258f, 54f), extra, HorizontalAlignment.Right, 230f, 13, Colors.White);
 
-        // Left column reads left to right, right column mirrors it, as on the pad
-        Row(o, 0, false, PadSlot.LT); Row(o, 0, true, PadSlot.RT);
-        Row(o, 1, false, PadSlot.LB); Row(o, 1, true, PadSlot.RB);
-        Row(o, 2, false, PadSlot.L3); Row(o, 2, true, PadSlot.Y);
-        Row(o, 3, true, PadSlot.X);
-        Row(o, 4, true, PadSlot.B);
-        string left = Classes.Kit == null ? CameraAction : ClassController.LockAction;
-        Row(o, 3, false, left, Classes.Kit == null ? "Camera" : Classes.LockPutsAway ? "Weapons away" : "Lock on");
-        Row(o, 4, false, PadSlot.A);
+        if (ListShown) List(o);
 
         if (Classes.Broken is { } broken && IsInstanceValid(broken) && Camera != null && !Camera.IsPositionBehind(broken.GlobalPosition))
         {
@@ -116,6 +112,19 @@ public partial class PadPanel : Control
             DrawString(_font, over, tell, HorizontalAlignment.Center, 300f, 17, Hurt);
         }
         if (IsInstanceValid(Classes.Target) && Classes.Target.IsInsideTree() && Camera != null) Marker(Classes.Target);
+    }
+
+    // Left column reads left to right, right column mirrors it, as on the pad
+    private void List(Vector2 o)
+    {
+        Row(o, 0, false, PadSlot.LT); Row(o, 0, true, PadSlot.RT);
+        Row(o, 1, false, PadSlot.LB); Row(o, 1, true, PadSlot.RB);
+        Row(o, 2, false, PadSlot.L3); Row(o, 2, true, PadSlot.Y);
+        Row(o, 3, true, PadSlot.X);
+        Row(o, 4, true, PadSlot.B);
+        string left = Classes.Kit == null ? CameraAction : ClassController.LockAction;
+        Row(o, 3, false, left, Classes.Kit == null ? "Camera" : Classes.LockPutsAway ? "Weapons away" : "Lock on");
+        Row(o, 4, false, PadSlot.A);
     }
 
     private void Row(Vector2 o, int row, bool right, PadSlot slot) => Row(o, row, right, ActionFor(slot), TextFor(slot));

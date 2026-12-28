@@ -57,6 +57,7 @@ public partial class ParkourCamera : Node3D
     private float _rush;
     private enum Hidden { Nothing, Head, Everything }
     private Hidden _hidden;
+    private const float Clear = 0.12f;      // metres between the camera and any surface. Less than ClearSide keeps
     private FirstPersonBody _inside;
     [Export] public float BodySteady { get; set; } = 0.8f;      // first person: how much of the bobbing is taken out of the body in view, 0..1
     public Vector3 Settle { get; private set; }     // for whatever places the model to add, in the body's space
@@ -81,6 +82,8 @@ public partial class ParkourCamera : Node3D
         _side = _now.Side;
         Arm.AddExcludedObject(Body.GetRid());
         Arm.CollisionMask = WorldMask;
+        // Without a shape it stops right at a surface, give or take a step of its search, and can look at it from inside
+        Arm.Shape ??= new SphereShape3D { Radius = Clear };
         AddChild(_lens = new SpeedLens());
         if (ShowBodyInFirstPerson) _inside = FirstPersonBody.Find(Visual);
     }

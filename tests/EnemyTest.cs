@@ -334,6 +334,7 @@ public partial class EnemyTest : Node
         foe.Combatant.Resting = true;
         float lost = 0f, nearest = 100f, farthest = 0f;
         int blows = 0, helpers = 0;
+        var sung = new System.Collections.Generic.HashSet<Song>();
         Self.Struck += Count;
         void Count(HitInfo hit, HitResult result, float damage) { if (damage > 0f) { blows++; lost += damage; } }
         for (int i = 0; i < 1500; i++)
@@ -341,6 +342,7 @@ public partial class EnemyTest : Node
             await Frames(1);
             Self.Health = Self.MaxHealth;
             if (_trace && i % 20 == 0) GD.Print($"{i / 60f:0.0} {Far(foe):0.0} m {foe.Brain.Doing} {foe.Classes.Kit.Status} act {foe.Classes.CanAct} blows {blows}");
+            if (foe.Classes.Kit.As<BardKit>()?.Singing is { } song) sung.Add(song);
             nearest = Mathf.Min(nearest, Far(foe));
             if (i > 300) farthest = Mathf.Max(farthest, Far(foe));
             helpers = Mathf.Max(helpers, _player.GetParent().GetChildren().OfType<Ally>().Count());
@@ -348,6 +350,7 @@ public partial class EnemyTest : Node
         Self.Struck -= Count;
         // The Duelist feints and waits for an opening: 2 to 4 land, by chance
         Check($"{name} fights", blows >= (name == "Duelist" ? 2 : 4) && foe.Brain.Foe == Self, $"{blows} blows, {lost:0} damage in 25 s, from {nearest:0.0} to {farthest:0.0} m{(helpers > 0 ? $", {helpers} helpers" : "")}");
+        if (name == "Bard") Check("And sings, in time", sung.Count >= 2, string.Join(", ", sung));
     }
 
     // Chairs and bottles all round: a Brawler takes one up and uses it

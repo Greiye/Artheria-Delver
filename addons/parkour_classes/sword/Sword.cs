@@ -108,7 +108,7 @@ public partial class Sword : Node
     {
         if (!Fighter.Spend(work.Stamina)) return false;
         (_from, _for, _work, _feint) = (from, Steering ? null : Called?.Part, work, false);
-        _pace = work.Pace * (Familiarity?.Time(Item.Id) ?? 1f) / CharacterStats.Scale(Fighter.Stats.Strength, 0.9f, 1.1f) * (Fighter.Tired ? CombatTempo.Tired : 1f);
+        _pace = work.Pace * (Familiarity?.Time(Item.Id) ?? 1f) / CharacterStats.Scale(Fighter.Stats.Strength, 0.9f, 1.1f) * (Fighter.Tired ? CombatTempo.Tired : 1f) / Fighter.Quicken;
         Fighter.Coming = from == Vector2.Zero || Mathf.Abs(from.Y) > Mathf.Abs(from.X) ? (Low ? StrikeHeight.Low : StrikeHeight.Middle, false) : (Low ? StrikeHeight.Low : StrikeHeight.High, true);
         _queued = _hurt = false;
         _struck.Clear();

@@ -5,36 +5,43 @@ using ParkourMovement;
 
 namespace ParkourClasses;
 
-// Fights to a beat. Notes and parkour moves that fall on it build a crescendo, three notes in the right order are a song for everyone near,
-// and the finale lets it all go.
+// Fights with whole songs. LT raises the instrument, and the right stick is then a wheel of eight notes: the first four of a tune, in time, are its spell for
+// everyone near, and playing on makes it stronger. A single note does nothing. Notes that fit, and parkour moves on the beat, build a crescendo, and the finale lets it all go.
 public partial class BardKit : ClassKit
 {
     public override ClassDefinition Definition { get; } = new("Bard", 9, 1f, MoveSet.All, [], 100f) { Shirt = new(0.95f, 0.42f, 0.68f) };
 
     public override KitAction[] Actions { get; } =
     [
-        new("bard_high", PadSlot.X), new("bard_middle", PadSlot.Y), new("bard_low", PadSlot.B), new("bard_dodge", PadSlot.RB),
-        new("bard_song", PadSlot.LB), new("bard_replay", PadSlot.LT), new("bard_finale", PadSlot.RT), new("bard_play", PadSlot.L3),
+        new("bard_swing", PadSlot.X), new("bard_dodge", PadSlot.RB), new("bard_song", PadSlot.LB), new("bard_raise", PadSlot.LT), new("bard_finale", PadSlot.RT), new("bard_play", PadSlot.L3),
     ];
 
-    public enum Song { March, Anthem, Lullaby, Drums }
-    private static readonly string[] Names = ["March", "Anthem", "Lullaby", "Drums"], Notes = ["XXY", "YYX", "BBY", "XYB"], Does = ["haste", "damage", "slow", "pulse"];
+    private static readonly string[] Names = [.. BardSongs.Songs.Select(s => s.Name)];
     private static readonly Color[] Paints = [CombatFx.Wind, CombatFx.Gold, CombatFx.Frost, CombatFx.Fire];
-    public const float Beat = 0.67f;
-    private const float Window = 0.13f, SongReach = 12f, SongTime = 8f, ReplayCost = 20f, MoveGain = 6f, NoteGain = 8f, NoteLoss = 10f;
+    private static readonly Strike Blow = new(1.5f, 1.8f, 10f, 0.14f, 0.28f) { Poise = 10f, Knockback = 3f };
+    public const float Beat = 0.67f, SongTime = 8f;
+    private const float Window = 0.13f, HalfWindow = 0.08f, SongReach = 12f, MoveGain = 6f, NoteGain = 6f, BlowCost = 8f, LongestPause = 3f, Hard = 0.25f;     // seconds, metres, crescendo, stamina, beats, and a stun that breaks a song
 
-    private readonly bool[] _known = new bool[4];
+    private readonly SongRun _run = new();
+    private readonly NoteWheel _wheel = new();
+    private readonly HashSet<Combatant> _touched = new();       // who the song that is on works on
     private int _picked;
-    private float _beat, _drums;
-    private string _line = "";
+    private float _beat, _songLeft;
     private bool _wasFree = true;
 
     public float Crescendo { get; private set; }
-    public bool Knows(Song song) => _known[(int)song];
+    public Song? Singing => _run.Now;
+    public int SongLevel => _run.Level;
     public float ToBeat => Mathf.Min(_beat, Beat - _beat);      // seconds to the nearest one
     public bool OnBeat => ToBeat <= Window;
+    public bool InTime => OnBeat || Mathf.Abs(_beat - Beat * 0.5f) <= HalfWindow;       // halfway counts too
+    public bool Raised { get; private set; }                    // the right stick is the instrument's
 
     public override bool TriggersInMotion => true;
+    public override bool ClaimsFlick => Raised || Playing;
+    public override bool TakesLook => Raised || Playing;
+    public override float MoveScale => Playing ? 0f : 1f;
+    public override bool BlocksJump => Playing;
     public override KitPose Pose => Host.KitHasButtons ? new(KitPoseKind.Play, 0.7f + 0.3f * Mathf.Cos(_beat / Beat * Mathf.Tau)) : default;
 
     public override string Label(PadSlot slot) => Playing ? PlayLabel(slot) : slot switch
@@ -43,66 +50,63 @@ public partial class BardKit : ClassKit
         PadSlot.Y when Choosing => Names[1],
         PadSlot.B when Choosing => Names[2],
         PadSlot.RB when Choosing => Names[3],
-        PadSlot.X => "High note",
-        PadSlot.Y => "Middle note",
-        PadSlot.B => "Low note",
+        PadSlot.X => "Swing the instrument",
         PadSlot.RB => "Dodge",
         PadSlot.LB => $"Next song: {Names[(_picked + 1) % 4]}",
-        PadSlot.LT => $"Play again: {Names[_picked]}{(_known[_picked] ? "" : " (not learned)")}",
+        PadSlot.LT => Raised ? "Right stick: notes" : "Raise the instrument (hold)",
         PadSlot.RT => "Finale",
-        PadSlot.L3 => "Play freely",
+        PadSlot.L3 => "Ritual, or play freely",
         _ => "",
     };
 
     public override PadLayer[] Sheet { get; } =
     [
-        PadLayer.Of("", "In combat, triggers in every move", (PadSlot.X, "High note: a dart"), (PadSlot.Y, "Middle note: a wave ahead"), (PadSlot.B, "Low note: a ring round you"), (PadSlot.RB, "Dodge"),
-            (PadSlot.LB, "Next song: tap. Hold to pick"), (PadSlot.LT, "Play again: a song you have played, for 20"), (PadSlot.RT, "Finale: spends the crescendo"), (PadSlot.L3, "Play freely: the buttons are an instrument")),
-        PadLayer.Of("+LB", "while LB is held", [.. Names.Select((name, i) => (Choices[i], $"{name}: {Sung(Notes[i])}, {Does[i]}"))]),
-        new("L3", "while playing freely, L3 to stop",
+        PadLayer.Of("", "In combat, triggers in every move", (PadSlot.X, "Swing the instrument"), (PadSlot.RB, "Dodge"),
+            (PadSlot.LB, "Next song: tap. Hold to pick"), (PadSlot.LT, "Raise the instrument (hold): the right stick plays notes"), (PadSlot.RT, "Finale: spends the crescendo"), (PadSlot.L3, "Ritual, or play freely: feet planted")),
+        new("+LT", "while LT is held", [(PadPart.RightStick, "Notes 1 to 8: 1 is down, then clockwise up the scale. In time with the beat")]),
+        new("+LB", "while LB is held", [.. BardSongs.Songs.Select((s, i) => (SongParts[i], $"{s.Name}: {Spaced(s.Steps[..BardSongs.Phrase])}, {s.Does}"))]),
+        new("L3", "in a ritual or playing freely, L3 to stop",
         [
+            (PadPart.RightStick, "Hold a note: it sounds on every beat"), (PadPart.LeftStick, "Time: 3/4, left 4/4, right 6/4"),
             (PadPart.FaceLeft, "Step 1, or 5 with LB"), (PadPart.FaceTop, "Step 2, or 6"), (PadPart.FaceRight, "Step 3, or 7"), (PadPart.RB, "Step 4, or 8"),
             (PadPart.LB, "Hold: steps 5 to 8"), (PadPart.LT, "Hold: flat"), (PadPart.RT, "Hold: sharp"), (PadPart.Up, "Octave up"), (PadPart.Down, "Octave down"),
             (PadPart.Left, "Notes, key chords, major, minor"), (PadPart.Right, "Lute, flute, violin, harp, drum"),
         ]),
     ];
-    public override string SheetNote => "Notes on the beat hit harder. So does starting a parkour move on it: it adds to the crescendo. Playing freely, the first four notes of a song are the song.";
-    private static string Sung(string notes) => string.Join(" ", notes.Select(n => n == 'X' ? "high" : n == 'Y' ? "middle" : "low"));
-    public override string Status => Playing ? $"Playing the {Instrument.ToString().ToLower()}   Crescendo {Crescendo:0}" : $"Crescendo {Crescendo:0}   {(OnBeat ? "( o )" : "  .  ")}   {Sung(_line)}   {Names[_picked]}: {Sung(Notes[_picked])}, {Does[_picked]}";
+    // The song that picking it with LB held would take
+    private static readonly PadPart[] SongParts = [PadPart.FaceLeft, PadPart.FaceTop, PadPart.FaceRight, PadPart.RB];
+    private static string Spaced(string steps) => string.Join(" ", steps.ToCharArray());
+    public override string SheetNote => $"Four notes in time are a song; play on and it grows. Rituals are in 3/4: {string.Join(", ", BardSongs.Rituals.Select(r => $"{r.Name} {Spaced(r.Steps)}"))}.";
+    public override string Status => Playing ? $"Playing the {Instrument.ToString().ToLower()} in {Meter}/4{(_ritual.Shown is { } rite ? $"   {rite.Tune.Name} {rite.Place}/{rite.Tune.Steps.Length}" : "")}"
+        : $"Crescendo {Crescendo:0}   {(OnBeat ? "( o )" : "  .  ")}   {(_run.Now is { } song ? $"{Names[(int)song]} {_run.Level}, {_songLeft:0.0} s" : $"{Names[_picked]}: {Spaced(BardSongs.Songs[_picked].Steps[..BardSongs.Phrase])}, {BardSongs.Songs[_picked].Does}")}";
 
-    public override void Equip() { (Crescendo, _beat, _line) = (0f, 0f, ""); SetUpStage(); }
+    public override void Equip() { (Crescendo, _beat) = (0f, 0f); SetUpStage(); }
     public override void Exit()
     {
-        (_line, _drums) = ("", 0f);
-        _stage.Playing = _stage.Staff.Visible = false;
+        EndSong();
+        Lower();
+        (_ritual, _stage.Playing, _stage.Staff.Visible, _stage.Wheel.Visible) = (RitualRun.Empty, false, false, false);
         _cues.Clear();
     }
 
-    protected override string WhyNot(string action) => Playing ? "" : action switch
-    {
-        "bard_finale" when Crescendo < 10f => "Needs 10 crescendo",
-        "bard_replay" when !_known[_picked] => $"Play {Names[_picked]} once first",
-        "bard_replay" when Crescendo < ReplayCost => $"Needs {ReplayCost:0} crescendo",
-        _ => "",
-    };
+    protected override string WhyNot(string action) => !Playing && action == "bard_finale" && Crescendo < 10f ? "Needs 10 crescendo" : "";
 
     public override void Tick(float dt, Vector3 wishDir)
     {
         if ((_beat += dt) >= Beat) { _beat -= Beat; _beats++; OnTheBeat(); }
         TickMusic();
-        if (TickPlaying()) { Crescendo = Mathf.Max(0f, Crescendo - 0.8f * dt); Moves(); return; }
-        _picked = Choose("bard_song", _picked, 4, dt);
+        if (Self.Stunned > Hard) Shaken();
+        if (_run.Now != null && (_songLeft -= dt) <= 0f) EndSong();
         Crescendo = Mathf.Max(0f, Crescendo - 0.8f * dt);
+        if (TickPlaying(wishDir)) return;
+        _picked = Choose("bard_song", _picked, 4, dt);
         Moves();
-        if (Choosing) return;
+        if (Choosing) { Lower(); return; }
+        TickRaised(dt);
         if (Dodge("bard_dodge", wishDir, DodgeRules.Roll, 0.22f)) { Gain(OnBeat ? MoveGain : 0f); return; }
         if (!CanActAnywhere) return;
         if (Crescendo >= 10f && Pressed("bard_finale")) { Finale(); return; }
-        if (_known[_picked] && Crescendo >= ReplayCost && Pressed("bard_replay")) { Crescendo -= ReplayCost; Perform(_picked); Host.Recover(0.25f); return; }
-        if (!Host.CanAct) return;
-        if (Pressed("bard_high")) Play('X');
-        else if (Pressed("bard_middle")) Play('Y');
-        else if (Pressed("bard_low")) Play('B');
+        if (Host.CanAct && Pressed("bard_swing") && Self.Spend(BlowCost)) Striker.Begin(Blow);
     }
 
     protected override string BlastSound => "spell_burst";
@@ -111,11 +115,10 @@ public partial class BardKit : ClassKit
     {
         Vector3 feet = Self.Body.GlobalPosition + Vector3.Up * 0.05f;
         CombatFx.Ring(Self.Body, feet, 1.1f, new Color(Crescendo > 66f ? CombatFx.Gold : CombatFx.Arcane, 0.7f), Beat * 0.6f);
-        if (Band == BardBand.Off) Host.Sound("beat", feet, -3f);
-        else if (_beats % 4 == 0) BandBar();
-        if (_drums <= 0f) return;
-        _drums -= Beat;
-        Blast(feet + Vector3.Up, 6f, new HitInfo { Damage = 4f, Poise = 8f }, CombatFx.Fire, volume: -10f);
+        if (Playing) RitualBeat(feet);
+        else if (Band == BardBand.Off) Host.Sound("beat", feet, -3f);
+        if (_beats % 4 == 0) BandBar();
+        if (_run.Now == Song.Drums) Blast(feet + Vector3.Up, 6f, new HitInfo { Damage = 2f + 2f * _run.Level, Poise = 8f }, CombatFx.Fire, volume: -10f);
     }
 
     // Off into a parkour move, or up into the air, on the beat
@@ -128,46 +131,93 @@ public partial class BardKit : ClassKit
 
     private void Gain(float amount) => Crescendo = Mathf.Clamp(Crescendo + amount, 0f, 100f);
 
-    private void Play(char note)
-    {
-        bool on = OnBeat;
-        Gain(on ? NoteGain : -NoteLoss);
-        FightNote(note, on);
-        Strike(note, on);
+    // --- fight songs
 
-        // Three in a row on the beat, the last of any longer run
-        _line = on ? _line + note : "";
-        if (_line.Length > 3) _line = _line[^3..];
-        for (int i = 0; i < 4; i++) if (_line == Notes[i]) { _known[i] = true; _picked = i; _line = ""; Perform(i); return; }
+    private void TickRaised(float dt)
+    {
+        bool up = Held("bard_raise") && Host.TriggersLive;
+        if (up && !Raised) _stage.Numbers = true;
+        else if (!up) { Lower(); return; }
+        Raised = true;
+        if (Position - _lastNote > LongestPause) _run.Forget();
+        int step = _wheel.Begin(Stick, dt, _run.Wanted(_picked));
+        if (_struck.Count > 0) step = _struck.Dequeue();
+        if (step > 0) Note(step);
     }
 
-    // What a note does to whoever it reaches
-    private void Strike(char note, bool on)
+    private void Lower()
     {
-        float mult = (on ? 1.5f : 0.5f) * (1f + Crescendo * 0.003f);
-        Host.Recover(0.28f);
-        var color = on ? CombatFx.Gold : CombatFx.Arcane;
-        if (note == 'X') Shoot(new HitInfo { Damage = 7f * mult, Poise = 4f }, 26f, color, 0.07f);
-        else if (note == 'Y') Blast(Host.Chest, 3.4f, new HitInfo { Damage = 9f * mult, Poise = 8f, Knockback = 3f }, color, 1.4f, volume: -14f);
-        else Blast(Self.Body.GlobalPosition + Vector3.Up * 0.5f, 2.6f, new HitInfo { Damage = 6f * mult, Poise = 20f, Knockback = 5f }, color, volume: -14f);
+        if (!Raised) return;
+        Raised = _stage.Numbers = false;
+        _wheel.Clear();
+        _struck.Clear();
     }
 
-    private void Perform(int song, bool tune = true)
+    private void Note(int step)
     {
-        Vector3 here = Self.Body.GlobalPosition + Vector3.Up * 0.1f;
-        CombatFx.Ring(Self.Body.GetParent(), here, SongReach, Paints[song], 0.9f);
-        if (tune) PlayTune(song);
+        bool inTime = InTime;
+        _lastNote = Position;
+        _stage.Wheel.Ring(step);
+        SoundStep(step, inTime ? 0f : -5f, Beat * 0.8f, inTime ? Colors.White : new Color(0.65f, 0.65f, 0.7f));
         Host.StayInCombat();
-        var friends = Area.Within(Self, here, SongReach, true);
-        float For(Combatant c) => c == Self ? SongTime * 0.5f : SongTime;      // the Bard gets half of it
-        switch ((Song)song)
+        var was = _run.Now;
+        var heard = _run.Hear(step, inTime);
+        if (heard is Heard.Fits or Heard.Cast or Heard.Phrase) Gain(NoteGain);
+        switch (heard)
         {
-            case Song.March: foreach (var c in friends) c.Hasted = Mathf.Max(c.Hasted, For(c)); break;
-            case Song.Anthem: foreach (var c in friends) c.Buffed = Mathf.Max(c.Buffed, For(c)); break;
-            case Song.Lullaby: foreach (var c in Area.Within(Self, here, SongReach)) c.Slowed = Mathf.Max(c.Slowed, SongTime * 0.5f); break;
-            default: _drums = SongTime * 0.5f; break;
+            case Heard.Cast or Heard.Phrase:
+                if (was != _run.Now) Release();
+                (_songLeft, _picked) = (SongTime, (int)_run.Now);
+                Perform();
+                break;
+            case Heard.Slipped: Reach(_songLeft); break;
+            case Heard.Broke: Release(); Host.Say("The song falls apart"); break;
         }
-        foreach (var c in friends) CombatFx.Burst(Self.Body.GetParent(), Area.Middle(c), Paints[song], 20, 2f);
+    }
+
+    // The song that is on, for everyone near
+    private void Perform()
+    {
+        int song = (int)_run.Now;
+        Vector3 here = Self.Body.GlobalPosition + Vector3.Up * 0.1f;
+        for (int i = 0; i < _run.Level; i++) CombatFx.Ring(Self.Body.GetParent(), here, SongReach - i, Paints[song], 0.9f);
+        Host.Sound("spell_cast", Host.Chest, -8f, 0.9f + 0.1f * _run.Level);
+        foreach (var c in Area.Within(Self, here, SongReach, _run.Now != Song.Lullaby)) if (_run.Now != Song.Drums) _touched.Add(c);
+        Reach(SongTime);
+        foreach (var c in _touched) if (GodotObject.IsInstanceValid(c)) CombatFx.Burst(Self.Body.GetParent(), Area.Middle(c), Paints[song], 20, 2f);
+    }
+
+    private void Reach(float seconds)
+    {
+        foreach (var c in _touched)
+        {
+            if (!GodotObject.IsInstanceValid(c)) continue;
+            c.SongLevel = _run.Level;
+            if (_run.Now == Song.March) c.Hasted = Mathf.Max(c.Hasted, seconds);
+            else if (_run.Now == Song.Anthem) c.Buffed = Mathf.Max(c.Buffed, seconds);
+            else c.Slowed = Mathf.Max(c.Slowed, seconds);
+        }
+    }
+
+    // It stops working at once, wherever it did
+    private void Release()
+    {
+        foreach (var c in _touched) if (GodotObject.IsInstanceValid(c)) (c.Hasted, c.Buffed, c.Slowed) = (0f, 0f, 0f);
+        _touched.Clear();
+    }
+
+    private void EndSong()
+    {
+        if (_run.Now != null) Release();
+        _run.Clear();
+    }
+
+    // A hard blow ends whatever is being played
+    private void Shaken()
+    {
+        if (_run.Now != null || _ritual != RitualRun.Empty) Host.Say("The music is broken off");
+        EndSong();
+        _ritual = _before = RitualRun.Empty;
     }
 
     private void Finale()

@@ -17,11 +17,10 @@ public partial class StaffView : Control
         public string Chord = "";
         public int Octave;                      // written this many octaves away from how it sounds
         public Color Color;
-        public bool Tune;                       // of a song, not of the player's own
     }
 
     public const float Wide = 500f, High = 192f, Top = 64f;
-    private const float Gap = 9f, Line = 82f, PerBeat = 56f, Now = Wide - 58f;     // between lines, the top line, a beat's width, where the pen is
+    private const float Gap = 9f, Line = 82f, PerBeat = 56f;     // between lines, the top line, a beat's width
     private const int TopStep = 38;                                                 // F5
     private static readonly Color Back = new(0.05f, 0.07f, 0.1f, 0.78f), Ink = new(0.95f, 0.95f, 0.92f), Faint = new(1f, 1f, 1f, 0.45f), Lit = new(0.56f, 0.82f, 0.86f);
     private static readonly int[] SharpSteps = [38, 35, 39, 36, 33, 37, 34], FlatSteps = [34, 37, 33, 36, 32, 35, 31];
@@ -32,6 +31,9 @@ public partial class StaffView : Control
     private int _bar = int.MinValue;
     private Font _font;
 
+    public int Meter { get; set; } = 4;                     // beats to a bar
+    public (double At, Pitch Note)[] Coming { get; set; } = [];      // still to be played, right of the pen
+    private float Now => Coming.Length > 0 ? Wide * 0.5f : Wide - 58f;      // where the pen is
     public double Beat { get; set; }
     public string Title { get; set; } = "";
     public string Settings { get; set; } = "";
@@ -52,9 +54,9 @@ public partial class StaffView : Control
     public override void _Process(double delta) { if (IsVisibleInTree()) QueueRedraw(); }
 
     // Length in beats, or 0 for as long as it is until the next one
-    public void Write(Pitch[] notes, Color color, int octave = 0, double length = 0, bool tune = false)
+    public void Write(Pitch[] notes, Color color, int octave = 0, double length = 0)
     {
-        int bar = (int)Math.Floor(Beat / 4 + 0.03);
+        int bar = (int)Math.Floor(Beat / Meter + 0.03);
         if (bar != _bar) { _altered.Clear(); _bar = bar; }
         var signs = notes.Select(n =>
         {
@@ -63,7 +65,7 @@ public partial class StaffView : Control
             return now == n.Alter ? "" : n.Alter switch { 1 => "#", -1 => "b", 2 => "##", -2 => "bb", _ => "n" };
         }).ToArray();
         // Keys pressed together on the keyboard are one chord, on one stem
-        if (!tune && _notes.LastOrDefault(n => !n.Tune) is { } last && Beat - last.At < 0.22 && last.Octave == octave && !notes.Any(n => last.Notes.Any(o => o.Step == n.Step)))
+        if (_notes.LastOrDefault() is { } last && Beat - last.At < 0.22 && last.Octave == octave && !notes.Any(n => last.Notes.Any(o => o.Step == n.Step)))
         {
             var both = last.Notes.Zip(last.Signs).Concat(notes.Zip(signs)).OrderBy(n => n.First.Midi).ToArray();
             (last.Notes, last.Signs) = (both.Select(n => n.First).ToArray(), both.Select(n => n.Second).ToArray());
@@ -72,8 +74,8 @@ public partial class StaffView : Control
             Count++;
             return;
         }
-        if (length <= 0 && _notes.LastOrDefault(n => !n.Tune) is { Until: < 0 } before) before.Until = Beat;
-        _notes.Add(new() { At = Beat, Until = length > 0 ? Beat + length : -1, Notes = notes, Signs = signs, Chord = notes.Length > 1 ? Chords.Name(notes) : "", Octave = octave, Color = color, Tune = tune });
+        if (length <= 0 && _notes.LastOrDefault() is { Until: < 0 } before) before.Until = Beat;
+        _notes.Add(new() { At = Beat, Until = length > 0 ? Beat + length : -1, Notes = notes, Signs = signs, Chord = notes.Length > 1 ? Chords.Name(notes) : "", Octave = octave, Color = color });
         Last = string.Join(" ", notes.Select((n, i) => signs[i] + n.Name));
         Count++;
         _notes.RemoveAll(n => Beat - n.At > 12);
@@ -96,7 +98,7 @@ public partial class StaffView : Control
         float left = 58f + signs * 8f;
 
         DrawLine(new(Now, Line - 8f), new(Now, Line + 4f * Gap + 8f), Lit with { A = 0.35f }, 2f);
-        for (double bar = Math.Floor(Beat / 4) * 4; X(bar) - 16f > left; bar -= 4) DrawLine(new(X(bar) - 16f, Line), new(X(bar) - 16f, Line + 4f * Gap), Faint, 1.5f);
+        for (double bar = Math.Floor(Beat / Meter) * Meter; X(bar) - 16f > left; bar -= Meter) DrawLine(new(X(bar) - 16f, Line), new(X(bar) - 16f, Line + 4f * Gap), Faint, 1.5f);
 
         Written before = null;
         foreach (var note in _notes)
@@ -109,7 +111,13 @@ public partial class StaffView : Control
             if (note.Octave != 0 && before?.Octave != note.Octave) Text(new(x - 6f, note.Octave > 0 ? Line - 26f : Line + 4f * Gap + 30f), note.Octave > 0 ? "8va" : "8vb", 11, ink);
             before = note;
             if (note.Chord != "") Text(new(x - 6f, 48f), Plain(note.Chord), 14, Lit with { A = ink.A });
-            else if (!note.Tune) Text(new(x - 5f, 48f), Plain(note.Notes[0].Name), 12, ink with { A = ink.A * 0.7f });
+            else Text(new(x - 5f, 48f), Plain(note.Notes[0].Name), 12, ink with { A = ink.A * 0.7f });
+        }
+        foreach (var (at, note) in Coming)
+        {
+            if (X(at) > Wide - 20f) break;
+            Chord(new Written { At = at, Notes = [note], Signs = [""] }, X(at), 1, Lit with { A = 0.55f });
+            Text(new(X(at) - 5f, 48f), note.Name, 12, Lit with { A = 0.55f });
         }
         for (int i = 0; i < Hints.Length; i++) Text(new(12f, High - 8f - (Hints.Length - 1 - i) * 17f), Hints[i], 12, i == Hints.Length - 1 ? Faint : Ink with { A = 0.8f });
     }

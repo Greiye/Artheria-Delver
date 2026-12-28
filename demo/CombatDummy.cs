@@ -145,7 +145,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         foreach (var node in model.FindChildren("*", "MeshInstance3D", true, false))
         {
             var mesh = (MeshInstance3D)node;
-            if (!mesh.Name.ToString().StartsWith("KORI")) continue;     // not what it holds
+            if (!mesh.Name.ToString().StartsWith("KORI") || mesh.Mesh.SurfaceGetMaterial(0)?.ResourceName != "KORICloth") continue;     // not what it holds, nor its head
             if (shirt is not { } coat) { mesh.SetSurfaceOverrideMaterial(0, null); continue; }
             if (!Cloth.TryGetValue(coat, out var paint))
             {

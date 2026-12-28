@@ -45,5 +45,10 @@ The boxing, karate, walk, jog, jump and landing clips are motion capture of real
 
 The CC0 licence covers the Mesh2Motion animations only, not the soldier model or its textures.
 
-`kori.glb` is KORI from [Iron Sparrow](https://github.com/Greiye/IronSparrow-DroneGame), built there by `tools/make-kori.py` on the soldier's skeleton, with the soldier's clips copied in. To change KORI, rebuild the file there, copy it here and run `tools/fit-kori-coat.py` on it, which keeps the thighs inside the coat. The player is `kori.glb` and the enemies are `soldier.glb`, which is also the rig that script reads.
-The CC0 licence does not cover KORI's model or texture either.
+`kori.glb` is KORI, the player; the enemies are `soldier.glb`. She is built by `tools/kori` on the skeleton both models share, which keeps every clip as it was:
+
+- Body and finger bones: [MakeHuman / MPFB](https://github.com/makehumancommunity/mpfb2) core assets, CC0 1.0. The lab coat is grown from its suit.
+- Face and hair: [VRoid Studio's HairSample_Male](https://opengameart.org/content/vroid-studio-cc0-models) by the VRoid project, CC0 1.0, with the hair recoloured silver and split over spring bones.
+
+To change her, run `tools/kori/build.py` and then `write.py` (`pip install --no-deps bpy`, and `numpy` and `pillow`). `addons/parkour_movement/SoftParts.cs` swings the `Hair_*`, `Coat_*` and `*Chest` bones.
+Until December 2026 KORI came from Iron Sparrow's `tools/make-kori.py`; that game still uses that model.

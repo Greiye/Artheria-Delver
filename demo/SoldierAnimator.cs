@@ -274,6 +274,7 @@ public partial class SoldierAnimator : Node
         AddChild(_feet = new StepFeet { Motor = motor, Ik = legs, Inertia = _inertia });
         skeleton.AddChild(Legs = new LooseLegs { Motor = motor });
         skeleton.AddChild(new ParkourRagdoll { Motor = motor });
+        SoftParts.On(skeleton);
         AddChild(Sounds = new MoveSounds { Motor = motor, Skeleton = skeleton });
         Player.Jumped += () => Sounds.Play("jump");
         AddChild(Impacts = new ImpactFx { Motor = motor, Camera = Player.Camera });

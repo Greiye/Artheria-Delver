@@ -19,8 +19,8 @@ public partial class CarrySlots : Node
         {
             if (Weapons.Skeleton == null) return;
             // The body faces -Z in its own space; the points are metres from the bone
-            _pistol = Wear(WeaponModels.Pistol(), "Hips", new(0.17f, -0.05f, 0.02f), new(-Mathf.Pi * 0.45f, 0f, 0f));
-            _knife = Wear(WeaponModels.Knife(), "Hips", new(-0.17f, -0.04f, 0.02f), new(-Mathf.Pi * 0.45f, 0f, 0f));
+            _pistol = Wear(WeaponModels.Pistol(), "Hips", new(0.215f, -0.05f, 0.02f), new(-Mathf.Pi * 0.45f, 0f, 0f));
+            _knife = Wear(WeaponModels.Knife(), "Hips", new(-0.215f, -0.04f, 0.02f), new(-Mathf.Pi * 0.45f, 0f, 0f));
             _hammer = Wear(WeaponModels.Hammer(), "Spine2", new(0.1f, -0.42f, 0.14f), new(Mathf.Pi * 0.5f, 0f, 0.6f));
         }
         Show(Weapon.Pistol);

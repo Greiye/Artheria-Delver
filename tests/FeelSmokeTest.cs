@@ -63,6 +63,8 @@ public partial class FeelSmokeTest : Node
         static Color? Coat(MeshInstance3D of) => of.GetSurfaceOverrideMaterial(0) is StandardMaterial3D { DetailEnabled: true } paint ? paint.DetailAlbedo.GetImage().GetPixel(0, 0) : null;
         var red = (theirs?.GetSurfaceOverrideMaterial(0) as StandardMaterial3D)?.AlbedoColor ?? Colors.Black;
         Check("The player is KORI, and they are soldiers in red shirts", mine != null && Coat(mine) == null && foes.All(f => Piece(f, "KORI") == null && Piece(f, "body_Cube") != null) && red.R > 3f * red.G && red.R > 3f * red.B, $"{red}");
+        var springs = _player.Visual.FindChildren("*", "SpringBoneSimulator3D", true, false).Cast<SpringBoneSimulator3D>().ToDictionary(x => x.Name.ToString(), x => x.SettingCount);
+        Check("KORI's hair, coat and chest swing on springs", springs.GetValueOrDefault("HairSprings") == 15 && springs.GetValueOrDefault("CoatSprings") == 10 && springs.GetValueOrDefault("ChestSprings") == 2, string.Join(", ", springs));
         Check("A soldier's own pants, face and boots", new[] { "leg_hi_l*", "head_*", "foot_l*" }.All(n => Piece(foes[0], n).GetSurfaceOverrideMaterial(0) == null), "undyed");
         var worn = new List<(string Name, Color Shirt)> { ("Enemy", red) };
         foreach (string name in DemoPlayer.ClassNames.Skip(1)) { _player.UseClass(name); worn.Add((name, Coat(mine) ?? red)); }

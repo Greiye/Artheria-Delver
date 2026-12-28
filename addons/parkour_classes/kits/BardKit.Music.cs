@@ -79,6 +79,7 @@ public partial class BardKit
             foreach (var note in cue.Notes) _stage.Play(cue.On, note, cue.Volume, null, cue.Beats * Beat * 0.9f);
             _cues.RemoveAt(i--);
         }
+        if (Host.Pad != null) return;       // nobody reads an enemy's staff
         var staff = _stage.Staff;
         staff.Visible = ShowStaff && Host.InCombat && !Host.Sword.Drawn;
         (staff.Key, staff.Beat) = (Key, Position);

@@ -26,18 +26,42 @@ public partial class BardStage : Node3D
     // A piano from A to ; with the black keys above, starting at C
     private static readonly Key[] Piano = [Key.A, Key.W, Key.S, Key.E, Key.D, Key.F, Key.T, Key.G, Key.Y, Key.H, Key.U, Key.J, Key.K, Key.O, Key.L, Key.P, Key.Semicolon];
     private static readonly Key[] Others = [Key.Z, Key.X, Key.C, Key.V, Key.B];
+    private static readonly Key[] Digits = [Key.Key1, Key.Key2, Key.Key3, Key.Key4, Key.Key5, Key.Key6, Key.Key7, Key.Key8];
     private static readonly JoyButton[] Pad = [JoyButton.DpadUp, JoyButton.DpadDown, JoyButton.DpadLeft, JoyButton.DpadRight];
 
     public event Action<int, bool> PianoKey;            // semitones above C, down or up
+    public event Action<int, bool> Number;              // 1 to 8, down or up
     public event Action<int> OctaveStep;
     public event Action NextChord, NextInstrument, Leave;
 
+    public Control Screen { get; } = new() { MouseFilter = Control.MouseFilterEnum.Ignore };       // the two below, for the host to show
     public StaffView Staff { get; } = new();
+    public WheelView Wheel { get; } = new() { Visible = false };
     public bool ByKeys { get; private set; } = true;    // the last thing touched was the keyboard
 
     private readonly List<Voice> _voices = new();
     private readonly List<(StringName Action, InputEvent Event)> _taken = new();
-    private bool _playing;
+    private bool _playing, _numbers;
+
+    public BardStage()
+    {
+        Screen.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        Screen.AddChild(Staff);
+        Screen.AddChild(Wheel);
+    }
+
+    // The number keys are notes, while the instrument is up in a fight. For someone on a pad nothing changes
+    public bool Numbers
+    {
+        get => _numbers;
+        set
+        {
+            value &= ByKeys;
+            if (_numbers == value || _playing) return;
+            _numbers = value;
+            if (value) Take(); else GiveBack();
+        }
+    }
 
     public bool Playing
     {
@@ -45,6 +69,7 @@ public partial class BardStage : Node3D
         set
         {
             if (_playing == value) return;
+            if (value) Numbers = false;
             _playing = value;
             if (value) Take(); else { GiveBack(); LetGoAll(); }
         }
@@ -93,6 +118,13 @@ public partial class BardStage : Node3D
     {
         if (e is InputEventJoypadButton || e is InputEventJoypadMotion { AxisValue: > 0.3f or < -0.3f }) ByKeys = false;
         else if (e is InputEventKey or InputEventMouseButton) ByKeys = true;
+        if (!_playing && !_numbers) return;
+        if (e is InputEventKey digit && Array.IndexOf(Digits, digit.PhysicalKeycode) is >= 0 and var number)
+        {
+            GetViewport().SetInputAsHandled();
+            if (!digit.Echo) Number?.Invoke(number + 1, digit.Pressed);
+            return;
+        }
         if (!_playing) return;
         if (e is InputEventKey key && (Array.IndexOf(Piano, key.PhysicalKeycode) is var at && at >= 0 || Array.IndexOf(Others, key.PhysicalKeycode) >= 0) && !key.CtrlPressed && !key.MetaPressed)
         {
@@ -134,8 +166,8 @@ public partial class BardStage : Node3D
             if (action.ToString().StartsWith("ui_")) continue;
             foreach (var e in InputMap.ActionGetEvents(action))
             {
-                bool ours = e is InputEventKey key && (Array.IndexOf(Piano, key.PhysicalKeycode) >= 0 || Array.IndexOf(Others, key.PhysicalKeycode) >= 0)
-                    || e is InputEventJoypadButton button && Array.IndexOf(Pad, button.ButtonIndex) >= 0;
+                bool ours = e is InputEventKey digit && Array.IndexOf(Digits, digit.PhysicalKeycode) >= 0 || _playing && (e is InputEventKey key && (Array.IndexOf(Piano, key.PhysicalKeycode) >= 0 || Array.IndexOf(Others, key.PhysicalKeycode) >= 0)
+                    || e is InputEventJoypadButton button && Array.IndexOf(Pad, button.ButtonIndex) >= 0);
                 if (!ours) continue;
                 _taken.Add((action, e));
                 InputMap.ActionEraseEvent(action, e);
@@ -152,14 +184,14 @@ public partial class BardStage : Node3D
     // The pause menu shows and changes the real buttons, so they are back while it is open
     public override void _Notification(int what)
     {
-        if (!_playing) return;
+        if (!_playing && !_numbers) return;
         if (what == NotificationPaused) { GiveBack(); LetGoAll(); }
         else if (what == NotificationUnpaused) Take();
     }
 
     public override void _ExitTree()
     {
-        Playing = false;
-        if (IsInstanceValid(Staff)) Staff.QueueFree();
+        Numbers = Playing = false;
+        if (IsInstanceValid(Screen)) Screen.QueueFree();
     }
 }

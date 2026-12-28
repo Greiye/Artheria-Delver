@@ -110,6 +110,7 @@ public partial class Chapter1SoakTest : Node
 
             if (run == 0)
             {
+                // Standing about for 31 s among the floor's enemies may cost another life.
                 // Collapse timer expiry: fast-forward, all 3 seal doors should show.
                 await Frames(1900);   // 31 s at fixed 60 fps: first room seals
                 Check("collapse seals first room at 30s", chapter.GetNode<Node3D>("Seal0").Visible && !chapter.GetNode<Node3D>("Seal1").Visible);
@@ -119,7 +120,7 @@ public partial class Chapter1SoakTest : Node
             await Frames(8);
             Check($"run{run} done cap restored", chapter.Now == Chapter1.Phase.Done && self.StaminaCap == 1f, $"{chapter.Now} cap {self.StaminaCap}");
             Check($"run{run} one hub overlay", CountNamed(chapter, "HubCenter") == 1);
-            Check($"run{run} deaths counted", chapter.Deaths == 1, $"{chapter.Deaths}");
+            Check($"run{run} deaths counted", run == 0 ? chapter.Deaths >= 1 : chapter.Deaths == 1, $"{chapter.Deaths}");
 
             int foes = 0;
             foreach (var child in map.GetChildren()) if (child is ClassEnemy) foes++;

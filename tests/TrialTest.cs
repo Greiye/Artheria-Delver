@@ -244,11 +244,12 @@ public partial class TrialTest : Node
         await Rest();
         Check("A slower one does not replace it", _trial.Finished && _trial.Time > first && Mathf.IsEqualApprox(Trial.Best(run), first), $"{_trial.Time:0.00}, best {Trial.Best(run):0.00}");
 
+        float before = Trial.Best(Trial.All[0]);      // the route above may have set one
         _trial = Trial.Begin(_player, 0);
         await Frames(5);
         Motor.Agility.Rating = 20;
         await Rest();
-        Check("Nor does one with another agility count", _trial.Finished && !_trial.Counts && Trial.Best(Trial.All[0]) == 0f, _trial.Text);
+        Check("Nor does one with another agility count", _trial.Finished && !_trial.Counts && Trial.Best(Trial.All[0]) == before, _trial.Text);
 
         _trial = Trial.Begin(_player, 0);
         await Frames(5);

@@ -17,7 +17,7 @@ public partial class ButtonsPage : VBoxContainer
     [
         One("Moving", "Forward", "forward"), One("Moving", "Backward", "backward"), One("Moving", "Left", "left"), One("Moving", "Right", "right"),
         One("Moving", "Jump, vault, climb", "jump", Climb), new("Moving", "Sprint", "sprint", "sprint_toggle"), One("Moving", "Walk", "walk"),
-        One("Moving", "Dash (no interact target)", "dash", Parkour), One("Moving", "Interact: pick up, lever, button", DemoPlayer.InteractAction), One("Moving", "Crouch, slide, let go", "slide", Climb), One("Moving", "Recovery roll", "roll", Parkour),
+        One("Moving", "Dash (no interact target)", "dash", Parkour), One("Moving", "Interact: pick up, lever, button", DemoPlayer.InteractAction, Parkour), One("Moving", "Crouch, slide, let go", "slide", Climb), One("Moving", "Recovery roll", "roll", Parkour),
         One("Moving", "Prime vault / charge plyo", "prime_stance", Parkour), One("Moving", "Flow and recenter", "flow", Parkour), One("Moving", "Air spin modifier", "spin_modifier", Parkour),
         One("Moving", "Precision movement", "precision_mode", Parkour), One("Moving", "Flip", "flip", Parkour), One("Moving", "Mode: default, parkour, free-running", "freerun", Parkour), One("Moving", "Reload", DemoPlayer.ReloadAction, ButtonUse.Plain),
         One("Moving", "Go limp", "ragdoll", Climb), One("Moving", "Prone", "prone", Parkour), One("Moving", "Use a health kit", DemoPlayer.HealAction),
@@ -31,6 +31,7 @@ public partial class ButtonsPage : VBoxContainer
         One("Weapons, without a class", "Pistol", "pistol", ButtonUse.Plain), One("Weapons, without a class", "Knife", "knife", ButtonUse.Plain), One("Weapons, without a class", "Hammer", "hammer", ButtonUse.Plain),
         One("Classes", "Lock on, draw weapons", ClassController.LockAction, ButtonUse.ClassMoving | ButtonUse.ClassFighting), One("Classes", "Sword", ClassController.SwordAction, ButtonUse.ClassMoving | ButtonUse.ClassFighting),
         .. Enum.GetValues<PadSlot>().Select((slot, i) => One("Classes", $"Class move {i + 1}", PadLayout.ActionOf(slot), slot is PadSlot.LT or PadSlot.RT ? ButtonUse.ClassMoving | ButtonUse.ClassFighting : ButtonUse.ClassFighting)),
+        One("Classes", "Lean dodge", "lean_dodge", ButtonUse.ClassFighting), One("Classes", "Grapple throw", "grapple_throw", ButtonUse.ClassFighting),
         One("Classes", "Grappler: jerk with the mouse", "grap_jerk", ButtonUse.ClassFighting),
         One("Climbing by limb, and limp", "Left hand", "limb_left_hand", ButtonUse.Limbs), One("Climbing by limb, and limp", "Right hand", "limb_right_hand", ButtonUse.Limbs),
         One("Climbing by limb, and limp", "Left leg", "limb_left_leg", ButtonUse.Limbs), One("Climbing by limb, and limp", "Right leg", "limb_right_leg", ButtonUse.Limbs),

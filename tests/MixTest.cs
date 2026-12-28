@@ -404,9 +404,9 @@ public partial class MixTest : Node
         ButtonMap.Set(PadLayout.ActionOf(PadSlot.X), new InputEventJoypadButton { ButtonIndex = JoyButton.Paddle1 });
         await Face(1.2f);
         await Pad(JoyButton.X);
-        float old = Dealt;
+        float old = Dealt > 2f ? Dealt : 0f;     // X still shoves, which does 2
         await Pad(JoyButton.Paddle1);
-        Check("A mixed skill goes where its button went", old == 0f && Dealt > 0f, $"{old}, {Dealt}");
+        Check("A mixed skill goes where its button went", old == 0f && Dealt > 2f, $"{old}, {Dealt}");
         Use("Monk", (PadSlot.X, "Taekwondo.X"));
         await Face(1.4f);
         await Pad(JoyButton.Paddle1);

@@ -163,7 +163,7 @@ public partial class FixNotesTest : Node
         await Tap("class_a", 1);
         Check("A ducks", Classes.Avoiding == Avoid.Duck, $"{Classes.Avoiding}");
 
-        foreach (string name in new[] { "Karate", "Monk", "Taekwondo", "Boxer", "Brawler", "Stick Fighter", "Staff Fighter" })
+        foreach (string name in new[] { "Karate", "Monk", "Taekwondo", "Brawler", "Stick Fighter", "Staff Fighter" })     // the Boxer punches with the right stick
         {
             foe.Combatant.Restore();
             foe.GlobalPosition = Open + new Vector3(0f, 0f, -3f);

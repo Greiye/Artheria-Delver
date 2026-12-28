@@ -2244,7 +2244,7 @@ public partial class ParkourSmokeTest : Node
         var headings = menu.FindChildren("*", "Button", true, false).Cast<Button>().Select(x => x.Text).ToHashSet();
         string[] groups = ["Movement", "Skills", "Combat", "Shields", "Body parts", "Capoeirista", "Hit impact", "Flying moves", "Enemies", "Allies", "Props", "Gunslinger", "Boxing and clinch", "Stats", "Camera and screen", "Sound", "Training map", "Practice", "Duelist", "Campaign", "Timed trials", "Buttons"];
         var labels = menu.FindChildren("*", "Label", true, false).Cast<Label>().Select(x => x.Text).ToArray();
-        string[] rows = ["Stamina", "Magic moves", "Infinite knives", "Health for each body part", "Hits have impact", "Practice enemies", "Allies", "Things to grab and break", "Camera shake and rumble", "Movement sounds", "Hall ambience", "Slow motion button", "Start the tavern campaign"];
+        string[] rows = ["Stamina", "Magic moves", "Infinite knives", "Health for each body part", "Hits have impact", "Practice enemies", "Allies", "Things to grab and break", "Camera shake and rumble", "Movement sounds", "Hall ambience", "Slow motion button", SystemRegistry.IsOn("campaign") ? "Start the tavern campaign" : "Tavern campaign is off (Systems screen)"];
         Check("Every old group and its rows are still in the menu", groups.All(headings.Contains) && rows.All(r => headings.Contains(r) || labels.Any(l => l.StartsWith(r))),
             string.Join(",", groups.Where(g => !headings.Contains(g)).Concat(rows.Where(r => !headings.Contains(r) && !labels.Any(l => l.StartsWith(r))))));
         // Advanced fold: staff vault sliders start folded, expand on press
@@ -2318,6 +2318,7 @@ public partial class ParkourSmokeTest : Node
         var switches = menu.FindChildren("*", "CheckButton", true, false).Cast<CheckButton>().ToArray();
         foreach (var one in switches)
         {
+            if (one.Disabled || one.Text.Contains("always on")) continue;     // locked on purpose
             menu.Open();
             bool was = one.ButtonPressed;
             one.ButtonPressed = !was;

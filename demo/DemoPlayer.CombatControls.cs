@@ -456,7 +456,7 @@ public partial class DemoPlayer
     // Crimson basic: grapple simple throw, no wall slam yet.
     private void ReadGrapple()
     {
-        if (_clinchedThisFrame || Classes.Kit is BoxerKit || !Input.IsActionJustPressed("grapple_throw") || SoftTarget == null) return;   // boxer LB is clinch/stance
+        if (_clinchedThisFrame || Classes.Kit is BoxerKit || (Classes.InCombat && Classes.Kit?.ActionOn(PadSlot.LB) != null) || !Input.IsActionJustPressed("grapple_throw") || SoftTarget == null) return;   // LB is a move of the class's own
         Vector3 to = SoftTarget.Body.GlobalPosition - GlobalPosition;
         if ((to with { Y = 0f }).Length() > 1.8f) return;
         if (!Classes.Self.Spend(12f)) return;

@@ -148,8 +148,10 @@ public partial class PropTest : Node
         await Until(() => !_player.Classes.Striker.IsBusy, 90);
         float dented = box.Health;
         _player.Motor.CancelAll();
-        await Press(_player.Classes.Kit.Actions.First(a => a.Slot == PadSlot.B).Name, 40);
-        Check("So does a hook, by its button", _player.Classes.InCombat && (!IsInstanceValid(box) || box.IsBroken || box.Health < dented), $"in combat {_player.Classes.InCombat}, {dented:0} to {(IsInstanceValid(box) ? box.Health : 0f):0}");
+        _player.UseClass("Karate");     // the Boxer's punches are on the right stick
+        await Press(_player.Classes.Kit.Actions.First(a => a.Slot == PadSlot.RT).Name, 40);
+        await Press(_player.Classes.Kit.Actions.First(a => a.Slot == PadSlot.X).Name, 40);
+        Check("So does a class's blow, by its button", _player.Classes.InCombat && (!IsInstanceValid(box) || box.IsBroken || box.Health < dented), $"in combat {_player.Classes.InCombat}, {dented:0} to {(IsInstanceValid(box) ? box.Health : 0f):0}");
         Check("A punch dents a box", dented < before, $"{before:0} to {dented:0}");
         for (int i = 0; i < 10 && IsInstanceValid(box) && !box.IsBroken; i++) { box.TakeBlow(12f, box.GlobalPosition, Vector3.Forward); await Frames(2); }
         await Frames(2);

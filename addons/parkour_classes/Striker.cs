@@ -154,9 +154,9 @@ public partial class Striker : Node
             float health = target.Health;
             // Counter-hit: caught mid wind-up. String: 1-2-3 bonus. Launcher: floored foe stays up (juggle).
             LastWasCounter = target.BlowIn > 0f;
-            float dmg = CombatControls.CounterDamage(strike.Damage, LastWasCounter);
+            float dmg = strike.Boxing ? CombatControls.CounterDamage(strike.Damage, LastWasCounter) : strike.Damage;
             if (reached == 1) { String.Hit(_sinceHit); _sinceHit = 0f; }
-            dmg *= String.DamageMult;
+            if (strike.Boxing) dmg *= String.DamageMult;
             if (target.Floored > 0f) target.Floored = Mathf.Max(target.Floored, 0.45f);
             var result = target.Take(new HitInfo
             {

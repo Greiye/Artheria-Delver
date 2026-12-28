@@ -68,6 +68,7 @@ public partial class GameModeTest : Node
         Self.Stats.Strength = 8;
 
         var meter = _player.Animator.Meter;
+        _player.MetersOnScreen = true;      // off until asked for
         await Frames(40);
         bool full = meter.IsShown && !_player.Pad.HideBars;
         GameMode.InCity = true;

@@ -31,7 +31,7 @@ public partial class AllyTest : Node
             if (part is 0 or 1) { await Follows(); await CatchesUp(); await MakesWay(); }
             if (part is 0 or 2) { await Sides(); await Targets(); await Falls(); }
             if (part is 0 or 3) await Menu();
-            if (part is 0 or 4) foreach (var name in DemoPlayer.ClassNames) if (name != "None" && (only == null || only == name)) await Fights(name);
+            if (part is 0 or 4) foreach (var name in DemoPlayer.FighterNames) if ((only == null || only == name)) await Fights(name);
             if (part == 5) await Cost();
             if (part is 0 or 6) await InTheTavern();
         }

@@ -16,7 +16,7 @@ public partial class ParkourKitTest : Node
         await Frames(5);
 
         var visualizer = scene.FindChildren("*", "Control", true, false)
-            .OfType<ControllerInputVisualizer>()
+            .OfType<PadOverlay>()
             .FirstOrDefault();
         Check("A hidden controller visualizer does not poll each frame", visualizer != null && !visualizer.Visible && !visualizer.IsProcessing());
         if (visualizer != null)

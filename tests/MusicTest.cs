@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using ParkourClasses;
+using Worth = ParkourClasses.Heard;
 
 // The Bard's music: spelling and chords by themselves, the pitch that comes out, then playing on the pad and the keyboard with nobody near
 public partial class MusicTest : Node
@@ -16,6 +17,8 @@ public partial class MusicTest : Node
     {
         Theory();
         Tuning();
+        Melodies();
+        Wheel();
         var scene = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
         AddChild(scene);
         _player = scene.GetNode<DemoPlayer>("Player");
@@ -24,9 +27,10 @@ public partial class MusicTest : Node
         await Frames(30);
         await Pad();
         await Keyboard();
-        await Songs();
+        await Rituals();
         await Fighting();
         await Leaving();
+        await SpeedTest();
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }
@@ -47,6 +51,100 @@ public partial class MusicTest : Node
         Check("Spelling never changes the sound", Enumerable.Range(-6, 13).All(f => Enumerable.Range(40, 50).All(m => new MusicKey(f).Spell(m) is var p && p.Midi == m && Pitch.Mod(7 * p.Fifth, 12) == m % 12 && Math.Abs(p.Alter) < 2)));
         Check("Major and minor chords", Names(Chords.Build(c, c.Degree(1), ChordKind.Major)) == "C E G" && Names(Chords.Build(c, c.Degree(1), ChordKind.Minor)) == "C Eb G" && Names(Chords.Build(c, c.Spell(63), ChordKind.Major)) == "Eb G Bb");
         Check("Chords of the key", string.Join(" ", Enumerable.Range(1, 7).Select(i => Chords.Name(Chords.Build(c, c.Degree(i), ChordKind.InKey)))) == "C Dm Em F G Am B dim");
+    }
+
+    // What is heard as a song, without a Bard
+    private void Melodies()
+    {
+        static SongRun Sung(string steps, SongRun run = null, double from = 0) { run ??= new(0.2); foreach (char c in steps) run.Hear(c - '0', from++, true); return run; }
+        // The nth phrase after the opening, with so many of its notes left out. Gives what it was worth
+        static Worth Phrase(SongRun run, ref int note, int miss = 0, double off = 0, int wrong = 0)
+        {
+            int phrases = run.Verse.Phrases.Length - 1, all = run.Verse.Notes.Length, place = note % all, k = Array.FindLastIndex(run.Verse.Phrases, p => p <= place);
+            int count = run.Verse.Phrases[k + 1] - place;
+            double end = run.At(note + count - 1).At + 0.25;
+            if (k == phrases) return Worth.Nothing;
+            for (int i = 0; i < count; i++, note++)
+            {
+                var due = run.At(note);
+                if (i >= miss) run.Hear(i < miss + wrong ? due.Step % 8 + 1 : due.Step, due.At + off, false);
+            }
+            return run.Tick(end);
+        }
+        var songs = BardSongs.Songs;
+        Check("Every fight song is cast by its first four notes", songs.Select((s, i) => Sung(s.Steps) is var r && r.Now == (Song)i && r.Level == 1 && r.Start == 4).All(x => x) && songs.Select(s => s.Steps).Distinct().Count() == 4);
+        Check("Notes before a song don't spoil it", Sung("7281345").Now == Song.March && Sung("333345").Now == Song.Anthem);
+        Check("Bars are full", songs.All(s => (s.Verse.Length - s.Verse.Pickup) % s.Verse.Meter is var over && (over + s.Verse.Pickup) % s.Verse.Meter == 0), string.Join(", ", songs.Select(s => $"{s.Name} {s.Verse.Length}")));
+        var ode = songs[1].Verse;
+        Check("A dot makes a note half as long again, and the next pays", ode.Notes[^3..].Select(n => n.Length).SequenceEqual([1.5, 0.5, 2.0]) && songs[2].Verse.Notes[1].At == 0.5 && songs[0].Verse.Notes[0].At == 1);
+
+        // What a thumb can keep up in a fight
+        string Speed(Tune song)
+        {
+            var v = song.Verse;
+            float least = (float)v.Shortest * BardKit.Beat, rate = v.Notes.Length / ((float)v.Length * BardKit.Beat);
+            int quick = 0, most = 0;
+            for (int i = 0; i < v.Notes.Length * 2; i++) most = Math.Max(most, quick = (v[i + 1].At - v[i].At) * BardKit.Beat < 0.4 ? quick + 1 : 0);
+            return $"{song.Name} {least:0.00} s, {rate:0.0}/s, {most} quick{(least >= BardSongs.Fastest && rate < 2f && most <= 4 ? "" : " TOO FAST")}";
+        }
+        Check("No song is too fast for a thumb", songs.All(s => !Speed(s).Contains("TOO")), string.Join("; ", songs.Select(Speed)));
+
+        bool grows = true;
+        foreach (var song in songs)
+        {
+            var run = Sung(song.Steps);
+            int n = 0;
+            var worth = new[] { Phrase(run, ref n), Phrase(run, ref n), Phrase(run, ref n) };       // round and into the next for the short ones
+            grows &= worth.All(w => w == Worth.Stronger) && run.Level == 3;
+        }
+        Check("Its verse makes it stronger, to 3, round and round", grows);
+        var march = Sung("1345");
+        int at = 0;
+        var values = new List<Worth> { Phrase(march, ref at), Phrase(march, ref at, miss: 1), Phrase(march, ref at, miss: 5), Phrase(march, ref at, miss: 1), Phrase(march, ref at, miss: 3) };
+        Check("Three of four keep it up, silence does no harm, less weakens it", values.SequenceEqual([Worth.Stronger, Worth.Kept, Worth.Nothing, Worth.Kept, Worth.Weaker]), $"{string.Join(" ", values)}, level {march.Level}");
+        var bad = Sung("1345");
+        at = 0;
+        Check("A phrase of wrong notes ends a song at level 1", Phrase(bad, ref at, wrong: 4) == Worth.Broke && bad.Now == null);
+        var late = Sung("3345");
+        at = 0;
+        Check("A little late is in time, more is not", Phrase(late, ref at, off: 0.19) == Worth.Stronger && Phrase(late, ref at, off: 0.24) == Worth.Weaker, $"{late.Level}");
+        var extra = Sung("3345");
+        at = 0;
+        for (int i = 0; i < 4; i++) extra.Hear(8, 4.3 + i * 0.1, false);
+        Check("Pushing everything is not playing", Phrase(extra, ref at) == Worth.Kept);
+        var other = Sung("1345");
+        Sung("3345", other, 5);
+        Check("Another song takes over", other is { Now: Song.Anthem, Level: 1 }, $"{other.Now} {other.Level}");
+        var self = Sung("1515");
+        for (int i = 0; i < 24; i++) { var due = self.At(i); self.Tick(due.At); self.Hear(due.Step, due.At, true); }
+        Check("A verse with an opening in it is still the same song", self is { Now: Song.Drums, Level: 3, Start: 4 }, $"{self.Now} {self.Level} from {self.Start}");
+        var off = new SongRun(0.2);
+        foreach (var (step, ok) in new[] { (1, true), (3, true), (4, false), (5, true) }) off.Hear(step, step, ok);
+        Check("Out of time is no song", off.Now == null);
+
+        var rite = RitualRun.Empty;
+        Ritual? done = null, on = null;
+        foreach (char c in BardSongs.Rituals[0].Steps) (rite, done, on) = rite.Hear(c - '0');
+        bool sleep = done == Ritual.Sleep;
+        rite = RitualRun.Empty;
+        foreach (char c in "33" + BardSongs.Rituals[1].Steps) (rite, done, on) = rite.Hear(c - '0');
+        bool mending = done == Ritual.Mending;
+        foreach (char c in BardSongs.Rituals[1].Steps) { (rite, done, on) = rite.Hear(c - '0'); mending &= on == Ritual.Mending; }
+        (rite, done, on) = rite.Hear(8);
+        Check("Rituals take the whole tune, and Mending goes on until a wrong note", sleep && mending && on == null && rite.Now == null);
+    }
+
+    private void Wheel()
+    {
+        var wheel = new NoteWheel();
+        List<int> Push(params Vector2[] way) { var got = new List<int>(); foreach (var v in way) for (int i = 0; i < 6; i++) if (wheel.Begin(v, 1f / 60f, []) is > 0 and var n) got.Add(n); return got; }
+        Check("1 is down, 3 left, 5 up, 7 right", NoteWheel.Way(1).IsEqualApprox(Vector2.Down * new Vector2(1, -1)) && NoteWheel.Way(3).IsEqualApprox(Vector2.Left) && NoteWheel.Way(5).IsEqualApprox(new(0f, 1f)) && NoteWheel.Way(7).IsEqualApprox(Vector2.Right));
+        var slid = Push(NoteWheel.Way(1), NoteWheel.Way(3), NoteWheel.Way(4), NoteWheel.Way(5));
+        Check("Sliding round plays each note", slid.SequenceEqual([1, 3, 4, 5]), string.Join(" ", slid));
+        var twice = Push(NoteWheel.Way(5), Vector2.Zero, NoteWheel.Way(5));
+        Check("The same note again needs the middle", twice.SequenceEqual([5]), string.Join(" ", twice));
+        Vector2 between = (NoteWheel.Way(3) * 1.15f + NoteWheel.Way(4)).Normalized();
+        Check("Between two notes, the one that fits", NoteWheel.At(between, []) == 3 && NoteWheel.At(between, [4]) == 4 && NoteWheel.At(NoteWheel.Way(3), [4]) == 3);
     }
 
     // The strongest pitch in what is really played, by how well each candidate fits
@@ -184,14 +282,16 @@ public partial class MusicTest : Node
         Check("Three keys at once are a chord", Heard == "C4 E4 G4" && Kit.Stage.Staff.Last.Replace("n", "") == "C E G", $"{Heard}, written {Kit.Stage.Staff.Last}");
         foreach (var key in new[] { Key.A, Key.D, Key.G }) await Press(key, false);
         Vector3 at = _player.GlobalPosition;
-        await Press(Key.W, true);
+        await Press(Key.Right, true);
         await Frames(30);
-        await Press(Key.W, false);
-        float moved = _player.GlobalPosition.DistanceTo(at);
-        await Press(Key.Up, true);
-        await Frames(40);
-        await Press(Key.Up, false);
-        Check("W plays, the arrows walk", moved < 0.05f && _player.GlobalPosition.DistanceTo(at) > 0.4f, $"{moved:0.00} m, then {_player.GlobalPosition.DistanceTo(at):0.00} m");
+        int six = Kit.Meter;
+        await Press(Key.Right, false);
+        await Press(Key.Left, true);
+        await Frames(3);
+        int four = Kit.Meter;
+        await Press(Key.Left, false);
+        await Frames(3);
+        Check("The feet are planted, and the arrows set the time", _player.GlobalPosition.DistanceTo(at) < 0.05f && (six, four, Kit.Meter) == (6, 4, 3), $"{six} {four} {Kit.Meter}, moved {_player.GlobalPosition.DistanceTo(at):0.00} m");
         BardKit.KeyIndex = System.Array.IndexOf(BardKit.KeyNames, "Eb");
         await Press(Key.E, true);
         Check("In E flat, E flat needs no sign", Heard == "Eb4" && Names([BardKit.Key.Degree(1)]) == "Eb" && !Kit.Stage.Staff.Last.StartsWith('b'), $"{BardKit.Key.Name}, written {Kit.Stage.Staff.Last}");
@@ -203,33 +303,83 @@ public partial class MusicTest : Node
         await Frames(2);
     }
 
-    private async Task Songs()
+    private async Task Beat() { while (Kit.ToBeat < 0.1f) await Frames(1); while (Kit.ToBeat > 0.02f) await Frames(1); }
+    private async Task Stick(Vector2 way) { Axis(JoyAxis.RightX, way.X); Axis(JoyAxis.RightY, -way.Y); await Frames(1); }
+    private static void Axis(JoyAxis axis, float value) => Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = value });
+
+    // A ritual on the keys, which are still up
+    private async Task Rituals()
     {
-        async Task Play(params Key[] keys) { foreach (var key in keys) { await Press(key, true); await Frames(8); await Press(key, false); await Frames(8); } }
-        await Play(Key.A, Key.D, Key.F, Key.G);
-        Check("1 3 4 5 is the March", Kit.Knows(BardKit.Song.March) && _player.Classes.Self.Hasted > 0f, $"hasted {_player.Classes.Self.Hasted:0.0}");
-        await Play(Key.D, Key.D, Key.F, Key.G);
-        Check("3 3 4 5 is the Anthem", Kit.Knows(BardKit.Song.Anthem) && _player.Classes.Self.Buffed > 0f, $"buffed {_player.Classes.Self.Buffed:0.0}");
-        await Play(Key.D, Key.D, Key.G, Key.D);
-        await Play(Key.A, Key.G, Key.A, Key.G);
-        Check("3 3 5 3 and 1 5 1 5 are the others", Kit.Knows(BardKit.Song.Lullaby) && Kit.Knows(BardKit.Song.Drums));
+        var self = _player.Classes.Self;
+        self.Health = 40f;
+        foreach (char c in BardSongs.Rituals[1].Steps)
+        {
+            while (Kit.ToBeat < 0.25f) await Frames(1);
+            await Press(Key.Key1 + (c - '1'), true);
+            await Beat();
+            await Frames(3);
+            await Press(Key.Key1 + (c - '1'), false);
+        }
+        Check("Amazing Grace on the number keys heals", Kit.Rite.Now == Ritual.Mending && self.Health >= 42f, $"{Kit.Rite}, health {self.Health:0.0}");
+        self.Health = self.MaxHealth;
     }
 
     private async Task Fighting()
     {
+        var self = _player.Classes.Self;
         await Press(Key.Z, true);
         await Press(Key.Z, false);
-        Check("Z leaves, and the buttons fight again", !Kit.Playing && Kit.Label(PadSlot.X) == "High note" && InputMap.ActionGetEvents("bard_low").Any(e => e is InputEventKey { PhysicalKeycode: Key.E }) && InputMap.ActionGetEvents("forward").Any(e => e is InputEventKey { PhysicalKeycode: Key.W }));
-        async Task Note(JoyButton button) { while (Kit.OnBeat) await Frames(1); while (!Kit.OnBeat) await Frames(1); await Tap(button); await Frames(8); }
+        Check("Z leaves, and the buttons fight again", !Kit.Playing && Kit.Label(PadSlot.X) == "Swing the instrument" && InputMap.ActionGetEvents("forward").Any(e => e is InputEventKey { PhysicalKeycode: Key.W }));
         BardKit.Band = BardBand.Off;
+        await Tap(JoyButton.DpadDown);
+        if (!_player.Classes.InCombat) await Tap(JoyButton.RightStick);
+        await Trigger(JoyAxis.TriggerLeft, 1f);
+        float yaw = _player.GlobalRotation.Y;
+        Check("LT raises the instrument, with the wheel round it", Kit.Raised && Kit.Stage.Wheel.IsVisibleInTree());
+        async Task Note(int step) { await Beat(); await Stick(NoteWheel.Way(step)); await Frames(6); await Stick(Vector2.Zero); await Frames(4); }
+        foreach (int step in new[] { 1, 3, 4, 5 }) await Note(step);
+        Check("1 3 4 5 on the stick is the March", Kit.Singing == Song.March && self.Hasted > 7f && self.Quicken > 1.1f, $"{Kit.Singing}, hasted {self.Hasted:0.0}");
+        float pace = self.Pace;
+        async Task Verse(int notes)
+        {
+            for (int i = 0; i < notes; i++)
+            {
+                int step;
+                while ((step = Kit.NoteDue) == 0) await Frames(1);
+                if (step < 0) return;
+                await Stick(NoteWheel.Way(step));
+                await Frames(5);
+                await Stick(Vector2.Zero);
+                await Frames(3);
+            }
+        }
+        await Verse(4);
+        await Frames(12);
+        Check("Its verse makes it stronger", Kit.SongLevel == 2 && self.Pace > pace + 0.02f, $"level {Kit.SongLevel}, pace {pace:0.00} to {self.Pace:0.00}");
+        Check("The camera has not moved", Mathf.Abs(Mathf.AngleDifference(yaw, _player.GlobalRotation.Y)) < 0.01f);
+        await Frames(150);      // over the end of the next phrase, unplayed
+        Check("Resting keeps it, and it runs out by itself", Kit.SongLevel == 2 && self.Hasted is > 0f and < 7f, $"level {Kit.SongLevel}, hasted {self.Hasted:0.0}");
+        foreach (int step in new[] { 3, 3, 4, 5 }) await Note(step);
+        Check("3 3 4 5 makes it the Anthem", Kit.Singing == Song.Anthem && self.Buffed > 7f && self.Hasted <= 0f, $"{Kit.Singing}, buffed {self.Buffed:0.0}, hasted {self.Hasted:0.0}");
+        // On a TV that is late the player is too
+        await Trigger(JoyAxis.TriggerLeft, 0f);
+        await Frames(700);
+        Check("Eight seconds without a phrase and it is over", Kit.Singing == null);
+        await Trigger(JoyAxis.TriggerLeft, 1f);
+        async Task LateNote(int step) { await Beat(); await Frames(11); await Stick(NoteWheel.Way(step)); await Frames(6); await Stick(Vector2.Zero); await Frames(4); }
+        foreach (int step in new[] { 3, 3, 4, 5 }) await LateNote(step);
+        bool tooLate = Kit.Singing == null;
+        BardKit.Delay = 0.18f;
         await Frames(120);
-        var pitches = new List<int>();
-        foreach (var button in new[] { JoyButton.B, JoyButton.Y, JoyButton.X }) { await Note(button); pitches.Add(Kit.Stage.Latest.Pitch.Midi); }
-        Check("Low, middle and high rise", pitches[0] > 0 && pitches.All(p => BardKit.Key.Spell(p).Alter == 0), string.Join(" ", pitches));
-        int before = Kit.Stage.Staff.Count;
-        foreach (var button in new[] { JoyButton.Y, JoyButton.Y, JoyButton.X }) await Note(button);
-        await Frames(240);
-        Check("Middle, middle, high plays the Ode to Joy on the staff", Kit.Stage.Staff.Count >= before + 9, $"{Kit.Stage.Staff.Count - before} notes");
+        foreach (int step in new[] { 3, 3, 4, 5 }) await LateNote(step);
+        BardKit.Delay = 0f;
+        Check("The sound delay setting makes late notes count", tooLate && Kit.Singing == Song.Anthem, $"without it {(tooLate ? "nothing" : "a song")}, with it {Kit.Singing}");
+        self.Stunned = 0.6f;
+        await Frames(3);
+        Check("A hard hit ends it", Kit.Singing == null && self.Buffed <= 0f);
+        await Frames(60);
+        await Trigger(JoyAxis.TriggerLeft, 0f);
+        Check("Letting go of LT lowers it", !Kit.Raised && !Kit.TakesLook);
         BardKit.Band = BardBand.InFights;
     }
 
@@ -252,6 +402,27 @@ public partial class MusicTest : Node
         _player.UseClass("Bard");
         await Frames(5);
         Check("And a second Bard starts afresh", !Kit.Playing && Kit.Stage.Staff.IsInsideTree());
+    }
+
+    // The stick speed test, by a thumb that pushes a note every 15 frames and hears 50 ms late
+    private async Task SpeedTest()
+    {
+        var test = StickTest.Begin(this);
+        await Frames(2);
+        bool stops = GetTree().Paused;
+        for (int part = 0; part < StickTest.Parts.Length; part++)
+        {
+            await Frames(88);
+            if (part == 0) { for (int i = 0; i < 11; i++) { await Stick(NoteWheel.Way(1)); await Frames(5); await Stick(Vector2.Zero); await Frames(29); } }
+            else for (int i = 0; test.At == part && i < 40; i++) { await Stick(NoteWheel.Way(StickTest.Parts[part].Steps[i % StickTest.Parts[part].Steps.Length] - '0')); await Frames(6); await Stick(Vector2.Zero); await Frames(7); }
+            for (int i = 0; test.At == part && i < 200; i++) await Frames(1);
+        }
+        Check("The stick test measures all four parts", stops && StickTest.Gaps.Count == 3 && StickTest.Gaps.Values.All(g => g is > 0.2f and < 0.3f) && StickTest.Late is > -0.05f and < 0.12f, $"{string.Join(", ", StickTest.Gaps.Select(g => $"{g.Key} {g.Value:0.00}"))}, late {StickTest.Late:0.000}");
+        await Tap(JoyButton.A);
+        await Frames(3);
+        bool asked = Mathf.Abs(BardKit.Delay - Math.Max(0f, StickTest.Late ?? 0f)) <= 0.006f && OptionsStore.Keys.Contains("sound.bards-sound-delay");
+        Check("A sets the delay and leaves, and the world goes on", asked && !IsInstanceValid(test) && !GetTree().Paused, $"{BardKit.Delay:0.00}");
+        BardKit.Delay = 0f;
     }
 
     // --- pad and keys

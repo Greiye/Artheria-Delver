@@ -327,6 +327,8 @@ public partial class PauseMenu : CanvasLayer
         Toggle(screen, "First-person tilt", () => Player.Camera.FirstPersonTilt, on => Player.Camera.FirstPersonTilt = on);
         Toggle(screen, "Motion smoothing", () => Player.Smoother.Enabled, on => Player.Smoother.Enabled = on);
         Toggle(screen, "Move hints", () => animator.Hints.Enabled, on => animator.Hints.Enabled = on);
+        Toggle(screen, "Gamepad overlay", () => Player.PadShown, on => Player.PadShown = on);
+        Toggle(screen, "Injury overlay", () => Player.InjuriesShown, on => Player.InjuriesShown = on);
         Toggle(screen, "Moves panel without a class", () => Player.Pad.AlwaysShown, on => Player.Pad.AlwaysShown = on);
         Toggle(screen, "Pad labels: B at the bottom", () => PadButtons.NintendoStyle, on => PadButtons.NintendoStyle = on);
         Toggle(screen, "Meters on screen", () => Player.MetersOnScreen, on => Player.MetersOnScreen = on);
@@ -347,6 +349,8 @@ public partial class PauseMenu : CanvasLayer
         Choice(sound, () => "Bard's scale", ["Major", "Minor"], () => BardKit.Minor ? 1 : 0, i => BardKit.Minor = i == 1);
         Choice(sound, () => "Bard's band", ["Off", "In fights", "Always"], () => (int)BardKit.Band, i => BardKit.Band = (BardBand)i);
         Toggle(sound, "Bard's staff", () => BardKit.ShowStaff, on => BardKit.ShowStaff = on);
+        Slide(sound, () => $"Bard's sound delay: {BardKit.Delay * 1000f:0} ms", 0, 300, 10, () => Mathf.Round(BardKit.Delay * 1000f), v => BardKit.Delay = (float)v / 1000f);
+        Press(sound, "Stick speed test", () => StickTest.Begin(this).TreeExited += Refresh);
         Toggle(sound, "Hall ambience", () => Player.Ambience.VolumeDb > -60f, on => Player.Ambience.VolumeDb = on ? -4f : -80f);
         foreach (var bus in AudioBuses.All)
         {

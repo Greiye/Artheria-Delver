@@ -347,7 +347,7 @@ public partial class ClassController : Node
     }
 
     // Can't act again for this long, after something that isn't a strike
-    public void Recover(float seconds) => _recover = Mathf.Max(_recover, seconds);
+    public void Recover(float seconds) => _recover = Mathf.Max(_recover, seconds / Self.Quicken);
 
     public void StayInCombat() => _quiet = 0f;
     public bool KeepsWeaponOut { get; set; }        // in hand even with nobody to fight, as a training dummy's is
@@ -459,8 +459,8 @@ public partial class ClassController : Node
     private void Flick()
     {
         FlickPull = 0f;
-        if (Steering) { _flicked = true; return; }
-        if (Pad != null || !FlickTargets || !FacesTarget || Kit.ClaimsFlick || !InputMap.HasAction(LookLeftAction) || !InputMap.HasAction(LookRightAction)) return;
+        if (Steering || (Pad == null && Kit.ClaimsFlick)) { _flicked = true; return; }      // and the stick comes back to the middle before it is anyone else's
+        if (Pad != null || !FlickTargets || !FacesTarget || !InputMap.HasAction(LookLeftAction) || !InputMap.HasAction(LookRightAction)) return;
         float push = Input.GetAxis(LookLeftAction, LookRightAction), up = InputMap.HasAction(LookUpAction) && InputMap.HasAction(LookDownAction) ? Input.GetAxis(LookDownAction, LookUpAction) : 0f;
         if (Mathf.Abs(push) < FlickFeel) { _flicked = false; return; }
         if (_flicked || Mathf.Abs(up) > Mathf.Abs(push) * Mathf.Tan(Mathf.DegToRad(FlickSlant)) || Beside(push) is not { } next) return;

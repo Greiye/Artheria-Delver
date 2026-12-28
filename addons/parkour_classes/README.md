@@ -41,14 +41,14 @@ The newer classes. LT and RT work in every move but limb climbing and going limp
 
 | Button | Bard | Wizard | Cartomancer | Generalist | Gymnast |
 |---|---|---|---|---|---|
-| X | High note: a dart | Fire: burns, bursting, cone | Card cut | Quick shot, cut, bolt or snare | Cartwheel kick, toward the stick |
-| Y | Middle note: a wave ahead | Air: pushes, swift, bolt | Hold a card: keep one aside, or swap it back | Power shot, heavy cut, nova or thrown snare | Handspring kick with both feet |
-| B | Low note: a ring round you | Water: slows, seeking, ring | Play the hand: pair, run of three, flush of three | Shove | Leg circles (hold): trips |
+| X | Swing the instrument | Fire: burns, bursting, cone | Card cut | Quick shot, cut, bolt or snare | Cartwheel kick, toward the stick |
+| Y | | Air: pushes, swift, bolt | Hold a card: keep one aside, or swap it back | Power shot, heavy cut, nova or thrown snare | Handspring kick with both feet |
+| B | | Water: slows, seeking, ring | Play the hand: pair, run of three, flush of three | Shove | Leg circles (hold): trips |
 | RB | Dodge | Sidestep | Dodge | Dodge roll | Flip toward the stick. Hold: straight, sideways twists |
 | LB | Next song: tap. Hold to pick | Earth: stuns, lasting, ward | Next card: tap. Hold to pick | Next tool: tap. Hold to pick | Handstand. On your back: kip-up |
-| LT | Play again: a song you have played, for 20 | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back | Spring over someone, off their shoulders |
+| LT | Raise the instrument (hold): the right stick plays notes, see Music | Prepared spells (hold) | Trick: throw and draw | Last tool: swap back | Spring over someone, off their shoulders |
 | RT | Finale: spends the crescendo | Cast what is written, or the next prepared | Play: the picked card | Use: the tool in hand, in any move | Stick the landing: spends the routine |
-| L3 | Play freely, see Music | | | | |
+| L3 | Ritual, or play freely: feet planted, see Music | | | | |
 
 | Button | Capoeirista | In a cartwheel | In a handstand |
 |---|---|---|---|
@@ -144,7 +144,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | Sorcerer | 12 | 90 | Everything | Holds one spell in a ring that closes: let go on the gold. Moving fills it faster |
 | Trapper | 10 | 100 | Everything | Bear trap, tripwire, launcher and grease, set, thrown or stuck to a wall; a lure to bring them in |
 | Tinkerer | 10 | 90 | Everything | A Trapper whose traps are machines: a scout that shoots, a squire that holds, parts to fit |
-| Bard | 9 | 100 | Everything | Three notes make a song. On the beat they hit three times as hard. L3 plays any instrument for real |
+| Bard | 9 | 100 | Everything | Four notes in time are a song, playing on makes it stronger, and whole tunes are rituals. A note by itself does nothing |
 | Wizard | 6 | 85 | Everything | Writes spells a glyph at a time, casts them again, and prepares them for later |
 | Cartomancer | 10 | 95 | Everything | A real deck of 52: suits, court cards that fight, and hands |
 | Generalist | 9 | 105 | Everything | Bow, blade, bolt and snare. A different tool right after another hits harder |
@@ -324,18 +324,49 @@ It leaves the body flying as after any jump, so ledges, walls and bars catch it.
 
 The other classes fight to `FightMusic`: war drums that build as the fight gets hard. It makes way for a Bard in combat stance.
 
-The Bard's notes are real ones, written on a staff in the top right corner. Fighting notes are the root, third and fifth of the bar's chord (C, Am, F, G), and each song is a tune.
-**L3** (Z) turns the buttons into an instrument, with or without an enemy near, and back. The first four notes of a song cast it: March 1 3 4 5, Anthem 3 3 4 5, Lullaby 3 3 5 3, Drums 1 5 1 5, from any note.
+The Bard's notes are real ones, written on a staff in the top right corner. The right stick is a wheel of the eight notes of the scale, after Wandersong: 1 is straight down, then clockwise 2 down-left, 3 left, 4 up-left, 5 up, 6 up-right, 7 right, 8 down-right. While it plays it never moves the camera.
+
+**Fight songs.** Hold **LT** and push the stick on the beat or halfway between, while you move, dodge or run up a wall. The wheel lights the next note. Four notes, a beat each, cast a song for 8 seconds within 12 m. On the next beat its verse begins, in the tune's own rhythm: the notes slide to a line under the wheel, long ones with a tail, rests as gaps. It goes round by itself, so you can rest, fight and come back in. Each phrase is judged once it is over:
+
+| Notes right, within 0.13 s | |
+|---|---|
+| 80% or more | 8 seconds again and a level more, up to 3 |
+| 50% or more | 8 seconds again |
+| Less | A level less, and at level 1 the song ends. Not if you came in halfway |
+| None tried | Nothing |
+
+Only the start of a note counts, not how long you hold it. A stun ends the song. One song at a time.
+
+| Song | Tune | Opening | Levels 1, 2, 3 |
+|---|---|---|---|
+| March | When the Saints | 1 3 4 5 | You and allies move 25, 30, 35% faster and strike 15, 20, 25% faster |
+| Anthem | Ode to Joy | 3 3 4 5 | You and allies hit 25, 30, 35% harder |
+| Lullaby, in 3/4 | Brahms' Lullaby | 3 3 5 3 | Foes at 50, 45, 40% pace |
+| Drums | | 1 5 1 5 | Every beat 4, 6, 8 damage within 6 m |
+
+**Rituals.** **L3** plants the feet and starts a metronome, after the Wind Waker. The note you hold sounds on every beat, the middle rests, and the left stick sets the time: 3/4, left 4/4, right 6/4. A stun breaks it off.
+
+| Ritual | Tune, in 3/4 | |
+|---|---|---|
+| Sleep | Brahms' Lullaby: 3 3 5, 3 3 5, 3 5 8, 7 6 5 | Foes within 12 m sleep for 10 s, or until hit |
+| Mending | Amazing Grace: 1 4 4, 6 6 6, 5 4 4, 2 1 | You and allies within 12 m get 3 health, and 3 more for every note you go on with |
+
+The buttons are an instrument to play anything on meanwhile, with or without an enemy near:
 
 | | Pad | Keyboard |
 |---|---|---|
+| Wheel | Right stick | 1 to 8, or a flick of the mouse |
+| Time of a ritual | Left stick | Left and right arrows |
 | Notes | X Y B RB: steps 1 to 4 of the scale. With LB: 5 to 8 | A to K white keys from C, W E T Y U black |
 | Flat, sharp | LT, RT held | The black keys |
 | Octave | D-pad up, down | C, X |
 | Notes, chords of the key, major, minor | D-pad left | V |
 | Lute, flute, violin, harp, drum | D-pad right | B |
-| Walk | Left stick | Arrow keys |
 
+A verse is a line of [ABC](https://abcnotation.com) text in `BardSongs`, read by `Verse`: `C` to `c` are notes 1 to 8, `z` a rest, `G3/2` a beat and a half, `|` a bar and `||` the end of a phrase. A test holds every one to what a thumb can do in a fight: 0.33 s between pushes, under 2 a second on average, no more than 4 quick ones in a row.
+If a TV or a wireless pad is late, set `BardKit.Delay`: "Bard's sound delay" in the demo's pause menu under Sound. "Stick speed test" beside it, and at its stand next to the dojo, measures that delay and how fast your thumb is (`demo/StickTest.cs`).
+
+`BardSongs` has the tunes: `SongRun` and `RitualRun` recognise them, `NoteWheel` reads the stick and `WheelView` draws it.
 Key, scale, band and staff are in the demo's pause menu under Sound (`BardKit.Key`, `Band`, `ShowStaff`). `BandSounds` makes every note in code, in tune, `MusicKey` spells them and `StaffView` draws them; none of the three needs a Bard.
 
 ## Wrestling
@@ -594,3 +625,7 @@ where boundary discipline matters most.
 - **Changing:** interface-first — a new class verb starts in `ClassKit`/
   `Combatant` events, then the kit, then demo/menu wiring. Combat timing
   numbers (`CombatTempo`, `DodgeRules`) list old -> new in the PR.
+
+## Overlays
+
+`PadOverlay` draws the gamepad with what each button does right now. It asks the `PadPanel` for the class's slots, so a new class needs nothing; `HostNow` gives it the sticks, D-pad and menu buttons. `BodyOverlay` draws a `Combatant`'s body, coloured by its `Wounds`. A new part (eyes, jaw, an organ) is one more `BodyRegion` in `BodyOverlay.Regions`: a name, an SVG path on `BodyArt`'s page, where its label points, and a function giving its `RegionState`. Both are off until `SetDisplayed(true)`, and don't process while hidden. The demo wires them in `demo/DemoPlayer.Overlays.cs` (F1, F2, or the pause menu).

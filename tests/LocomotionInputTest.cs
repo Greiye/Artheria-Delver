@@ -51,7 +51,7 @@ public partial class LocomotionInputTest : Node
             HasButton("ragdoll", JoyButton.DpadLeft) && !HasButton("ragdoll", JoyButton.LeftShoulder)
             && HasKey("slowmo", Key.X) && !HasButton("slowmo", JoyButton.DpadLeft));
         Check("P/T HUD toggles and N precision key are registered",
-            HasKey("hud_controller", Key.P) && HasKey("hud_all", Key.T) && HasKey("precision_mode", Key.N));
+            HasKey("hud_controller", Key.F1) && HasKey("hud_all", Key.T) && HasKey("precision_mode", Key.N));
 
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);

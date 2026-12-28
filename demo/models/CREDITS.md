@@ -1,11 +1,13 @@
 # Animation credits
 
+Many of the Mesh2Motion clips are themselves from Quaternius' Universal Animation Libraries (CC0), so those packs add nothing new here.
+
 Most clips in `soldier.glb` and `kori.glb` come from [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (commit `342da14`), which releases its rigs and animations under CC0 1.0. They were retargeted to the soldier's rig with `tools/retarget.py`.
 
 | Clip | Source (`static/assets/human/animations/`) |
 |---|---|
-| idle, slow_walk, walk, jog, sprint | idle-a, walk-relaxed, walk, jog, sprint |
-| jump_start, jump_air, land | jump-start, jump-air, jump-land |
+| idle, slow_walk, sprint | idle-a, walk-relaxed, sprint |
+| jump_start, jump_air | jump-start, jump-air |
 | roll | roll |
 | mantle | climbup-1m-rm |
 | dash | sword-dash-rm |
@@ -26,7 +28,7 @@ Most clips in `soldier.glb` and `kori.glb` come from [Mesh2Motion](https://githu
 | push, shove | push, two-hand-blast |
 | hit_chest, hit_head | hit-chest, hit-head |
 
-The boxing and karate clips are motion capture of real fighters from the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), free for use in research and commercial projects, in [Bruce Hahne's BVH conversion](https://github.com/una-dinosauria/cmu-mocap). `tools/retarget_bvh.py` baked them onto both models and lists the moment each was taken from. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+The boxing, karate, walk, jog, jump and landing clips are motion capture of real people from the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), free for use in research and commercial projects, in [Bruce Hahne's BVH conversion](https://github.com/una-dinosauria/cmu-mocap). `tools/retarget_bvh.py` baked them onto both models and lists the moment each was taken from. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
 | Clip | Capture |
 |---|---|
@@ -37,6 +39,9 @@ The boxing and karate clips are motion capture of real fighters from the [CMU Gr
 | karate_lunge_punch, karate_reverse_punch | 135_06, 135_02 |
 | karate_round_kick, karate_side_kick | 135_07, 135_11 |
 | ball_jump_shot, ball_layup | 124_05, 124_06 |
+| walk, jog | 35_01, 127_08 |
+| jump_stride_left, jump_stride_right | 127_27 (the right one mirrored) |
+| jump_up, land | 13_39 |
 
 The CC0 licence covers the Mesh2Motion animations only, not the soldier model or its textures.
 

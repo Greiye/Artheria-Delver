@@ -30,7 +30,7 @@ public static class PadPages
         var plain = PadLayer.Bound("", "Standing, running or in the air",
             ("forward", "Move: tilt to walk or run"), ("look_up", "Look"), ("jump", "Jump, vault, climb"), ("slide", "Crouch, slide at a run. Hold: prone"),
             ("camera_mod", "Hold D-pad down and move the right stick vertically to zoom"),
-            ("hud_controller", "P: show or hide the live controller visualizer"),
+            ("hud_controller", "F1: show or hide the gamepad overlay"),
             ("hud_all", "T: show or hide HUD layers"),
             ("dash", "Dash when nothing to use is near. Hold: lunge"), (DemoPlayer.InteractAction, "Context, every class: pick up items, pull levers, press buttons (dojo summons)"), ("freerun", "Tap: next mode, default, parkour or free-running"), ("flip", "Flip: back, round-off, cartwheel or aerial. Crouched: handstand"),
             ("ragdoll", "D-pad left: hold to go limp"),

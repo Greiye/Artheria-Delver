@@ -856,27 +856,59 @@ public partial class AllClassesTest : Node
     private async Task Bard()
     {
         var kit = Kit<BardKit>();
-        async Task Note(string action) { await Until(() => !kit.OnBeat, 60); await Until(() => kit.OnBeat, 60); await Press(action, 12); }
-        await Face(Vector3.Forward * 2.4f);
-        await Note("bard_middle");
-        float on = Dealt;
-        await Face(Vector3.Forward * 2.4f);
-        await Until(() => kit.OnBeat, 60);
-        await Until(() => kit.ToBeat > 0.28f, 60);
-        await Press("bard_middle", 12);
-        Check("On the beat hits three times as hard", on >= Dealt * 2.5f && Dealt > 0f, $"{on} against {Dealt}");
-        foreach (var note in new[] { "bard_high", "bard_high", "bard_middle" }) await Note(note);
-        Check("X X Y is the March", kit.Knows(BardKit.Song.March) && Self.Hasted > 0f, $"hasted {Self.Hasted:0.0}, crescendo {kit.Crescendo:0}");
-        for (int i = 0; i < 4; i++) await Note("bard_low");
-        Self.Hasted = 0f;
-        float had = kit.Crescendo;
-        await Press("bard_replay", 10);
-        Check("Plays it again for 20", Self.Hasted > 0f && kit.Crescendo < had - 15f, $"{had:0} to {kit.Crescendo:0}");
-        for (int i = 0; i < 6; i++) await Note("bard_low");
+        async Task Stick(Vector2 way)
+        {
+            Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.RightX, AxisValue = way.X });
+            Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.RightY, AxisValue = -way.Y });
+            await Frames(1);
+        }
+        async Task Play(string steps)
+        {
+            Hold("bard_raise");
+            foreach (char c in steps)
+            {
+                await Until(() => kit.ToBeat > 0.15f, 60);
+                await Until(() => kit.ToBeat < 0.02f, 60);
+                await Stick(NoteWheel.Way(c - '0'));
+                await Frames(6);
+                await Stick(Vector2.Zero);
+            }
+            Free();
+        }
+        await Face(Vector3.Forward * 2f);
+        await Play("1345");
+        Check("1 3 4 5 is the March, and notes hurt nobody", kit.Singing == Song.March && Self.Hasted > 0f && Dealt == 0f, $"{kit.Singing}, hasted {Self.Hasted:0.0}, {Dealt} dealt");
+        await Face(Vector3.Forward * 1.6f);
+        await Press("bard_swing", 40);
+        Check("The instrument swings", Dealt >= 8f, $"{Dealt}");
+        await Face(Vector3.Forward * 3f);
+        await Play("1515");
+        await Frames(60);
+        Check("Drums hit on every beat", kit.Singing == Song.Drums && Dealt >= 4f, $"{kit.Singing}, {Dealt}");
+        await Until(() => kit.Singing == null, 600);      // on its own beat again, not the verse's
+        await Play("3353");
+        Check("The Lullaby slows, and the drums stop", kit.Singing == Song.Lullaby && Foe.Slowed > 0f, $"{kit.Singing}, slowed {Foe.Slowed:0.0}");
         Self.Health = 50f;
-        float before = Dealt;
+        await Face(Vector3.Forward * 2.4f);
         await Press("bard_finale", 10);
-        Check("Finale heals and hits", Self.Health > 55f && Dealt > before + 8f && kit.Crescendo < 1f, $"health {Self.Health:0}, {Dealt - before:0}");
+        Check("Finale heals and hits", Self.Health > 55f && Dealt > 8f && kit.Crescendo < 1f, $"health {Self.Health:0}, {Dealt:0}");
+
+        // Sleep: every note held for its beat
+        await Face(Vector3.Forward * 5f);
+        await Press("bard_play", 3);
+        foreach (char c in BardSongs.Rituals[0].Steps)
+        {
+            await Until(() => kit.ToBeat > 0.25f, 60);
+            await Stick(NoteWheel.Way(c - '0'));
+            await Until(() => kit.ToBeat < 0.02f, 60);
+            await Frames(4);
+        }
+        await Stick(Vector2.Zero);
+        Check("Brahms' Lullaby puts a foe to sleep", kit.Playing && Foe.Asleep > 8f && Foe.Stunned > 0f, $"{kit.Rite}, asleep {Foe.Asleep:0.0}");
+        Foe.Take(new HitInfo { Damage = 5f, Source = Self });
+        await Frames(20);
+        Check("Until something hits it", Foe.Asleep <= 0f && Foe.Stunned <= 0.3f, $"{Foe.Asleep:0.0}, stunned {Foe.Stunned:0.0}");
+        await Press("bard_play", 3);
     }
 
     private async Task Wizard()

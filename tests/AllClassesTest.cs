@@ -1078,7 +1078,7 @@ public partial class AllClassesTest : Node
     {
         await Face(Vector3.Forward * 1.2f);
         for (int i = 0; i < 3; i++) await Press("lucha_chop", 16);
-        Check("Chop, chop, big chop", Dealt is >= 32f and <= 34f, $"{Dealt}");   // 7 + 7x1.1 + 14x1.3 PunchString = 33
+        Check("Chop, chop, big chop", Dealt is >= 24f and <= 32f, $"{Dealt}");   // 7 + 7 + 14: the string bonus is the Boxer's
 
         await Face(Vector3.Forward * 2.8f);
         await Press("lucha_rana", 100);

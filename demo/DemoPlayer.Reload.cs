@@ -13,21 +13,21 @@ public partial class DemoPlayer
 
     private static void AddReload()
     {
-        if (InputMap.HasAction(ReloadAction)) return;
+        if (InputMap.HasAction(ButtonMap.Id(ReloadAction))) return;
         InputMap.AddAction(ReloadAction, 0.5f);
         InputMap.ActionAddEvent(ReloadAction, new InputEventKey { PhysicalKeycode = Key.R, Device = -1 });
         InputMap.ActionAddEvent(ReloadAction, new InputEventJoypadButton { ButtonIndex = JoyButton.B, Device = -1 });
     }
 
-    // With the pistol out the button is the gun's: a tap reloads and holding it looks how full the magazine is. Otherwise it changes the mode
+    private bool GunOut => Weapons.Current == Weapon.Pistol && Classes.Kit == null;
+
+    // A tap reloads, and holding it looks how full the magazine is
     private void ReadReload(float dt)
     {
-        bool gun = Weapons.Current == Weapon.Pistol && Classes.Kit == null;
-        if (Classes.Kit == null) Motor.FreerunAction = gun ? ClassController.Unused : "freerun";
-        if (!gun) { _reloadHeld = -1f; return; }
-        if (Input.IsActionJustPressed(ReloadAction)) _reloadHeld = 0f;
+        if (!GunOut) { _reloadHeld = -1f; return; }
+        if (Input.IsActionJustPressed(ButtonMap.Id(ReloadAction))) _reloadHeld = 0f;
         if (_reloadHeld < 0f) return;
-        if (!Input.IsActionPressed(ReloadAction)) { _reloadHeld = -1f; if (Weapons.TryReload()) Flash("Reload"); }
+        if (!Input.IsActionPressed(ButtonMap.Id(ReloadAction))) { _reloadHeld = -1f; if (Weapons.TryReload()) Flash("Reload"); }
         else if ((_reloadHeld += dt) >= HoldToCheck) { _reloadHeld = -1f; Animator.PlayMove("mag_check", 0.6f); Flash(MagazineLook()); Classes.Say(MagazineLook()); }
     }
 

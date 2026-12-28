@@ -31,7 +31,7 @@ public partial class DemoPlayer
 
     private void SetUpUiInteract()
     {
-        if (!InputMap.HasAction(InteractAction))
+        if (!InputMap.HasAction(ButtonMap.Id(InteractAction)))
         {
             InputMap.AddAction(InteractAction, 0.5f);
             InputMap.ActionAddEvent(InteractAction, new InputEventJoypadButton { ButtonIndex = JoyButton.X, Device = -1 });
@@ -111,7 +111,7 @@ public partial class DemoPlayer
         _promptAnchor = chosen.At;
         string prompt = chosen.Target != null ? chosen.Target.Prompt() : $"Pick up {chosen.Prop.Kind.Name}";
         InteractPrompt = _promptText = $"[{MoveList.ButtonFor(InteractAction, _usingPad)}] {prompt}";
-        if (!Input.IsActionJustPressed(InteractAction)) return;
+        if (!Input.IsActionJustPressed(ButtonMap.Id(InteractAction))) return;
         _interactFired = true;
         Classes.Mute(PadSlot.X);
         Classes.Mute(PadSlot.B);

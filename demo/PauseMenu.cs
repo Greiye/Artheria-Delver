@@ -100,7 +100,7 @@ public partial class PauseMenu : CanvasLayer
         _resume.FocusEntered += () => ShowGroup(-1);
         ClassPicker = new OptionButton { TooltipText = "Class" };
         foreach (var name in DemoPlayer.ClassNames) ClassPicker.AddItem(name == "None" ? "No class" : name);
-        ClassPicker.ItemSelected += i => { Player.UseClass(DemoPlayer.ClassNames[(int)i]); OptionsStore.Save(); Refresh(); };
+        ClassPicker.ItemSelected += i => { Player.UseClass(DemoPlayer.ClassNames[(int)i]); OptionsStore.Save("class"); Refresh(); };
         OptionsStore.Register("class", () => Player.Classes.Kit?.Definition.Name ?? "None", v => Player.UseClass(v.AsString()));
         ClassPicker.FocusEntered += () => ShowGroup(-1);
         _sync.Add(() => ClassPicker.Select(Mathf.Max(0, System.Array.IndexOf(DemoPlayer.ClassNames, Player.Classes.Kit?.Definition.Name))));
@@ -179,6 +179,7 @@ public partial class PauseMenu : CanvasLayer
             Toggle(movement, name, () => motor.Allows(set), on => motor.Moves = on ? motor.Moves | set : motor.Moves & ~set);
         Toggle(movement, "Limb climbing", () => motor.LimbClimbing, on => motor.LimbClimbing = on);
         Toggle(movement, "Vault by itself (Default mode)", () => motor.AutoVault, on => motor.AutoVault = on);
+        Toggle(movement, "Strict landings (Parkour class)", () => motor.StrictLandings, on => motor.StrictLandings = on);
         Toggle(movement, "Take cover by itself", () => motor.AutoCover, on => motor.AutoCover = on);
         Toggle(movement, "Tucked side aerials", () => animator.TuckedAerials, on => animator.TuckedAerials = on);
         Choice(movement, () => "Flip with left or right", ["Hardest you can", "Cartwheel", "One-handed cartwheel", "Side aerial"], () => (int)motor.SideMove, i => motor.SideMove = (SideMove)i);
@@ -427,7 +428,7 @@ public partial class PauseMenu : CanvasLayer
     private void AddFightingEnemies(Container group)
     {
         var tuning = Player.FoeTuning;
-        string[] kinds = [DemoPlayer.AnyClass, .. DemoPlayer.ClassNames.Where(n => n != "None").Union(EnemyType.All.Select(e => e.Name))];
+        string[] kinds = [DemoPlayer.AnyClass, .. DemoPlayer.FighterNames.Union(EnemyType.All.Select(e => e.Name))];
         void Percent(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
             Slide(group, () => $"{text}: {now() * 100f:0}%", from, to, 5, () => Mathf.Round(now() * 100f), v => set((float)v / 100f));
         Toggle(group, "Fighting enemies", () => Player.FoesOn, on => Player.FoesOn = on);
@@ -458,7 +459,7 @@ public partial class PauseMenu : CanvasLayer
     private void AddAllies(Container group)
     {
         var tuning = Player.AllyTuning;
-        string[] kinds = [DemoPlayer.AnyClass, .. DemoPlayer.ClassNames.Where(n => n != "None")];
+        string[] kinds = [DemoPlayer.AnyClass, .. DemoPlayer.FighterNames];
         void Percent(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
             Slide(group, () => $"{text}: {now() * 100f:0}%", from, to, 5, () => Mathf.Round(now() * 100f), v => set((float)v / 100f));
         void Metres(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
@@ -646,8 +647,9 @@ public partial class PauseMenu : CanvasLayer
     private void Toggle(Container group, string text, System.Func<bool> now, System.Action<bool> set, bool persist = true)
     {
         var button = new CheckButton { Text = text };
-        button.Toggled += on => { set(on); if (persist) OptionsStore.Save(); Refresh(); };
-        if (persist) OptionsStore.Register(OptionKey(text), () => now(), v => set(v.AsBool()));
+        string key = OptionKey(text);     // only this row is written, not what the game set by itself
+        button.Toggled += on => { set(on); if (persist) OptionsStore.Save(key); Refresh(); };
+        if (persist) OptionsStore.Register(key, () => now(), v => set(v.AsBool()));
         _sync.Add(() => button.SetPressedNoSignal(now()));
         group.AddChild(button);
     }
@@ -655,8 +657,9 @@ public partial class PauseMenu : CanvasLayer
     private HSlider Slide(Container group, System.Func<string> text, double min, double max, double step, System.Func<double> now, System.Action<double> set, bool persist = true)
     {
         var slider = new HSlider { MinValue = min, MaxValue = max, Step = step, SizeFlagsVertical = Control.SizeFlags.Fill };
-        slider.ValueChanged += value => { set(value); if (persist) OptionsStore.Save(); Refresh(); };
-        if (persist) OptionsStore.Register(OptionKey(text()), () => now(), v => set(Mathf.Clamp(v.AsDouble(), min, max)));
+        string key = OptionKey(text());
+        slider.ValueChanged += value => { set(value); if (persist) OptionsStore.Save(key); Refresh(); };
+        if (persist) OptionsStore.Register(key, () => now(), v => set(Mathf.Clamp(v.AsDouble(), min, max)));
         _sync.Add(() => slider.SetValueNoSignal(now()));
         return Row(SlideTarget(group, text), text, slider);
     }
@@ -665,8 +668,9 @@ public partial class PauseMenu : CanvasLayer
     {
         var choice = new OptionButton();
         foreach (var name in names) choice.AddItem(name);
-        choice.ItemSelected += i => { set((int)i); if (persist) OptionsStore.Save(); Refresh(); };
-        if (persist) OptionsStore.Register(OptionKey(text()), () => now(), v => { int i = v.AsInt32(); if (i >= 0 && i < names.Length) set(i); });
+        string key = OptionKey(text());
+        choice.ItemSelected += i => { set((int)i); if (persist) OptionsStore.Save(key); Refresh(); };
+        if (persist) OptionsStore.Register(key, () => now(), v => { int i = v.AsInt32(); if (i >= 0 && i < names.Length) set(i); });
         _sync.Add(() => choice.Select(now()));
         return Row(group, text, choice);
     }

@@ -693,6 +693,7 @@ public partial class Chapter1 : Node3D
     // Core drain: must be up on the core ledge. Refills slow-time charge.
     public bool DrainCore()
     {
+        if (Now != Phase.Golem) return false;     // already down: a late press must not bring it down twice
         if (At.DistanceTo(new Vector3(0, -8.6f, 64.6f)) > 3.2f) { Say("Too far", "Climb to the core first."); return false; }
         Core = Mathf.Max(0f, Core - (Chapter1Rules.GolemPhase(Core, 100f) == 2 ? 50f : 25f)); // core rip: phase-2 drain doubles
         _slowCharge = 1f;

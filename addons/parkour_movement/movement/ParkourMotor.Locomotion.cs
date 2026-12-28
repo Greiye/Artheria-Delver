@@ -94,6 +94,7 @@ public partial class ParkourMotor
 
     private void StepAirSpin(float delta)
     {
+        if (ManualPower) { StepManualSpin(delta); return; }
         if (Body.IsOnFloor())
         {
             AirSpinRotation = Vector2.Zero;
@@ -114,6 +115,7 @@ public partial class ParkourMotor
         result.PlyoJump = true;
         result.PlyoChargeScale = 0.5f + charge * charge;
         result.PlyoForwardImpulse = forward * PlyoForwardImpulse * charge * charge;
+        if (ManualPower) PowerJump(charge, velocity, wishDir, ref result);
         result.JumpConsumed = true;
         _wasOnFloor = false;
         _lastFallSpeed = 0f;

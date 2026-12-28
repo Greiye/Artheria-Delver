@@ -62,10 +62,10 @@ public partial class ParkourKitTest : Node
 
         player.UseClass("None");
         await Frames(2);
-        Check("Unclassed movement retains the Parkour controls",
-            player.Classes.Kit == null && player.Motor.PrimeStanceEnabled
-            && player.Motor.FlowEnabled && player.Motor.SpinModifierEnabled
-            && player.Motor.PrecisionModeEnabled && player.Motor.RollAction == "roll");
+        Check("Without a class movement is simple and automatic",
+            player.Classes.Kit == null && player.Motor.Mode == LocomotionMode.Default && !player.Motor.PrimeStanceEnabled
+            && !player.Motor.FlowEnabled && !player.Motor.SpinModifierEnabled && !player.Motor.ManualPower
+            && !player.Motor.PrecisionModeEnabled && player.Motor.RollAction == "");
 
         scene.QueueFree();
         await Frames(2);

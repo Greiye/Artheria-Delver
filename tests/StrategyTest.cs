@@ -201,7 +201,8 @@ public partial class StrategyTest : Node
         await Tap("jump", 1);
         await Frames(70);
         Input.ActionRelease("forward");
-        Check("A table stops a walk at them, and can be vaulted locked on", locked && stopped && _player.GlobalPosition.Z - Open.Z < -2f, $"locked {locked}, stopped {stopped}, at {_player.GlobalPosition - Open}");
+        // Jump is off while locked on, by choice (fix notes, 2026-12-26)
+        Check("A table stops a walk at them, and jump stays off while locked on", locked && stopped && _player.GlobalPosition.Z - Open.Z > -1.6f, $"locked {locked}, stopped {stopped}, at {_player.GlobalPosition - Open}");
         ClearThings();
     }
 
@@ -263,7 +264,7 @@ public partial class StrategyTest : Node
         Input.ActionPress("left");
         await Tap("fighter_dodge", 6);
         Input.ActionRelease("left");
-        Check("No dodging out of a blow on its way", winding && Classes.Striker.IsBusy && _player.GlobalPosition.DistanceTo(at) < 0.5f, $"{winding}, {_player.GlobalPosition.DistanceTo(at):0.00} m");
+        Check("A blow still winding up can be dodged out of", winding && !Classes.Striker.IsBusy && _player.GlobalPosition.DistanceTo(at) > 0.1f, $"{winding}, {_player.GlobalPosition.DistanceTo(at):0.00} m");
     }
 
     // --- staged fights: the same blow over and over, and what each kind is weak to

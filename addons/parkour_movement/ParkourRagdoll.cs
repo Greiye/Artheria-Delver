@@ -143,6 +143,14 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         _root = new Node3D { TopLevel = true, Name = "Ragdoll" };
         Motor.Body.GetParent().AddChild(_root);
         _root.GlobalTransform = Transform3D.Identity;
+        // Going limp on the ground with a part of the pose under it, all of the body is lifted out: a part that starts below falls out of the world
+        if (Motor.Body.IsOnFloor())
+        {
+            float lowest = 0f, floor = Motor.Body.GlobalPosition.Y;
+            foreach (var (_, from, to, _, _, _) in Layout)
+                foreach (string end in new[] { from, to }) lowest = Mathf.Min(lowest, (world * skeleton.GetBoneGlobalPose(Bone(end)).Origin).Y - floor);
+            world.Origin += Vector3.Down * lowest;
+        }
         Vector3 pivot = world * skeleton.GetBoneGlobalPose(Bone("Hips")).Origin;
         _skin = new PhysicsMaterial { Friction = 0.7f, Bounce = 0.05f };
 

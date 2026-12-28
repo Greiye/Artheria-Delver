@@ -19,13 +19,13 @@ public partial class DemoPlayer
     {
         GameMode.StartIn(GetTree().CurrentScene);
         if (GameMode.Debug) _lineUp = EveryWeapon;
-        if (!InputMap.HasAction(HealAction))
+        if (!InputMap.HasAction(ButtonMap.Id(HealAction)))
         {
             InputMap.AddAction(HealAction, 0.5f);
             InputMap.ActionAddEvent(HealAction, new InputEventKey { PhysicalKeycode = Key.J, Device = -1 });
             InputMap.ActionAddEvent(HealAction, new InputEventJoypadButton { ButtonIndex = JoyButton.DpadUp, Device = -1 });
         }
-        AddChild(Kits = new HealthKits { Classes = Classes, Action = HealAction });
+        AddChild(Kits = new HealthKits { Classes = Classes, Action = "" });     // ReadHeal asks for it
         Kits.Started += () => { Flash("Patching up"); HitSounds.Play("seize", GlobalPosition + Vector3.Up, -8f, 1.3f); };
         Kits.Finished += () => Flash("Patched up");
         Kits.Refused += why => { Flash(why); Classes.Say(why); };
@@ -69,6 +69,29 @@ public partial class DemoPlayer
         self.Endless = Kits.Infinite = Weapons.InfiniteAmmo = Weapons.InfiniteKnives = RangerKit.EndlessArrows = debug;
         if (!debug) Weapons.Restock();
         Pad.ShowStatus = _debugMark.Visible = debug;
+    }
+
+    private const float HoldToHeal = 0.35f;
+    private bool _healShared, _healTapped;      // on one button with the mode or the boxer's stance, as the pad's D-pad up comes; let go early this frame
+    private bool _healWas, _otherWas;           // down last frame
+    private float _healHeld;
+
+    // By itself the health kit's button works at once. Sharing one, a tap is left to the other action and holding it heals
+    private void ReadHeal(float dt)
+    {
+        _healTapped = false;
+        bool heal = Input.IsActionPressed(ButtonMap.Id(HealAction)), other = Input.IsActionPressed(ButtonMap.Id("freerun")) || Input.IsActionPressed(ButtonMap.Id("boxing_stance"));
+        bool pressed = heal && !_healWas, together = other && !_otherWas;
+        (_healWas, _otherWas) = (heal, other);
+        if (pressed)
+        {
+            _healShared = together;
+            _healHeld = 0f;
+            if (!_healShared) Kits.TryUse();
+        }
+        if (!_healShared) return;
+        if (!heal) (_healShared, _healTapped) = (false, _healHeld < HoldToHeal);
+        else if (_healHeld < HoldToHeal && (_healHeld += dt) >= HoldToHeal && Classes.Kit is not BardKit { Playing: true }) Kits.TryUse();
     }
 
     private void HoldMode()

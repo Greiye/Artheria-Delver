@@ -229,7 +229,7 @@ public partial class FixNotesMoreTest : Node
             await Tap("class_a", 60);
             foe.GlobalPosition = _player.GlobalPosition - _player.GlobalBasis.Z * 2.5f;
             Classes.StandDown();
-            Input.ActionPress("forward"); Input.ActionPress("sprint"); await Frames(60); Input.ActionRelease("forward"); Input.ActionRelease("sprint");
+            Input.ActionPress("forward"); Input.ActionPress("sprint"); await Frames(12); await Tap("dash", 48); Input.ActionRelease("forward"); Input.ActionRelease("sprint");
         });
         await Lesson(7, async () => { Weapons.Draw(Weapon.Pistol); await Frames(20); await Tap("attack", 30); await Tap("reload", 10); });
         Check("Each lesson waits, and doing it brings the next", stuck == "", stuck == "" ? $"{tutorial.Count} lessons" : stuck);

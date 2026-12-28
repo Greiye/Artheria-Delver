@@ -707,6 +707,7 @@ public partial class SoldierAnimator : Node
         if (!Player.IsOnFloor() && !motor.IsFlipping && !motor.IsRolling && !motor.IsVaulting)
         {
             pitch += motor.AirSpinRotation.Y;
+            if (motor.AirSpinRotation.Y != 0f) pivot = 0.95f;       // over about the hips, so the head doesn't go through the floor
             spin += motor.AirSpinRotation.X;
         }
 

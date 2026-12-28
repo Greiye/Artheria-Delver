@@ -129,7 +129,7 @@ public partial class PadPanel : Control
         // Short enough for the badge
         if (UsingPad) name = name == "(not bound)" ? "-" : name.Replace("D-pad ", "D").Replace(" stick ", "").Replace("up", "↑").Replace("down", "↓").Replace("left", "←").Replace("right", "→");
         else if (name == "(not bound)") name = "-";
-        Row(o, row, right, name, text, InputMap.HasAction(action) && Input.IsActionPressed(action));
+        Row(o, row, right, name, text, InputMap.HasAction(ButtonMap.Id(action)) && Input.IsActionPressed(ButtonMap.Id(action)));
     }
 
     private void Row(Vector2 o, int row, bool right, string name, string text, bool down)

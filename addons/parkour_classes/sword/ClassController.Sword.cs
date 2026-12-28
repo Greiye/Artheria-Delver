@@ -1,4 +1,5 @@
 using Godot;
+using ParkourMovement;
 using ParkourWeapons;
 
 namespace ParkourClasses;
@@ -89,7 +90,7 @@ public partial class ClassController
     {
         if (Kit.Fences && Pad != null) Wear();
         if (SwordGone > 0f && (SwordGone = Mathf.Max(0f, SwordGone - dt)) <= 0f && Kit.Fences && InCombat) SwordOut = true;
-        if (Pad == null && Input.IsActionJustPressed(SwordAction)) ToggleSword();
+        if (Pad == null && Input.IsActionJustPressed(ButtonMap.Id(SwordAction))) ToggleSword();
         // A broken sword arm, or crawling, puts it away
         if (SwordOut && (Self.Limp(BodyZone.RightArm) || Self.Crawling))
         {

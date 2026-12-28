@@ -45,7 +45,8 @@ public partial class NoEnemyTest : Node
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
         try
         {
-            foreach (string name in DemoPlayer.ClassNames.Skip(1)) if (only == "" || only.Split(',').Contains(name)) await Play(name);
+            // The Boxer fights with the right stick (boxing_full_spectrum_test), the professions only in the WIP bay (wip_professions_test)
+            foreach (string name in DemoPlayer.ClassNames.Skip(1).Except(["Boxer", "Sword-rider", "Literal Trickster"])) if (only == "" || only.Split(',').Contains(name)) await Play(name);
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");

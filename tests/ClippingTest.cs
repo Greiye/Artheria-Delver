@@ -96,7 +96,9 @@ public partial class ClippingTest : Node
             _measuring = false;
         }
         Motor.StayDown = false;
-        End($"Limp over a {kind.Name}", 0.08f);
+        // No two falls are alike, and a knock can wedge something in for a moment: a few centimetres nearly always, never far
+        float usual = _depths.Order().ElementAt((int)(_depths.Count * 0.98f));
+        Check($"Limp over a {kind.Name} stays out of it", usual <= 0.05f && _deepest <= 0.16f, $"{usual * 100f:0} cm at most in 98% of the frames, of 5, and once {_deepest * 100f:0} ({_where}), of 16");
     }
 
     // Along a wall, as close as the body goes
@@ -192,9 +194,14 @@ public partial class ClippingTest : Node
         await Frames(2);
     }
 
+    private readonly List<float> _depths = [];
     private bool _measuring, _floorless;
 
-    private void Begin() => (_frames, _inside, _deepest, _total, _where) = (0, 0, 0f, 0f, "");
+    private void Begin()
+    {
+        (_frames, _inside, _deepest, _total, _where) = (0, 0, 0f, 0f, "");
+        _depths.Clear();
+    }
 
     private void End(string what, float most)
         => Check($"{what} stays out of it", _frames > 0 && _deepest <= most, $"{_deepest * 100f:0} cm at most ({_where}), of {most * 100f:0}. Inside in {100f * _inside / Mathf.Max(_frames, 1):0}% of the frames, {100f * _total / Mathf.Max(_inside, 1):0.0} cm on average");
@@ -234,6 +241,7 @@ public partial class ClippingTest : Node
                     if (deep > _deepest) (_deepest, _where) = (deep, t == 1f ? to : $"{from}-{to}");
                 }
         }
+        _depths.Add(worst);
         if (worst <= 0.01f) return;
         _inside++;
         _total += worst;

@@ -83,8 +83,8 @@ public partial class LimbClearance : SkeletonModifier3D
         Vector3 clear = limp ? world * sk.GetBoneGlobalPose(_bones[0]).Origin : Body.GlobalPosition;
         if (!off && Touches(_near, limp ? clear : clear + Vector3.Up * (hands ? Lowest + 0.95f : 0.6f)))
         {
-            // An elbow or knee is only cleared by the body giving, so those come first. Twice, since out of one thing can be into another
-            for (int pass = 0; pass < 2; pass++)
+            // An elbow or knee is only cleared by the body giving, so those come first. More than once, since out of one thing can be into another
+            for (int pass = 0; pass < 4; pass++)
             {
                 Vector3 most = Vector3.Zero;
                 for (int limb = 0; limb < 5; limb++)

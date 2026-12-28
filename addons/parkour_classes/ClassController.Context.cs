@@ -212,7 +212,7 @@ public partial class ClassController
         Prop best = null;
         float least = 1.6f;
         foreach (var prop in Prop.All)
-            if (prop is { CanLift: true, Kind.Heavy: false } && Mathf.Abs(prop.GlobalPosition.Y - Self.Body.GlobalPosition.Y - 0.6f) < 1f && Flat(prop.GlobalPosition).Length() is var far && far < least) (best, least) = (prop, far);
+            if (prop is { CanLift: true, Kind.Heavy: false } and not LooseWeapon && Mathf.Abs(prop.GlobalPosition.Y - Self.Body.GlobalPosition.Y - 0.6f) < 1f && Flat(prop.GlobalPosition).Length() is var far && far < least) (best, least) = (prop, far);
         return best;
     }
 
@@ -235,7 +235,7 @@ public partial class ClassController
         float least = 0.75f;
         foreach (var prop in Prop.All)
         {
-            if (prop is not { Carrier: null, IsBroken: false } || prop.Kind == PropKind.Bottle || prop.LinearVelocity.LengthSquared() > 1f) continue;
+            if (prop is not { Carrier: null, IsBroken: false } or LooseWeapon || prop.Kind == PropKind.Bottle || prop.LinearVelocity.LengthSquared() > 1f) continue;
             Vector3 at = prop.GlobalPosition;
             float gap = Flat(at).Length() - prop.Radius - Self.Radius;
             if (gap < least && Mathf.Abs(at.Y - prop.Extent.Y - Self.Body.GlobalPosition.Y) < 0.3f && Turned(at) < 65f) (best, least) = (prop, gap);

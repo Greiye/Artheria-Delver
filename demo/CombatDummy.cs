@@ -244,8 +244,10 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     private void Arm()
     {
         _unarmed = 0f;
+        Combatant.Dropped = null;
+        Combatant.Arms = !Armable ? Weapon.None : Swordsman ? Weapon.Sword : Mode == DummyMode.Hammer ? Weapon.Hammer : Weapon.Knife;
         Combatant.Armed = Armable;
-        Combatant.Holding = Combatant.Armed ? WeaponItem.New(Swordsman ? Weapon.Sword : Mode == DummyMode.Hammer ? Weapon.Hammer : Weapon.Knife) : null;
+        Combatant.Holding = Combatant.Armed ? WeaponItem.New(Combatant.Arms) : null;
         if (Sword != null) Sword.Item = Combatant.Holding;
     }
 
@@ -259,8 +261,9 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (Sword == null) Cover(able && !IsCrawling);
         if (Fights && Mode is DummyMode.Attack or DummyMode.Knife or DummyMode.Hammer && able && !IsCrawling && Combatant.Fooled <= 0f) Attack(dt);
         if (Sword != null) Fence(dt, able && !IsCrawling);
-        if (Armable && !Combatant.Armed && Combatant.IsAlive && (_unarmed += dt) > RearmTime) Arm();
-        Vector3 walk = able && IsCrawling ? CrawlAbout(dt) : able && Combatant.Lured > 0f ? Go(Combatant.LuredTo, dt) : Mode == DummyMode.Roam && able ? Roam(dt) : Vector3.Zero;
+        var lost = Armable && !Combatant.Armed && Combatant.IsAlive ? LooseWeapon.Nearest(Combatant, FetchRange) : null;
+        if (Armable && !Combatant.Armed && Combatant.IsAlive && lost == null && (_unarmed += dt) > RearmTime) Arm();
+        Vector3 walk = lost != null && able && !IsCrawling && !Striker.IsBusy ? Fetch(lost, dt) : _strayed && able && !IsCrawling && Combatant.Armed ? Return(dt) : able && IsCrawling ? CrawlAbout(dt) : able && Combatant.Lured > 0f ? Go(Combatant.LuredTo, dt) : Mode == DummyMode.Roam && able ? Roam(dt) : Vector3.Zero;
         Combatant.Tick(dt);
         Combatant.Height = (IsCrawling ? 0.5f : 1.8f) * Size;
         Striker.Tick(dt);
@@ -310,6 +313,26 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             return Vector3.Zero;
         }
         return Go(_goal, dt);
+    }
+
+    // Its weapon was knocked away: walks over and picks up the nearest of its sort, then goes back to its place
+    private const float FetchRange = 8f, ArmsReach = 0.8f;
+    private bool _strayed;
+
+    private Vector3 Fetch(LooseWeapon weapon, float dt)
+    {
+        _strayed = true;
+        if (((weapon.GlobalPosition - GlobalPosition) with { Y = 0f }).Length() > ArmsReach) return Go(weapon.GlobalPosition, dt);
+        weapon.ArmWith(Combatant);
+        _unarmed = 0f;
+        return Vector3.Zero;
+    }
+
+    private Vector3 Return(float dt)
+    {
+        Vector3 way = Go(_home, dt);
+        if (way == Vector3.Zero) _strayed = false;
+        return way;
     }
 
     private Vector3 Go(Vector3 goal, float dt)

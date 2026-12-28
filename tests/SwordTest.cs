@@ -270,8 +270,7 @@ public partial class SwordTest : Node
         await Press(Break, 5);
         Check("And wrenches it out of the hand", !Theirs.Drawn && !_foe.Combatant.Armed && Mine.Drawn, $"armed {_foe.Combatant.Armed}");
         Free();
-        _foe.RearmTime = 1f;
-        await Frames(120);
+        await Until(() => Theirs.Drawn, 400);       // walks over to where it fell
         Check("They fetch another", Theirs.Drawn, "");
         await Catch();
         await Until(() => !Mine.HasCaught, 150);

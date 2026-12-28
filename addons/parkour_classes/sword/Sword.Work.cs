@@ -64,16 +64,28 @@ public partial class Sword
     // Whatever weapon is in their hand, out of it. False when there is none
     private bool KnockAway(Combatant foe)
     {
+        if (!Strip(foe)) return false;
+        Disarmed?.Invoke(true);
+        return true;
+    }
+
+    // The same, whoever or whatever did it
+    internal static bool Strip(Combatant foe)
+    {
         var theirs = foe.Sword is { Drawn: true } sword ? sword : null;
         if (theirs == null && !foe.Armed) return false;
         if (theirs != null) theirs.Lose(); else Disarm(foe);
-        Disarmed?.Invoke(true);
         theirs?.Disarmed?.Invoke(false);
         return true;
     }
 
     private static void Disarm(Combatant foe)
     {
+        if (LooseWeapon.Drops.Real)
+        {
+            LooseWeapon.Drop(foe, ClassController.Lost(foe, foe.Holding ?? (foe.Sword is { } was && !foe.Armed ? was.Item : ParkourWeapons.WeaponItem.New(ParkourWeapons.Weapon.Knife))));
+            if (foe.Sword != null) foe.Sword.Item = ParkourWeapons.WeaponItem.Own(ParkourWeapons.Weapon.Sword);
+        }
         (foe.Armed, foe.Holding) = (false, null);
         foe.Unbalance(10f, 0.5f);
         foe.Exposed = Mathf.Max(foe.Exposed, 1f);

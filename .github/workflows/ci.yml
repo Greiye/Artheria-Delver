@@ -130,6 +130,7 @@ jobs:
           - trial_test
           - tutorial_parts_test
           - wall_grab_test
+          - weapon_drop_test
           - wip_professions_test
     steps:
       - uses: actions/checkout@v4

@@ -106,6 +106,7 @@ public partial class PropHands : Node
         if (prop is not { CanLift: true } || Held != null || !Self.IsAlive || Self.LimpArms > 0 || Self.Crawling
             || Self.HeldBy != null || Self.Stunned > 0f || Self.Floored > 0f
             || Motor.IsRagdolling || Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing) return false;
+        if (prop is LooseWeapon weapon && weapon.ArmWith(Self)) return true;
         if (Classes.Weapons is { Current: not ParkourWeapons.Weapon.None } weapons) weapons.Draw(ParkourWeapons.Weapon.None);
         if (Classes.Sword.Drawn) Classes.Sword.Drawn = false;
         return TakeNow(prop);
@@ -114,6 +115,7 @@ public partial class PropHands : Node
     public bool Take(Prop prop)
     {
         if (prop is not { CanLift: true } || Held != null || !HandsFree || (prop.Kind.Heavy && !Motor.FreeToAct)) return false;
+        if (prop is LooseWeapon weapon && weapon.ArmWith(Self)) return true;
         return TakeNow(prop);
     }
 

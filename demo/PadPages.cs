@@ -29,19 +29,14 @@ public static class PadPages
     {
         var plain = PadLayer.Bound("", "Standing, running or in the air",
             ("forward", "Move: tilt to walk or run"), ("look_up", "Look"), ("jump", "Jump, vault, climb"), ("slide", "Crouch, slide at a run. Hold: prone"),
-            ("prime_stance", "RT: hold before contact to prime a vault; hold longer to charge a plyo jump"),
-            ("roll", "B: recovery roll; with RT at a drop: dive roll; with RB in the air: 360 dive roll"),
-            ("flow", "LB: Flow state; hold LB+RB then release to recenter facing"),
-            ("spin_modifier", "RB: rotational modifier in the air"),
-            ("precision_mode", "Toggle low-speed precision movement (keyboard N; rebindable)"),
             ("camera_mod", "Hold D-pad down and move the right stick vertically to zoom"),
             ("hud_controller", "P: show or hide the live controller visualizer"),
             ("hud_all", "T: show or hide HUD layers"),
-            ("dash", "Dash when nothing to use is near. Hold: lunge"), (DemoPlayer.InteractAction, "Context, every class: pick up items, pull levers, press buttons (dojo summons)"), ("freerun", "Next mode: default, parkour, free-running. Pistol out: reload, hold to check the magazine"), ("flip", "Flip: back, round-off, cartwheel or aerial. Crouched: handstand"),
+            ("dash", "Dash when nothing to use is near. Hold: lunge"), (DemoPlayer.InteractAction, "Context, every class: pick up items, pull levers, press buttons (dojo summons)"), ("freerun", "Tap: next mode, default, parkour or free-running"), ("flip", "Flip: back, round-off, cartwheel or aerial. Crouched: handstand"),
             ("ragdoll", "D-pad left: hold to go limp"),
             ("sprint_toggle", "Sprint"), ("camera_view", "Camera view"), ("aim", "Aim. Tap: put a prop down"), ("attack", "RT: shoot, slash, throw. Empty-handed near a prop: pick it up, then swing it"),
             ("weapon_next", "Pistol, knives, hammer, none. Hold: weapon wheel, the right stick picks"), ("slowmo", "Slow motion (keyboard X)"), ("reset", ButtonMap.Of("reset", true).Any(e => e.IsAction("camera_view")) ? "Hold: start over" : "Start over"), ("pause", "Pause menu"),
-            (ClassController.LockAction, "With a class: lock on, draw or put away weapons"), (DemoPlayer.HealAction, "Use a health kit"), (CaptureTool.CaptureTool.RecordAction, "Record"));
+            (ClassController.LockAction, "With a class: lock on, draw or put away weapons"), (DemoPlayer.HealAction, "Hold: use a health kit"), ("grapple_throw", "Throw down the foe you are close to"), (DemoPlayer.ReloadAction, "Pistol out: reload. Hold: check the magazine"), (CaptureTool.CaptureTool.RecordAction, "Record"));
         return new("On foot", $"Without a class, or with one before weapons are drawn. A class has no pistol. Its {PadLayout.Name(PadSlot.LT, true)} and {PadLayout.Name(PadSlot.RT, true)} draw its weapons and act at once, and {MoveList.ButtonFor(ClassController.LockAction, true)} draws them or puts them away. Ragdoll is disabled while the Bard owns the D-pad.",
         [
             plain,

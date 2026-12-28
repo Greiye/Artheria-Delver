@@ -62,8 +62,8 @@ public partial class AllClassesTest
 
         // Bash, rim, charge, slam
         await Face(Vector3.Forward * 1.2f);
-        for (int i = 0; i < 3; i++) await Press("shield_bash", 20);   // 7 + 8x1.1 + 10x1.3 PunchString = 29
-        Check("Three bashes, the last a shove", Dealt is >= 28f and <= 30f && _foe.GlobalPosition.DistanceTo(_player.GlobalPosition) > 1.6f, $"{Dealt}, {_foe.GlobalPosition.DistanceTo(_player.GlobalPosition):0.0} m");
+        for (int i = 0; i < 3; i++) await Press("shield_bash", 20);   // 7 + 8 + 10
+        Check("Three bashes, the last a shove", Dealt is >= 24f and <= 26f && _foe.GlobalPosition.DistanceTo(_player.GlobalPosition) > 1.6f, $"{Dealt}, {_foe.GlobalPosition.DistanceTo(_player.GlobalPosition):0.0} m");
         await Face(Vector3.Forward * 1.2f);
         Hold("shield_raise");
         await Frames(30);

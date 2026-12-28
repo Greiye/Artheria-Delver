@@ -68,16 +68,24 @@ jobs:
           - ally_test
           - basketball_test
           - body_part_test
+          - boxing_full_spectrum_test
           - building_test
           - button_map_test
           - called_shot_test
           - campaign_test
+          - capture_test
+          - chapter1_soak_test
+          - chapter1_test
           - class_select_test
           - class_test
+          - combat_controls_test
           - context_test
           - crafting_bench_test
           - crafting_core_test
+          - delta_textures_test
           - dialogue_test
+          - diegetic_test
+          - dojo_interact_test
           - duelist_test
           - enemy_test
           - familiarity_play_test
@@ -94,12 +102,16 @@ jobs:
           - locomotion_input_test
           - menu_test
           - mix_test
+          - mocap_boxing_test
           - music_test
           - no_enemy_test
           - pad_sheet_test
           - parkour_kit_test
+          - persistence_test
+          - power_jump_test
           - prop_test
           - sim_spike_test
+          - skill_tree_test
           - smoke_test
           - sound_test
           - stick_fighter_test
@@ -107,10 +119,14 @@ jobs:
           - stretch_bench_test
           - stretch_test
           - sword_test
+          - system_toggles_test
           - tempo_test
+          - test_yard_test
           - training_test
           - trial_test
+          - tutorial_parts_test
           - wall_grab_test
+          - wip_professions_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

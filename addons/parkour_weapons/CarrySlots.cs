@@ -23,8 +23,19 @@ public partial class CarrySlots : Node
             _knife = Wear(WeaponModels.Knife(), "Hips", new(-0.17f, -0.04f, 0.02f), new(-Mathf.Pi * 0.45f, 0f, 0f));
             _hammer = Wear(WeaponModels.Hammer(), "Spine2", new(0.1f, -0.42f, 0.14f), new(Mathf.Pi * 0.5f, 0f, 0.6f));
         }
-        foreach (var weapon in new[] { Weapon.Pistol, Weapon.Knife, Weapon.Hammer })
-            Model(weapon).Visible = Shown && Weapons.Current != weapon && Weapons.Items.Exists(i => i.Slot == weapon && (weapon != Weapon.Knife || i.Count > 0));
+        Show(Weapon.Pistol);
+        Show(Weapon.Knife);
+        Show(Weapon.Hammer);
+    }
+
+    // Every frame, so without a lambda, which would be made anew each time
+    private void Show(Weapon weapon)
+    {
+        bool worn = false;
+        if (Shown && Weapons.Current != weapon)
+            foreach (var item in Weapons.Items) worn |= item.Slot == weapon && (weapon != Weapon.Knife || item.Count > 0);
+        var model = Model(weapon);
+        if (model.Visible != worn) model.Visible = worn;
     }
 
     private Node3D Wear(Node3D model, string bone, Vector3 at, Vector3 turn)

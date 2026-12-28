@@ -86,6 +86,9 @@ public partial class Trial : CanvasLayer
         return trial;
     }
 
+    // Being timed right now: nothing on the way may carry the runner off
+    public static bool IsOn(DemoPlayer player) => player.GetParent().GetChildren().OfType<Trial>().Any(t => !t.IsQueuedForDeletion() && !t.Finished);
+
     // Best time in seconds, 0 when there is none
     public static float Best(Course run)
     {

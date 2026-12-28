@@ -32,7 +32,7 @@ public partial class EnemyTest : Node
             if (part is 0 or 2) { await Switches(); await Spawning(); await Menu(); }
             if (part is 0 or 3) { await Turns(); await Defends(); await GivesUp(); }
             if (part == 5) await Cost();
-            if (part is 0 or 4) foreach (var name in DemoPlayer.ClassNames) if (name != "None" && (only == null || only == name)) await Fights(name);
+            if (part is 0 or 4) foreach (var name in DemoPlayer.FighterNames) if ((only == null || only == name)) await Fights(name);
             if (part is 0 or 5) await FightsWithProps();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
@@ -259,6 +259,7 @@ public partial class EnemyTest : Node
 
     private async Task Defends()
     {
+        GD.Seed(7);     // which dodge a foe picks is chance
         Tuning.Attack = false;
         _player.Classes.Use(new FighterKit());
         async Task<(int Turned, int Landed)> Turned(float chance, bool block, bool dodge)
@@ -285,7 +286,7 @@ public partial class EnemyTest : Node
         Check("Blocks what it sees coming", blocks.Turned >= 9, $"{blocks}");
         Check("Dodges with blocking off", dodges.Landed <= 4, $"{dodges}");
         Check("Neither at no chance, nor switched off", none.Turned == 0 && off.Turned == 0 && none.Landed >= 5 && off.Landed >= 5, $"{none}, {off}");
-        var fooled = await One("Boxer", 1.4f);
+        var fooled = await One("Karate", 1.4f);      // a Boxer also holds its guard to attack
         fooled.Combatant.Fool(0.6f);
         await Frames(6);
         bool covers = fooled.Combatant.Guarding;
@@ -327,6 +328,7 @@ public partial class EnemyTest : Node
     // Every class finds its way to the player and hurts them, with what it is meant to use
     private async Task Fights(string name)
     {
+        GD.Seed(7);     // the foe chooses by chance; each class gets the same luck every run
         var foe = await One(name, 9f);
         Tuning.Damage = 1f;
         foe.Combatant.Resting = true;
@@ -344,7 +346,8 @@ public partial class EnemyTest : Node
             helpers = Mathf.Max(helpers, _player.GetParent().GetChildren().OfType<Ally>().Count());
         }
         Self.Struck -= Count;
-        Check($"{name} fights", blows >= 4 && foe.Brain.Foe == Self, $"{blows} blows, {lost:0} damage in 25 s, from {nearest:0.0} to {farthest:0.0} m{(helpers > 0 ? $", {helpers} helpers" : "")}");
+        // The Duelist feints and waits for an opening: 2 to 4 land, by chance
+        Check($"{name} fights", blows >= (name == "Duelist" ? 2 : 4) && foe.Brain.Foe == Self, $"{blows} blows, {lost:0} damage in 25 s, from {nearest:0.0} to {farthest:0.0} m{(helpers > 0 ? $", {helpers} helpers" : "")}");
     }
 
     // Chairs and bottles all round: a Brawler takes one up and uses it

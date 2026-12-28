@@ -171,7 +171,7 @@ public partial class ClassController : Node
         if (Weapons != null)
         {
             Weapons.Draw(ParkourWeapons.Weapon.None);
-            Weapons.AttackAction = Weapons.AimAction = Weapons.PistolAction = Weapons.KnifeAction = Weapons.HammerAction = Weapons.NextAction = Unused;
+            Weapons.AttackAction = Weapons.AimAction = Weapons.PistolAction = Weapons.KnifeAction = Weapons.HammerAction = Weapons.NextAction = ButtonMap.Id(Unused);
         }
         kit.Equip();
     }
@@ -230,7 +230,7 @@ public partial class ClassController : Node
         if (Kit == null) return;
         FeelLanding();
 
-        if (Pad == null && Input.IsActionJustPressed(LockAction)) ToggleLock();
+        if (Pad == null && Input.IsActionJustPressed(ButtonMap.Id(LockAction))) ToggleLock();
         else if (Pad == null && Array.Exists(Kit.Actions, a => DrawsAndActs(a.Slot) && Input.IsActionJustPressed(a.Name)) && !ParkourPressed()) Draw();
         if (InCombat)
         {
@@ -261,16 +261,16 @@ public partial class ClassController : Node
 
         // Last, so the motor's step this frame sees the right buttons
         ParkourButtons();
-        if (KitListens) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = Unused;
-        if (ContextTakes) Motor.RagdollAction = Unused;
-        if (BlocksJump) Motor.JumpAction = Unused;
+        if (KitListens) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = ButtonMap.Id(Unused);
+        if (ContextTakes) Motor.RagdollAction = ButtonMap.Id(Unused);
+        if (BlocksJump) Motor.JumpAction = ButtonMap.Id(Unused);
         if (slide != null) Motor.SlideAction = slide;
         Pad?.EndFrame();
     }
 
     // The buttons, whoever is pressing them
-    public bool IsHeld(string action) => Pad == null ? Input.IsActionPressed(action) : Kit.SlotOf(action) is { } slot && Pad.IsHeld(slot);
-    public bool IsJustPressed(string action) => Pad == null ? Input.IsActionJustPressed(action) : Kit.SlotOf(action) is { } slot && Pad.IsPressed(slot);
+    public bool IsHeld(string action) => Pad == null ? Input.IsActionPressed(ButtonMap.Id(action)) : Kit.SlotOf(action) is { } slot && Pad.IsHeld(slot);
+    public bool IsJustPressed(string action) => Pad == null ? Input.IsActionJustPressed(ButtonMap.Id(action)) : Kit.SlotOf(action) is { } slot && Pad.IsPressed(slot);
     public bool IsJumpJustPressed => Pad == null ? Input.IsActionJustPressed(JumpAction) : Pad.IsJumpPressed;
 
     // For whoever has no pad to lock on with: weapons out, and at this one. Null keeps them out with no one in mind

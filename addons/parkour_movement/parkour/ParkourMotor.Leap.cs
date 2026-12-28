@@ -128,6 +128,7 @@ public partial class ParkourMotor
         if (dir.Dot(normal) is > -0.35f or < -0.8f) return false; // along it is a wall-run, straight at it a wall climb
         if (_peeking) return Peeked(Maneuver.TicTac, point);
         IsTicTac = true;
+        _ticPower = ManualPower && IsPlyoCharging ? PowerMeter : 0.5f;     // half is the ordinary kick
         _ticTime = 0f;
         (_ticNormal, _ticDir, _ticSpeed) = (normal, dir, speed);
         TicTacPoint = point + normal * 0.05f;
@@ -149,19 +150,24 @@ public partial class ParkourMotor
         IsTicTac = false;
         if (!Hit(Body.GlobalPosition + Vector3.Up * ChestHeight, -_ticNormal, 1f, out _)) return false; // ran past its end
         Vector3 along = _ticDir - _ticNormal * _ticDir.Dot(_ticNormal), way = along * _ticSpeed * 0.8f + _ticNormal * TicTacOut;
+        float kick = Mathf.Lerp(0.7f, 1.3f, _ticPower), up = TicTacUp * kick;
+        way *= kick;
+        // By hand it goes where the stick points, within what a leg can push
+        if (ManualPower && Flat(_wish) is var aim && aim.Dot(_ticNormal) > 0.2f) way = LimitAngle(_ticNormal, aim.Normalized()) * way.Length();
         TicTacked?.Invoke();
         if (Beyond(Maneuver.TicTac))
         {
-            StartWallJump(_ticNormal, way, TicTacUp * 0.6f, ref result);
+            StartWallJump(_ticNormal, way, up * 0.6f, ref result);
             Fail(Maneuver.TicTac, FarBeyond(Maneuver.TicTac), result.Velocity, Vector3.Up.Cross(_ticNormal) * 2f, ref result);
             return true;
         }
-        StartWallJump(_ticNormal, way, TicTacUp, ref result);
+        StartWallJump(_ticNormal, way, up, ref result);
+        if (ManualPower && StrictLandings) return true;
         // Aim for a ledge if there is one that way
         foreach (float degrees in new[] { 0f, 12f, -12f, 25f, -25f })
-            if (FindCatch(way.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(degrees)), way.Length() * 1.15f, TicTacUp, false, out Vector3 edge, out Vector3 normal, out float air))
+            if (FindCatch(way.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(degrees)), way.Length() * 1.15f, up, false, out Vector3 edge, out Vector3 normal, out float air))
             {
-                Leap(edge, normal, air, TicTacUp, true, ref result);
+                Leap(edge, normal, air, up, true, ref result);
                 break;
             }
         return true;

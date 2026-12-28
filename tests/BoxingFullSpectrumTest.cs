@@ -215,7 +215,7 @@ public partial class BoxingFullSpectrumTest : Node
             Check("R3 deselects, stance kept", BoxerLock.OnR3(true, true) == BoxerLock.Press.Deselect);
             Check("R3 again acquires", BoxerLock.OnR3(true, false) == BoxerLock.Press.Acquire);
             Check("Dead target clears, never replaced", !BoxerLock.Keep(true, false, 1f, 10f) && BoxerLock.Keep(true, true, 1f, 10f));
-            Check("Boxer claims flick (no stick retarget/called shots)", new BoxerKit().ClaimsFlick);
+            Check("Boxer claims flick (no stick retarget/called shots)", new BoxerKit { FullSpectrumHost = true }.ClaimsFlick);
 
             // Clinch resolves.
             Check("Separation inside minimum", ClinchRules.SeparationSpeed(0.5f) > 0f && ClinchRules.SeparationSpeed(1f) == 0f);

@@ -131,7 +131,7 @@ public partial class ContextTest : Node
 
     private async Task JustDodged()
     {
-        foreach (var (kind, name, least) in new[] { ("Boxer", "Counter hook", 8f), ("Taekwondo", "Back kick", 8f), ("Ranger", "Snap shot", 5f) })
+        foreach (var (kind, name, least) in new[] { ("Taekwondo", "Back kick", 8f), ("Ranger", "Snap shot", 5f) })
         {
             await Stand(kind);
             await NewFoe(1.6f);

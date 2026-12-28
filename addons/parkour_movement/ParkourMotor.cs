@@ -151,6 +151,7 @@ public partial class ParkourMotor : Node
             return result;
         }
         UpdateMomentum(dt, onFloor);
+        if (JudgeLanding(onFloor, wishDir, ref result)) return result;
         HandleLanding(onFloor, result.Velocity, wishDir, row);
 
         if (IsFallen)
@@ -167,6 +168,7 @@ public partial class ParkourMotor : Node
         if (IsTicTac && StepTicTac(dt, ref result)) return result;
         if (IsCornerSwinging && StepCornerSwing(dt, wishDir, ref result)) return result;
         KeepHop(dt, onFloor, ref result);
+        KeepPower(dt, onFloor, wishDir, ref result);
         if (IsHandstanding && StepHandstand(dt, onFloor, row, wishDir, ref result)) return result;
         if (IsFlipping && StepFlip(dt, onFloor, row, wishDir, ref result)) return result;
         if ((IsPrecisionJumping || IsPrecisionLanding) && StepPrecision(dt, onFloor, ref result)) return result;
@@ -223,9 +225,9 @@ public partial class ParkourMotor : Node
         if (onFloor && !IsDashing && TryStartCornerSwing(row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && TryStartVault(dt, row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && TryStepUp(dt, row, wishDir, ref result)) return result;
-        if (onFloor && !IsDashing && !IsFreerunning && TryStartPrecision(row, wishDir, ref result)) return result;
+        if (onFloor && !IsDashing && !IsFreerunning && !ManualPower && TryStartPrecision(row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && !IsFreerunning && TryStartTicTac(row, wishDir, ref result)) return result;
-        if (onFloor && !IsDashing && !IsFreerunning && TryStartCatLeap(row, wishDir, ref result)) return result;
+        if (onFloor && !IsDashing && !IsFreerunning && !(ManualPower && StrictLandings) && TryStartCatLeap(row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && Allows(MoveSet.Parkour) && TryStartSqueeze(wishDir)) return result;
         if (onFloor && !IsDashing && (TrySwingUnder(row, ref result) || TryDropDown(row, wishDir, ref result))) return result;
         if (!IsDashing && !IsWallJumping && TryStartWallClimb(onFloor, row, wishDir, ref result)) return result;
@@ -268,7 +270,7 @@ public partial class ParkourMotor : Node
         if (onFloor && !_wasOnFloor)
         {
             if (ClumsyLanding(velocity) || (!IsFlipping && !IsDashing && StumbleIfDue(velocity))) { }
-            else if (row.Has(Maneuver.Roll) && !StaysUp && _lastFallSpeed >= RollMinFallSpeed) TryStartRoll(velocity, wishDir, row);
+            else if (row.Has(Maneuver.Roll) && !StaysUp && !(ManualPower && StrictLandings) && _lastFallSpeed >= RollMinFallSpeed) TryStartRoll(velocity, wishDir, row);
             TouchDown(_lastFallSpeed);
             ResetAirCounters();
         }
@@ -281,6 +283,8 @@ public partial class ParkourMotor : Node
     public void CancelAll()
     {
         ResetLocomotionInputs();
+        IsPowerJumping = false;
+        (_spin, _landedSpin) = (Vector2.Zero, Vector2.Zero);
         StopRagdoll();
         RestoreStamina();
         _dashTimer = 0f;

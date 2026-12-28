@@ -57,7 +57,7 @@ public partial class DemoPlayer
         EnsureAction("lean_dodge", Key.Shift, JoyButton.RightShoulder);
         // No face-button block (Michael, 2026-12-26): LT is the one
         // guard. Keyboard B stays as the fake-cancel key only.
-        if (!InputMap.HasAction("boxing_block"))
+        if (!InputMap.HasAction(ButtonMap.Id("boxing_block")))
         {
             InputMap.AddAction("boxing_block", 0.5f);
             InputMap.ActionAddEvent("boxing_block", new InputEventKey { PhysicalKeycode = Key.B, Device = -1 });
@@ -65,12 +65,12 @@ public partial class DemoPlayer
         EnsureAction("boxing_stance", Key.T, JoyButton.DpadUp);
         // Power is RT / V. R3 is the lock toggle alone; body shots come
         // from head control, not a modifier button.
-        if (!InputMap.HasAction("boxing_power"))
+        if (!InputMap.HasAction(ButtonMap.Id("boxing_power")))
         {
             InputMap.AddAction("boxing_power", 0.5f);
             InputMap.ActionAddEvent("boxing_power", new InputEventKey { PhysicalKeycode = Key.V, Device = -1 });
         }
-        if (!InputMap.HasAction("boxing_guard"))
+        if (!InputMap.HasAction(ButtonMap.Id("boxing_guard")))
         {
             InputMap.AddAction("boxing_guard", 0.5f);
             InputMap.ActionAddEvent("boxing_guard", new InputEventKey { PhysicalKeycode = Key.G, Device = -1 });
@@ -98,7 +98,7 @@ public partial class DemoPlayer
 
     private static void EnsureAction(string name, Key key, JoyButton button)
     {
-        if (InputMap.HasAction(name)) return;
+        if (InputMap.HasAction(ButtonMap.Id(name))) return;
         InputMap.AddAction(name, 0.5f);
         InputMap.ActionAddEvent(name, new InputEventKey { PhysicalKeycode = key, Device = -1 });
         InputMap.ActionAddEvent(name, new InputEventJoypadButton { ButtonIndex = button, Device = -1 });
@@ -112,7 +112,7 @@ public partial class DemoPlayer
         if (!fullSpectrumBoxer) ReadModeRadial(dt);
         if (Classes.Kit is ParkourSports.BasketballKit) { ReadBoxing(dt); return; }     // the triggers and the stick are for the ball
         SoftTarget = Classes.Kit is BoxerKit ? Classes.Target : SoftLock.Pick(Classes.Self);
-        bool r2 = Input.IsActionPressed("attack") && !(Motor.PrimeStanceEnabled && Input.IsActionPressed(Motor.PrimeStanceAction));
+        bool r2 = Input.IsActionPressed(ButtonMap.Id("attack")) && !(Motor.PrimeStanceEnabled && Input.IsActionPressed(Motor.PrimeStanceAction));
         // Soft lock: face nearest foe in cone while R2 held / attacking.
         if (Classes.Kit is not BoxerKit && (r2 || Classes.Striker.IsBusy) && SoftTarget != null)
         {
@@ -133,8 +133,10 @@ public partial class DemoPlayer
     private void ReadModeRadial(float dt)
     {
         bool dpadClaimed = Classes.Kit is ParkourClasses.BardKit { Playing: true };
-        bool pressed = !dpadClaimed && InputMap.HasAction(Motor.FreerunAction) && Input.IsActionPressed(Motor.FreerunAction);
+        bool mine = !dpadClaimed && Motor.FreerunAction != ClassController.Unused;
+        bool pressed = mine && !_healShared && InputMap.HasAction(Motor.FreerunAction) && Input.IsActionPressed(Motor.FreerunAction);
         bool open = CombatControls.RadialTick(ref _modeHeld, pressed, dt, out bool tapped);
+        tapped |= mine && _healTapped;
         if (open && !_modeWheel.IsOpen) _modeWheel.Open(Motor.Mode);
         if (_modeWheel.IsOpen)
         {
@@ -164,7 +166,7 @@ public partial class DemoPlayer
         if (!r2) return;
         Vector2 stick = RightStick;
         bool flick = _prevStick.Length() < 0.4f && stick.Length() >= CombatControls.FlickThreshold;
-        bool tap = Input.IsActionJustPressed("attack");
+        bool tap = Input.IsActionJustPressed(ButtonMap.Id("attack"));
         if (!flick && !tap) return;
         var dir = CombatControls.Directional(stick);
         if (Classes.Sword.Drawn)
@@ -198,7 +200,7 @@ public partial class DemoPlayer
     }
 
     private static bool TriggerHeld(JoyAxis axis, string action)
-        => Input.IsActionPressed(action) || Input.GetJoyAxis(0, axis) > 0.4f;
+        => Input.IsActionPressed(ButtonMap.Id(action)) || Input.GetJoyAxis(0, axis) > 0.4f;
 
     // Boxer revision: left stick takes grounded discrete steps (flick
     // sideways = sidestep), RB is head control on the right-stick clock
@@ -211,13 +213,13 @@ public partial class DemoPlayer
     {
         TickFlashes(dt);
         bool boxer = Classes.Kit is BoxerKit;
-        bool lean = Input.IsActionPressed("lean_dodge");
+        bool lean = Input.IsActionPressed(ButtonMap.Id("lean_dodge"));
         _leanHeld = lean ? _leanHeld + dt : 0f;
-        Vector2 move = Input.GetVector("left", "right", "forward", "backward");
+        Vector2 move = Input.GetVector(ButtonMap.Id("left"), ButtonMap.Id("right"), ButtonMap.Id("forward"), ButtonMap.Id("backward"));
         HeadLean = lean && !boxer ? CombatControls.Lean(move) : Vector2.Zero;
         _counter.Tick(dt); _fake.Tick(dt);
         _arms.Tick(dt, Classes.InCombat);
-        bool ltNow = Input.GetJoyAxis(0, JoyAxis.TriggerLeft) > 0.4f || Input.IsActionPressed("boxing_guard");
+        bool ltNow = Input.GetJoyAxis(0, JoyAxis.TriggerLeft) > 0.4f || Input.IsActionPressed(ButtonMap.Id("boxing_guard"));
         BoxerStepping = boxer && Classes.InCombat && IsOnFloor() && (!IsSprinting || ltNow);
         BoxerStepVelocity = Vector3.Zero;
         if (!boxer)
@@ -230,7 +232,7 @@ public partial class DemoPlayer
         Classes.HostLean = _head.Lean;   // coil adds to this below
         _leanStick = new Vector2(_head.Slip, _head.HeadLow ? -0.6f : 0f);
 
-        if (Input.IsActionJustPressed("boxing_stance")) ToggleStance();
+        if (_healTapped || !_healShared && Input.IsActionJustPressed(ButtonMap.Id("boxing_stance"))) ToggleStance();
         Classes.Self.LeadLeft = StanceRules.LeadLeft(_southpaw);
         _stanceLabel.Visible = Classes.InCombat && Ui.Effective != UiMode.Hidden;
         _stanceLabel.Text = (_southpaw ? "SOUTHPAW" : "ORTHODOX")
@@ -238,8 +240,8 @@ public partial class DemoPlayer
             + (GuardHeightNow is { } gh ? $" · {gh} guard" : "");
         // LB: tap = clinch/push (torso grab), hold = stance switch.
         bool lbTap = false;
-        if (Input.IsActionJustPressed("grapple_throw")) (_lbHeld, _lbStanceDone) = (0f, false);
-        else if (_lbHeld >= 0f && Input.IsActionPressed("grapple_throw"))
+        if (Input.IsActionJustPressed(ButtonMap.Id("grapple_throw"))) (_lbHeld, _lbStanceDone) = (0f, false);
+        else if (_lbHeld >= 0f && Input.IsActionPressed(ButtonMap.Id("grapple_throw")))
         {
             _lbHeld += dt;
             if (_lbHeld >= StanceRules.HoldSeconds && !_lbStanceDone) { _lbStanceDone = true; ToggleStance(); }
@@ -322,7 +324,7 @@ public partial class DemoPlayer
 
         // Fake: LT tap (or keyboard B) inside the fake window cancels
         // the punch into a feint instead of guarding.
-        if (_fake.Active && (ltPressed || Input.IsActionJustPressed("boxing_block")) && Classes.Striker.IsBusy)
+        if (_fake.Active && (ltPressed || Input.IsActionJustPressed(ButtonMap.Id("boxing_block"))) && Classes.Striker.IsBusy)
         {
             _fake.Cancel(); Classes.Striker.Cancel();
             SoftTarget?.Fool(0.7f); _counter.OpenNow();
@@ -457,7 +459,7 @@ public partial class DemoPlayer
     // Crimson basic: grapple simple throw, no wall slam yet.
     private void ReadGrapple()
     {
-        if (_clinchedThisFrame || Classes.Kit is BoxerKit || !Input.IsActionJustPressed("grapple_throw") || SoftTarget == null) return;   // boxer LB is clinch/stance
+        if (_clinchedThisFrame || Classes.Kit is BoxerKit || (Classes.InCombat && Classes.Kit?.ActionOn(PadSlot.LB) != null) || !Input.IsActionJustPressed(ButtonMap.Id("grapple_throw")) || SoftTarget == null) return;   // LB is a move of the class's own
         Vector3 to = SoftTarget.Body.GlobalPosition - GlobalPosition;
         if ((to with { Y = 0f }).Length() > 1.8f) return;
         if (!Classes.Self.Spend(12f)) return;
@@ -512,7 +514,7 @@ public partial class DemoPlayer
         if (_qteLabel.Visible && _qteLabel.Text != prompt) _qteLabel.Text = prompt;
         if (_slideQte == SlideQte.None)
             _slideQte = SlideQteRules.Judge(_slideTime,
-                Input.IsActionJustPressed("jump"), Input.IsActionJustPressed("dash"));
+                Input.IsActionJustPressed(ButtonMap.Id("jump")), Input.IsActionJustPressed(ButtonMap.Id("dash")));
         if (_slideTime <= SlideQteRules.WindowEnd && Motor.IsSliding) return;
         if (_slideQte == SlideQte.None && _slideTime < SlideQteRules.WindowStart)
         {
@@ -537,7 +539,7 @@ public partial class DemoPlayer
     {
         if (_qteTime < 0f)
         {
-            if (!IsOnFloor() && Velocity.Y < -6f) StartQte(QteKind.FallRoll);
+            if (!IsOnFloor() && Velocity.Y < -6f && Motor.RollAction != "") StartQte(QteKind.FallRoll);
             else return;
         }
         _qteTime += dt;
@@ -551,10 +553,10 @@ public partial class DemoPlayer
         }
         bool pressed = _qteKind switch
         {
-            QteKind.LedgeDrop => Input.IsActionJustPressed("slide"),
-            QteKind.VaultThrow => Input.IsActionJustPressed("grapple_throw"),
+            QteKind.LedgeDrop => Input.IsActionJustPressed(ButtonMap.Id("slide")),
+            QteKind.VaultThrow => Input.IsActionJustPressed(ButtonMap.Id("grapple_throw")),
             QteKind.FallRoll => Input.IsActionJustPressed(Motor.RollAction),
-            _ => Input.IsActionJustPressed("jump"),
+            _ => Input.IsActionJustPressed(ButtonMap.Id("jump")),
         };
         var result = QteRules.Judge(_qteKind, _qteTime, pressed);
         if (result is QteResult.Perfect or QteResult.Good)

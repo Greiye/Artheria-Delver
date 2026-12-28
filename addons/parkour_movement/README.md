@@ -37,12 +37,22 @@ into the existing procedural model rotation, while D-pad down switches its
 vertical axis to follow-distance adjustment. N toggles low-speed precision
 movement.
 
+With `ManualPower` on (the Parkour class), a charged jump is by hand: the
+meter (`PowerMeter`) picks the speed, 1.2 to 2.95 m/s from a standstill and up
+to 2 m/s more at a run, the stick picks the way, and nothing aims for you.
+Holding RT while pressing Y at a wall gives the tic-tac the same power, and the
+stick aims it. A turn started in the air goes on: a tuck speeds it up, opening
+out slows it. `LandingJudged` reports each landing as clean, sketchy (a
+stumble) or a bail (limp). `StrictLandings`, off by default, narrows the
+angles, stops turns from levelling out, and asks for a timed roll after a drop.
+
 The selectable Parkour class is movement-only and enables these controls
-alongside the full movement set. Without a class, the same controls remain
-available. Other classes keep their own button layouts and take priority over
+alongside the full movement set. Without a class movement is simple and
+automatic: vaults and rolls come by themselves. Other classes keep their own button layouts and take priority over
 overlapping locomotion actions while selected.
 
-To avoid simultaneous legacy actions, freerun mode moves to D-pad up,
+To avoid simultaneous legacy actions, freerun mode moves to D-pad up
+(tap; holding it uses a health kit),
 ragdoll to D-pad left, and slow motion remains on keyboard X. Ragdoll, mode,
 and camera controls yield while the Bard is playing, when the class owns the
 D-pad. RT prime is disabled when a weapon or class action owns the trigger;

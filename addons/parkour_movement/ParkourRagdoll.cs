@@ -479,12 +479,11 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         Unbend();
     }
 
-    private const float Give = 0.05f;       // radians a joint yields
+    private const float Give = 0.17f;       // radians a joint yields. With less, the body keeps shifting where it lies
 
     // Speeds alone let a hard push through: what is still bent too far is turned back about the joint, the lighter side more
     private void Unbend()
     {
-        for (int pass = 0; pass < 3; pass++)
         foreach (var part in _parts)
         {
             if (part.Parent is not { } above) continue;

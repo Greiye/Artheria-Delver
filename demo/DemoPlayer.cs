@@ -604,13 +604,17 @@ public partial class DemoPlayer : CharacterBody3D
         if (_backHeld >= 0f && !Input.IsActionPressed("camera_view")) _backHeld = -1f;
         if (_backHeld >= 0f && (_backHeld += (float)delta) >= HoldToReset) { _backHeld = -1f; Respawn(); }
         float dt = (float)delta;
-        if (Input.IsActionJustPressed("hud_controller")) _controllerHudVisible = !_controllerHudVisible;
+        if (Input.IsActionJustPressed("hud_controller"))
+        {
+            _controllerHudVisible = !_controllerHudVisible;
+            _controllerVisualizer?.SetDisplayed(_allHudVisible && _controllerHudVisible);
+        }
         if (Input.IsActionJustPressed("hud_all"))
         {
             _allHudVisible = !_allHudVisible;
             SetHudLayersVisible(_allHudVisible);
+            _controllerVisualizer?.SetDisplayed(_allHudVisible && _controllerHudVisible);
         }
-        if (_controllerVisualizer != null) _controllerVisualizer.Visible = _allHudVisible && _controllerHudVisible;
         bool parkourControls = Classes.Kit == null || Classes.Kit is ParkourKit;
         Motor.PrimeStanceEnabled = parkourControls && Weapons.Current == Weapon.None && !Classes.InCombat
             && Classes.Kit?.Actions.Any(action => action.Slot == PadSlot.RT) != true;

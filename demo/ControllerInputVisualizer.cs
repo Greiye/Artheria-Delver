@@ -26,6 +26,14 @@ public partial class ControllerInputVisualizer : Control
         MouseFilter = MouseFilterEnum.Ignore;
         _font = ThemeDB.FallbackFont;
         Visible = false;
+        SetProcess(false);
+    }
+
+    public void SetDisplayed(bool displayed)
+    {
+        if (Visible == displayed) return;
+        Visible = displayed;
+        SetProcess(displayed);
     }
 
     public override void _Process(double delta)

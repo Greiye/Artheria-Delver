@@ -43,8 +43,6 @@ public partial class BasketballCourt : Node3D
             else Player.HitSounds.Play(on is "board" or "post" ? "ball_board" : "ball_bounce", at, loud);
         };
         Hoop.Swished += _ => Player.HitSounds.Play("ball_net", Hoop.Ring, -3f);
-        // Saved in the middle of a game, the class is still the player's own. After the menu, which has this key first
-        Callable.From(() => OptionsStore.Register("class", () => Player.HomeClass, name => Player.UseClass(name.AsString()))).CallDeferred();
         Mate.Passed += () => Player.HitSounds.Play("swing", Mate.CatchPoint, -12f, 1.2f);
     }
 

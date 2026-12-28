@@ -8,7 +8,7 @@ namespace ParkourMovement;
 // Each physics frame, the host controller calls Step() after computing its own velocity
 // and before MoveAndSlide(). Step() may change the velocity (dash, wall jump, roll, slide,
 // wall-run), consume the jump press (wall kick, wall-run jump), or take over the body entirely (mantle, vault, ledge).
-public enum RollKind { Forward, Back, Left, Right }
+public enum RollKind { Forward, Back, Left, Right, Dive, Dive360 }
 
 [GlobalClass]
 public partial class ParkourMotor : Node
@@ -54,15 +54,21 @@ public partial class ParkourMotor : Node
         public bool JumpConsumed;   // host must not also jump this frame
         public bool TookOver;       // host must skip its own gravity/steering and MoveAndSlide
         public bool Jump;           // host should do its plain jump now; also true for slightly late or early presses
+        public bool PlyoJump;       // host should apply its normal jump impulse scaled by PlyoChargeScale
+        public float PlyoChargeScale;
+        public Vector3 PlyoForwardImpulse;
     }
 
     // wishDir: desired horizontal direction in world space (may be zero).
     public StepResult Step(double delta, Vector3 velocity, Vector3 wishDir)
     {
         UpdateStamina((float)delta);
+        StepAirSpin((float)delta);
+        UpdateLocomotionInputs((float)delta);
         bool busy = ReadPresses((float)delta, velocity);
         var result = StepMoves(delta, velocity, wishDir);
         KeepPresses(busy, ref result);
+        ClampPrecisionSpeed(ref result);
         return result;
     }
 
@@ -90,6 +96,7 @@ public partial class ParkourMotor : Node
         if (UpdateGrip(dt, ref result)) return result;
 
         _wish = wishDir;
+        if (TryReleasePlyo(ref result, velocity, wishDir)) return result;
         if (IsMantling || IsOnLedge || IsVaulting || IsHolding) IsDropping = false;
         if (IsMantling || IsOnLedge || IsVaulting || IsHolding) AirFacing = Vector3.Zero; // taken afresh on leaving
         if (IsMantling)
@@ -177,6 +184,7 @@ public partial class ParkourMotor : Node
             return result;
         }
 
+        if (TryStartBufferedRoll(dt, onFloor, row, wishDir, ref result)) return result;
         if (IsLunging && StepLunge(dt, onFloor, ref result)) return result;
         if (IsRolling && StepRoll(dt, onFloor, ref result)) return result;
         if (IsSliding && StepSlide(dt, onFloor, row, ref result)) return result;
@@ -272,6 +280,7 @@ public partial class ParkourMotor : Node
     // Call after teleporting or respawning the body: stops any maneuver and clears counters.
     public void CancelAll()
     {
+        ResetLocomotionInputs();
         StopRagdoll();
         RestoreStamina();
         _dashTimer = 0f;

@@ -27,10 +27,10 @@ public partial class ParkourMotor
         _jumpAge += dt;
         _slideAge += dt;
         // Leaving the ground upward was a jump, and that isn't given twice
-        _lateJump = jump && !onFloor && !busy && _airAge <= LateJumpTime && velocity.Y < 0.5f;
+        _lateJump = jump && !onFloor && !busy && _airAge <= LateJumpTime * InputBufferMultiplier && velocity.Y < 0.5f;
         bool landed = onFloor && !_wasOnFloor && !busy;
-        _heldJump = landed && _jumpAge <= EarlyPressTime;
-        _heldSlide = landed && _slideAge <= EarlyPressTime;
+        _heldJump = landed && _jumpAge <= EarlyPressTime * InputBufferMultiplier;
+        _heldSlide = landed && _slideAge <= EarlyPressTime * InputBufferMultiplier;
         if (landed) _jumpAge = _slideAge = 1f;
         return busy;
     }

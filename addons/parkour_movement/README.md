@@ -24,6 +24,41 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
   `MoveSounds`, `SlowMotion`, `ZipLine`, `ButtonMap`/`PadButtons`,
   `MoveList` (menu data).
 
+The demo binds queued locomotion actions in `project.godot`: RT primes vaults
+and charges plyo jumps, RB is the air-spin modifier (and retains its grounded
+flip behavior), LB activates Flow and LB+RB release recenters facing, and B
+buffers a recovery roll or a context-sensitive dive roll. The prime has a
+0.15-second lead-in; a long hold transitions to charge, and release returns
+`StepResult.PlyoJump` plus nonlinear `PlyoChargeScale` for the host's jump
+impulse. Flow exposes `IsFlowActive` and scales input buffers. The host owns
+facing rotation and consumes the recenter event. P toggles the live input
+visualizer; T hides and restores the HUD. Right-stick air torque is blended
+into the existing procedural model rotation, while D-pad down switches its
+vertical axis to follow-distance adjustment. N toggles low-speed precision
+movement.
+
+The selectable Parkour class is movement-only and enables these controls
+alongside the full movement set. Without a class, the same controls remain
+available. Other classes keep their own button layouts and take priority over
+overlapping locomotion actions while selected.
+
+To avoid simultaneous legacy actions, freerun mode moves to D-pad up,
+ragdoll to D-pad left, and slow motion remains on keyboard X. Ragdoll, mode,
+and camera controls yield while the Bard is playing, when the class owns the
+D-pad. RT prime is disabled when a weapon or class action owns the trigger;
+Flow and spin are likewise disabled in combat or when a class claims those buttons.
+This demo does not contain retargeted locomotion mocap or a distinct lower-limb
+collision capsule, so it cannot implement mocap root blending, finger micro-IK,
+or penetration-depth-based leg stumble detection. Existing wall crash,
+stumble, balance, and bar-swing systems remain the available feedback and
+physics paths. Precision mode caps grounded free-movement speed and tightens
+the existing beam-balance movement; beam detection itself remains automatic,
+and there is no separate rail-transfer/lache pendulum solver. The input
+visualizer is live, but pad labels only switch manually between Xbox and
+Nintendo layouts: there is no controller-identity detection, DualShock glyph
+set, tutorial glyph registry, or Core/Vault/D-pad/Skill Library pause-menu
+layout to extend.
+
 ## Dependencies
 
 - May reference: **no other addon.** Godot + BCL only.
@@ -40,6 +75,8 @@ godot --headless --fixed-fps 60 --path . res://tests/gymnastics_test.tscn
 godot --headless --fixed-fps 60 --path . res://tests/wall_grab_test.tscn
 godot --headless --fixed-fps 60 --path . res://tests/feel_test.tscn
 godot --headless --fixed-fps 60 --path . res://tests/button_map_test.tscn
+godot --headless --fixed-fps 60 --path . res://tests/locomotion_input_test.tscn
+godot --headless --fixed-fps 60 --path . res://tests/parkour_kit_test.tscn
 ```
 
 ## Changing this module

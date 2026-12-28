@@ -89,6 +89,9 @@ public partial class DemoPlayer : CharacterBody3D
     public bool UsingPad => _usingPad;
     public CarrySlots Carried { get; private set; }
     private Label _help;
+    private ControllerInputVisualizer _controllerVisualizer;
+    private readonly Dictionary<CanvasItem, bool> _hudVisibility = new();
+    private bool _controllerHudVisible, _allHudVisible = true, _captureChromeWasVisible = true;
     private float _spawnYaw;
     private Vector3 _push;      // knockback in the velocity since last frame
 
@@ -110,6 +113,7 @@ public partial class DemoPlayer : CharacterBody3D
         Hud.GetParent().AddChild(_help);
         _help.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize, 16);
         _help.GrowVertical = Control.GrowDirection.Begin;
+        Hud.GetParent().AddChild(_controllerVisualizer = new ControllerInputVisualizer());
         Motor.Agility ??= new ParkourAgility();
         PadButtons.NintendoStyle = false; // as on an Xbox pad. The menu switches it
         Motor.AutoVault = GetTree().CurrentScene?.SceneFilePath.StartsWith("res://tests/") != true;
@@ -189,6 +193,8 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.JumpBotched += () => Flash("Weak jump");
         Motor.MoveFailed += move => Flash("Failed " + MoveName(move));
         Motor.LedgeSlipped += () => Flash("Lost grip");
+        Motor.FacingRecenterRequested += RecenterFacing;
+        Motor.PrecisionModeChanged += active => Flash(active ? "Precision mode" : "Precision mode off");
         Motor.RolledOver += () => Flash(Motor.IsSupine ? "On the back" : "On the front");
         Motor.LimbClimbStarted += () => Flash("Limb climbing");
         Motor.Hurt += (amount, cause) =>
@@ -198,7 +204,7 @@ public partial class DemoPlayer : CharacterBody3D
             Flash($"{(cause == "" ? "Hurt" : char.ToUpper(cause[0]) + cause[1..])}, {amount:0} damage");
         };
         CallDeferred(nameof(SpawnEnemies));
-        Motor.Rolled += () => Flash(Motor.Roll switch { RollKind.Forward => "Roll", RollKind.Back => "Back roll", _ => "Side roll" });
+        Motor.Rolled += () => Flash(Motor.Roll switch { RollKind.Dive => "Dive roll", RollKind.Dive360 => "360 dive roll", RollKind.Forward => "Roll", RollKind.Back => "Back roll", _ => "Side roll" });
     }
 
     private void SetUpClasses()
@@ -331,16 +337,17 @@ public partial class DemoPlayer : CharacterBody3D
     // The action each of the panel's rows is outside combat
     private string ActionNow(PadSlot slot) => slot switch
     {
-        PadSlot.LT => MovesLimbs ? "limb_left_hand" : "aim", PadSlot.RT => MovesLimbs ? "limb_right_hand" : "attack",
+        PadSlot.LT => MovesLimbs ? "limb_left_hand" : "aim",
+        PadSlot.RT => MovesLimbs ? "limb_right_hand" : Motor.PrimeStanceEnabled && Weapons.Current == Weapon.None ? "prime_stance" : "attack",
         PadSlot.X => MovesLimbs ? "limb_left_leg" : "dash", PadSlot.Y => "jump",
-        PadSlot.A => "slide", PadSlot.B => MovesLimbs ? "limb_right_leg" : "freerun", PadSlot.RB => "flip", PadSlot.LB => "ragdoll", _ => "sprint",
+        PadSlot.A => "slide", PadSlot.B => MovesLimbs ? "limb_right_leg" : "roll", PadSlot.RB => "flip", PadSlot.LB => "flow", _ => "sprint",
     };
 
     // What the buttons do outside combat, as things stand
     private string ButtonNow(PadSlot slot) => slot switch
     {
         _ when Classes.Self.HeldBy != null || !Classes.Self.IsAlive => "",
-        PadSlot.LB => Motor.IsRagdolling ? "Let go to recover" : "Ragdoll (hold)",
+        PadSlot.LB => "Flow state",
         PadSlot.A when Motor.IsRagdolling => "Tuck",
         PadSlot.LT when MovesLimbs => "Left hand",
         PadSlot.RT when MovesLimbs => "Right hand",
@@ -351,16 +358,16 @@ public partial class DemoPlayer : CharacterBody3D
         _ when Motor.IsRagdolling => "",
         PadSlot.X => Motor.IsProne ? (Motor.IsSupine ? "Roll onto front" : "Roll onto back") : Motor.IsCrouching ? "" : "Dash, lunge (hold)",
         PadSlot.Y => Classes.BlocksJump || Weapons.IsAiming ? "" : JumpNow(),
-        PadSlot.B when Weapons.Current == Weapon.Pistol => "Reload",
-        PadSlot.B => $"Mode: {ModeName}",
+        PadSlot.B => "Recovery roll",
         PadSlot.A when Motor.IsFlipping && Motor.Flip is FlipKind.SideLeft or FlipKind.SideRight => Animator.TuckedAerials ? "Straighten (hold)" : "Tuck (hold)",
         PadSlot.A when Motor.IsOnZip && !Motor.IsZipping => "Slide down",
         PadSlot.A => Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing ? "Let go" : Motor.IsProne ? "Rise to a crouch" : Motor.IsCrouching ? "Stand, prone (hold)" : IsSprinting || Velocity.Length() > 3.5f ? "Slide" : "Crouch, prone",
-        PadSlot.RB => FlipNow(),
+        PadSlot.RB => !IsOnFloor() && Motor.SpinModifierEnabled ? "Spin modifier" : FlipNow(),
         PadSlot.L3 => Motor.UseStamina ? $"Sprint ({Motor.SprintLasts:0} s)" : "Sprint",
         PadSlot.LT when PropHands.AimText != "" => PropHands.AimText,
         PadSlot.RT when PropHands.AttackText != "" => PropHands.AttackText,
         PadSlot.LT => Weapons.Current == Weapon.Hammer ? "" : Weapons.Current != Weapon.None ? "Aim" : MoveList.Fill(_usingPad ? "Weapon: {weapon_next}" : "Weapon: {pistol}, {knife}, {hammer}", _usingPad),
+        PadSlot.RT when Motor.PrimeStanceEnabled && Weapons.Current == Weapon.None => Motor.IsPlyoCharging ? "Plyo charge" : "Prime vault (hold)",
         PadSlot.RT => Weapons.Current switch { Weapon.Pistol => "Shoot", Weapon.Knife => Weapons.IsAiming ? "Throw" : "Slash", Weapon.Hammer => "Swing", _ => "" },
         _ => "",
     };
@@ -470,13 +477,13 @@ public partial class DemoPlayer : CharacterBody3D
     }
 
     // Easiest first, by how tight the timing is and how much there is to keep track of: six easy, eleven in between, eight hard
-    public static readonly string[] ClassNames = { "None", "Brawler", "Fighter", "Shieldbearer", "Boxer", "Karate", "Generalist",
+    public static readonly string[] ClassNames = { "None", "Parkour", "Brawler", "Fighter", "Shieldbearer", "Boxer", "Karate", "Generalist",
         "Taekwondo", "Staff Fighter", "Rogue", "Ranger", "Gunslinger", "Monk", "Stick Fighter", "Sorcerer", "Wizard", "Trapper", "Tinkerer",
         "Grappler", "Jiu-Jitsu Fighter", "Duelist", "Luchador", "Capoeirista", "Bard", "Cartomancer", "Gymnast",
         // Professions (WIP bay only, never the dungeon) — see ProfessionRegistry
         "Sword-rider", "Literal Trickster" };
 
-    public static ClassKit KitNamed(string name) => name switch { "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Jiu-Jitsu Fighter" => new JiuJitsuKit(), "Gunslinger" => new GunslingerKit(),
+    public static ClassKit KitNamed(string name) => name switch { "Parkour" => new ParkourKit(), "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Jiu-Jitsu Fighter" => new JiuJitsuKit(), "Gunslinger" => new GunslingerKit(),
         "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Karate" => new KarateKit(), "Taekwondo" => new TaekwondoKit(), "Capoeirista" => new CapoeiristaKit(), "Brawler" => new BrawlerKit(), "Gymnast" => new GymnastKit(),
         "Sorcerer" => new SorcererKit(), "Trapper" => new TrapperKit(), "Tinkerer" => new TinkererKit(), "Bard" => new BardKit(), "Wizard" => new WizardKit(), "Cartomancer" => new CartomancerKit(), "Generalist" => new GeneralistKit(), "Stick Fighter" => new StickFighterKit(), "Shieldbearer" => new ShieldbearerKit(), "Staff Fighter" => new StaffFighterKit(), "Luchador" => new LuchadorKit(),
         _ => ProfessionRegistry.Make(name) };
@@ -495,7 +502,7 @@ public partial class DemoPlayer : CharacterBody3D
         Loadout = loadout;
         Classes.Use(loadout?.Kit(KitNamed));
         if (GameMode.Debug) ApplyMode();
-        Motor.Mode = Classes.Kit?.Definition.Agility >= 12 ? LocomotionMode.Parkour : LocomotionMode.Default;
+        Motor.Mode = Classes.Kit is ParkourKit || Classes.Kit?.Definition.Agility >= 12 ? LocomotionMode.Parkour : LocomotionMode.Default;
         CombatDummy.Dress(Visual, Classes.Kit?.Definition.Shirt);
         if (Classes.Kit?.As<GunslingerKit>() is { } gunslinger) gunslinger.Time = SlowMotion;
         foreach (var kit in Classes.Kit is MixKit mix ? mix.Kits : [Classes.Kit]) if (kit?.Hold is { } hold) Follow(kit, hold);
@@ -597,6 +604,21 @@ public partial class DemoPlayer : CharacterBody3D
         if (_backHeld >= 0f && !Input.IsActionPressed("camera_view")) _backHeld = -1f;
         if (_backHeld >= 0f && (_backHeld += (float)delta) >= HoldToReset) { _backHeld = -1f; Respawn(); }
         float dt = (float)delta;
+        if (Input.IsActionJustPressed("hud_controller")) _controllerHudVisible = !_controllerHudVisible;
+        if (Input.IsActionJustPressed("hud_all"))
+        {
+            _allHudVisible = !_allHudVisible;
+            SetHudLayersVisible(_allHudVisible);
+        }
+        if (_controllerVisualizer != null) _controllerVisualizer.Visible = _allHudVisible && _controllerHudVisible;
+        bool parkourControls = Classes.Kit == null || Classes.Kit is ParkourKit;
+        Motor.PrimeStanceEnabled = parkourControls && Weapons.Current == Weapon.None && !Classes.InCombat
+            && Classes.Kit?.Actions.Any(action => action.Slot == PadSlot.RT) != true;
+        Motor.FlowEnabled = parkourControls && !Classes.InCombat && Classes.Kit?.Actions.Any(action => action.Slot == PadSlot.LB) != true;
+        Motor.SpinModifierEnabled = parkourControls && !Classes.InCombat && Classes.Kit?.Actions.Any(action => action.Slot == PadSlot.RB) != true;
+        Motor.PrecisionModeEnabled = parkourControls;
+        Motor.RollAction = parkourControls ? "roll" : "";
+        Motor.RagdollInputEnabled = Classes.Kit is not ParkourClasses.BardKit { Playing: true };
         float yaw = Rotation.Y;
         Look(dt / (float)Engine.TimeScale); // looking round stays quick in slow motion
         Smoother.Turned(Classes.FacesTarget ? Mathf.AngleDifference(yaw, Rotation.Y) : 0f);
@@ -664,9 +686,12 @@ public partial class DemoPlayer : CharacterBody3D
         if (!step.TookOver)
         {
             v = step.Velocity;
-            if (WipVelocity == null && (Classes.TakeLeap() || (step.Jump && !Classes.BlocksJump && !(Weapons.IsAiming && IsOnFloor()))))
+            bool classLeap = WipVelocity == null && Classes.TakeLeap();
+            bool plyo = WipVelocity == null && step.PlyoJump && !classLeap && !Classes.BlocksJump && !(Weapons.IsAiming && IsOnFloor());
+            if (plyo) v += step.PlyoForwardImpulse;
+            if (WipVelocity == null && (plyo || classLeap || (step.Jump && !Classes.BlocksJump && !(Weapons.IsAiming && IsOnFloor()))))
             {
-                v.Y = JumpVelocity * Motor.JumpScale();
+                v.Y = JumpVelocity * (plyo ? step.PlyoChargeScale : Motor.JumpScale());
                 Jumped?.Invoke();
             }
             Velocity = v;
@@ -693,7 +718,17 @@ public partial class DemoPlayer : CharacterBody3D
         // framed on the enemy; RS up/down must not pitch it away.
         bool boxerCombat = Classes.InCombat && Classes.Kit is ParkourClasses.BoxerKit;
         Camera.LevelHorizon = Classes.FacesTarget;
-        Vector2 stick = Classes.TakesLook || Classes.Steering || Wheel.IsOpen || boxerCombat || WipSuppressLook ? Vector2.Zero : Classes.LookStick;     // the class or the blade has it
+        bool stickAvailable = !Classes.TakesLook && !Classes.Steering && !Wheel.IsOpen && !boxerCombat && !WipSuppressLook;
+        bool dpadClaimed = Classes.Kit is ParkourClasses.BardKit { Playing: true };
+        bool cameraMod = (Classes.Kit == null || Classes.Kit is ParkourKit) && !dpadClaimed
+            && InputMap.HasAction("camera_mod") && Input.IsActionPressed("camera_mod");
+        Vector2 rawStick = Classes.LookStick;
+        if (cameraMod && stickAvailable) Camera.AdjustFollowDistance(rawStick.Y, dt);
+        bool airSpin = stickAvailable && !IsOnFloor();
+        Motor.AirSpinInput = airSpin ? new Vector2(rawStick.X, cameraMod ? 0f : rawStick.Y) : Vector2.Zero;
+        Vector2 stick = stickAvailable ? rawStick : Vector2.Zero;     // the class or the blade has it
+        if (airSpin) stick.X = 0f;
+        if (cameraMod || airSpin) stick.Y = 0f;
         stick *= stick.Length(); // finer control near the centre
         stick *= AimLook(_usingPad);
         if (Classes.FacesTarget)
@@ -723,7 +758,7 @@ public partial class DemoPlayer : CharacterBody3D
     {
         float push = Mathf.Min(input.Length(), 1f);
         if (push < 0.5f || input.Y > -0.3f) _sprintToggled = false;
-        IsSprinting = push > 0.5f && input.Y < -0.3f && (_sprintToggled || Input.IsActionPressed("sprint")) && Classes.Self.Wounds.LegsHurt == 0;
+        IsSprinting = !Motor.PrecisionModeActive && push > 0.5f && input.Y < -0.3f && (_sprintToggled || Input.IsActionPressed("sprint")) && Classes.Self.Wounds.LegsHurt == 0;
         if (IsSprinting) return Motor.ScaleSprintSpeed(BaseRunSpeed);
         if (Input.IsActionPressed("walk")) push = Mathf.Min(push, 0.65f);
 
@@ -732,7 +767,46 @@ public partial class DemoPlayer : CharacterBody3D
             : Mathf.Lerp(WalkSpeed, BaseRunSpeed, (push - 0.65f) / 0.35f);
         // Nobody runs backward: facing the view, stepping back tops out at a quick walk
         if (Motor.FaceView && input.Y > 0.3f) speed = Mathf.Min(speed, BackSpeed);
+        if (Motor.PrecisionModeActive) speed = Mathf.Min(speed, Motor.PrecisionMoveSpeed);
         return Motor.ScaleGroundSpeed(speed);
+    }
+
+    private void RecenterFacing()
+    {
+        Vector3 facing = -Camera.Camera.GlobalBasis.Z;
+        facing.Y = 0f;
+        if (facing.LengthSquared() < 0.01f) return;
+        Rotation = new Vector3(0f, Mathf.Atan2(-facing.X, -facing.Z), 0f);
+    }
+
+    private void SetHudLayersVisible(bool visible)
+    {
+        if (!visible)
+        {
+            _hudVisibility.Clear();
+            foreach (Node child in Hud.GetParent().GetChildren())
+            {
+                if (child is not CanvasItem item || item == _controllerVisualizer) continue;
+                _hudVisibility[item] = item.Visible;
+                if (item is PadPanel panel) panel.HudLayerHidden = true;
+                else item.Visible = false;
+            }
+            if (Capture != null)
+            {
+                _captureChromeWasVisible = Capture.ChromeVisible;
+                Capture.ChromeVisible = false;
+            }
+            return;
+        }
+
+        foreach (var (item, wasVisible) in _hudVisibility)
+        {
+            if (!GodotObject.IsInstanceValid(item)) continue;
+            if (item is PadPanel panel) panel.HudLayerHidden = false;
+            else item.Visible = wasVisible;
+        }
+        _hudVisibility.Clear();
+        if (Capture != null) Capture.ChromeVisible = _captureChromeWasVisible;
     }
 
     private static string MoveName(Maneuver move) => move switch

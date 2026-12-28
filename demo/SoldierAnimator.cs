@@ -66,7 +66,7 @@ public partial class SoldierAnimator : Node
         motor.Rolled += () =>
         {
             float time = motor.RollDuration;
-            if (motor.Roll == RollKind.Forward) OneShot("forward_roll", 0f, 0.99f, time);
+            if (motor.Roll is RollKind.Forward or RollKind.Dive or RollKind.Dive360) OneShot("forward_roll", 0f, 0.99f, time);
             else if (motor.Roll == RollKind.Back) OneShot("back_roll", 0f, 0.99f, time);
             else { Play("crouch_idle", 1f, 0.1f); _lock = time; }
             _wasAirborne = false; };
@@ -141,6 +141,7 @@ public partial class SoldierAnimator : Node
     private string AerialClip(FlipKind kind) => AerialClip(kind, _tucked);
     private bool _tucked;
     private float _tuckTurn;
+    private float _stanceLean, _stanceDip;
     private float _supine;      // 0 on the front, 1 on the back
     private bool _together;     // landed on something small, and hasn't moved off yet
 
@@ -673,6 +674,11 @@ public partial class SoldierAnimator : Node
             roll = Mathf.Tau * t * t * (3f - 2f * t) * (motor.Flip == FlipKind.SideRight ? 1f : -1f);
             pivot = 0.95f; // turn around the hips
         }
+        else if (motor.IsRolling && motor.Roll == RollKind.Dive360)
+        {
+            roll = Mathf.Tau * Mathf.SmoothStep(0f, 1f, motor.RollProgress);
+            pivot = 0.5f;
+        }
         else if (motor.IsRolling && motor.Roll is RollKind.Left or RollKind.Right)
         {
             roll = Mathf.Tau * Mathf.SmoothStep(0f, 1f, motor.RollProgress) * (motor.Roll == RollKind.Right ? 1f : -1f);
@@ -695,7 +701,14 @@ public partial class SoldierAnimator : Node
         _startLean = Mathf.Lerp(_startLean, motor.IsStarting && speed > 1f ? 0.24f : 0f, 1f - Mathf.Exp(-(motor.IsStarting ? 20f : 6f) * dt));
         _dip = Mathf.Lerp(_dip, motor.IsSkidding ? 0.11f * (1f - 0.7f * motor.SkidProgress) : 0f, 1f - Mathf.Exp(-14f * dt)); // knees bent; StepFeet keeps the feet on the ground
         _lunge = Mathf.Lerp(_lunge, motor.IsLunging && !_backward ? 0.45f : 0f, 1f - Mathf.Exp(-14f * dt));
-        pitch = _climbLean + _lunge + dive + _brace + _skidLean + _startLean + _landDip * 1.1f;
+        _stanceLean = Mathf.Lerp(_stanceLean, motor.IsPlyoCharging ? 0.24f : motor.IsVaultPrimed ? 0.13f : 0f, 1f - Mathf.Exp(-20f * dt));
+        _stanceDip = Mathf.Lerp(_stanceDip, motor.IsPlyoCharging ? 0.075f : motor.IsVaultPrimed ? 0.025f : 0f, 1f - Mathf.Exp(-20f * dt));
+        pitch = _climbLean + _lunge + dive + _brace + _skidLean + _startLean + _landDip * 1.1f + _stanceLean;
+        if (!Player.IsOnFloor() && !motor.IsFlipping && !motor.IsRolling && !motor.IsVaulting)
+        {
+            pitch += motor.AirSpinRotation.Y;
+            spin += motor.AirSpinRotation.X;
+        }
 
         if (motor.IsFlipping && motor.Flip == FlipKind.RoundOff)
         {
@@ -756,7 +769,7 @@ public partial class SoldierAnimator : Node
             if (_tipPivot > 0f && !motor.IsVaulting) pivot = _tipPivot;
         }
         Vector3 up = Player.Visual.Basis.Y.Normalized();
-        _tiltOffset = (Vector3.Up - up) * pivot + Vector3.Up * lift;
+        _tiltOffset = (Vector3.Up - up) * pivot + Vector3.Up * (lift - _stanceDip);
         _feet.Dropped = _dip + _landDip + _feet.HipDrop + (Player.IsOnFloor() ? Reel.HipDrop + Slip.HipDrop : 0f);
         _feet.Ahead = Player.IsOnFloor() ? Player.GlobalBasis.Inverse() * Player.Classes.Self.Facing * Player.Classes.HipsAhead : Vector3.Zero;
         Player.Visual.Position = _wallLean + _tiltOffset + Vector3.Down * _feet.Dropped + Vector3.Up * Player.WipVisualLift + Player.GlobalBasis.Inverse() * Player.Smoother.Offset + Player.Camera.Settle + _feet.Ahead;

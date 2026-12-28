@@ -48,15 +48,18 @@ public partial class ParkourMotor
         bool auto = AutoVault && row.Rating >= AutoVaultRating && Mode == LocomotionMode.Default && speed > AutoVaultSpeed && Flat(wishDir).Dot(flat.Normalized()) > 0.7f;
         // Free-running, the flip button goes over it on the hands
         bool spring = VaultSprings && IsFreerunning && !JumpPressed && Input.IsActionJustPressed(FlipAction) && Row.Has(Maneuver.Handspring) && Allows(Maneuver.Handspring);
-        if (!auto && !spring && !JumpPressed) return false;
+        bool primed = IsVaultPrimed;
+        if (!auto && !spring && !JumpPressed && !primed) return false;
         if (speed < VaultMinSpeed || wishDir.Dot(flat) <= 0f) return false;
         Vector3 dir = flat.Normalized(), feet = Body.GlobalPosition;
-        if (!FindVault(row, feet, dir, 0.6f + speed * 0.15f, out float front, out float back, out float height, out Vector3 landing)) return false;
+        float probeDistance = primed ? speed * 0.35f : 0.6f + speed * 0.15f;
+        if (!FindVault(row, feet, dir, probeDistance, out float front, out float back, out float height, out Vector3 landing)) return false;
 
         if (_peeking) return Peeked(Maneuver.Vault, feet + dir * (front + 0.1f) + Vector3.Up * height);
         IsVaulting = true;
         Cast(feet + Vector3.Up * 0.35f, feet + Vector3.Up * 0.35f + dir * (front + 0.5f), out _, out Vector3 face);
         face = Flat(face).Normalized();
+        if (primed && dir.Dot(-face) < 0.70f) { IsVaulting = false; return false; }
         bool angled = dir.Dot(-face) < 0.92f;
         VaultSide = angled && dir.Cross(Vector3.Up).Dot(-face) < 0f ? -1f : 1f;
         // Through a window: a dive, whatever the speed

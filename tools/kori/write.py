@@ -1,4 +1,4 @@
-# Run: python3 tools/kori/write.py demo/models/kori.glb kori.blend demo/models/kori.glb
+# Run: python3 tools/kori/write.py demo/models/kori.glb low.blend demo/models/kori.glb
 # Writes the game's kori.glb: the old file's skeleton and clips, untouched, with the new mesh and extra bones.
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from scene import *
@@ -72,7 +72,7 @@ for xx in(int(w*.25),int(w*.75)):img[y:y+h,xx:xx+2]*=.94  # side seams
 def png(a):f=io.BytesIO();a.save(f,'PNG',optimize=True);return f.getvalue()
 images=[];textures=[];mats=[]
 def tex(b,mime):images.append({'bufferView':put(b),'mimeType':mime});textures.append({'sampler':0,'source':len(images)-1});return len(textures)-1
-mats.append({'name':'KORICloth','pbrMetallicRoughness':{'baseColorTexture':{'index':tex(png(Image.fromarray((np.clip(img,0,1)*255).astype('u1'))),'image/png')},'metallicFactor':0,'roughnessFactor':.85}})
+def cloth():mats.append({'name':'KORICloth','pbrMetallicRoughness':{'baseColorTexture':{'index':tex(png(Image.fromarray((np.clip(img,0,1)*255).astype('u1'))),'image/png')},'metallicFactor':0,'roughnessFactor':.85}})
 prims={}
 def add(key,P,N,T,J,W):
     q=prims.setdefault(key,[[],[],[],[],[]]);[a.append(b) for a,b in zip(q,(P,N,T,J,W))]
@@ -107,7 +107,8 @@ for o in arm.children_recursive:
             else:uv=(uvl[li].uv[0],1-uvl[li].uv[1])
             add(key,g3(p)/U,g3(n),uv,VJ[vi],VW[vi])
 P=[]
-order=['cloth']+sorted(k for k in prims if k!='cloth')
+if 'cloth' in prims:cloth()       # the low model has one painted texture for everything instead
+order=sorted(prims,key=lambda k:(k!='cloth',k))
 for key in order:
     A=[np.array(a) for a in prims[key]];T=np.concatenate([np.round(A[0],5),np.round(A[1],2),np.round(A[2],5)],1);_,fi,inv=np.unique(T,axis=0,return_index=True,return_inverse=True);inv=inv.ravel()
     Q=[a[fi] for a in A];tri=inv.reshape(-1,3);tri=tri[(tri[:,0]!=tri[:,1])&(tri[:,1]!=tri[:,2])&(tri[:,0]!=tri[:,2])]
@@ -115,8 +116,8 @@ for key in order:
         mt=imgs[key];t=None
         for nd in mt.node_tree.nodes:
             if nd.type=='TEX_IMAGE' and nd.image:t=nd.image;break
-        im=Image.fromarray((np.clip(np.array(t.pixels[:]).reshape(t.size[1],t.size[0],4)[::-1],0,1)*255).astype('u1'));im.thumbnail((1024,1024) if 'Hair' in key or 'Face_00_SKIN' in key else (512,512));al=np.asarray(im)[...,3].min()<250
-        md={'name':'KORI'+key.split('_')[-1]+str(len(mats)),'pbrMetallicRoughness':{'baseColorTexture':{'index':tex(png(im if al else im.convert('RGB')),'image/png')},'metallicFactor':0,'roughnessFactor':.8},'doubleSided':'HAIR' in key}
+        im=Image.fromarray((np.clip(np.array(t.pixels[:]).reshape(t.size[1],t.size[0],4)[::-1],0,1)*255).astype('u1'));im.thumbnail((1024,1024) if 'Hair' in key or 'Face_00_SKIN' in key or 'low' in key else (512,512));al=np.asarray(im)[...,3].min()<250
+        md={'name':'KORICloth' if 'low' in key else 'KORI'+key.split('_')[-1]+str(len(mats)),'pbrMetallicRoughness':{'baseColorTexture':{'index':tex(png(im if al else im.convert('RGB')),'image/png')},'metallicFactor':0,'roughnessFactor':.8},'doubleSided':'HAIR' in key or 'low' in key}
         if al:md['alphaMode']='MASK' if 'HAIR' in key or 'SKIN' in key else 'BLEND'
         mats.append(md);mi=len(mats)-1
     else:mi=0

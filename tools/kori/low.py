@@ -2,10 +2,8 @@
 # Run: python3 tools/kori/low.py kori.blend low.blend   (then write.py with low.blend)
 # Each part is reduced on its own, then painted by looking at the detailed part from the front and from the back.
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from scene import *
-import bmesh,tempfile
-from mathutils.kdtree import KDTree
-from mathutils.bvhtree import BVHTree
+from lowpoly import *
+import tempfile
 from PIL import Image
 SRC,OUT=(os.path.abspath(a) for a in sys.argv[1:3])
 #       triangles, texture pixels per metre
@@ -24,34 +22,6 @@ def dup(o,name,keep=None,mats=None):    # a loose copy in world space, only the 
     b=bmesh.new();b.from_mesh(me);b.faces.ensure_lookup_table()
     bad=[f for f in b.faces if (mats and me.materials[f.material_index].name.split('.')[0] not in mats) or (keep and not keep(f.calc_center_median()))]
     bmesh.ops.delete(b,geom=bad,context='FACES');bmesh.ops.delete(b,geom=[v for v in b.verts if not v.link_faces],context='VERTS');b.to_mesh(me);b.free();return n
-def join(objs,name):
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in objs:o.select_set(True)
-    bpy.context.view_layer.objects.active=objs[0];bpy.ops.object.join();objs[0].name=name;return objs[0]
-def apply(o,**kw):
-    m=o.modifiers.new('m',kw.pop('type'))
-    for k,v in kw.items():setattr(m,k,v)
-    bpy.context.view_layer.objects.active=o;bpy.ops.object.modifier_apply(modifier=m.name)
-def tris(o):return sum(len(p.vertices)-2 for p in o.data.polygons)
-def weld(o,d=1e-4):
-    b=bmesh.new();b.from_mesh(o.data);bmesh.ops.remove_doubles(b,verts=b.verts,dist=d);bmesh.ops.triangulate(b,faces=b.faces);b.to_mesh(o.data);b.free()
-def reduce(o,n,sym=False):
-    weld(o)
-    for _ in range(6):
-        t=tris(o)
-        if t<=n:break
-        apply(o,type='DECIMATE',ratio=n/t*.995,use_collapse_triangulate=True,use_symmetry=sym,symmetry_axis='X')
-def mirrored(o,n,src):   # one half is reduced and the other is its mirror image
-    weld(o);b=bmesh.new();b.from_mesh(o.data);bmesh.ops.bisect_plane(b,geom=b.verts[:]+b.edges[:]+b.faces[:],plane_co=(0,0,0),plane_no=(1,0,0),clear_inner=True);b.to_mesh(o.data);b.free()
-    for _ in range(8):
-        t=tris(o)
-        if t<=n//2:break
-        apply(o,type='DECIMATE',ratio=n/2/t*.99,use_collapse_triangulate=True)
-    b=bmesh.new();b.from_mesh(o.data)
-    for v in b.verts:
-        if v.co.x<.022 and v.is_boundary:v.co.x=0
-    b.to_mesh(o.data);b.free();o.vertex_groups.clear()
-    apply(o,type='MIRROR',use_mirror_merge=True,merge_threshold=.002);weld(o);near_weights(o,src)
 wrist={d:pos(arm,d+'Hand') for d in('Left','Right')};neck=pos(arm,'Neck').z
 handside={'handL':'Left','handR':'Right'}
 def isHand(c,d):return (c-wrist[d]).length<.24
@@ -63,16 +33,6 @@ hi['shirt']=dup(ob('body'),'hi_shirt',lambda c:abs(c.x)<(.075 if c.z>collar-.12 
 hi['legs']=dup(ob('body'),'hi_legs',None,{'Pants','Boot'})
 hi['coat']=join([dup(ob(n),'c_'+n) for n in('Coat','Lapel','Lapel.001','PenPocket','Pocket','Pocket.001')],'hi_coat')
 for h,d in handside.items():hi[h]=dup(ob('body'),'hi_'+h,lambda c,d=d:isHand(c,d),{'Skin','Shirt'})    # with the cuff
-def near_weights(o,src):    # each point takes the bones of the closest point of the detailed part
-    for g in src.vertex_groups:
-        if g.name not in o.vertex_groups:o.vertex_groups.new(name=g.name)
-    kd=KDTree(len(src.data.vertices));[kd.insert(v.co,v.index) for v in src.data.vertices];kd.balance()
-    for v in o.data.vertices:
-        acc={}
-        for _,i,d in kd.find_n(v.co,6):
-            for g in src.data.vertices[i].groups:n=src.vertex_groups[g.group].name;acc[n]=acc.get(n,0)+g.weight/(d+1e-3)
-        t=sum(acc.values()) or 1
-        for n,w in acc.items():o.vertex_groups[n].add([v.index],w/t,'REPLACE')
 def hull(pts,n):
     b=bmesh.new();[b.verts.new(p) for p in pts];r=bmesh.ops.convex_hull(b,input=b.verts)
     bmesh.ops.delete(b,geom=[v for v in b.verts if not v.link_faces],context='VERTS');me=bpy.data.meshes.new('h');b.to_mesh(me);b.free()
@@ -134,16 +94,6 @@ for n,c in {'Coat':(.78,.785,.78),'Trim':(.68,.69,.69),'Shirt':(.36,.39,.45),'Pa
         if m.name.split('.')[0]==n:
             q=next(x for x in m.node_tree.nodes if x.type=='BSDF_PRINCIPLED');q.inputs['Base Color'].default_value=(*[((v+.055)/1.055)**2.4 for v in c],1);q.inputs['Specular IOR Level'].default_value=0
 # shaded as smoothly as the detailed parts
-def soften(o,src):
-    kd=KDTree(len(src.data.vertices));[kd.insert(v.co,v.index) for v in src.data.vertices];kd.balance();o.data.update();N=[]
-    for v in o.data.vertices:
-        n=Vector()
-        for _,i,d in kd.find_n(v.co,12):
-            m=src.data.vertices[i].normal
-            if m.dot(v.normal)>.2:n+=m
-        N.append((n if n.length>.01 else v.normal).normalized())
-    for p in o.data.polygons:p.use_smooth=True
-    o.data.normals_split_custom_set_from_vertices(N)
 for k,o in low.items():
     if 'hand' not in k:soften(o,shell if k=='hair' else hi[k])
 bpy.data.objects.remove(shell)
@@ -154,14 +104,6 @@ for o in bpy.data.objects:
 sc.render.engine='CYCLES';sc.cycles.samples=64;sc.render.film_transparent=True;sc.view_settings.view_transform='Standard';sc.cycles.transparent_max_bounces=16
 sc.render.image_settings.file_format='PNG';sc.render.image_settings.color_mode='RGBA';cam=sc.camera;cam.data.type='ORTHO';cam.data.clip_end=100
 sheet=np.zeros((SIZE,SIZE,3));cells={};x=y=row=0;tmp=tempfile.mkdtemp()
-def spread(a,m):   # colours run on past the edge, so that no background is picked up
-    for _ in range(24):
-        if m.all():break
-        s=np.zeros_like(a);c=np.zeros(m.shape)
-        for dy,dx in((0,1),(0,-1),(1,0),(-1,0)):
-            r=np.roll(m,(dy,dx),(0,1));s+=np.roll(a,(dy,dx),(0,1))*r[...,None];c+=r
-        n=~m&(c>0);a[n]=s[n]/c[n][:,None];m=m|n
-    a[~m]=a[m].mean(0);return a
 jobs=[]
 for k in PARTS:
     vs=np.array([v.co for v in low[k].data.vertices]);lo_,hi_=vs.min(0),vs.max(0);s=PARTS[k][1];w,h_=int((hi_[0]-lo_[0])*s)+8,int((hi_[2]-lo_[2])*s)+8;jobs+=[(h_,w,k,side,lo_,hi_,s) for side in(0,1)]

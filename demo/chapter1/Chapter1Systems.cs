@@ -135,7 +135,7 @@ public partial class Chapter1
         if (lit && TorchBurn > 0f) TorchBurn = Mathf.Max(0f, TorchBurn - dt / 120f);
         foreach (var b in _braziers)
             if (At.DistanceTo(b) < 2.4f && TorchBurn < 1f) { TorchBurn = 1f; Say("Torch relit", "Brazier flame catches."); }
-        _torch.Position = At + new Vector3(0, 1.6f, 0);
+        _torch.Position = At + new Vector3(0.5f, 2.6f, 0);      // held high: at head height it burned the face white
         float flicker = 0.9f + 0.1f * Mathf.Sin(Time * 23f) * Mathf.Sin(Time * 7.3f);
         _torch.LightEnergy = lit ? 1.7f * TorchBurn * flicker : 0f;
         _torch.OmniRange = Chapter1Rules.TorchRadius(TorchBurn);

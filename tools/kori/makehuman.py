@@ -45,3 +45,58 @@ def mh(targets=()):
     bmesh.ops.delete(bm,geom=kill,context='FACES');bm.to_mesh(me)
     print('MH verts',n,'tris',sum(len(q)-2 for q in f),'bones',len(R))
     return arm,o
+def fit(arm,o,JO):    # moves the MakeHuman body and its bones onto the joints of another skeleton, JO: joint -> rest place
+    MJ={b.name.split(':')[-1]:(arm.matrix_world@b.head_local).copy() for b in arm.data.bones}
+    zmin=min(v.co.z for v in o.data.vertices)
+    S0=(JO['Head'].z-JO['Hips'].z)/(MJ['Head'].z-MJ['Hips'].z);print('body scale',S0)
+    for k in ('Hips','Spine2','Neck','Head','LeftShoulder','LeftArm','LeftForeArm','LeftHand','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase'):
+        print(k,'moves',[round(x*100,1) for x in (JO[k]-JO['Hips']-(MJ[k]-MJ['Hips'])*S0)],'cm')
+    nxt={}
+    for d in('Left','Right'):nxt.update({d+'Arm':d+'ForeArm',d+'ForeArm':d+'Hand',d+'UpLeg':d+'Leg',d+'Leg':d+'Foot'})
+    FM={}
+    def fitm(k):
+        if k in FM:return FM[k]
+        b=arm.data.bones['mixamorig:'+k];q=k
+        if k in nxt:
+            a=(MJ[nxt[k]]-MJ[k]);n=(JO[nxt[k]]-JO[k]);R=a.rotation_difference(n).to_matrix().to_4x4();d=a.normalized();st=n.length/(a.length*S0)
+            St=Matrix.Identity(4)
+            for i in range(3):
+                for j in range(3):St[i][j]+=(st-1)*d[i]*d[j]
+            M_=Matrix.Translation(JO[k])@R@St@Matrix.Scale(S0,4)@Matrix.Translation(-MJ[k])
+        elif k.endswith('Hand'):
+            f=k.replace('Hand','ForeArm');a=MJ[k]-MJ[f];n=JO[k]-JO[f];M_=Matrix.Translation(JO[k])@a.rotation_difference(n).to_matrix().to_4x4()@Matrix.Scale(S0,4)@Matrix.Translation(-MJ[k])
+        elif 'Hand' in k:M_=fitm(b.parent.name.split(':')[-1]).copy()
+        elif k.endswith('ToeBase'):M_=fitm(k.replace('ToeBase','Foot')).copy()
+        elif k.endswith('Foot'):
+            M_=Matrix.Translation(Vector((JO[k].x,JO[k].y,0))-Vector((MJ[k].x*S0,MJ[k].y*S0,zmin*S0)))@Matrix.Scale(S0,4)
+        else:M_=Matrix.Translation(JO[k])@Matrix.Scale(S0,4)@Matrix.Translation(-MJ[k])
+        FM[k]=M_;return M_
+    vgn={g.index:g.name.split(':')[-1] for g in o.vertex_groups}
+    nc=[]
+    for v in o.data.vertices:
+        t=sum(g.weight for g in v.groups) or 1;p=Vector((0,0,0))
+        if not v.groups:p=fitm('Hips')@v.co
+        for g in v.groups:p+=(fitm(vgn[g.group])@v.co)*(g.weight/t)
+        nc.append(p)
+    for v,p in zip(o.data.vertices,nc):v.co=p
+    o.data.update()
+    bpy.context.view_layer.objects.active=arm;bpy.ops.object.mode_set(mode='EDIT')
+    FE={}
+    for e in arm.data.edit_bones:
+        k=e.name.split(':')[-1];M_=fitm(k);h_,t_=M_@e.head,M_@e.tail
+        if k in JO:h_=JO[k].copy()
+        FE[e.name]=(h_,t_)
+    for e in arm.data.edit_bones:e.use_connect=False
+    for e in arm.data.edit_bones:e.head,e.tail=FE[e.name]
+    # relaxed fingers: a light curl in the rest shape
+    bpy.ops.object.mode_set(mode='POSE');bpy.context.view_layer.update()
+    for d,sg in(('Left',1),('Right',-1)):
+        wrp,mid,ix,pk=(pos(arm,d+n) for n in('Hand','HandMiddle1','HandIndex1','HandPinky1'))
+        ax=(ix-pk).normalized();palm=(mid-wrp).normalized().cross(ax)*1
+        inn=Vector((-sg,0,-.3));s_=1 if (Matrix.Rotation(.5,3,ax)@(mid-wrp)-(mid-wrp)).dot(inn)>0 else -1
+        for f_,am in(('Index',16),('Middle',20),('Ring',23),('Pinky',26)):
+            for i,kk in((1,.8),(2,1.2),(3,.9)):rot(arm,f'{d}Hand{f_}{i}',ax,s_*am*kk)
+        rot(arm,d+'HandThumb2',ax,s_*10)
+    dg=bpy.context.evaluated_depsgraph_get();ev=o.evaluated_get(dg).data;nc=[v.co.copy() for v in ev.vertices]
+    for v,p in zip(o.data.vertices,nc):v.co=p
+    o.data.update();bpy.ops.pose.armature_apply();bpy.ops.object.mode_set(mode='OBJECT');bpy.context.view_layer.update()

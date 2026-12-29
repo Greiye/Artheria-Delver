@@ -2,24 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cg7keo1wtp2nj"
-path.s3tc="res://.godot/imported/soldier_BodyTexture.png-5737243396895cdb1848866741955db5.s3tc.ctex"
+uid="uid://bi23lrvdqabc5"
+path="res://.godot/imported/soldier_BodyTexture.png-5737243396895cdb1848866741955db5.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "ee2bd388030ff0de16a85701fac44eba"
+"md5": "8378cef34ec070c7ebf7a17d98e3e06f"
 }
 
 [deps]
 
 source_file="res://demo/models/soldier_BodyTexture.png"
-dest_files=["res://.godot/imported/soldier_BodyTexture.png-5737243396895cdb1848866741955db5.s3tc.ctex"]
+dest_files=["res://.godot/imported/soldier_BodyTexture.png-5737243396895cdb1848866741955db5.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -44,4 +43,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

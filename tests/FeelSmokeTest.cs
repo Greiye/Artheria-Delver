@@ -71,7 +71,7 @@ public partial class FeelSmokeTest : Node
         static float Apart(Color a, Color b) => new Vector3(a.R - b.R, a.G - b.G, a.B - b.B).Length();
         var alike = (from a in worn from b in worn where a.Name != b.Name orderby Apart(a.Shirt, b.Shirt) select (a.Name, b.Name, Gap: Apart(a.Shirt, b.Shirt))).First();
         Check("Every class has a coat of its own", alike.Gap > 0.2f, $"closest: {alike}");
-        var cloth = ((StandardMaterial3D)mine.GetSurfaceOverrideMaterial(0)).AlbedoTexture.GetImage().GetPixel(456, 200);
+        var cloth = ((StandardMaterial3D)mine.GetSurfaceOverrideMaterial(0)).AlbedoTexture.GetImage().GetPixel(152, 562);
         Check("The dye goes on bleached cloth", cloth.S < 0.02f && cloth.V > 0.75f, $"{cloth}");
         var dyed = _player.Visual.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(m => m.GetSurfaceOverrideMaterialCount() > 0 && m.GetSurfaceOverrideMaterial(0) == mine.GetSurfaceOverrideMaterial(0));
         Check("What KORI holds keeps its own look", dyed.All(m => m.Name.ToString().StartsWith("KORI")), string.Join(", ", dyed.Select(m => m.Name)));

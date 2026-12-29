@@ -58,3 +58,17 @@ def join(objs,name):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs:o.select_set(True)
     bpy.context.view_layer.objects.active=objs[0];bpy.ops.object.join();objs[0].name=name;return objs[0]
+def loft(name,rings,cap=(False,True)):   # a tube through rings of points; the ends can be closed
+    vs=[p for r in rings for p in r];n=len(rings[0]);fs=[(a*n+i,a*n+(i+1)%n,a*n+n+(i+1)%n,a*n+n+i) for a in range(len(rings)-1) for i in range(n)]
+    if cap[0]:fs.append(tuple(range(n))[::-1])
+    if cap[1]:fs.append(tuple(range(len(vs)-n,len(vs))))
+    me=bpy.data.meshes.new(name);me.from_pydata([tuple(p) for p in vs],[],fs);b=bmesh.new();b.from_mesh(me)
+    bmesh.ops.remove_doubles(b,verts=b.verts,dist=1e-5);bmesh.ops.recalc_face_normals(b,faces=b.faces);bmesh.ops.triangulate(b,faces=b.faces);b.to_mesh(me);b.free()
+    o=bpy.data.objects.new(name,me);bpy.context.scene.collection.objects.link(o);return o
+def by_height(o,stops):   # weights that go from bone to bone with the height: [(z,bone),...] from low to high
+    for _,n in stops:
+        if n not in o.vertex_groups:o.vertex_groups.new(name=n)
+    for v in o.data.vertices:
+        z=min(max(v.co.z,stops[0][0]),stops[-1][0]);k=next(i for i in range(len(stops)-1) if z<=stops[i+1][0]);(a,m),(b,n)=stops[k],stops[k+1];t=(z-a)/(b-a)
+        for g,w in((m,1-t),(n,t)):
+            if w>.001:o.vertex_groups[g].add([v.index],w,'ADD')

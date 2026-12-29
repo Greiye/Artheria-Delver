@@ -75,6 +75,12 @@ hi={'jacket':cloth('hi_jacket',hip,neck+.05,far,lambda c:(.022 if abs(c.x)<.2 el
 low={}
 for k,n in(('jacket',JACKET),('pants',PANTS)):
     c=hi[k].copy();c.data=hi[k].data.copy();c.name='lo_'+k;sc.collection.objects.link(c);mirrored(c,n,hi[k]);soften(c,hi[k]);low[k]=c;print(k,tris(c))
+# the neck goes on down into the collar
+for name,im,n in old:
+    if im!=headim or not name.startswith('body'):continue
+    ring=sorted(n.data.vertices,key=lambda v:v.co.z)[:8];mid=sum((v.co for v in ring),Vector())/8
+    top_=np.array([v.co for v in low['jacket'].data.vertices if v.co.z>neck+.04]);c=(top_.min(0)+top_.max(0))/2;k=.75*(np.ptp(top_[:,:2],0)/np.ptp([v.co.xy for v in ring],0));c[1]+=.004
+    for v in ring:v.co=Vector((c[0]+(v.co.x-mid.x)*min(1,k[0]),c[1]+(v.co.y-mid.y)*min(1,k[1]),neck+.01))
 paint={'jacket':of(lambda n,i:n.startswith('arm') or n=='body_Cube' and i!=headim),'pants':of(lambda n,i:n.startswith(('hips','leg')))}
 # ---- paint
 q=sc.world.node_tree.nodes['Background'];q.inputs[0].default_value=(1,1,1,1);q.inputs[1].default_value=1.

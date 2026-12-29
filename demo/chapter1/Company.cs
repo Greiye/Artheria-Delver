@@ -37,7 +37,7 @@ public partial class Company : Node
 
         var layer = new CanvasLayer { Layer = 25 };
         AddChild(layer);
-        layer.AddChild(_text = new Label { HorizontalAlignment = HorizontalAlignment.Center, AnchorLeft = 0.2f, AnchorRight = 0.8f, AnchorTop = 0.62f, AnchorBottom = 0.62f, GrowVertical = Control.GrowDirection.Begin, AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = Control.MouseFilterEnum.Ignore });
+        layer.AddChild(_text = new Label { HorizontalAlignment = HorizontalAlignment.Center, AnchorLeft = 0.2f, AnchorRight = 0.8f, AnchorTop = 0.17f, AnchorBottom = 0.17f, AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = Control.MouseFilterEnum.Ignore });
         _text.AddThemeFontSizeOverride("font_size", (int)(22 * Chapter1Rules.TextScale));
         _text.AddThemeConstantOverride("outline_size", 8);
         _text.AddThemeColorOverride("font_outline_color", Colors.Black);
@@ -72,6 +72,8 @@ public partial class Company : Node
         if (_left > 0f || (_quiet -= (float)delta) > 0f || !_lines.TryDequeue(out var line)) return;
         Line = line;
         _text.Text = $"{CompanionName}: {line}";
+        // Low in the picture during a camera shot, else clear of the character and the readouts
+        _text.AnchorTop = _text.AnchorBottom = Player.ProcessMode == ProcessModeEnum.Disabled ? 0.79f : 0.17f;
         _left = 1.6f + line.Length * 0.055f;
     }
 

@@ -322,42 +322,42 @@ public partial class DelveIntro : Node3D
     // Easy on the left, thin ledges in the middle, poor holds on the right
     private static readonly string[] FirstWall =
     [
-        "OOOOOOO..------..oo.oo",
-        "OOOOOOO.------..o.oo.o",
-        "=======---.-----oo.oo.",
-        "OOOOOOO..------..oo..o",
-        "OOOOOOO.O.-----.======",
-        "=======.OO.----.o.oo.o",
-        "OOOOOOO..OO.---..oo.oo",
-        "OOOOOOO....O---.oo.oo.",
-        "=======---..----.oo..o",
-        "OOOOOOO.-------.o.oo.o",
-        "OOOOOOO.------..oo.oo.",
+        "OOOOOOO-------...oo.oo",
+        "OOOOOOO--------.o.oo.o",
+        "=======--.------oo.oo.",
+        "OOOOOOO-------...oo..o",
+        "OOOOOOO-------..======",
+        "=======--..----.o.oo.o",
+        "OOOOOOO-------...oo.oo",
+        "OOOOOOO--------.oo.oo.",
+        "=======---.-----.oo..o",
+        "OOOOOOO-------..o.oo.o",
+        "OOOOOOO-------..oo.oo.",
         "=======--------.oo.ooo",
     ];
     private static readonly string[] SecondWall =
     [
-        "OOOOOOO.------..oo.ooo",
-        "OOOOOOO..------.oo.oo.",
+        "OOOOOOO-------..oo.ooo",
+        "OOOOOOO--------.oo.oo.",
         "=======--.-----..oo.oo",
-        "OOOOOOO..-----..======",
-        "OOOOOOO.------..oo.oo.",
+        "OOOOOOO-------..======",
+        "OOOOOOO-------..oo.oo.",
         "=======--..----.o.oo.o",
-        "OOOOOOO.------..oo.oo.",
-        "OOOOOOO..------..oo.oo",
+        "OOOOOOO-------..oo.oo.",
+        "OOOOOOO--------..oo.oo",
         "=======---.-----======",
-        "OOOOOOO.------..oo.ooo",
-        "OOOOOOO..-----..o.oo.o",
+        "OOOOOOO-------..oo.ooo",
+        "OOOOOOO-------..o.oo.o",
         "=======--------.oo.oo.",
     ];
     // The wall in front of it, up to the ledge
     private static readonly string[] LowWall =
     [
         "======================",
-        "OOOOOOO.------..oo.ooo",
-        "OOOOOOO..------.oo.oo.",
+        "OOOOOOO-------..oo.ooo",
+        "OOOOOOO--------.oo.oo.",
         "=======--------.oo.ooo",
-        "OOOOOOO.------..oo.ooo",
+        "OOOOOOO-------..oo.ooo",
     ];
     private const float TerraceFront = 233f, TerraceBack = 234.1f, TerraceTop = 8.2f, Holds = 1.3f;     // seconds the ledge lasts
     private static readonly (Vector3 Foot, Vector3 Top)[] Burrows = [(new(6.6f, 0f, 213.2f), new(6.6f, 5.5f, 216.8f)), (new(-8.4f, 5.5f, 233.7f), new(-8.4f, 11f, 235.8f))];

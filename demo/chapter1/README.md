@@ -53,7 +53,7 @@ Tests: `tests/delve_intro_test.tscn` (`-- --class=Rogue` for one class). Stills:
 Nothing here is random: every area, hold and enemy is placed by hand. The temple climb and Floor 2 are built this way so far, in plain blocks.
 Floor 2 (`Chapter1.Belly.cs`): broken causeway -> scythe gallery -> the leap -> gate -> guardian. Amber paint is the quick way, pale paint the safe one.
 Vault, slide, vault through the gallery builds the momentum to land the 8.6 m leap on your feet; without it a jump only catches the edge.
-The shelf on the right goes round at a walk. Clumsy classes such as the Wizard stumble on the gallery blocks and are better off on the safe way.
+The shelf on the left goes round at a walk. Clumsy classes such as the Wizard stumble on the gallery blocks and are better off on the safe way.
 A pit puts you back at the last safe spot; an enemy that falls in is gone.
 The runner (one red Rogue) drops through the roof behind you in the gallery and follows by climbing and jumping. The gate shuts it out, or stop and fight it.
 Temple climb (`DelveIntro.cs`): both walls are laid out by hand (`FirstWall`, `SecondWall`). The ledge before the second wall holds for 1.3 s, then falls; the wall behind it stays climbable.

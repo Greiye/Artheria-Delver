@@ -5,9 +5,9 @@ using Godot;
 using ParkourClasses;
 
 // Floor 2 as a level: three areas between the landing and the guardian, each with a safe way and a quick one, all placed by hand.
-//   The broken causeway   stepping pillars on the left, two long jumps on the right
+//   The broken causeway   stepping pillars on the right, two long jumps on the left
 //   The scythe gallery    a line of things to vault and slide under, which builds the speed for what comes next. Or walk round them
-//   The leap              a gap that takes momentum to clear, or a shelf along the right wall
+//   The leap              a gap that takes momentum to clear, or a shelf along the left wall
 // At the end of the gallery someone who can climb comes down through the roof and gives chase. Past the gate they are shut out.
 public partial class Chapter1
 {
@@ -109,11 +109,11 @@ public partial class Chapter1
         _belly ??= BellyRoute();
         Gather().Take(_belly, () => Now == Phase.Floor2 ? GlobalPosition + new Vector3(0f, Ground, 57f) : null, () => _pickups.Select(p => GlobalPosition + p.At));
         Company.Bring();
-        Company.Say("belly", "Still in one piece? Steps on the left. If you're in a hurry, jump it on the right.");
+        Company.Say("belly", "Still in one piece? Steps on the right. If you're in a hurry, jump it on the left.");
         Vector3 here = GlobalPosition;
         Shot = CameraShot.Play(Player, this, 5f, null,
-            (here + new Vector3(3f, -6.5f, 53f), here + new Vector3(0f, -11.5f, 40f)),
-            (here + new Vector3(4.5f, -7.5f, 32f), here + new Vector3(-1f, -12.5f, 18f)),
+            (here + new Vector3(-3.5f, -6.7f, 53f), here + new Vector3(1f, -11.8f, 40f)),
+            (here + new Vector3(-4.4f, -6.7f, 32f), here + new Vector3(0.5f, -12.5f, 19f)),
             (here + new Vector3(1.2f, -9.6f, 4.6f), here + new Vector3(0f, -11f, 14f)));
     }
 

@@ -27,7 +27,7 @@ public partial class ParkourMotor
         if (!onFloor || IsDashing || IsSliding || IsRolling || IsFlipping || IsCrouching) { _steadyRun = 0f; return; }
         Vector3 flat = Flat(velocity), wish = Flat(wishDir);
         if (wish.LengthSquared() < 0.01f) return; // just let go
-        if (flat.Dot(wish.Normalized()) > 0.7f * flat.Length()) _steadyRun = flat.Length() > ScaleGroundSpeed(SkidMinSpeed) ? _steadyRun + dt : 0f;
+        if (flat.Dot(wish.Normalized()) > 0.7f * flat.Length()) _steadyRun = flat.Length() > PlainSpeed(SkidMinSpeed) ? _steadyRun + dt : 0f;
     }
 
     private void StepSkid(float dt, bool onFloor, bool wasSkidding, Vector3 wishDir, ref StepResult result)
@@ -39,7 +39,7 @@ public partial class ParkourMotor
         {
             Vector3 flat = Flat(result.Velocity);
             float speed = flat.Length();
-            if (_steadyRun < 0.2f || speed < ScaleGroundSpeed(SkidMinSpeed) || !(let || wish.Normalized().Dot(flat / speed) < -0.7f)) return;
+            if (_steadyRun < 0.2f || speed < PlainSpeed(SkidMinSpeed) || !(let || wish.Normalized().Dot(flat / speed) < -0.7f)) return;
             _steadyRun = _skidTime = 0f;
             SkidReversing = false;
             SkidDirection = flat / speed;

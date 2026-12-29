@@ -68,8 +68,7 @@ public partial class LevelShots : Node
 
     private async Task Belly()
     {
-        await Frames(150);
-        await Shot("1_opening");
+        foreach (int t in new[] { 1, 2, 3, 4 }) { await Frames(58); await Shot($"1_opening{t}"); }
         _chapter.Shot.End();
         await Frames(30);
         SystemRegistry.SetPending("limited-sight", false);
@@ -132,14 +131,19 @@ public partial class LevelShots : Node
         foreach (float z in new[] { 14.9f, 17.5f, 20.1f, 23.4f }) { Input.ActionPress("jump"); var go = Go(new(-4f, 0f, z), push: 0.75f); await Frames(8); Input.ActionRelease("jump"); await go; await Frames(14); }
         await Go(new(0.6f, 0f, 24.2f), push: 0.75f);
         Face(new(0.6f, 0f, 60f));
-        await Frames(150);
+        await Frames(20);
         Input.ActionPress("forward"); Input.ActionPress("sprint");
         foreach (var (z, action) in new[] { (26.3f, "jump"), (29.6f, "slide"), (33.1f, "jump"), (Chapter1.LeapFrom - 0.35f, "jump") })
         {
             await Until(() => { Face(new(0.6f, 0f, 60f)); return _player.GlobalPosition.Z - _site.Z > z; }, 300);
             Input.ActionPress(action); await Frames(8); Input.ActionRelease(action);
         }
-        await Until(() => _player.GlobalPosition.Z - _site.Z > 57f, 300);
+        // Knocked out of its stride, only the hands get there: up it goes
+        for (int i = 0; i < 400 && _player.GlobalPosition.Z - _site.Z < 57f; i++)
+        {
+            if (_player.Motor.IsOnLedge && i % 20 == 0) Input.ActionPress("jump"); else if (i % 20 == 6) Input.ActionRelease("jump");
+            await Frames(1);
+        }
         Input.ActionRelease("forward"); Input.ActionRelease("sprint");
         _player.Rotation = Vector3.Zero;            // back at the gate
         await Frames(240);

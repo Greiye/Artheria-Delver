@@ -36,7 +36,7 @@ public partial class Combatant : Node3D
     public float MostStamina { get; set; } = StaminaPool;       // the character's own: see DodgeRules for how it grows
     public const float StaminaPool = 100f, StaminaCeiling = 150f;
     public float StaminaCap { get; set; } = 1f;                 // the share of it that can be had just now
-    public float FullStamina => MostStamina * StaminaCap;
+    public float FullStamina => MostStamina * StaminaCap * (HasOrgans ? Organs.StaminaCap : 1f);
     public bool Endless { get; set; }                           // health and stamina stay full, and nothing is ever broken
     public bool Guarding { get; set; }
     public Func<HitInfo, bool> Covers { get; set; }             // which blows from the front a guard stops. Null is all of them
@@ -128,7 +128,7 @@ public partial class Combatant : Node3D
 
     public float Shield { get; set; }               // taken before health
     public float Height { get; set; } = 1.8f;       // how tall it stands just now, for what passes over the low
-    public float Pace => Rooted > 0f ? 0f : (Slowed > 0f ? CombatRules.SlowPace - CombatRules.PerLevel * (SongLevel - 1) : 1f) * (Hasted > 0f ? CombatRules.HastePace + CombatRules.PerLevel * (SongLevel - 1) : 1f) * (Crawling ? 1f : Wounds.Pace);
+    public float Pace => Rooted > 0f ? 0f : (Slowed > 0f ? CombatRules.SlowPace - CombatRules.PerLevel * (SongLevel - 1) : 1f) * (Hasted > 0f ? CombatRules.HastePace + CombatRules.PerLevel * (SongLevel - 1) : 1f) * (Crawling ? 1f : HurtPace);
     private float _burn;
 
     public Vector3 HeadShift { get; set; }          // how far a slip has the head from where it would be, metres
@@ -142,7 +142,7 @@ public partial class Combatant : Node3D
     public bool Limp(BodyZone zone) => Wounds.Rules.LimpLimbs && Maimed && Wounds.Broken(zone) && (zone < BodyZone.LeftLeg || OffLegs);
     public bool Limping => IsAlive && Maimed && !OffLegs && Wounds.BrokenOf(Wounds.Legs) == 1;      // still up, on the other one
     private bool OffLegs => Crawling || !IsAlive || Floored > 0f || HeldBy != null || Carried;
-    public bool Crawling => IsAlive && Wounds.Rules.Crawl && Maimed && Wounds.BrokenOf(Wounds.Legs) >= Wounds.Rules.CrawlLegs;
+    public bool Crawling => IsAlive && Wounds.Rules.Crawl && Maimed && (LegsGone >= Wounds.Rules.CrawlLegs || (HasOrgans && Organs.NoLegs));
     public int LimpArms => (Limp(BodyZone.LeftArm) ? 1 : 0) + (Limp(BodyZone.RightArm) ? 1 : 0);
 
     public bool Hidden { get; set; }                // opponents shouldn't notice it from a distance
@@ -189,7 +189,13 @@ public partial class Combatant : Node3D
 
     public override void _ExitTree() => _all.Remove(this);
 
-    public override void _Ready() => (Health, Poise) = (MaxHealth, MostPoise);
+    public override void _Ready()
+    {
+        (Health, Poise) = (MaxHealth, MostPoise);
+        Organs.Worsened += Ail;
+        Parts.Worsened += Ail;
+        Wounds.Useless = limb => HasSmall && Parts.Useless(limb);
+    }
 
     public HitResult Take(HitInfo hit)
     {
@@ -219,6 +225,12 @@ public partial class Combatant : Node3D
         var on = hit.Boxing ? [hit.BodyShot ? BodyZone.Torso : BodyZone.Head] : blocked ? Wounds.Arms : hit.On ?? [BodyZone.Torso];
         float costs = 1f;
         if (Wounds.Enabled && !blocked && !hit.Boxing && hit.At is { } point && ZoneAt(point, hit.Along == null ? hit.Direction : default) is { } zone) (on, costs) = ([zone], Wounds.Costs(zone));
+        var small = blocked || !Wounds.Enabled || hit.Boxing || hit.On != null ? default : Finds(hit);
+        if (small.Weapon || small.Part != null)
+        {
+            var end = small.Part is { } part ? SmallTargets.ZoneOf(part) : BodyZone.RightArm;
+            (on, costs) = ([end], Wounds.Costs(end) * (small.Weapon ? 0.2f : 1f));
+        }
         var (hurts, shakes) = blocked ? (1f, 1f) : Build?.Invoke(hit, on) ?? (1f, 1f);
         damage = Mathf.Round(damage * costs * hurts);
         float poise = hit.Poise * shakes, armour = Mathf.Max(Armour, Bulk);
@@ -271,10 +283,12 @@ public partial class Combatant : Node3D
             if (hit.Floor > 0f) (Floored, Stunned) = (Mathf.Max(Floored, hit.Floor), Mathf.Max(Stunned, hit.Floor));
             if (stun > 0f) Guarding = false;
         }
+        if (!blocked && damage > 0f && !small.Weapon && on is [BodyZone.Head or BodyZone.Torso]) Pierce(hit);
         if (hit.Drain > 0f) Wind(hit.Drain * (blocked ? 0.5f : 1f));
         var result = blocked ? HitResult.Blocked : HitResult.Hit;
         Struck?.Invoke(hit, result, damage);
         if (IsAlive) Grips.Test(this, hit, result, grip);
+        if (small.Weapon || small.Part != null) HitSmall(small, hit);
         if (!IsAlive) { Guarding = false; Died?.Invoke(); }
         return result;
     }
@@ -455,15 +469,17 @@ public partial class Combatant : Node3D
             if ((_burn += dt) >= CombatRules.BurnEvery) { _burn = 0f; Suffer(CombatRules.BurnDamage); }
         }
         if (Wounds.Enabled && IsAlive && Wounds.Tick(dt) is > 0f and var lost) Lose(lost);
+        TickOrgans(dt);
         Yielded = Mathf.Max(0f, Yielded - dt);
         if (HeldBy == null) (HeldPoseWeight, Lean) = (Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f), Lean * Mathf.Exp(-8f * dt));
-        if (Resting && Breathless <= 0f && IsAlive) Stamina = Mathf.Min(Mathf.Max(FullStamina, Stamina), Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * Stats.Regrowth * dt);
+        if (Resting && Breathless <= 0f && IsAlive) Stamina = Mathf.Min(Mathf.Max(FullStamina, Stamina), Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * Stats.Regrowth * (HasOrgans ? Organs.Regrowth : 1f) * dt);
     }
 
     public void Restore()
     {
         Health = MaxHealth;
         Wounds.Reset();
+        HealInside();
         Stamina = FullStamina;
         Guarding = false;
         Resting = true;

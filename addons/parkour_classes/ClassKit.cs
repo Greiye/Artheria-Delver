@@ -64,6 +64,7 @@ public abstract partial class ClassKit
     public virtual bool TriggersInMotion => false;      // LT and RT stay the class's during every parkour move
     public virtual KitPose Pose => default;             // what the arms are doing, beyond striking
     public virtual BodyLean Lean => default;            // how far the upper body is out of the way of something
+    public virtual bool Pierces => false;           // has something that reaches under the skin, so chest and belly are worth telling apart
     public virtual bool Aims => Pose.Kind is KitPoseKind.Bow or KitPoseKind.Cast or KitPoseKind.CastBoth;     // shows where a shot would go
     public virtual KitProp Prop => KitProp.None;        // what is in the hand
     public virtual Control Overlay => null;             // something of its own on the screen. The kit makes it and frees it
@@ -327,7 +328,7 @@ public abstract partial class ClassKit
         Host.StayInCombat();
         return Projectile.Fire(new Projectile
         {
-            Source = Self, Velocity = way * speed, Gravity = gravity, Hit = hit with { Ranged = true }, Thickness = Mathf.Max(0.12f, size), Pierces = pierces, Homing = homing, HomesOn = homing == Host.Target ? Host.Called : null, Trail = color,
+            Source = Self, Velocity = way * speed, Gravity = gravity, Hit = hit with { Ranged = true }, Thickness = Mathf.Max(0.12f, size), Pierces = pierces, Homing = homing, HomesOn = homing == Host.Target ? Host.Called : null, HomesSpot = homing == Host.Target ? Host.Spot : AimSpot.Middle, Trail = color,
             Struck = (shot, foe, result) =>
             {
                 CombatFx.Burst(shot.GetParent(), Area.Middle(foe), color, 18);

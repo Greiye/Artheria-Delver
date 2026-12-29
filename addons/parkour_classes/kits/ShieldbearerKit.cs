@@ -173,7 +173,7 @@ public class ShieldbearerKit : ClassKit
         Vector3 way = GodotObject.IsInstanceValid(hit.Source) ? (Area.Middle(hit.Source) - Face).Normalized() : -hit.Direction;
         Projectile.Fire(new Projectile
         {
-            Source = Self, Velocity = way * 26f, Trail = CombatFx.Steel, Hit = new() { Damage = hit.Damage, Poise = hit.Poise, Knockback = hit.Knockback, Stun = hit.Stun },
+            Source = Self, Velocity = way * 26f, Trail = CombatFx.Steel, Hit = new() { Damage = hit.Damage, Depth = hit.Depth, Cuts = hit.Cuts, Poise = hit.Poise, Knockback = hit.Knockback, Stun = hit.Stun },
             Struck = (shot, foe, result) => { CombatFx.Burst(shot.GetParent(), Area.Middle(foe), CombatFx.Steel); Host.Sound(result == HitResult.Hit ? "punch" : "clang", Area.Middle(foe), -2f, 1.2f); },
             Landed = (shot, at, normal, _) => CombatFx.Burst(shot.GetParent(), at, CombatFx.Steel, 12, 3f, 0.08f, normal),
         }, Face, CombatFx.Ball(CombatFx.Steel, 0.07f));

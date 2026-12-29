@@ -40,7 +40,7 @@ public partial class Sword : Node
 
     public bool Steering { get; set; }          // the blade goes where Steer says
     public Vector2 Steer { get; set; }          // (1, 0) is the holder's right, (0, 1) overhead
-    public (Vector2 From, BodyZone Part)? Called { get; set; }  // the part a swing goes for with Steering off, and the side to cut from
+    public (Vector2 From, BodyZone Part, AimSpot Spot)? Called { get; set; }  // the part a swing goes for with Steering off, and the side to cut from
     public bool Able { get; set; } = true;      // false while its holder's hands or feet are busy with something else
     public float Pushing { get; set; } = 0.5f;  // how hard it leans into a blade lock, on top of the holder's strength
 
@@ -79,6 +79,7 @@ public partial class Sword : Node
     private bool _drawn, _flipped, _queued, _hurt;
     private Vector2 _from;
     private BodyZone? _for;
+    private AimSpot _spot;
     private float _time, _length, _pace = 1f, _rest, _bounced;
     private Transform3D _start;
     private readonly HashSet<Combatant> _struck = new();
@@ -108,6 +109,7 @@ public partial class Sword : Node
     {
         if (!Fighter.Spend(work.Stamina)) return false;
         (_from, _for, _work, _feint) = (from, Steering ? null : Called?.Part, work, false);
+        _spot = Called?.Spot ?? AimSpot.Middle;
         _pace = work.Pace * (Familiarity?.Time(Item.Id) ?? 1f) / CharacterStats.Scale(Fighter.Stats.Strength, 0.9f, 1.1f) * (Fighter.Tired ? CombatTempo.Tired : 1f) / Fighter.Quicken;
         Fighter.Coming = from == Vector2.Zero || Mathf.Abs(from.Y) > Mathf.Abs(from.X) ? (Low ? StrikeHeight.Low : StrikeHeight.Middle, false) : (Low ? StrikeHeight.Low : StrikeHeight.High, true);
         _queued = _hurt = false;
@@ -293,9 +295,10 @@ public partial class Sword : Node
     {
         _struck.Add(foe);
         float health = foe.Health;
-        if (_for is { } part && foe.PointOn(part) is var mark && mark.DistanceTo(at) < 0.45f) at = mark;
+        if (_for is { } part && foe.MarkOn(part, _spot, at) is var mark && mark.DistanceTo(at) < 0.45f) at = mark;
+        else if (way == null && foe.HasOrgans) at = On(0.5f);      // a thrust with nothing picked goes where the blade points
         bool open = IsOpen(foe);
-        var result = foe.Take(Blow(foe) with { At = at, Cuts = true, Along = way });
+        var result = foe.Take(Blow(foe) with { At = at, Cuts = true, Along = way, Spot = _for != null ? _spot : null, Path = (at - On(0f)).Normalized(), Depth = way == null ? Depths.Thrust : Depths.Slash });
         if (_work.Beats && result != HitResult.Evaded) Beat(foe, open);
         _hurt |= foe.Health < health;
         CombatFx.Burst(Fighter.Body.GetParent(), at, result == HitResult.Hit ? CombatFx.Blood : CombatFx.Steel, 12, 3f, 0.09f);

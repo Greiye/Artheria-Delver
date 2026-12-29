@@ -150,6 +150,7 @@ public sealed class MixKit : ClassKit
     public override KitPose Pose => Posing.Pose;
     public override bool Aims => Posing.Aims;
     public override float MoveScale => Kits.Min(k => k.MoveScale);
+    public override bool Pierces => Kits.Any(k => k.Pierces);
     public override bool BlocksJump => Kits.Any(k => k.BlocksJump);
     public override bool HandsFull => Kits.Any(k => k.HandsFull);
     public override bool ClaimsFlick => Kits.Any(k => k.ClaimsFlick);

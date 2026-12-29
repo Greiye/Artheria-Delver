@@ -38,11 +38,22 @@ public sealed record HitInfo
     public bool LeftHand { get; init; }             // which hand threw it, for the anatomical side
     public Vector3? Along { get; init; }            // the way the edge went through them, for the mark it leaves. None: a point
 
+    // What it may reach under the skin: the way it really went, up or down too, and how many metres into them it goes. 0 is a blunt blow
+    public Vector3? Path { get; init; }
+    public float Depth { get; init; }
+    public AimSpot? Spot { get; init; }             // the smaller mark it was meant for, Middle for none of them. Null leaves it to where it went
+
     // Seconds of each, when it isn't blocked
     public float Slow { get; init; }
     public float Root { get; init; }
     public float Burn { get; init; }
     public float Floor { get; init; }               // knocked onto the back
+}
+
+// How deep each sort of weapon goes, metres
+public static class Depths
+{
+    public const float Card = 0.03f, Slash = 0.04f, Stab = 0.15f, ThrownKnife = 0.12f, Thrust = 0.3f, Arrow = 0.3f, Bullet = 1f;
 }
 
 // The arithmetic of a hit, with no nodes involved.

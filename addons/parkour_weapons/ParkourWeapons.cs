@@ -14,6 +14,7 @@ public interface IDamageable
     float TakeHit(float damage, Vector3 point, Vector3 direction);  // the damage done: 0 if it missed its mark or was already down
     float TakeBlow(float damage, Vector3 point, Vector3 direction) => TakeHit(damage, point, direction);     // the same from something blunt
     float TakeCut(float damage, Vector3 point, Vector3 direction, Vector3 along) => TakeHit(damage, point, direction);  // and from an edge drawn along it
+    float TakePierce(float damage, Vector3 point, Vector3 direction, float depth) => TakeHit(damage, point, direction);     // and from something that goes this far in, metres
 }
 
 // A pistol, throwing knives and a hammer that work alongside every ParkourMotor move. The right arm is posed by HandIK over
@@ -588,7 +589,7 @@ public partial class ParkourWeapons : Node3D
     {
         float dealt = 0f;
         if (what is IDamageable target) dealt = Current == Weapon.Hammer ? target.TakeBlow(damage, point, way) : Current == Weapon.Knife && _swing is 1 or 2
-            ? target.TakeCut(damage, point, way, way.Cross(Vector3.Up) * (_swing == 1 ? -1f : 1f) + Vector3.Down * 0.4f) : target.TakeHit(damage, point, way);
+            ? target.TakeCut(damage, point, way, way.Cross(Vector3.Up) * (_swing == 1 ? -1f : 1f) + Vector3.Down * 0.4f) : target.TakePierce(damage, point, way, Current == Weapon.Knife ? 0.15f : 1f);
         else if (what is RigidBody3D body) body.ApplyImpulse(way * damage * 0.1f, point - body.GlobalPosition);
         Hit?.Invoke(what, damage);
         HitAt?.Invoke(what, point, damage);

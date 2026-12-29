@@ -21,6 +21,7 @@ public class DuelistKit : ClassKit
     }
     public static DuelistRules Rules { get; set; } = new();
 
+    public override bool Pierces => true;
     public override ClassDefinition Definition { get; } = new("Duelist", 11, 1f, MoveSet.Climbing | MoveSet.Parkour, [], 100f)
     {
         Shirt = new(1f, 0.42f, 0.4f),
@@ -71,7 +72,7 @@ public class DuelistKit : ClassKit
         PadLayer.Of("Bare", "sword put away or knocked away", (PadSlot.LT, "Hand parry"), (PadSlot.X, "Punch"), (PadSlot.Y, "Front kick"), (PadSlot.B, "Take their weapon, when they are open"), (PadSlot.RT, "Draw the sword")),
         PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "Just parried: disarm. Someone down: point at the throat, and they give up")),
     ];
-    public override Strike FinishingBlow { get; } = new(2.4f, 1.6f, 25f, 0.22f, 0.45f) { Blade = true, Weapon = WeaponFamiliarity.Sword };
+    public override Strike FinishingBlow { get; } = new(2.4f, 1.6f, 25f, 0.22f, 0.45f) { Blade = true, Depth = Depths.Thrust, Weapon = WeaponFamiliarity.Sword };
     public override ContextMove ContextFor(Situation now, Combatant foe) => now switch
     {
         Situation.Parried when ClassController.HasWeapon(foe) => new("Disarm", () => { if (!Self.Spend(8f)) return; Host.Disarm(foe); Host.Recover(0.3f); Host.Sound("ring", Host.Chest, -3f, 1.2f); }),

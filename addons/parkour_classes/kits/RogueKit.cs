@@ -7,6 +7,7 @@ namespace ParkourClasses;
 // Position over power. Alternate X and Y for flow, get behind for B, crouch with L3, hold LT to throw real knives.
 public class RogueKit : ClassKit
 {
+    public override bool Pierces => true;
     public override ClassDefinition Definition { get; } = new("Rogue", 12, 1f, MoveSet.All, [], 85f, 0.7f) { Shirt = new(0.03f, 0.03f, 0.035f), Learns = new() { [WeaponFamily.Blades] = 1.5f } };
 
     public override KitAction[] Actions { get; } =
@@ -25,7 +26,7 @@ public class RogueKit : ClassKit
     private static readonly Strike
         OffHand = new(1.25f, 1.4f, 7f, 0.05f, 0.13f) { Poise = 4f, BackstabMult = 2f, Left = true, Blade = true, Weapon = Daggers },
         MainHand = new(1.25f, 1.4f, 9f, 0.07f, 0.16f) { Poise = 5f, BackstabMult = 2f, Blade = true, Weapon = Daggers },
-        Takedown = new(1.6f, 7f, 30f, 0.05f, 0.4f) { Stun = 0.6f, Unblockable = true, Blade = true, Weapon = Daggers, Xp = 25f },
+        Takedown = new(1.6f, 7f, 30f, 0.05f, 0.4f) { Stun = 0.6f, Unblockable = true, Blade = true, Depth = Depths.Stab, Weapon = Daggers, Xp = 25f },
         Shove = new(1.1f, 1.2f, 3f, 0.06f, 0.25f) { Poise = 15f, Knockback = 6f, Both = true };
 
     private const float FlowTime = 1.2f, TakedownRange = 1.5f, StealthMult = 1.3f;
@@ -61,7 +62,7 @@ public class RogueKit : ClassKit
         PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "Someone behind you: reverse stab. On a ledge: pull them down")),
     ];
     public override Strike FinishingBlow => Takedown;
-    private static readonly Strike BackStab = new(1.7f, 7f, 20f, 0.09f, 0.28f) { Poise = 16f, Stun = 0.4f, Knockback = 1f, Blade = true, Clip = "reverse_stab", Weapon = Daggers, Xp = 20f };
+    private static readonly Strike BackStab = new(1.7f, 7f, 20f, 0.09f, 0.28f) { Poise = 16f, Stun = 0.4f, Knockback = 1f, Blade = true, Depth = Depths.Stab, Clip = "reverse_stab", Weapon = Daggers, Xp = 20f };
     public override ContextMove ContextFor(Situation now, Combatant foe) => now switch
     {
         Situation.Behind => new("Reverse stab", () => { if (!Self.Spend(6f)) return; Reveal(); Striker.Begin(BackStab with { Only = foe }); }),

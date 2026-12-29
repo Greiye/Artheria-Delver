@@ -66,8 +66,10 @@ public sealed class Wounds
     public bool Crippled(BodyZone zone) => _health[(int)zone] <= 0f;
     public bool Bleeding => Array.Exists(_bleed, b => b > 0);
 
+    public Func<BodyZone, bool> Useless { get; set; }           // a limb with nothing at the end of it to use
+
     // Limbs out of action, 0 to 2
-    private int Out(BodyZone[] pair) { int n = 0; foreach (var z in pair) if (Crippled(z) || Broken(z)) n++; return Enabled && Rules.Handicap > 0f ? n : 0; }
+    private int Out(BodyZone[] pair) { int n = 0; foreach (var z in pair) if (Crippled(z) || Broken(z) || Useless?.Invoke(z) == true) n++; return Enabled && Rules.Handicap > 0f ? n : 0; }
     public int ArmsHurt => Out(Arms);
     public int LegsHurt => Out(Legs);
     public bool Dazed => Enabled && Rules.Handicap > 0f && Crippled(BodyZone.Head);
@@ -146,6 +148,12 @@ public sealed class Wounds
         if (bleed <= _bleed[i]) return;
         (_bleed[i], _clot[i]) = (bleed, 0f);
         Worsened?.Invoke($"{(bleed == 2 ? "Heavy" : "Light")} bleed: {Name(zone)}");
+    }
+
+    // Bleeds there from now on, at least this badly
+    public void Open(BodyZone zone, int bleed)
+    {
+        if (bleed > _bleed[(int)zone]) (_bleed[(int)zone], _clot[(int)zone]) = (bleed, 0f);
     }
 
     // The overall health lost to bleeding in this time

@@ -8,6 +8,7 @@ namespace ParkourClasses;
 // A bow that works in every parkour move, and arrows that make somewhere to climb. Stay low and still for the longest shots, or run for the quickest.
 public class RangerKit : ClassKit
 {
+    public override bool Pierces => true;
     public override ClassDefinition Definition { get; } = new("Ranger", 11, 1f, MoveSet.All, [], 95f, 0.9f) { Shirt = new(0.1f, 0.42f, 0.12f) };
 
     public override KitAction[] Actions { get; } =
@@ -155,7 +156,7 @@ public class RangerKit : ClassKit
         Host.Recover(0.22f);
         HitInfo hit = arrow switch
         {
-            Arrow.Broadhead => new() { Damage = damage, Cuts = true, Poise = 6f + 10f * draw, Knockback = 1f + 2f * draw, Ranged = true },
+            Arrow.Broadhead => new() { Damage = damage, Cuts = true, Depth = Depths.Arrow, Poise = 6f + 10f * draw, Knockback = 1f + 2f * draw, Ranged = true },
             Arrow.Blunt => new() { Damage = 3f, Poise = 35f, Knockback = 6f + 8f * draw, Stun = 0.3f, Ranged = true },
             _ => new() { Damage = damage * 0.4f, Poise = 6f, Ranged = true },
         };

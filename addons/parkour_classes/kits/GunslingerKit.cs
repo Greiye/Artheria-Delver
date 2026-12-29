@@ -7,6 +7,7 @@ namespace ParkourClasses;
 // A pistol that is best in the middle of a move. Hold LT in a slide, a dive or the air and time slows for as long as the focus lasts.
 public class GunslingerKit : ClassKit
 {
+    public override bool Pierces => true;
     public override ClassDefinition Definition { get; } = new("Gunslinger", 11, 1f, MoveSet.All, [], 90f, 0.9f) { Shirt = new(0.76f, 0.67f, 0.45f), Learns = new() { [WeaponFamily.Handguns] = 1.5f } };
 
     public override KitAction[] Actions { get; } =
@@ -121,7 +122,7 @@ public class GunslingerKit : ClassKit
         if (!Ready("shot")) return;
         Cool("shot", every > 0f ? every : 0.22f);
         _raised = 0.7f;
-        Shoot(new HitInfo { Damage = 7f, Cuts = true, Poise = 5f, Knockback = 0.5f }, 60f, CombatFx.Gold, 0.035f, aside: (float)GD.RandRange(-wide, wide));
+        Shoot(new HitInfo { Damage = 7f, Cuts = true, Depth = Depths.Bullet, Poise = 5f, Knockback = 0.5f }, 60f, CombatFx.Gold, 0.035f, aside: (float)GD.RandRange(-wide, wide));
         Host.Sound("shot", Host.Chest, -3f, 1f);
         if (--_rounds <= 0) FillUp();
     }

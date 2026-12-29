@@ -13,6 +13,42 @@ public partial class ClassController
 
     private const float CallPush = 0.12f, CallRest = 0.05f, CallDwell = 0.07f;     // of the stick, past its dead zone; seconds
     public event Action<BodyZone> PartCalled;
+    public string AimName => SmallTargets.Name(ZoneFor(Kit?.Aims ?? false), Spot);       // "left hand"
+
+    private AimSpot _spot, _spotBefore;             // the smaller mark on it
+    private (BodyZone Zone, AimSpot Spot)? _whim;   // what a mind of its own fancies just now
+    private float _whimLeft, _hands;
+
+    // The smaller mark that attacks go for just now, and whether a shot has one in mind at all or goes where it is pointed
+    public AimSpot Spot => Pad != null ? _whim?.Spot ?? AimSpot.Middle : Called != null ? _spot : AimSpot.Middle;
+    public AimSpot? ShotSpot => Pad != null || IsInstanceValid(Target) ? Spot : null;
+
+    private void TickMarks(float dt)
+    {
+        _hands += dt;
+        if (Pad == null || (_whimLeft -= dt) > 0f) return;
+        _whimLeft = 1.5f;
+        _whim = IsInstanceValid(Target) && Target.HasSmall ? SmallTargets.Pick() : null;
+    }
+
+    // Nobody holds a locked aim quite still, and worse with hurt arms
+    public const float Wander = 0.06f;      // metres either side, where it lands
+    private Vector2 Sway => new Vector2(Mathf.Sin(_hands * 2.3f) + Mathf.Sin(_hands * 5.1f + 1f) * 0.4f, Mathf.Sin(_hands * 3.1f + 2f)) * Wander * Organs.Rules.Scatter * Mathf.Min(Self.Wounds.Unsteady, 1.6f);
+    private Vector3 MarkOn(Combatant foe, BodyZone zone, Vector3 from)
+        => foe.MarkOn(zone, Spot, from) + (zone == BodyZone.Torso && foe.HasOrgans ? foe.Across(Sway.LimitLength(0.15f)) : Vector3.Zero);
+
+    // Seeing badly, a shot at someone goes wide, the more so the further off
+    private Vector3 Blur(Vector3 from, Vector3 at)
+        => Self.Sight >= 1f ? Vector3.Zero : (at - from).Cross(Vector3.Up).Normalized() * Mathf.Sin(_hands * 1.7f) * from.DistanceTo(at) * 0.16f * (1f - Self.Sight);
+
+    // With nobody locked: the very point on them that the middle of the screen is over. Null when it is only near them
+    private Vector3? Looked(Combatant foe)
+    {
+        if (!foe.HasOrgans && !foe.HasSmall) return null;
+        var (eye, look) = View;
+        Vector3 to = foe.PointOn(ZoneFor(true)) - eye, at = eye + look * to.Dot(look);
+        return at.DistanceTo(eye + to) < 0.25f ? at : null;
+    }
 
     private BodyZone? _called, _calledBefore;       // before the push now going on
     private Combatant _calledOn;
@@ -30,6 +66,7 @@ public partial class ClassController
     public BodyZone ZoneFor(bool shot, bool left = false)
     {
         if (Called is { } zone) return zone;
+        if (_whim is { } fancy) return fancy.Zone;
         if (shot) return IsInstanceValid(Target) ? BodyZone.Torso : UnderCrosshair() is { } foe ? InView(foe, out _) : BodyZone.Torso;
         if (Calling) return BodyZone.Torso;     // the view is held on them, so its tilt says nothing
         return GrapplerKit.PartAt(AimPitch) switch
@@ -78,12 +115,12 @@ public partial class ClassController
 
     private void TickCalls(float dt)
     {
-        Sword.Called = Called is { } part ? (CutFor(part), part) : null;
+        Sword.Called = Called is { } part ? (CutFor(part), part, Spot) : null;
         _nudge *= Mathf.Exp(-5f * dt);
-        if (Target != _calledOn) (_calledOn, _called, _nudge, _pushed) = (Target, null, Vector2.Zero, true);     // the push that changed target picks nothing
+        if (Target != _calledOn) (_calledOn, _called, _spot, _nudge, _pushed) = (Target, null, AimSpot.Middle, Vector2.Zero, true);     // the push that changed target picks nothing
         if (!Calling || !InputMap.HasAction(LookUpAction) || !InputMap.HasAction(LookLeftAction)) { _pushed = true; return; }
         Vector2 stick = Input.GetVector(LookLeftAction, LookRightAction, LookDownAction, LookUpAction);
-        if (stick.Length() < CallRest) (_pushed, _pushing, _calledBefore) = (false, 0f, _called);
+        if (stick.Length() < CallRest) (_pushed, _pushing, _calledBefore, _spotBefore) = (false, 0f, _called, _spot);
         if (_pushed || stick.Length() < CallPush || (_pushing += dt) < CallDwell) return;
         _pushed = true;
         Call(stick);
@@ -103,6 +140,11 @@ public partial class ClassController
     {
         if (!Calling || way == Vector2.Zero) return;
         BodyZone from = ZoneFor(Kit.Aims), next = from;
+        AimSpot was = Spot, spot = AimSpot.Middle;
+        var rules = SmallTargets.Rules;
+        // A shield held up only goes high or low
+        bool shield = Kit is ShieldbearerKit { IsRaised: true };
+        bool small = Target.HasSmall && !shield, ends = small && (rules.Cripple || rules.Disarm), feet = small && rules.Cripple, belly = Target.HasOrgans && !shield && (Kit.Pierces || Sword.Drawn);
         Vector3 right = Aim.Cross(Vector3.Up);
         bool turned = (Target.PointOn(BodyZone.LeftArm) - Target.PointOn(BodyZone.RightArm)).Dot(right) > 0f;       // their left is on our right
         BodyZone Arm(float side) => side > 0f == turned ? BodyZone.LeftArm : BodyZone.RightArm;
@@ -110,15 +152,31 @@ public partial class ClassController
         bool isArm = from is BodyZone.LeftArm or BodyZone.RightArm, isLeg = from is BodyZone.LeftLeg or BodyZone.RightLeg;
         if (Mathf.Abs(way.Y) > Mathf.Abs(way.X) * 0.8f)
         {
-            if (way.Y > 0f) next = isLeg ? BodyZone.Torso : BodyZone.Head;
-            else if (from == BodyZone.Head) next = BodyZone.Torso;
+            if (way.Y > 0f)
+            {
+                if (isLeg && was == AimSpot.Foot) { }       // the same leg, higher
+                else if (isLeg) (next, spot) = (BodyZone.Torso, belly ? AimSpot.Belly : AimSpot.Middle);
+                else if (was == AimSpot.Belly) { }
+                else if (from == BodyZone.Head) spot = was == AimSpot.Jaw || !small || !rules.Blinding ? AimSpot.Middle : AimSpot.Eyes;
+                else next = BodyZone.Head;
+            }
+            else if (from == BodyZone.Head)
+            {
+                if (was == AimSpot.Middle && small && rules.Silence) spot = AimSpot.Jaw;
+                else if (was != AimSpot.Eyes) next = BodyZone.Torso;
+            }
+            else if (from == BodyZone.Torso && was == AimSpot.Middle && belly) spot = AimSpot.Belly;
             else if (isArm) next = from == BodyZone.LeftArm ? BodyZone.LeftLeg : BodyZone.RightLeg;
             else if (!isLeg) next = Leg(way.X >= 0f ? 1f : -1f);
+            else if (feet) spot = AimSpot.Foot;
         }
-        else if (isLeg) next = Leg(way.X);
-        else next = isArm && from != Arm(way.X) ? BodyZone.Torso : Arm(way.X);
-        (_calledOn, _called) = (Target, next);
-        if (next != from) PartCalled?.Invoke(next);
+        else if (isLeg) (next, spot) = (Leg(way.X), was);
+        // Along the arm: the hand, then what is in it, and back the same way
+        else if (isArm && from == Arm(way.X)) spot = was == AimSpot.Middle && ends ? AimSpot.Hand : was != AimSpot.Middle && from == BodyZone.RightArm && rules.Disarm && ClassController.HasWeapon(Target) ? AimSpot.Weapon : was;
+        else if (isArm && was != AimSpot.Middle) spot = was == AimSpot.Weapon ? AimSpot.Hand : AimSpot.Middle;
+        else next = isArm ? BodyZone.Torso : Arm(way.X);
+        (_calledOn, _called, _spot) = (Target, next, spot);
+        if (next != from || spot != was) PartCalled?.Invoke(next);
     }
 
     // Host-driven lean (boxing lean rig: hold lean + left stick, feet planted)
@@ -138,7 +196,7 @@ public partial class ClassController
     {
         get
         {
-            var own = (Kit?.Lean ?? default) + AvoidLean + HostLean;
+            var own = (Kit?.Lean ?? default) + AvoidLean + HostLean + new BodyLean(0f, 0.4f, 0f, 0.05f) * Self.Doubled;
             if (Striker.Current is not { Whole: false, Both: false, On: null } strike || strike is not ({ Clip: null } or { Aimed: true, Lands: > 0f })) return own;
             bool low = ZoneFor(false, strike.Left) is BodyZone.LeftLeg or BodyZone.RightLeg;
             if (!low && (Called == null || BlowPoint(strike) == null)) return own;
@@ -152,7 +210,7 @@ public partial class ClassController
     {
         var foe = IsInstanceValid(Target) ? Target : Near(strike.Range + 0.5f);
         if (foe == null || foe.HeldBy == Self || foe.Body.GlobalPosition.DistanceTo(Self.Body.GlobalPosition) > strike.Range + 1.2f) return null;
-        return foe.PointOn(ZoneFor(false, strike.Left));
+        return foe.MarkOn(ZoneFor(false, strike.Left), Spot, Self.Body.GlobalPosition);
     }
 
     private Combatant Near(float range)

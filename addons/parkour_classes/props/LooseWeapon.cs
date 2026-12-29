@@ -87,7 +87,7 @@ public partial class LooseWeapon : Prop
     }
 
     // Whether they would fight with it, rather than only carry it
-    public bool Suits(Combatant who) => CanLift && !IsQueuedForDeletion() && who.IsAlive && !who.Limp(BodyZone.RightArm) && !who.Crawling
+    public bool Suits(Combatant who) => CanLift && !IsQueuedForDeletion() && who.IsAlive && !who.Limp(BodyZone.RightArm) && !(who.HasSmall && who.Parts.Gone(Small.RightHand)) && !who.Crawling
         && (ClassController.Of(who) is { } host ? host.Wields(this) : Item != null && who.Arms == Item.Slot && !who.Armed);
 
     public bool ArmWith(Combatant who)

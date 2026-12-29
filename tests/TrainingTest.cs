@@ -241,7 +241,8 @@ public partial class TrainingTest : Node
         float clock = 0f;
         var busy = new bool[foes.Length];
         int most = 0;
-        for (int i = 0; i < 60 * 60; i++)
+        // Three minutes: about one gap in seven is close, so one minute of some 17 gaps now and then had none
+        for (int i = 0; i < 180 * 60; i++)
         {
             await Frames(1);
             clock += 1f / 60f;
@@ -258,7 +259,7 @@ public partial class TrainingTest : Node
         for (int i = 1; i < starts.Count; i++) if (starts[i].Who != starts[i - 1].Who) gaps.Add(starts[i].When - starts[i - 1].When);
         Check("Never more than two at a time", most == 2, $"{most}");
         float mean = gaps.Average(), spread = Mathf.Sqrt(gaps.Average(g => (g - mean) * (g - mean)));
-        Check("The second comes when it likes: now and then close behind, mostly not", gaps.Count > 12 && gaps.Any(g => g < 0.6f) && gaps.Count(g => g < 0.6f) < gaps.Count * 0.6f && spread > 0.3f, $"{gaps.Count} times, {mean:0.00} s apart give or take {spread:0.00}, {gaps.Count(g => g < 0.6f)} close");
+        Check("The second comes when it likes: now and then close behind, mostly not", gaps.Count > 36 && gaps.Any(g => g < 0.6f) && gaps.Count(g => g < 0.6f) < gaps.Count * 0.6f && spread > 0.3f, $"{gaps.Count} times, {mean:0.00} s apart give or take {spread:0.00}, {gaps.Count(g => g < 0.6f)} close");
         foreach (var foe in foes) foe.QueueFree();
         await Frames(2);
     }

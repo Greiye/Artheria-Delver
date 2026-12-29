@@ -35,7 +35,6 @@ public sealed class BuildingFile
     public string Name { get; private set; } = "building";
     public Vector3 Size { get; private set; }
     public float Cell { get; private set; } = 0.5f;         // metres a block is wide
-    public Transform3D Settled { get; private set; } = Transform3D.Identity;    // from the file's own coordinates to the building's
     public List<BuildingBox> Solids { get; } = new();       // merged for collision, whatever their colour
     public List<BuildingBox> Visuals { get; } = new();      // merged by colour
     public List<BuildingBox> Cables { get; } = new();       // zip lines, along their own Z. Not solid: see Building.Cables
@@ -43,6 +42,8 @@ public sealed class BuildingFile
     public List<BuildingBox> FittingSolids { get; } = new();
     public List<BuildingMarker> Markers { get; } = new();
     public List<BuildingProp> Props { get; } = new();
+    public string Machines { get; private set; } = "";      // the table of machine parts as JSON, for BuildingMachines
+    public Transform3D Settled { get; private set; } = Transform3D.Identity;     // from the file's own coordinates to these
     public List<string> Skipped { get; } = new();           // pieces this reader doesn't know
 
     // Colours and footstep sounds of core/catalog.js MATERIALS
@@ -79,6 +80,7 @@ public sealed class BuildingFile
         if (file.Solids.Count == 0) throw new FormatException("The building file has no blocks, walls or pieces");
         if (wrapped && root.TryGetProperty("fittings", out var fittings)) file.ReadFittings(fittings);
         file.ReadProps(world);
+        if (wrapped && root.TryGetProperty("machines", out var machines)) file.Machines = machines.GetRawText();
         foreach (var m in Rows(world, "markers"))
             if (m.ValueKind == JsonValueKind.Object) file.Markers.Add(new(Text(m, "kind"), new(Number(m, "x"), Number(m, "y"), Number(m, "z")), m.Clone()));
         file.Settle(wrapped ? Text(root, "front") : "-z");

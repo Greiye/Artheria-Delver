@@ -41,6 +41,7 @@ public partial class Building
     public static BuildingRules Rules { get; set; } = new();
     public static event Action<Building, IReadOnlyList<BrokenBlock>> AnyBroke;      // for sounds, and for whoever was holding on
     public event Action<IReadOnlyList<BrokenBlock>> BlocksBroken;
+    public event Action Repaired;           // everything in it is new, its Machines too
 
     // The host's own kind of body, so that its weapons know what they hit. Null: plain ones
     public Func<Building, StaticBody3D> MakeBody { get; set; }
@@ -72,7 +73,12 @@ public partial class Building
     }
 
     // Everything whole again
-    public void Repair() { if (_broken.Count > 0 || _worn.Count > 0) Show(Data); }
+    public void Repair()
+    {
+        if (_broken.Count == 0 && _worn.Count == 0) return;
+        Show(Data);
+        Repaired?.Invoke();
+    }
 
     // --- hitting it. Points and directions are in the world
 
@@ -237,10 +243,30 @@ public partial class Building
                 // Spread over them if there are many
                 if (i * MostDust / gone.Length != (i - 1) * MostDust / gone.Length || i == 0) Dust(box);
             }
+            if (Machines != null) DropParts(gone);
             BlocksBroken?.Invoke(news);
             AnyBroke?.Invoke(this, news);
         }
         DrawCracks();
+    }
+
+    // Machine parts whose last block has just gone. What never touched any, such as a cog on a shaft, stays
+    private void DropParts(Block[] gone)
+    {
+        const float touch = 0.06f;
+        var into = Data.Settled.AffineInverse();
+        Aabb Of(BuildingBox box) => into * box.At * new Aabb(box.Size * -0.5f, box.Size);
+        var holes = Array.ConvertAll(gone, block => Of(block.Box));
+        List<Aabb> left = null;
+        List<int> fell = null;
+        foreach (var part in Machines.Parts.Values)
+        {
+            Aabb near = part.Box.Grow(touch);
+            if ((Data.Settled * part.Box).Position.Y < touch || !Array.Exists(holes, near.Intersects)) continue;
+            left ??= _looks.ConvertAll(look => Of(look.Box));
+            if (!left.Exists(near.Intersects)) (fell ??= new()).Add(part.Id);
+        }
+        if (fell != null) Machines.Drop(fell);
     }
 
     // What is left of a box, in as few boxes as before. Null if none of it broke

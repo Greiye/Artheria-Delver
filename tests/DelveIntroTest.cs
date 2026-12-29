@@ -221,6 +221,8 @@ public partial class DelveIntroTest : Node
 
         // Left to himself beside a post he hits it sooner or later
         var post = _intro.Things.Standing.First(p => p.Kind.Name == "post");
+        post.TakeBlow(500f, post.GlobalPosition, Vector3.Forward);
+        Check("Ordinary blows don't use the post up", !post.IsBroken);
         bool stuck = false;
         for (int i = 0; i < 60 * 60 && !stuck; i++)
         {

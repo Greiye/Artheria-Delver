@@ -47,7 +47,8 @@ public partial class DelveIntro : Node3D
     private const float ForGood = 1000f, BossSize = 1.3f, Dark = 0.8f, Doorway = 62f, YardDoor = 86f, Drop = 2.7f;
     private static readonly Color Lamplight = new(1f, 0.72f, 0.42f), Plank = new(0.36f, 0.22f, 0.12f), Plaster = new(0.5f, 0.45f, 0.37f),
         Stone = new(0.42f, 0.43f, 0.45f), Old = new(0.5f, 0.52f, 0.46f), Cobble = new(0.2f, 0.2f, 0.22f);
-    private static readonly PropKind Post = new("post", null, new(0.45f, 3f, 0.45f), 4000f, 400f)
+    // Only the hammer gets through one, or an ordinary blow would use up the opening
+    private static readonly PropKind Post = new("post", null, new(0.45f, 3f, 0.45f), 4000f, 1e9f)
         { Shape = new BoxMesh { Size = new(0.45f, 3f, 0.45f), Material = TavernCampaign.Paint(new(0.5f, 0.32f, 0.18f)) }, Form = PropForm.Box, Fixed = true, Solid = true, Pieces = 16, Inside = new(0.7f, 0.5f, 0.3f) };
 
     // Where a fall in the climb leads back to: the ledges to rest on

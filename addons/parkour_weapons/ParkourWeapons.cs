@@ -235,10 +235,11 @@ public partial class ParkourWeapons : Node3D
     {
         Items.RemoveAll(old => { if (!old.Taken || old.Slot != item.Slot || old == item) return false; Forget(old); return true; });
         if (!Items.Contains(item)) Items.Add(item);
+        bool known = item.Taken || item.IsOwn;     // one that was dropped and picked up again is no stranger
         item.Taken = true;
         item.Count = MostOf(item);
         item.Rounds = MagazineSize;
-        Familiarity?.TakenFromEnemy(item.Id);
+        if (!known) Familiarity?.TakenFromEnemy(item.Id);
         _picked[item.Slot] = item;
         if (Current == item.Slot) Draw(item.Slot);
         TookFromEnemy?.Invoke(item);

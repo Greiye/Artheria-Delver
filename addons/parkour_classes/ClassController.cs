@@ -127,6 +127,7 @@ public partial class ClassController : Node
     // Null goes back to plain parkour.
     public void Use(ClassKit kit)
     {
+        Rearmed();
         if (Kit != null)
         {
             StandDown();
@@ -208,9 +209,7 @@ public partial class ClassController : Node
         (foe.Armed, foe.Holding) = (false, null);
         if (item.Slot == ParkourWeapons.Weapon.Sword)
         {
-            item.Taken = SwordOut = true;
-            Sword.Item = item;
-            Weapons?.Familiarity?.TakenFromEnemy(item.Id);
+            HoldSword(item);
         }
         else Weapons?.TakeFromEnemy(item);
         return item;
@@ -225,7 +224,8 @@ public partial class ClassController : Node
     public void Tick(float dt, Vector3 wishDir)
     {
         Self.Tick(dt);
-        (_recover, _noticeLeft, Disarmed) = (Mathf.Max(0f, _recover - dt), _noticeLeft - dt, Mathf.Max(0f, Disarmed - dt));
+        (_recover, _noticeLeft, Disarmed) = (Mathf.Max(0f, _recover - dt), _noticeLeft - dt, Self.MissesWeapon ? Disarmed : Mathf.Max(0f, Disarmed - dt));
+        TickFists();
         TickLean(dt);
         if (Kit == null) return;
         FeelLanding();

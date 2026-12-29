@@ -25,7 +25,7 @@ public partial class SwordArms : Node
     public override void _Ready()
     {
         ProcessPriority = 2;
-        Sword.Disarmed += won => { if (!won) Fling(); };
+        Sword.Disarmed += won => { if (!won && !LooseWeapon.Drops.Real) Fling(); };
     }
 
     // The skeleton's size is only settled once the host has run

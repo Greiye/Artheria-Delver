@@ -59,7 +59,7 @@ public class DuelistKit : ClassKit
         (PadSlot.Y, _) => "Front kick",
         (PadSlot.B, _) => "Take their weapon",
         (PadSlot.LB, _) => "",
-        (PadSlot.RT, _) => Host.SwordGone > 0f ? $"Sword back in {Host.SwordGone:0} s" : "Draw the sword",
+        (PadSlot.RT, _) => Host.SwordGone > 0f ? Host.WeaponBack("Sword", Host.SwordGone) : "Draw the sword",
         _ => "",
     };
 
@@ -87,7 +87,7 @@ public class DuelistKit : ClassKit
     }
 
     public override string SheetNote => "Stop a cut with the blade, then RT. Beat twice to disarm.";
-    public override string Status => (Armed ? "Sword" : Host.SwordGone > 0f ? $"Sword back in {Host.SwordGone:0.0} s" : "Bare hands") + (Riposting ? "   RIPOSTE" : "");
+    public override string Status => (Armed ? "Sword" : Host.SwordGone > 0f ? Host.WeaponBack("Sword", Host.SwordGone) : "Bare hands") + (Riposting ? "   RIPOSTE" : "");
 
     // --- the blade in this class's hands
     private (float Quickness, float ParryTime, float Thickness, float HiltReach, float CatchTime) _was;
@@ -249,7 +249,7 @@ public class DuelistKit : ClassKit
         else if (Pressed("duel_cut")) { if (Self.Spend(4f)) Striker.Begin(Punch); }
         else if (Pressed("duel_lunge")) { if (Self.Spend(10f)) Striker.Begin(FrontKick); }
         else if (Snatchable is { } foe && Pressed("duel_beat")) Snatch(foe);
-        else if (Pressed("duel_riposte")) { if (Host.SwordGone > 0f) Host.Say($"Sword back in {Host.SwordGone:0.0} s"); else if (!Host.SwordOut) Host.ToggleSword(); }
+        else if (Pressed("duel_riposte")) { if (Host.SwordGone > 0f) Host.Say(Host.WeaponBack("Sword", Host.SwordGone)); else if (!Host.SwordOut) Host.ToggleSword(); }
     }
 
     private void Snatch(Combatant foe)

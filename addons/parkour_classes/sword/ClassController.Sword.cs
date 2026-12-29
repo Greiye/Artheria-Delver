@@ -63,7 +63,7 @@ public partial class ClassController
         Sword.Fighter = Self;
         Self.Sword = Sword;
         AddChild(Sword);
-        Sword.Disarmed += won => { if (!won) (SwordOut, SwordGone) = (false, FetchTime); };
+        Sword.Disarmed += won => { if (!won) (SwordOut, SwordGone) = (false, SwordBack); };
         Sword.Swung += _ => _quiet = 0f;
         Sword.Met += (_, _, _) => _quiet = 0f;
     }
@@ -89,7 +89,7 @@ public partial class ClassController
     private void TickSword(float dt)
     {
         if (Kit.Fences && Pad != null) Wear();
-        if (SwordGone > 0f && (SwordGone = Mathf.Max(0f, SwordGone - dt)) <= 0f && Kit.Fences && InCombat) SwordOut = true;
+        if (SwordGone > 0f && !Self.MissesWeapon && (SwordGone = Mathf.Max(0f, SwordGone - dt)) <= 0f && Kit.Fences && InCombat) SwordOut = true;
         if (Pad == null && Input.IsActionJustPressed(ButtonMap.Id(SwordAction))) ToggleSword();
         // A broken sword arm, or crawling, puts it away
         if (SwordOut && (Self.Limp(BodyZone.RightArm) || Self.Crawling))

@@ -62,6 +62,9 @@ public partial class Combatant : Node3D
     private float Least => Endless ? 1f : Tough ? Mathf.Min(Health, MaxHealth * ToughLeft) : 0f;
     public bool Armed { get; set; }                 // has a blade that can be taken away
     public ParkourWeapons.WeaponItem Holding { get; set; }     // which one. Null is a knife of no note
+    public ParkourWeapons.Weapon Arms { get; set; }            // without a class: the sort it fights with, and would pick up
+    public LooseWeapon Dropped { get; set; }        // the last one knocked out of its hand
+    public bool MissesWeapon => IsInstanceValid(Dropped) && Dropped.Waits(this);     // and it lies where it can go and get it
     public float BlowIn { get; set; }               // seconds until the attack it is winding up lands. 0 when it isn't
     public (StrikeHeight Height, bool Round) Coming { get; set; }   // what that attack looks like
     public int Agility { get; set; } = CharacterStats.Normal;
@@ -226,6 +229,7 @@ public partial class Combatant : Node3D
         Health = Mathf.Max(least, Health - damage);
         LastHit = on.Length == 1 ? on[0] : null;
         Blow = blocked ? hit with { At = null, Along = null } : hit;
+        float grip = Grips.Of(this);        // as it was when the blow came
         if (Wounds.Enabled && !Endless) Wounds.Take(damage / costs, on, hit.Cuts && !blocked, false);
         if (hit.Boxing)
         {
@@ -270,6 +274,7 @@ public partial class Combatant : Node3D
         if (hit.Drain > 0f) Wind(hit.Drain * (blocked ? 0.5f : 1f));
         var result = blocked ? HitResult.Blocked : HitResult.Hit;
         Struck?.Invoke(hit, result, damage);
+        if (IsAlive) Grips.Test(this, hit, result, grip);
         if (!IsAlive) { Guarding = false; Died?.Invoke(); }
         return result;
     }

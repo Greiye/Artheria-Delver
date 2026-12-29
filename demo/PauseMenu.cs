@@ -240,6 +240,12 @@ public partial class PauseMenu : CanvasLayer
         Rule("Time a joint lock or choke takes", 0.25f, 3f, 0.25f, r => r.LockTime, (r, v) => r.LockTime = v);
         Press(body, "Back to the usual numbers", () => { Wounds.Rules = new(); Refresh(); });
 
+        var drops = Group(left, "Dropped weapons");
+        Toggle(drops, "They stay where they land", () => LooseWeapon.Drops.Real, on => LooseWeapon.Drops.Real = on);     // off, they come back by themselves
+        Slide(drops, () => $"Chance that a blow disarms: {LooseWeapon.Drops.Grip * 100f:0}%", 0, 200, 10, () => Mathf.Round(LooseWeapon.Drops.Grip * 100f), v => LooseWeapon.Drops.Grip = (float)v / 100f);
+        Slide(drops, () => $"Another after {LooseWeapon.Drops.Spare:0} s, once the lost one is gone", 1, 60, 1, () => LooseWeapon.Drops.Spare, v => LooseWeapon.Drops.Spare = (float)v);
+        Press(drops, "Back to the usual numbers", () => { LooseWeapon.Drops = new(); Refresh(); });
+
         var capoeira = Group(left, "Capoeirista");
         var ginga = Ginga.Rules;
         Toggle(capoeira, "Ginga: sways, and kicks on the beat", () => ginga.Sways, on => ginga.Sways = on);     // off, every kick is on the beat
@@ -505,7 +511,7 @@ public partial class PauseMenu : CanvasLayer
     private static readonly Dictionary<string, string> CategoryOf = new()
     {
         ["Movement"] = "Movement",
-        ["Combat"] = "Combat", ["Body parts"] = "Combat", ["Hit impact"] = "Combat",
+        ["Combat"] = "Combat", ["Body parts"] = "Combat", ["Dropped weapons"] = "Combat", ["Hit impact"] = "Combat",
         ["Skills"] = "Classes", ["Stats"] = "Classes", ["Shields"] = "Classes", ["Capoeirista"] = "Classes",
         ["Flying moves"] = "Classes", ["Gunslinger"] = "Classes", ["Boxing and clinch"] = "Classes", ["Duelist"] = "Classes",
         ["Enemies"] = "World", ["Allies"] = "World", ["Props"] = "World",
@@ -599,7 +605,7 @@ public partial class PauseMenu : CanvasLayer
             }
         }
         Order("Classes", "Skills", "Stats", "Shields", "Capoeirista", "Flying moves", "Gunslinger", "Boxing and clinch", "Duelist");
-        Order("Combat", "Combat", "Body parts", "Hit impact");
+        Order("Combat", "Combat", "Body parts", "Dropped weapons", "Hit impact");
         Order("World", "Enemies", "Allies", "Props");
         Order("Practice", "Practice", "Training map", "Campaign", "Timed trials");
         Order("System", "Camera and screen", "Sound", "Buttons");

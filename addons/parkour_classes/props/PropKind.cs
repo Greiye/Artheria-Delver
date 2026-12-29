@@ -9,6 +9,7 @@ public enum PropForm { Hull, Box, Barrel, Table }
 public sealed record PropKind(string Name, string Model, Vector3 Size, float Mass, float Health)
 {
     public PropForm Form { get; init; }
+    public Mesh Shape { get; init; }                // one made elsewhere, about its middle
     public float Heft { get => _heft > 0f ? _heft : Mass; init => _heft = value; }       // how heavy it is as a weapon, swung or thrown. Its mass if left out
     private readonly float _heft;
     public bool Heavy { get; init; }                // carried in front in both hands, and only thrown
@@ -47,6 +48,7 @@ public sealed record PropKind(string Name, string Model, Vector3 Size, float Mas
     {
         get
         {
+            if (Shape != null) return Shape;
             if (!Meshes.TryGetValue(Name, out var mesh)) Meshes[Name] = mesh = Model != null ? Read() : this == Crate ? Cooper.Crate(Size.X) : this == Barrel ? Cooper.Barrel(Size.X, Size.Y) : Blown();
             return mesh;
         }

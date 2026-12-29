@@ -15,6 +15,8 @@ public partial class ClassAlly : ClassEnemy
     private float _cutOff, _nearest, _bob;
     private bool _follows = true, _solid = true;
 
+    // With nobody to fight, back to whoever leads
+    protected override Vector3? Goal => Brain.Foe == null && Orders.Follow ? Player.GlobalPosition : null;
     protected override Color MarkColor => Green;
     protected override bool GetsUp => base.GetsUp || !Orders.CanFall;
     protected override string Thought => (Orders.ShowName && Combatant.IsAlive ? $"{Kind} {Mathf.Ceil(Combatant.Health):0}\n" : "") + base.Thought;
@@ -67,16 +69,21 @@ public partial class ClassAlly : ClassEnemy
         _sign.GetChild<Node3D>(1).Position = Vector3.Up * (2.5f + 0.04f * Mathf.Sin((_bob += dt) * 3f));
     }
 
-    // They don't climb, so whoever can't get to the player on foot turns up beside them
+    // Most don't climb, so whoever can't get to the player on foot turns up beside them. One with a route gets longer to come by it
     private void KeepUp(float dt)
     {
+        if (Runner?.On != null) return;
+        float lost = Runner == null ? Lost : Lost * 1.8f, waits = Runner == null ? Waits : Waits * 4f;
         Vector3 off = Player.GlobalPosition - GlobalPosition;
         float far = off.Length();
         bool apart = Brain.Foe == null && (far > Orders.Distance + 3f || Mathf.Abs(off.Y) > 1.5f);
         (_cutOff, _nearest) = apart && far > _nearest - 0.5f ? (_cutOff + dt, _nearest) : (0f, apart ? far : 0f);
         if (!Orders.Follow || !Orders.KeepUp || !Combatant.IsAlive || Combatant.HeldBy != null || Combatant.Carried) return;
-        if ((far > Lost || _cutOff > Waits) && Player.IsOnFloor() && Player.Motor.FreeToAct && Spot(Player, Squad.Brains.IndexOf(Brain)) is { } place) Appear(place);
+        if ((far > lost || _cutOff > waits) && Player.IsOnFloor() && Player.Motor.FreeToAct && Spot(Player, Squad.Brains.IndexOf(Brain)) is { } place) Appear(place);
     }
+
+    // At the player's side at once, as when the story takes them both somewhere
+    public void Bring() { Runner?.LetGo(); Appear(Spot(Player, Squad.Brains.IndexOf(Brain)) ?? Player.GlobalPosition); }
 
     private void Appear(Vector3 place)
     {

@@ -139,6 +139,8 @@ public partial class Chapter1Test : Node
         Input.ActionRelease("forward");
         Check("Walks the bridge to the treasure dry", chapter.HasArtifact && lowest > -0.3f, $"lowest {lowest:0.00}, at {player.GlobalPosition - Chapter1.Site}");
         await Frames(10);
+        chapter.Shot.End();
+        await Frames(2);
         Check("Artifact -> Floor 2 drop, cap 0.60, slow-time unlocked", chapter.HasArtifact
             && chapter.Now == Chapter1.Phase.Floor2 && player.Classes.Self.StaminaCap == 0.6f
             && player.SlowMotion.Allowed, $"{chapter.Now} cap {player.Classes.Self.StaminaCap}");

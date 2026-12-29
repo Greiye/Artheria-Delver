@@ -44,7 +44,7 @@ public partial class Chapter1
             Label("bounce", at + new Vector3(0, 0.9f, 0), new Color(0.6f, 1f, 0.9f));
         }
         Label("rope anchor (E)", new(-6.5f, -8.6f, 40), new Color(1f, 0.9f, 0.6f));
-        Label("grapple point (E)", new(0, -6.8f, 47), new Color(1f, 0.9f, 0.6f));
+        Label("grapple point (E)", new(-2.5f, -10f, 40), new Color(1f, 0.9f, 0.6f));
         Label("checkpoint totem", new(3, -10.6f, 9), new Color(0.8f, 1f, 0.8f));
         Prop("ruin-pedestal.glb", new(3, -12, 9));
         if (SystemRegistry.IsOn("noise-map"))
@@ -78,7 +78,7 @@ public partial class Chapter1
 
     private void MakeMonsters()
     {
-        _sentinelNode = Prop("monster-sentinel.glb", new(-4, -12, 20));
+        _sentinelNode = Prop("monster-sentinel.glb", new(-5, -12, 34));
         _sporeNode = Prop("monster-mushnub.glb", new(4, -12, 28));
         _batNode = Prop("monster-bat.glb", _batHome);
         _slamRing = new MeshInstance3D { Visible = false, Mesh = new CylinderMesh { TopRadius = 3.2f, BottomRadius = 3.2f, Height = 0.08f, Material = Paint(new Color(0.9f, 0.25f, 0.15f, 0.7f)) } };
@@ -93,7 +93,7 @@ public partial class Chapter1
         // Loot: relics passive, consumable, lore tablets (environmental text).
         AddPickup(new(-5, 0.6f, -18), "relic-cap", "Relic: deep-lung charm (+stamina cap)");
         AddPickup(new(5, -11.4f, 36), "relic-slow", "Relic: still-water bead (slow-time lasts longer)");
-        AddPickup(new(-5, -11.4f, 48), "consumable", "Sporecap tonic (stamina restored)");
+        AddPickup(new(-5, -11.4f, 52.5f), "consumable", "Sporecap tonic (stamina restored)");
         AddPickup(new(3, 0.6f, -9), "lore1", "Tablet: 'We fed the guardian our names. It kept the battery.'");
         AddPickup(new(-4, -11.4f, 30), "lore2", "Tablet: 'Dust falls where the wall is lying.'");
     }
@@ -161,7 +161,7 @@ public partial class Chapter1
         // Sentinel: slow chase + telegraphed slam.
         float dS = At.DistanceTo(_sentinelNode.Position);
         var actS = MonsterBehavior.Decide(MonsterKind.Sentinel, dS, NoiseNow, _sentinelCd);
-        if (actS == MonsterAction.Chase) MoveToward(_sentinelNode, At, MonsterBehavior.Speed(MonsterKind.Sentinel) * dt, -12f);
+        if (actS == MonsterAction.Chase) MoveToward(_sentinelNode, At with { Z = Mathf.Clamp(At.Z, SecondArea + 1f, LeapFrom - 1f) }, MonsterBehavior.Speed(MonsterKind.Sentinel) * dt, -12f);
         if (actS == MonsterAction.TelegraphSlam && _slamAt < 0f)
         {
             _slamAt = 0.9f; _sentinelCd = MonsterBehavior.Cooldown(MonsterKind.Sentinel);
@@ -251,7 +251,7 @@ public partial class Chapter1
         string room = Now switch
         {
             Phase.Floor1 => At.Z < -16 ? "Cave mouth" : "Ruin court",
-            Phase.Floor2 => At.Z < 26 ? "Trap hall" : At.Z < 46 ? "Spore dark" : "Guardian approach",
+            Phase.Floor2 => At.Z < SecondArea ? "Broken causeway" : At.Z < LeapFrom ? "Scythe gallery" : "The leap",
             Phase.Golem => "Guardian arena", Phase.Gold => "Gold room",
             Phase.Floor3 => "Collapse ascent", _ => "",
         };
@@ -290,12 +290,12 @@ public partial class Chapter1
             Say("Rope climb", "Anchor holds. Shortcut up.");
             return true;
         }
-        if (At.DistanceTo(new Vector3(0, -11f, 47)) < 3.5f)
+        if (At.DistanceTo(new Vector3(-2.5f, -11f, 40)) < 2.5f)
         {
             if (!Array.Exists(Loan, i => i == "grapple")) { Say("No grapple", "Great tier only. The long way is open."); return true; }
-            var v = Player.Velocity; v = new Vector3(0, 8.5f, 13f); Player.Velocity = v;
+            var v = Player.Velocity; v = new Vector3(0, 6.5f, 10.5f); Player.Velocity = v;
             if (!Verbs.Contains("grapple")) Verbs.Add("grapple");
-            Say("Grapple swing", "Over the trap hall.");
+            Say("Grapple swing", "Over the drop.");
             return true;
         }
         return false;

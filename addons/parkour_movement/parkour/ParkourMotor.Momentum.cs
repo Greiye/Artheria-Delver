@@ -8,7 +8,7 @@ namespace ParkourMovement;
 public partial class ParkourMotor
 {
     [ExportGroup("Momentum")]
-    [Export] public float MomentumBonus { get; set; } = 0.12f;          // extra speed at full momentum; 0 turns it off
+    [Export] public float MomentumBonus { get; set; } = 0.30f;          // extra speed at full momentum; 0 turns it off
     [Export] public float MomentumPerMove { get; set; } = 0.25f;        // the same move twice running counts for half
     [Export] public float MomentumPerSecond { get; set; } = 0.04f;      // from simply running
     [Export] public float MomentumDecay { get; set; } = 0.5f;           // per second, once slowed down

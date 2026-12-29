@@ -804,6 +804,9 @@ public partial class DemoPlayer : CharacterBody3D
         Rotation = new Vector3(0f, Mathf.Atan2(-facing.X, -facing.Z), 0f);
     }
 
+    // Nothing over the picture during a camera shot, unless it was hidden already
+    public void Cinematic(bool on) { if (_allHudVisible) SetHudLayersVisible(!on); }
+
     private void SetHudLayersVisible(bool visible)
     {
         if (!visible)

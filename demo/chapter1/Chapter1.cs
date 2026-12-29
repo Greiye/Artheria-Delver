@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BuildingModule;
 using Godot;
 using ParkourClasses;
@@ -77,6 +78,7 @@ public partial class Chapter1 : Node3D
             Player.Checkpoint(GlobalPosition + new Vector3(0, -11.5f, 8), Mathf.Pi);
             SpawnFoes();
             Say("Part 3: The Dungeon Belly", "Monsters, traps, guardian ahead. Loan: torch, rope, grapple.");
+            EnterBelly();
             Player.Task = PartTitles[3] + ": reach the guardian";
         }
         else
@@ -169,6 +171,7 @@ public partial class Chapter1 : Node3D
     {
         foreach (var foe in _foes) if (IsInstanceValid(foe)) foe.QueueFree();
         _foes.Clear();
+        if (IsInstanceValid(Company)) Company.QueueFree();
         LeaveCave();
         SightOff();
     }
@@ -210,6 +213,7 @@ public partial class Chapter1 : Node3D
                 break;
         }
         Traps(dt);
+        BellyTick(dt);
         SystemsTick(dt);
         SlowTime(dt);
         DeathWatch();
@@ -221,8 +225,7 @@ public partial class Chapter1 : Node3D
     {
         _trapCooldown -= dt;
         if (Now is not (Phase.Floor2 or Phase.Golem) || _trapCooldown > 0f || !Self.IsAlive) return;
-        bool hit = (Mathf.Abs(At.Z - 16f) < 1.4f && Mathf.Abs(At.X) < 2f)      // spike pit
-                || (Mathf.Abs(At.Z - 24f) < 1.2f && At.X < 0f)                 // scythe side
+        bool hit = (Mathf.Abs(At.Z - 24f) < 1.2f && At.X < 0f)                 // scythe side; the spikes are down in the first pit
                 || (Mathf.Abs(At.Z - 32f) < 1.2f && At.X > 2f);                // dart side
         if (!hit) return;
         _trapCooldown = 1.2f;
@@ -252,7 +255,7 @@ public partial class Chapter1 : Node3D
             _dead = true;
             Deaths++;
             Gold -= _floorLoot; _floorLoot = 0;           // lose floor loot, keep loan items
-            Say("You are down", "Restart the floor. Loan items kept, floor loot lost.");
+            Say("You are down", "Back to the last safe spot. Loan items kept, floor loot lost.");
         }
         else if (Self.IsAlive && _dead)
         {
@@ -562,6 +565,8 @@ public partial class Chapter1 : Node3D
         Player.Checkpoint(GlobalPosition + new Vector3(0, 0.2f, -28), Mathf.Pi);
         Player.GoTo(GlobalPosition + new Vector3(0, 0.2f, -28), Mathf.Pi, Player.Motor.Row.Rating);
         Verbs.Add("explore");
+        Gather().Take(null, null, () => _pickups.Select(p => GlobalPosition + p.At));
+        Company.Bring();
         Say("Floor 1", $"Loan: {string.Join(", ", Loan)}. No monsters. Take the treasure.");
         Player.Task = Title + ": Floor 1 — take the artifact";
     }
@@ -578,6 +583,7 @@ public partial class Chapter1 : Node3D
         Player.GoTo(GlobalPosition + new Vector3(0, -11.5f, 8), Mathf.Pi, Player.Motor.Row.Rating);
         Player.Checkpoint(GlobalPosition + new Vector3(0, -11.5f, 8), Mathf.Pi);
         SpawnFoes();
+        EnterBelly();
         Player.Task = Title + ": Floor 2 — reach the guardian";
     }
 
@@ -586,7 +592,7 @@ public partial class Chapter1 : Node3D
         // Existing combat foes beside the monster models (stub: models are the read,
         // ClassEnemy is the fight). Sentinel/sporecap/bat positions match props.
         var squad = new EnemySquad(new EnemyTuning { GetUp = false, Sight = 30f }) { Spares = Player.OffLimits };
-        foreach (var (kind, at) in new[] { ("Fighter", new Vector3(-4, -11.8f, 21)), ("Fighter", new Vector3(4, -11.8f, 29)), ("Fighter", new Vector3(0, -11.8f, 39)) })
+        foreach (var (kind, at) in new[] { ("Fighter", new Vector3(-4.5f, -11.8f, 28)), ("Fighter", new Vector3(4.5f, -11.8f, 36)), ("Fighter", new Vector3(-3.5f, -11.8f, 53)) })
         {
             var foe = Player.MakeFoe(kind, GlobalPosition + at, squad, Mathf.Pi);
             _foes.Add(foe);

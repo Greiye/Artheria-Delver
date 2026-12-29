@@ -33,7 +33,11 @@ public partial class ParkourMotor
         foreach (float degrees in new[] { 0f, 8f, -8f })
         {
             Vector3 dir = flat.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(degrees));
-            if (!FindCatch(dir, speed * 1.1f, CatLeapUp, true, out Vector3 edge, out Vector3 normal, out float air)) continue;
+            if (!FindCatch(dir, speed * 1.1f, CatLeapUp, true, out Vector3 edge, out Vector3 normal, out float air))
+            {
+                if (_clears) return false;      // an ordinary jump lands on top: don't look for something to hang from a little to the side
+                continue;
+            }
             if (_peeking) return Peeked(Maneuver.CatLeap, edge);
             Leap(edge, normal, air, CatLeapUp, false, ref result);
             CatLeaped?.Invoke();
@@ -52,11 +56,13 @@ public partial class ParkourMotor
         result.JumpConsumed = true;
     }
 
+    private bool _clears;
+
     // The nearest edge along dir that a jump with this much rise brings the hands to on the way down.
     // gap: only across a drop, and only if the top itself is out of reach.
     private bool FindCatch(Vector3 dir, float fastest, float up, bool gap, out Vector3 edge, out Vector3 normal, out float air)
     {
-        (edge, normal, air) = (default, default, 0f);
+        (edge, normal, air, _clears) = (default, default, 0f, false);
         Vector3 feet = Body.GlobalPosition;
         float high = HangReach + up * up / (2f * Gravity);
         bool dropped = false;
@@ -72,7 +78,7 @@ public partial class ParkourMotor
             air = (up + Mathf.Sqrt(drop)) / Gravity;
             if (dist / air > fastest) return false;
             float over = up * up - 2f * Gravity * h;
-            if (gap && over > 0f && (dist + HangDistance + 0.3f) * Gravity / (up + Mathf.Sqrt(over)) < fastest * 0.95f) return false; // lands on top
+            if (gap && over > 0f && (dist + HangDistance + 0.3f) * Gravity / (up + Mathf.Sqrt(over)) < fastest * 0.95f) { _clears = true; return false; } // lands on top
             if (dist / air < 1.2f || !Fits(hang) || Hit(feet + Vector3.Up * 1.5f, Flat(hang - feet).Normalized(), dist - 0.4f, out _)) continue;
             return true;
         }

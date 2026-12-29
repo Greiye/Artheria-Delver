@@ -34,7 +34,7 @@ public partial class BuildingYard : Node3D
     public override void _Ready()
     {
         AddChild(new Warehouse { Name = "YardHall", Size = new(72f, 12f, 50f), Position = Yard + Vector3.Down * 0.01f, OpenSouth = true });   // joins the main one
-        var yard = new Building { Name = "Yard", File = YardFile, Position = Yard };
+        var yard = new Building { Name = "Yard", File = YardFile, Position = Yard, MakeBody = BuildingWall.Of };
         AddChild(yard);
         HangLines(yard);
         GetWindow().FilesDropped += OnDropped;
@@ -52,7 +52,7 @@ public partial class BuildingYard : Node3D
     // Puts a building on its own ground and the player in front of its door
     public bool Visit(string path)
     {
-        var next = new Building { Name = "Visitor" };
+        var next = new Building { Name = "Visitor", MakeBody = BuildingWall.Of };
         AddChild(next);
         if (!next.Load(path))
         {

@@ -66,7 +66,7 @@ public partial class TavernCampaign : Node3D
         var ground = GetNode<StaticBody3D>("Ground");
         ground.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(90f, 1f, 130f) } });
         ground.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(90f, 1f, 130f), Material = Paint(new(0.13f, 0.16f, 0.12f)) } });
-        AddChild(_house = new Building { Name = "House", File = File, Position = Vector3.Down * Floor });
+        AddChild(_house = new Building { Name = "House", File = File, Position = Vector3.Down * Floor, MakeBody = BuildingWall.Of });
 
         foreach (var lamp in Marks("light"))
             AddChild(new OmniLight3D { Position = At(lamp) + Vector3.Up * 3.4f, OmniRange = lamp.Number("range", 9f), LightColor = Lamplight, LightEnergy = 2.2f });
@@ -98,6 +98,7 @@ public partial class TavernCampaign : Node3D
     public void Restart()
     {
         Clear();
+        _house.Repair();
         (Now, Wave, Falls, Beaten, Time, _out, _next) = (Part.Tavern, 0, 0, 0, 0f, false, -1f);
         _doors["waves"].Open = true;
         _doors["boss"].Open = false;

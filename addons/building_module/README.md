@@ -12,6 +12,15 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
   or `Load(path)`. Origin is footprint centre at ground level, door side
   toward -Z. `Data` holds size, solids, markers (entrance/loot/stations);
   `Cables` gives zip-line ends for the host to hang `ZipLine`s on.
+- Block health (`Building.Damage.cs`): every block, wall cell, piece and
+  prop has its own, by material (`BuildingStrength`). `Hit(point, way,
+  damage, blow)` is one blow, `Damage(point, damage, radius)` a blast; both
+  in world space. `BlocksBroken` / static `AnyBroke` say what went,
+  `HealthAt` and `IsSolidAt` answer for a point, `Repair()` makes it whole.
+  `Building.Rules` turns it off or tougher. Set `MakeBody` before loading to
+  give the collision bodies the host's own type, so weapons can tell a wall.
+  Nothing is stored per block until it is hit. Baked furniture (`fittings`)
+  can't break, and what loses its support stays up.
 - `BuildingFile`: parsing (blocks, walls, fittings, prop decor).
 - `DeltaTextures`: Delta-style atlas materials (512x512, 32 texels/m,
   world-space shader, cached). Building pieces + placeholder props are
@@ -36,6 +45,7 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
 
 ```sh
 godot --headless --fixed-fps 60 --path . res://tests/building_test.tscn
+godot --headless --fixed-fps 60 --path . res://tests/block_hp_test.tscn
 ```
 
 ## Changing this module

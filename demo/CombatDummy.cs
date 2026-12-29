@@ -56,8 +56,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
 
     // One coat of paint for all of them
     private static readonly Dictionary<Color, StandardMaterial3D> Cloth = new(), Uniform = new();
-    // Where the coat, sleeves, shirt, collar and lapels are on KORI's 1024 px texture (CELL in Iron Sparrow's tools/make-kori.py)
-    private static readonly Rect2I[] ClothCells = { new(0, 0, 576, 512), new(0, 512, 256, 288), new(512, 512, 192, 256), new(0, 800, 256, 96), new(0, 960, 256, 64) };
+    // Where the coat and the shirt are, front and back, on KORI's 1024 px texture (tools/kori/low.py prints them)
+    private static readonly Rect2I[] ClothCells = { new(0, 0, 304, 361), new(304, 0, 304, 361), new(874, 361, 105, 217), new(0, 714, 105, 217) };
     private const int TextureSize = 1024, MaskSize = 512;
     private static ImageTexture _undyed, _mask, _undyedUniform;
 
@@ -147,7 +147,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         foreach (var node in model.FindChildren("*", "MeshInstance3D", true, false))
         {
             var mesh = (MeshInstance3D)node;
-            if (!mesh.Name.ToString().StartsWith("KORI")) continue;     // not what it holds
+            if (!mesh.Name.ToString().StartsWith("KORI") || mesh.Mesh.SurfaceGetMaterial(0)?.ResourceName != "KORICloth") continue;     // not what it holds, nor its head
             if (shirt is not { } coat) { mesh.SetSurfaceOverrideMaterial(0, null); continue; }
             if (!Cloth.TryGetValue(coat, out var paint))
             {

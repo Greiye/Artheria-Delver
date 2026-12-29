@@ -7,7 +7,7 @@ namespace ParkourMovement;
 public class BodyPull
 {
     public HandIK Ik { get; set; }
-    public float Most { get; set; } = 0.45f;    // metres
+    public float Most { get; set; } = 0.55f;    // metres
     public float Quick { get; set; } = 32f;     // how fast it follows, per second
     public Vector3 Offset { get; private set; } // world space
 

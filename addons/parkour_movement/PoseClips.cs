@@ -509,6 +509,7 @@ public static partial class PoseClips
             Quaternion spine = pelvis;
             foreach (string n in new[] { "Spine", "Spine1", "Spine2" })
                 Set(n, spine *= About(Vector3.Up, pose.Twist / 3f) * About(Vector3.Right, pose.Bend / 3f) * About(Vector3.Back, -pose.Side / 3f));
+            spine = spine.Normalized();
             Set("Neck", spine * About(Vector3.Up, pose.Turn * 0.4f) * About(Vector3.Right, pose.Nod * 0.4f));
             Set("Head", spine * About(Vector3.Up, pose.Turn) * About(Vector3.Right, pose.Nod));
 
@@ -520,7 +521,7 @@ public static partial class PoseClips
                 Set(side + "Foot", shin * About(Vector3.Right, leg.Toe));
                 // Arms are aimed: the shortest turn from where the bone lies at rest
                 Vector3 Aim(Vector3 v) => new Vector3(v.X * sign, v.Y, v.Z).Normalized();
-                Quaternion upper = spine * new Quaternion(Along(side + "Arm", side + "ForeArm"), Aim(arm.Upper));
+                Quaternion upper = (spine * new Quaternion(Along(side + "Arm", side + "ForeArm"), Aim(arm.Upper))).Normalized();
                 Vector3 now = upper * Along(side + "ForeArm", side + "Hand");
                 Set(side + "Arm", upper);
                 Set(side + "ForeArm", new Quaternion(now, (spine * Aim(arm.Fore)).Normalized()) * upper);

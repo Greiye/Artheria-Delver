@@ -106,14 +106,17 @@ public partial class LimbClearance : SkeletonModifier3D
             _held[i] = along > 0f && back.Dot(_push[i]) < along * along ? _push[i] : back;
             Most = Mathf.Max(Most, _held[i].Length());
         }
+        // The body gives, but not the hands that hold on: they stay where the hold is
+        bool pinned = !hands && !off && !limp && _held[0] != Vector3.Zero;
+        Vector3 left = world * sk.GetBoneGlobalPose(_bones[7]).Origin, right = world * sk.GetBoneGlobalPose(_bones[10]).Origin;
         if (_held[0] != Vector3.Zero)
         {
             Transform3D hips = sk.GetBoneGlobalPose(_bones[0]);
             hips.Origin += world.AffineInverse().Basis * _held[0];
             sk.SetBoneGlobalPose(_bones[0], hips);
         }
-        _arms.Left = Give(1, 7);
-        _arms.Right = Give(2, 10);
+        _arms.Left = pinned ? new HandIK.Hand { Target = left, Weight = 1f } : Give(1, 7);
+        _arms.Right = pinned ? new HandIK.Hand { Target = right, Weight = 1f } : Give(2, 10);
         _legs.Left.Shift = _held[3];
         _legs.Right.Shift = _held[4];
     }

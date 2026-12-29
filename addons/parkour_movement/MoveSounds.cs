@@ -248,7 +248,7 @@ public partial class MoveSounds : Node3D
         {
             if (part is "LeftHand" or "RightHand" || (_sinceKnock < 0.2f && knock < _knock * 1.5f)) return; // a light touch doesn't hide the real blow
             (_sinceKnock, _knock) = (0f, knock);
-            Play("crash", Mathf.Lerp(-12f, 2f, Mathf.Clamp((knock - 3f) / 9f, 0f, 1f)), take: knock > 6f ? "land_hard" : "land_soft");
+            Play("crash", Mathf.Lerp(-12f, 2f, Mathf.Clamp((knock - 3f) / 7f, 0f, 1f)), take: knock > 6f ? "land_hard" : "land_soft");
             if (knock > 6f) Say("grunt");
         };
     }

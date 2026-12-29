@@ -59,6 +59,7 @@ public partial class DemoPlayer
         {
             _own ??= AllStats.Select(s => self.Stats[s]).ToArray();
             self.Wounds.Reset();
+            self.HealInside();
             foreach (var stat in AllStats) self.Stats[stat] = CharacterStats.Max;
         }
         else if (_own is { } own)

@@ -7,6 +7,7 @@ namespace ParkourClasses;
 // Strong, simple melee with a knife in hand. Tap X to chain, hold RT for skills, one of which throws the knife; hold LT to guard.
 public class FighterKit : ClassKit
 {
+    public override bool Pierces => true;
     public override ClassDefinition Definition { get; } = new("Fighter", 9, 1f, MoveSet.Climbing | MoveSet.Parkour, [], 130f, 1.2f)
     {
         Shirt = new(0.1f, 0.32f, 0.8f),
@@ -24,7 +25,7 @@ public class FighterKit : ClassKit
 
     private static readonly Strike
         Light = new(1.45f, 1.6f, 8f, 0.07f, 0.16f) { Poise = 6f, Blade = true, Weapon = Knife },
-        LastLight = new(1.45f, 1.6f, 12f, 0.07f, 0.3f) { Poise = 12f, Knockback = 5.5f, Blade = true, Weapon = Knife, Xp = 15f },
+        LastLight = new(1.45f, 1.6f, 12f, 0.07f, 0.3f) { Poise = 12f, Knockback = 5.5f, Blade = true, Depth = Depths.Stab, Weapon = Knife, Xp = 15f },
         Heavy = new(1.65f, 1.8f, 20f, 0.26f, 0.34f) { Poise = 20f, Knockback = 8.25f, Weapon = Fists, Xp = 25f },
         Shove = new(1.05f, 1.2f, 10f, 0.1f, 0.35f) { Poise = 18f, Knockback = 13f, Stun = 0.4f, Unblockable = true, Both = true },
         Spin = new(2f, 7f, 14f, 0.12f, 0.35f) { Poise = 15f, Knockback = 7f, Weapon = Fists, Xp = 15f },

@@ -90,7 +90,7 @@ public partial class PadPanel : Control
             Vector2 box = o + new Vector2(Wide - 78f, -152f - Raised);      // over the panel's right end, out of the player's way
             DrawRect(new Rect2(box, 78f, 146f), Back);
             Figure(box + new Vector2(39f, 8f), 0.7f, self.Wounds, false);
-            string[] lines = self.Wounds.Summary().Split(", ", System.StringSplitOptions.RemoveEmptyEntries);
+            string[] lines = self.Summary().Split(", ", System.StringSplitOptions.RemoveEmptyEntries);
             for (int i = 0; i < lines.Length; i++)
             {
                 Vector2 at = box + new Vector2(-196f, 138f - 18f * (lines.Length - 1 - i));

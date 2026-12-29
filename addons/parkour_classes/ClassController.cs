@@ -87,7 +87,7 @@ public partial class ClassController : Node
     public bool CanActMoving => TriggersLive && !Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && Disarmed <= 0f;
 
     public bool BlocksJump => Self.Stunned > 0f || Self.Crawling || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || Sword.Other != null || (Kit?.BlocksJump ?? false) || (Pad == null && FacesView);      // the player doesn't hop about in a fight
-    public float MoveScale => !Able ? 0f : Kit == null ? (Shover?.MoveScale ?? 1f) * Self.Wounds.Pace
+    public float MoveScale => !Able ? 0f : Kit == null ? (Shover?.MoveScale ?? 1f) * Self.HurtPace
         : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Avoiding != Avoid.None ? 0f : Striker.IsBusy && !Striker.HasLanded && CombatTempo.Weight > 0f ? CombatControls.RootScale : Striker.IsBusy || _recover > 0f ? CombatControls.RecoverScale : 1f) * (Self.Guarding ? 0.5f : 1f) * SwordPace;
 
     // How quickly the feet change speed. The host multiplies its ground acceleration by it.
@@ -118,6 +118,7 @@ public partial class ClassController : Node
         Self.Struck += (_, result, _) => { if (Kit != null && result != HitResult.None) { _quiet = 0f; if (!InCombat && Self.IsAlive && (Kit.UsesProps || Taken?.Invoke(PadSlot.LT) != true)) Draw(); } };
         Striker.Started += _ => _quiet = 0f;
         Striker.Aim = strike => ZoneFor(false, strike.Left);
+        Striker.Mark = (strike, foe) => (MarkOn(foe, ZoneFor(false, strike.Left), Self.Body.GlobalPosition), Spot);
         ReadySword();
         ReadyContext();
         PadLayout.ActionOf(PadSlot.A);
@@ -225,6 +226,7 @@ public partial class ClassController : Node
     {
         Self.Tick(dt);
         (_recover, _noticeLeft, Disarmed) = (Mathf.Max(0f, _recover - dt), _noticeLeft - dt, Self.MissesWeapon ? Disarmed : Mathf.Max(0f, Disarmed - dt));
+        TickMarks(dt);
         TickFists();
         TickLean(dt);
         if (Kit == null) return;
@@ -302,7 +304,9 @@ public partial class ClassController : Node
     {
         var foe = IsInstanceValid(Target) ? Target : UnderCrosshair();
         Vector3 at;
-        if (foe != null) at = ZoneFor(true) is var zone && zone != BodyZone.Torso ? foe.PointOn(zone) : foe.Body.GlobalPosition + Vector3.Up * Mathf.Min(1.2f, foe.Height * 0.65f);
+        if (foe != null && !IsInstanceValid(Target) && Looked(foe) is { } seen) at = seen;
+        else if (foe != null && (foe.HasOrgans || Spot != AimSpot.Middle)) at = MarkOn(foe, ZoneFor(true), from);
+        else if (foe != null) at = ZoneFor(true) is var zone && zone != BodyZone.Torso ? foe.PointOn(zone) : foe.Body.GlobalPosition + Vector3.Up * Mathf.Min(1.2f, foe.Height * 0.65f);
         else
         {
             var (eye, look) = View;
@@ -311,6 +315,7 @@ public partial class ClassController : Node
             using var hit = Self.Body.GetWorld3D().DirectSpaceState.IntersectRay(query);
             if (hit.Count > 0) at = hit["position"].AsVector3();
         }
+        if (IsInstanceValid(Target)) at += Blur(from, at);
         if (speed <= 0f) return at;
         float time = from.DistanceTo(at) / speed;
         if (foe != null) at += (foe.Body.Velocity with { Y = 0f }) * time;
@@ -467,7 +472,7 @@ public partial class ClassController : Node
         if (Mathf.Abs(push) < FlickFull) { FlickPull = Mathf.Remap(Mathf.Abs(push), FlickFeel, FlickFull, 0.05f, 0.35f); return; }
         _flicked = true;
         Target = next;
-        (_calledOn, _called, _pushed) = (next, _calledBefore, true);        // the part aimed at carries over, not one this push went past
+        (_calledOn, _called, _spot, _pushed) = (next, _calledBefore, _spotBefore, true);        // the part aimed at carries over, not one this push went past
         (_swing, _swingFrom) = (0f, Mathf.Atan2(-Self.Facing.X, -Self.Facing.Z));
     }
 

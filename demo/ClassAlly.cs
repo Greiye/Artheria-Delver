@@ -38,7 +38,7 @@ public partial class ClassAlly : ClassEnemy
     }
 
     // Nothing the player shoots or throws hurts them
-    protected override float Take(float damage, Vector3 point, Vector3 direction, bool cuts, Vector3? along = null) => 0f;
+    protected override float Take(float damage, Vector3 point, Vector3 direction, bool cuts, Vector3? along = null, float depth = 0f) => 0f;
 
     protected override void Tune()
     {

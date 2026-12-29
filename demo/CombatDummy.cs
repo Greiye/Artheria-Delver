@@ -72,6 +72,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         AddChild(Striker);
         Striker.Fighter = Combatant;
         Striker.Aim = _ => Wounds.Any();
+        Striker.Mark = (_, foe) => foe.AnyMark(Wounds.Any());
         _attackIn = AttackEvery;
         _home = _goal = GlobalPosition;
 
@@ -221,13 +222,14 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     }
 
     public float TakeHit(float damage, Vector3 point, Vector3 direction) => Take(damage, point, direction, true);
-    public float TakeCut(float damage, Vector3 point, Vector3 direction, Vector3 along) => Take(damage, point, direction, true, along);
+    public float TakeCut(float damage, Vector3 point, Vector3 direction, Vector3 along) => Take(damage, point, direction, true, along, Depths.Slash);
+    public float TakePierce(float damage, Vector3 point, Vector3 direction, float depth) => Take(damage, point, direction, true, null, depth);
     public float TakeBlow(float damage, Vector3 point, Vector3 direction) => Take(damage, point, direction, false);
 
-    protected virtual float Take(float damage, Vector3 point, Vector3 direction, bool cuts, Vector3? along = null)
+    protected virtual float Take(float damage, Vector3 point, Vector3 direction, bool cuts, Vector3? along = null, float depth = 0f)
     {
         float health = Combatant.Health;
-        Combatant.Take(new HitInfo { Damage = damage, Direction = new Vector3(direction.X, 0f, direction.Z).Normalized(), BackstabMult = 1.5f, At = point, Cuts = cuts, Along = along });
+        Combatant.Take(new HitInfo { Damage = damage, Direction = new Vector3(direction.X, 0f, direction.Z).Normalized(), BackstabMult = 1.5f, At = point, Cuts = cuts, Along = along, Path = direction.Normalized(), Depth = depth });
         return health - Combatant.Health;
     }
 
@@ -262,7 +264,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (Fights && Mode is DummyMode.Attack or DummyMode.Knife or DummyMode.Hammer && able && !IsCrawling && Combatant.Fooled <= 0f) Attack(dt);
         if (Sword != null) Fence(dt, able && !IsCrawling);
         var lost = Armable && !Combatant.Armed && Combatant.IsAlive ? LooseWeapon.Nearest(Combatant, FetchRange) : null;
-        if (Armable && !Combatant.Armed && Combatant.IsAlive && lost == null && (_unarmed += dt) > RearmTime) Arm();
+        if (Armable && !Combatant.Armed && Combatant.IsAlive && lost == null && !(Combatant.HasSmall && Combatant.Parts.Gone(Small.RightHand)) && (_unarmed += dt) > RearmTime) Arm();
         Vector3 walk = lost != null && able && !IsCrawling && !Striker.IsBusy ? Fetch(lost, dt) : _strayed && able && !IsCrawling && Combatant.Armed ? Return(dt) : able && IsCrawling ? CrawlAbout(dt) : able && Combatant.Lured > 0f ? Go(Combatant.LuredTo, dt) : Mode == DummyMode.Roam && able ? Roam(dt) : Vector3.Zero;
         Combatant.Tick(dt);
         Combatant.Height = (IsCrawling ? 0.5f : 1.8f) * Size;
@@ -462,12 +464,13 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         _legs.Floor = held > 0f || IsCrawling || !IsOnFloor() ? 0f : 0.07f;
         _legs.Left.Shift = _legs.Right.Shift = held > 0f ? Vector3.Zero : Vector3.Up * Sunk;
         own = Moved(Combatant.Leaning(own));
+        if (_bend == null && Combatant.Doubled is > 0.01f and var bent) own *= new Transform3D(new Basis(Vector3.Right, bent * 0.35f), Vector3.Zero);     // the model faces +Z
         if (_over > 0f) own *= new Transform3D(Basis.Identity, Vector3.Up * (0.15f + 0.1f * Mathf.Sin(Mathf.Pi * _over))) * new Transform3D(new Basis(Vector3.Back, Mathf.Pi * Mathf.SmoothStep(0f, 1f, _over)), Vector3.Zero).TranslatedLocal(Vector3.Down * 0.15f);
         own.Origin += _slip;
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
         _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f * Size)), own.Origin + Combatant.Shiver);
 
-        _markText = Thought + (!Combatant.IsAlive ? "" : Combatant.Asleep > 0f ? "asleep" : Combatant.Staggered > 0f ? "staggered" : Combatant.Fooled > 0f ? "fooled" : Combatant.Stamina <= 0f ? "winded" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Wounds.Summary() : "");
+        _markText = Thought + (Combatant.Ailment != "" ? Combatant.Ailment.ToLower() : !Combatant.IsAlive ? "" : Combatant.Asleep > 0f ? "asleep" : Combatant.Staggered > 0f ? "staggered" : Combatant.Fooled > 0f ? "fooled" : Combatant.Stamina <= 0f ? "winded" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Summary() : "");
     }
 
     // Covers up against a feint, and forgets what it was about to do

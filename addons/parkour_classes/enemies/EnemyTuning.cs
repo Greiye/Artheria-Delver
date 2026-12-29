@@ -29,6 +29,7 @@ public class EnemyTuning
     public const float Leash = 32f;                     // how far from home they follow
     public const float Cone = 60f;                      // degrees to either side that they notice someone in
     public const float Nearby = 4f;                     // closer than this they notice in any direction
+    public const float Blind = 2.5f;                    // and this is as far as they hear someone with neither eye
     public const float HiddenSight = 1.5f;              // a sneaking Rogue
     public const float Forget = 4f;                     // seconds out of sight before they give up and look round
 

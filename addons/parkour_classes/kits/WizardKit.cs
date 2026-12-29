@@ -91,8 +91,10 @@ public class WizardKit : ClassKit
         if (!CanActAnywhere) return;
         if (Pressed("wizard_cast"))
         {
-            if (_written.Count > 0) { var spell = _written.ToArray(); Clear(); if (Cast(spell, 1f)) (_last, _again) = (spell, AgainTime); }
-            else if (_again > 0f && _last != null) { _again = 0f; Cast(_last, 0.5f, free: true); }
+            // Spoken aloud, all but the prepared ones
+            if (Self.Silenced && _written.Count > 0) Host.Say("Can't speak: only prepared spells work");
+            else if (_written.Count > 0) { var spell = _written.ToArray(); Clear(); if (Cast(spell, 1f)) (_last, _again) = (spell, AgainTime); }
+            else if (_again > 0f && _last != null && !Self.Silenced) { _again = 0f; Cast(_last, 0.5f, free: true); }
             else if (Array.FindIndex(_stored, s => s != null) is >= 0 and var next) { var spell = _stored[next]; _stored[next] = null; Cast(spell, 1f, free: true); }
             else Host.Say("Nothing written");
             return;
@@ -112,6 +114,7 @@ public class WizardKit : ClassKit
             if (!Pressed(ActionOn(Slots[i]))) continue;
             if (_stored[i] is { } spell) { if (CanActAnywhere) { _stored[i] = null; Cast(spell, 1f, free: true); } }
             else if (_written.Count == 0) Host.Say("Write a spell to prepare it");
+            else if (Self.Silenced) Host.Say("Can't speak");
             else if (Pay(_written.Count)) { _stored[i] = [.. _written]; Clear(); Host.Sound("spell_cast", Host.Chest, -6f, 1.25f); }
         }
     }
@@ -131,7 +134,7 @@ public class WizardKit : ClassKit
         _written.Add(glyph);
         _fade = FadeAfter;
         Host.StayInCombat();
-        Host.Recover(0.16f);
+        Host.Recover(Self.HasSmall && Self.Parts.HandGone ? 0.32f : 0.16f);
         Host.Sound("glyph", Host.Chest, 0f, 0.84f + 0.12f * (int)glyph);
         var mark = CombatFx.Ball(Paints[(int)glyph], 0.07f);
         _row.AddChild(mark);

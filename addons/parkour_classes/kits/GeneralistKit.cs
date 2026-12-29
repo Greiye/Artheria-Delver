@@ -7,6 +7,7 @@ namespace ParkourClasses;
 // A bit of everyone: a bow, a blade, a bolt and a snare, each a lighter version of a specialist's. Using one tool right after another is what pays.
 public class GeneralistKit : ClassKit
 {
+    public override bool Pierces => true;
     public override ClassDefinition Definition { get; } = new("Generalist", 9, 1f, MoveSet.All, [], 105f) { Shirt = new(0.5f, 0.5f, 0.52f) };
 
     public override KitAction[] Actions { get; } =
@@ -101,7 +102,7 @@ public class GeneralistKit : ClassKit
             case Tool.Bow:
                 Host.Recover(heavy ? 0.6f : 0.35f);
                 Host.Sound("bow_shot", Host.Chest, heavy ? 1f : -2f);
-                Shoot(new HitInfo { Cuts = true, Damage = (heavy ? 17f : 8f) * mult, Poise = heavy ? 12f : 5f, Knockback = heavy ? 3f : 1f }, 42f, CombatFx.Steel, 0.07f, 4f, look: RangerKit.Look(CombatFx.Steel));
+                Shoot(new HitInfo { Cuts = true, Depth = Depths.Arrow, Damage = (heavy ? 17f : 8f) * mult, Poise = heavy ? 12f : 5f, Knockback = heavy ? 3f : 1f }, 42f, CombatFx.Steel, 0.07f, 4f, look: RangerKit.Look(CombatFx.Steel));
                 break;
             case Tool.Blade:
                 var strike = heavy ? HeavyCut : Cut;

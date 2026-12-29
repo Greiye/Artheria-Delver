@@ -52,7 +52,7 @@ public partial class ThrownKnife : Node3D
             GlobalPosition = point - (way - normal).Normalized() * 0.13f; // blade buried, handle out
             if (what is IDamageable target)
             {
-                dealt = target.TakeHit(Damage, point, way);
+                dealt = target.TakePierce(Damage, point, way, 0.12f);
                 Owner_.KnifeHit(what, point, Damage);
                 if (what is Node n && n.IsQueuedForDeletion())      // it broke
                 {

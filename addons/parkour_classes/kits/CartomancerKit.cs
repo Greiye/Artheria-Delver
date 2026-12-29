@@ -15,6 +15,7 @@ public readonly record struct Card(int Rank, Suit Suit)      // 2 to 14, ace hig
 // Plays from a real deck. The suit says what a card does, its rank how much. Court cards step out and fight, and the right cards together make a hand.
 public class CartomancerKit : ClassKit
 {
+    public override bool Pierces => true;
     public override ClassDefinition Definition { get; } = new("Cartomancer", 10, 1f, MoveSet.All, [], 95f, 0.95f) { Shirt = new(0.72f, 0.52f, 0.1f) };
 
     public override KitAction[] Actions { get; } =
@@ -149,7 +150,7 @@ public class CartomancerKit : ClassKit
         Cool("trick", TrickWait);
         Host.Recover(0.18f);
         Host.Sound("card_flick", Host.Chest);
-        Shoot(new HitInfo { Damage = 4f, Poise = 3f, Cuts = true }, 30f, CombatFx.Steel, 0.06f, look: Face(CombatFx.Steel));
+        Shoot(new HitInfo { Damage = 4f, Poise = 3f, Cuts = true, Depth = Depths.Card }, 30f, CombatFx.Steel, 0.06f, look: Face(CombatFx.Steel));
         Draw();
     }
 
@@ -166,7 +167,7 @@ public class CartomancerKit : ClassKit
         {
             case Suit.Spades:
                 int arrows = Mathf.Min(8, ace ? 8 : 1 + rank * 7 / 10);
-                for (int i = 0; i < arrows; i++) Shoot(new HitInfo { Damage = 4f * mult, Poise = 3f, Cuts = true }, 32f, color, 0.06f, 4f, look: RangerKit.Look(color), aside: (i - (arrows - 1) * 0.5f) * (arrows > 4 ? 2.5f : 1.5f));
+                for (int i = 0; i < arrows; i++) Shoot(new HitInfo { Damage = 4f * mult, Poise = 3f, Cuts = true, Depth = Depths.Card }, 32f, color, 0.06f, 4f, look: RangerKit.Look(color), aside: (i - (arrows - 1) * 0.5f) * (arrows > 4 ? 2.5f : 1.5f));
                 break;
             case Suit.Diamonds: Spikes(rank, ace, mult); break;
             case Suit.Hearts:

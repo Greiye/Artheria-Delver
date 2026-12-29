@@ -20,6 +20,8 @@ public sealed record Strike(float Range, float Arc, float Damage, float WindUp, 
     public bool Whole { get; init; }                    // done with the whole body, so the arms are left to its animation
     public bool Cry { get; init; }                      // shouted, so nothing is swung
     public bool Blade { get; init; }                    // a cut or a stab rather than a blow
+    private readonly float? _depth;
+    public float Depth { get => _depth ?? (Blade ? Depths.Slash : 0f); init => _depth = value; }    // how far into them it goes
     public string Weapon { get; init; }                 // what it is done with, for familiarity. Null teaches nothing
     public float Xp { get; init; } = 10f;               // taught by a hit
     public float Pace { get; init; } = 1f;              // set by the Striker: how much slower than written, for the unpractised
@@ -66,6 +68,7 @@ public partial class Striker : Node
     public Combatant Fighter { get; set; }
     public WeaponFamiliarity Familiarity { get; set; }      // optional
     public Func<Strike, BodyZone> Aim { get; set; }         // the part a blow with the hands goes for. Null is always the torso
+    public Func<Strike, Combatant, (Vector3 At, AimSpot Spot)> Mark { get; set; }     // where on that part. Null is its middle
     public Strike Current { get; private set; }
     public bool IsBusy => Current != null;
     public bool HasLanded { get; private set; }
@@ -144,10 +147,11 @@ public partial class Striker : Node
 
     private void Land(Strike strike)
     {
-        bool hurt = false, hands = strike is { On: null, Whole: false } and ({ Clip: null } or { Aimed: true });
+        bool hurt = false, withHands = strike is { On: null, Whole: false } and ({ Clip: null } or { Aimed: true }), hands = withHands;
         strike.OnSwing?.Invoke();
         var (height, round) = Fighter.Coming;
         int reached = 0;
+        hands &= Aim != null && !strike.Boxing;
         foreach (var target in Reached(strike))
         {
             reached++;
@@ -159,13 +163,14 @@ public partial class Striker : Node
             if (reached == 1) { String.Hit(_sinceHit); _sinceHit = 0f; }
             if (strike.Boxing) dmg *= String.DamageMult;
             if (target.Floored > 0f) target.Floored = Mathf.Max(target.Floored, 0.45f);
+            (Vector3 At, AimSpot Spot)? mark = !hands ? null : Mark?.Invoke(strike, target) ?? (target.PointOn(Aim(strike)), AimSpot.Middle);
             var result = target.Take(new HitInfo
             {
-                Source = Fighter, Direction = new Vector3(way.X, 0f, way.Z).Normalized(), Damage = dmg * (hands ? Fighter.Wounds.Force : 1f), Knockback = strike.Knockback,
+                Source = Fighter, Direction = new Vector3(way.X, 0f, way.Z).Normalized(), Damage = dmg * (withHands ? Fighter.Wounds.Force : 1f), Knockback = strike.Knockback,
                 Stun = strike.Stun, BackstabMult = strike.BackstabMult, Unblockable = strike.Unblockable,
                 Poise = strike.Poise, NeverKills = strike.NeverKills, Slow = strike.Slow, Root = strike.Root, Burn = strike.Burn, Floor = strike.Floor, Drain = strike.Drain, Recover = strike.Recover, Kick = strike.Clip?.Contains("kick") == true, Height = height, Round = round,
                 On = strike.On, Boxing = strike.Boxing, BodyShot = strike.BodyShot, LeftHand = strike.Left,
-                At = hands && Aim != null && !strike.Boxing ? target.PointOn(Aim(strike)) : null, Cuts = strike.Blade,
+                At = mark?.At, Spot = mark?.Spot, Path = mark is { } to ? (to.At - Fighter.Body.GlobalPosition - Vector3.Up * 1.25f * Fighter.Size).Normalized() : null, Depth = strike.Depth, Cuts = strike.Blade,
                 Along = strike.Blade ? Fighter.Body.GlobalBasis.X * (strike.Left ? 1f : -1f) + Vector3.Down * 0.6f : null,
             });
             hurt |= target.Health < health;

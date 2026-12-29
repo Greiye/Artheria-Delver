@@ -84,13 +84,13 @@ public partial class DelveShots : Node
         await Talk(0, film);
         await Frames(60);
         _player.Classes.Self.MaxHealth = _player.Classes.Self.Health = 9999f;
-        await Fight(film ? 420 : 200);
+        await Fight(film ? 240 : 200);
         await Shot("5_brawl");
-        foreach (var foe in _intro.Foes.Take(2)) foe.Combatant.Take(new HitInfo { Damage = 999f, Unblockable = true });
+        foreach (var foe in _intro.Foes.Where(f => f.Combatant.IsAlive).Skip(1)) foe.Combatant.Take(new HitInfo { Damage = 999f, Unblockable = true });
         while (_intro.Now != DelveIntro.Beat.WaveTwo) await Frames(5);
-        await Frames(170);
+        await Frames(film ? 90 : 170);
         await Shot("6_second_wave");
-        await Fight(film ? 420 : 60);
+        await Fight(film ? 240 : 60);
         foreach (var foe in _intro.Foes) { foe.Combatant.Tough = false; foe.Combatant.Take(new HitInfo { Damage = 9999f, Unblockable = true }); }
         while (_intro.Now != DelveIntro.Beat.BossEntry) await Frames(5);
         await Frames(110);
@@ -127,7 +127,7 @@ public partial class DelveShots : Node
         Input.ActionPress("forward");
         await Frames(40);                       // up against it first
         await Tap("jump");
-        await Frames(film ? 420 : 240);
+        await Frames(film ? 360 : 240);
         await Shot("13_climb");
         Input.ActionRelease("forward");
     }

@@ -12,7 +12,7 @@ using ParkourClasses;
 // beside the monster models, golem core-drain is proximity+key, audio hum not wired.
 public partial class Chapter1 : Node3D
 {
-    public enum Phase { Tavern, Haggle, Floor1, Floor2, Golem, Gold, Floor3, Done }
+    public enum Phase { Tavern, Haggle, Floor1, Floor2, Golem, Gold, Floor3, Done, Intro }
     public static readonly Vector3 Site = new(280f, 0f, 0f);
     public const string Title = "Chapter 1: The Delve";
 
@@ -28,6 +28,7 @@ public partial class Chapter1 : Node3D
     public List<string> Verbs { get; } = [];
 
     private TavernCampaign _tavern;
+    private DelveIntro _intro;
     private CanvasLayer _ui;
     private Label _banner;
     private Node3D _goldWall, _artifact, _golem;
@@ -39,9 +40,9 @@ public partial class Chapter1 : Node3D
     private int _floorLoot, _pushes;
     private bool _dead, _goldTaken;
 
-    public int Part { get; private set; }   // 0 full chapter, 1 Tavern, 2 Dungeon, 3 Belly, 4 Escape
+    public int Part { get; private set; }   // 0 full chapter, 1 Tavern, 2 Dungeon, 3 Belly, 4 Escape, 5 the Project Delve intro and then the dungeon
     public static readonly string[] PartTitles =
-        ["Chapter 1: The Delve", "Part 1: Tavern", "Part 2: Dungeon", "Part 3: The Dungeon Belly", "Part 4: Dungeon Escape"];
+        ["Chapter 1: The Delve", "Part 1: Tavern", "Part 2: Dungeon", "Part 3: The Dungeon Belly", "Part 4: Dungeon Escape", "Project Delve"];
 
     public static Chapter1 Open(DemoPlayer player, int part = 0)
     {
@@ -99,6 +100,12 @@ public partial class Chapter1 : Node3D
         BuildDungeon();
         BuildUi();
         SystemsReady();
+        if (Part == 5)
+        {
+            Now = Phase.Intro;
+            _intro = DelveIntro.Open(Player, this);
+            return;
+        }
         if (Part >= 2) { StartPart(); return; }
         _tavern = TavernCampaign.Open(Player);
         _tavern.SuppressEndScreen = Part == 0;   // full flow: haggle replaces win overlay; Part 1 only: win screen ends it
@@ -239,7 +246,7 @@ public partial class Chapter1 : Node3D
 
     private void DeathWatch()
     {
-        if (Now is Phase.Tavern or Phase.Haggle or Phase.Done) return;
+        if (Now is Phase.Tavern or Phase.Haggle or Phase.Done or Phase.Intro) return;
         if (!Self.IsAlive && !_dead)
         {
             _dead = true;
@@ -262,7 +269,7 @@ public partial class Chapter1 : Node3D
         Now = Phase.Haggle;
         _banner.Text = "";
         Tier = Chapter1Rules.Haggle(Self.Stats.Charisma);
-        ShowHaggle("\"Impressive, delver. Fetch my treasure and I'll lend you gear.\"");
+        ShowHaggle(_intro != null ? "\"Fetch me the thing that hums, delver. Pick what you want on your back when you go in.\"" : "\"Impressive, delver. Fetch my treasure and I'll lend you gear.\"");
     }
 
     private static readonly Color Cream = new(0.98f, 0.94f, 0.86f);
@@ -424,7 +431,7 @@ public partial class Chapter1 : Node3D
         plate.AddThemeStyleboxOverride("panel", Flat(VnGreen, new Color(0.35f, 0.65f, 0.30f), 2, 12));
         Place(plate, 0.150f, 0.762f, 0.385f, 0.826f);
         root.AddChild(plate);
-        var plateLabel = VnLabel("???", 19, new Color(0.16f, 0.35f, 0.14f), HorizontalAlignment.Center);
+        var plateLabel = VnLabel(_intro != null ? "The Dealmaker" : "???", 19, new Color(0.16f, 0.35f, 0.14f), HorizontalAlignment.Center);
         Place(plateLabel, 0f, 0f, 1f, 1f);
         plate.AddChild(plateLabel);
         var rich = new RichTextLabel
@@ -508,7 +515,7 @@ public partial class Chapter1 : Node3D
         {
             var card = VnCard(cardTier, label, items, top);
             var choice = cardTier;
-            card.Pressed += () => { Tier = choice; CloseVn(root); StartDungeon(); };
+            card.Pressed += () => { Tier = choice; CloseVn(root); if (_intro != null) SetOut(); else StartDungeon(); };
             root.AddChild(card);
             if (cardTier == Tier) ratedCard = card;
         }
@@ -534,6 +541,14 @@ public partial class Chapter1 : Node3D
         }
         Input.MouseMode = Input.MouseModeEnum.Visible;
         ratedCard?.GrabFocus();
+    }
+
+    // The intro's way to the temple comes between the haggle and the dungeon
+    private void SetOut()
+    {
+        Loan = Chapter1Rules.Loan(Tier);
+        Now = Phase.Intro;
+        _intro.ToTemple(Loan);
     }
 
     public void StartDungeon()

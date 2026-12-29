@@ -11,6 +11,7 @@ public partial class ClassEnemy : CombatDummy
     public EnemySquad Squad { get; init; }
     public ClassController Classes { get; private set; }
     public EnemyBrain Brain { get; private set; }
+    public Vector3? RunsTo { get; set; }        // drops everything and runs there
     public ParkourMotor Motor { get; private set; }
     public HealthKits Kits { get; private set; }
 
@@ -89,6 +90,7 @@ public partial class ClassEnemy : CombatDummy
         if (Squad.Brains[0] == Brain) Squad.Tick(dt);
         Brain.Tick(dt);
         if (Combatant.IsAlive && Combatant.Lured > 0f && !Brain.Fighting) Brain.HeadFor(Combatant.LuredTo);
+        if (Combatant.IsAlive && RunsTo is { } safety) Brain.RunFor(safety);
 
         // As the player's own: last frame's knockback out, this one's in
         Vector3 v = Velocity, wish = Brain.Wish;

@@ -12,7 +12,15 @@ public static class TrapHarm
     private const float Fall = 1f;              // Seconds in which nobody catches the rim of a trapdoor
     private const float Level = 2f;             // Levers on another floor are out of reach
 
+    private const float Ram = 80f;              // What a boulder does to the wall that stops it, as much as to people
+
     public static void Wire(Building building, Node3D player)
+    {
+        Attach(building, player);
+        building.Repaired += () => Attach(building, player);        // its machines are new
+    }
+
+    private static void Attach(Building building, Node3D player)
     {
         if (building.Machines is not { } machines) return;
         machines.Bodies = () => Combatant.All.Where(c => c.IsAlive && c.Body != null).Select(c => c.Body);
@@ -31,11 +39,15 @@ public static class TrapHarm
         };
         machines.Dropped += body => (body as DemoPlayer)?.Motor.LoseFooting(Fall);
         machines.Dropped += body => (body as ClassEnemy)?.Motor.LoseFooting(Fall);
+        // A crusher does nothing to the floor it comes down on: it was built to strike there, and would soon be through it
+        machines.Rammed += (_, at) => building.Damage(at, Ram, BuildingMachines.BoulderRadius, above: at.Y - BuildingMachines.BoulderRadius);     // not the floor it rolls on
+        var spots = new Dictionary<int, Interactable>();
+        machines.Fell += part => { if (spots.Remove(part.Id, out var spot)) spot.QueueFree(); };
         foreach (var part in machines.Parts.Values.Where(p => p.ByHand))
         {
             var spot = new Interactable { Position = part.At, AnchorHeight = 0.25f, Range = 2f, Prompt = () => $"Use {part.Name.ToLowerInvariant()}", Act = () => machines.Use(part.Id) };
             spot.Enabled = () => Mathf.Abs(spot.GlobalPosition.Y - player.GlobalPosition.Y - 1f) < Level;
-            machines.AddChild(spot);
+            machines.AddChild(spots[part.Id] = spot);
         }
     }
 

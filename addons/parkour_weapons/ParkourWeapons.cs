@@ -17,6 +17,14 @@ public interface IDamageable
     float TakePierce(float damage, Vector3 point, Vector3 direction, float depth) => TakeHit(damage, point, direction);     // and from something that goes this far in, metres
 }
 
+// Part of a building: it stands still, so knives hold in it and make a handhold, and it answers 0 to everything as nobody was hurt
+public interface IStructure : IDamageable
+{
+    bool IsSolidAt(Vector3 point, Vector3 direction);       // still there, after what has hit it so far
+    void TakeBlast(Vector3 at, float radius, float damage, float arc, Vector3 facing);      // everything in reach, except the floor under it
+    object Whole { get; }                                   // the same for every part of one building, so that a blast reaches it once
+}
+
 // A pistol, throwing knives and a hammer that work alongside every ParkourMotor move. The right arm is posed by HandIK over
 // whatever the body is doing, so no weapon animations are needed. Where a move needs a hand, the left one does it.
 public partial class ParkourWeapons : Node3D
@@ -674,7 +682,7 @@ public partial class ParkourWeapons : Node3D
             Vector3 ahead = -Camera.GlobalBasis.Z, from = Shoulder;
             Vector3 way = _swing == 3 ? ahead : SlashWay(Mathf.SmoothStep(0.15f, 0.75f, t), ahead, Camera.GlobalBasis.X, Camera.GlobalBasis.Y);
             var made = Item?.Made;
-            if (Cast(from, from + way * (made?.Reach ?? (Current == Weapon.Hammer ? HammerReach : KnifeReach)), out Vector3 point, out Vector3 normal, out GodotObject what) && _struck.Add(what))
+            if (Cast(from, from + way * (made?.Reach ?? (Current == Weapon.Hammer ? HammerReach : KnifeReach)), out Vector3 point, out Vector3 normal, out GodotObject what) && (what is not IStructure || t > 0.44f) && _struck.Add(what))     // a wall is hit where they look, not at the start of the arc
             {
                 float damage = Current == Weapon.Hammer ? made?.Swing ?? HammerDamage : _swing == 3 ? made?.Stab ?? StabDamage : made?.Swing ?? SlashDamage;
                 if (Strike(what, damage * Power, point, way)) Teach(true);

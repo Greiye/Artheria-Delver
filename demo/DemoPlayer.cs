@@ -286,6 +286,7 @@ public partial class DemoPlayer : CharacterBody3D
         AddChild(new GrabGlow { Classes = Classes });
         LimpLimbs.On(Classes.Self, Weapons.Skeleton);
         SetUpProps();
+        SetUpWalls();
         AddChild(SwordArms = new SwordArms { Sword = Classes.Sword, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(new KitProps { Classes = Classes, Skeleton = Weapons.Skeleton });
         AddChild(new StaffArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });

@@ -50,7 +50,15 @@ public partial class ThrownKnife : Node3D
             IsStuck = true;
             Face(way - normal);
             GlobalPosition = point - (way - normal).Normalized() * 0.13f; // blade buried, handle out
-            if (what is IDamageable target)
+            var wall = what as IStructure;
+            wall?.TakePierce(Damage, point, way, 0.12f);
+            if (wall?.IsSolidAt(point, way) == false)       // straight through what it broke
+            {
+                (IsStuck, Velocity) = (false, Velocity * 0.3f);
+                Teach(false);
+                return;
+            }
+            if (wall == null && what is IDamageable target)
             {
                 dealt = target.TakePierce(Damage, point, way, 0.12f);
                 Owner_.KnifeHit(what, point, Damage);

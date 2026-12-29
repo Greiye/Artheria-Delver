@@ -63,10 +63,14 @@ public static class Chapter1Rules
     public static float MonsterDamageScale = 1f; // 0..3, monster hits only
     public static float RelicStaminaBonus = 0.08f;
     public static float TorchBurnSeconds = 120f;
+    public static float SightMetres = 18f;       // 8..40, how far you see below ground with a full torch
     public static float NoiseScale = 1f;         // 0..2, how far monsters hear you
 
     public static float TrapPower(float basePower) => basePower * Math.Clamp(TrapDamageScale, 0.25f, 1.5f);
     public static float TorchRadius(float burn01) => 2f + 7f * Math.Clamp(burn01, 0f, 1f);
+    // Metres. A dead torch leaves a third, enough to see what is hitting you. `climbed` 0..1 is the way out: daylight comes back.
+    public static float SightRange(float burn01, float climbed = 0f) =>
+        SightMetres * (1f + 2f * Math.Clamp(burn01, 0f, 1f)) / 3f + 60f * Math.Clamp(climbed, 0f, 1f);
     public static int HubPrice(string card) => card switch { "buyout" => 200, "upgrade" => 300, _ => 0 };
 
     public static string Recap(float seconds, int gold, int deaths, Tier tier, IEnumerable<string> verbs) =>

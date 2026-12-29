@@ -22,7 +22,8 @@ forbidden. `demo/` may reference every addon; addons must never reference
 | Module | Namespace | May reference | Owns |
 |---|---|---|---|
 | `addons/agent_ai` | `AgentAi` | — (plain C#, no Godot) | game-agnostic AI minds |
-| `addons/building_module` | `BuildingModule` | — | BuildingModule `.building.json` reader |
+| `addons/building_module` | `BuildingModule` | machines (by path) | BuildingModule `.building.json` reader |
+| `addons/machines` | — (GDScript) | — | machines and traps of buildings, copied from Artheria-Architect |
 | `addons/capture_tool` | `CaptureTool` | — | photo / clip capture |
 | `addons/parkour_movement` | `ParkourMovement` | — | agility-rated parkour motor |
 | `addons/parkour_weapons` | `ParkourWeapons` | parkour_movement | carried weapons, familiarity |

@@ -10,6 +10,11 @@ public partial class BuildingYard : Node3D
     public const string YardFile = "res://demo/buildings/parkour-yard.building.json";
     private static readonly Vector3 Yard = new(0f, 0f, -67f);
 
+    // Buildings with working machines and traps, made in Artheria-Architect. Each has a stand at the yard's way in
+    public static readonly (string Name, string File)[] Machined =
+        [("Trap hall", "trap-hall"), ("Machine hall", "machine-hall"), ("Vault", "vault"), ("Castle", "castle")];
+    private static readonly Vector3 Stands = Yard + new Vector3(0f, 0f, 22.5f);
+
     [Export] public DemoPlayer Player { get; set; }
 
     public Building Visitor { get; private set; }
@@ -22,7 +27,8 @@ public partial class BuildingYard : Node3D
         try
         {
             return BuildingFile.Parse(FileAccess.GetFileAsString(YardFile)).Markers.Where(m => m.Kind == "station")
-                .Select(m => new TestStations.Station("Building yard: " + m.Text("title"), m.Text("hint"), (int)m.Number("rating", 8f), Yard + m.Position + Vector3.Up * 0.1f, Mathf.Pi)).ToArray();
+                .Select(m => new TestStations.Station("Building yard: " + m.Text("title"), m.Text("hint"), (int)m.Number("rating", 8f), Yard + m.Position + Vector3.Up * 0.1f, Mathf.Pi))
+                .Append(new("Building yard: Machines and traps", "Press {interact} at a stand to go to a building whose levers, doors, lifts and traps work. The traps hurt", 8, Stands + new Vector3(0f, 0.1f, 3f), 0f)).ToArray();
         }
         catch (Exception e)
         {
@@ -37,6 +43,13 @@ public partial class BuildingYard : Node3D
         var yard = new Building { Name = "Yard", File = YardFile, Position = Yard };
         AddChild(yard);
         HangLines(yard);
+        for (int i = 0; i < Machined.Length; i++)
+        {
+            var (name, file) = Machined[i];
+            Vector3 at = Stands + new Vector3(i * 2.5f - 3.75f, 0f, 0f);
+            YardSign.Pedestal(this, at, 0.95f);
+            AddChild(new Interactable { Position = at, AnchorHeight = 1.5f, Prompt = () => $"Go to the {name.ToLowerInvariant()}", Act = () => Visit($"res://demo/buildings/{file}.building.json") });
+        }
         GetWindow().FilesDropped += OnDropped;
         foreach (var arg in OS.GetCmdlineUserArgs())
             if (arg.StartsWith("--building=")) { string path = arg["--building=".Length..]; Callable.From(() => Visit(path)).CallDeferred(); }
@@ -64,6 +77,7 @@ public partial class BuildingYard : Node3D
         foreach (Node old in new Node[] { Visitor, _hall }) if (old != null) { RemoveChild(old); old.QueueFree(); }
         Visitor = next;
         HangLines(next);
+        TrapHarm.Wire(next, Player);
         Vector3 size = next.Data.Size, middle = new(0f, 0f, -108f - size.Z * 0.5f);
         next.Position = middle;
         AddChild(_hall = new Warehouse { Size = new(size.X + 24f, Mathf.Max(12f, size.Y + 8f), size.Z + 24f), Position = middle });

@@ -18,6 +18,7 @@ public partial class Building : Node3D
     [Export] public bool PropModels { get; set; } = true;
 
     public BuildingFile Data { get; private set; }
+    public BuildingMachines Machines { get; private set; }      // null in a building without any
 
     // Both ends of every zip line, in this node's space. They are only drawn here: hang your own ride on them
     public IEnumerable<(Vector3 From, Vector3 To)> Cables => Data.Cables.Select(c => (c.At * new Vector3(0f, 0f, c.Size.Z * -0.5f), c.At * new Vector3(0f, 0f, c.Size.Z * 0.5f)));
@@ -66,6 +67,7 @@ public partial class Building : Node3D
         }
         if (Furniture && data.Props.Count > 0) DrawProps(data);
         Draw(data);
+        if ((Machines = BuildingMachines.Of(data, Layer)) != null) AddChild(Machines);
     }
 
     // One load per model file, shared by every instance and building: clones of a PackedScene

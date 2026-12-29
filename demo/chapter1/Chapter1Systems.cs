@@ -40,7 +40,7 @@ public partial class Chapter1
         // Traversal set dressing: bounce mushrooms Floor 1, anchors, checkpoint totem.
         foreach (var at in new[] { new Vector3(-3, 0.25f, -20), new Vector3(3, 0.25f, -13) })
         {
-            AddChild(new MeshInstance3D { Position = at, Mesh = new SphereMesh { Radius = 0.9f, Height = 0.7f, Material = Paint(new Color(0.25f, 0.85f, 0.75f)) } });
+            AddChild(new MeshInstance3D { Position = at, Mesh = new SphereMesh { Radius = 0.9f, Height = 0.7f, Material = new StandardMaterial3D { AlbedoColor = new(0.10f, 0.42f, 0.38f), Roughness = 0.45f, EmissionEnabled = true, Emission = new(0.05f, 0.55f, 0.48f), EmissionEnergyMultiplier = 0.5f } } });
             Label("bounce", at + new Vector3(0, 0.9f, 0), new Color(0.6f, 1f, 0.9f));
         }
         Label("rope anchor (E)", new(-6.5f, -8.6f, 40), new Color(1f, 0.9f, 0.6f));

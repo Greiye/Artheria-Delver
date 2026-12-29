@@ -20,3 +20,12 @@ VN bandit portrait: Reference-Artstyle art, chroma-keyed alpha, breathing idle a
 WebM-capable build loads the stream. Expressions beyond smirk not yet generated.
 Torch: 1 pooled shadowless OmniLight + brazier pool capped 4 nearest (distance-culled),
 emissive/label glow fakes, flicker = energy noise, 120 s burn, relight at braziers.
+
+## Temple caves (2026-12-29)
+`Chapter1.Caves.cs` lays out the three floors, `CaveKit.cs` has the pieces (worn blocks, rock sheets, roots,
+water, light shafts), `cave/` the CC0 textures, models and shaders. Rule positions (artifact, traps, pickups,
+golem ledges, gold opening) did not move. Each floor is merged per material (12 to 260 draw calls a view).
+Look: the air (fog, ambient) sits on the camera while in the caves and the map's sun is off; `LeaveCave` puts both back.
+Lights: at most one shadowed daylight shaft per open area, everything else shadowless; the torch and brazier pool are unchanged.
+These caves use smooth, realistic textures, not the 32 texel Delta atlas, to match the reference pictures.
+Stills: `res://tests/cave_shots.tscn -- out=/tmp/shots` (add `walk=2` with `--write-movie` for a clip).

@@ -75,7 +75,22 @@ public partial class Chapter1Test : Node
         Check("Floor 1, cap 1.00, slow-time locked", chapter.Now == Chapter1.Phase.Floor1
             && player.Classes.Self.StaminaCap == 1f && !player.SlowMotion.Allowed
             && chapter.Loan.Length == 3, string.Join(",", chapter.Loan));
-        player.GlobalPosition = Chapter1.Site + new Vector3(0, 0.5f, -5);
+        Check("Cave air on the camera, sun off", player.GetViewport().GetCamera3D()?.Environment != null && !map.GetNode<DirectionalLight3D>("Sun").Visible);
+        // Out of the water by a fallen slab, then the whole way in on foot: landing, plank bridge, disc.
+        player.GoTo(Chapter1.Site + new Vector3(12f, -1.2f, -8f), Mathf.Pi / 2, player.Motor.Row.Rating);
+        await Frames(20);
+        float wade = player.GlobalPosition.Y;
+        Input.ActionPress("forward");
+        for (int i = 0; i < 300 && player.GlobalPosition.Y < -0.1f; i++) await Frames(1);
+        Input.ActionRelease("forward");
+        Check("Wades, and walks out up a fallen slab", wade < -1f && player.GlobalPosition.Y > -0.1f, $"wade {wade:0.00}, then {player.GlobalPosition - Chapter1.Site}");
+        player.GoTo(Chapter1.Site + new Vector3(0, 0.2f, -28), Mathf.Pi, player.Motor.Row.Rating);
+        await Frames(10);
+        float lowest = 0f;
+        Input.ActionPress("forward");
+        for (int i = 0; i < 1200 && !chapter.HasArtifact; i++) { await Frames(1); if (!chapter.HasArtifact) lowest = Mathf.Min(lowest, player.GlobalPosition.Y); }
+        Input.ActionRelease("forward");
+        Check("Walks the bridge to the treasure dry", chapter.HasArtifact && lowest > -0.3f, $"lowest {lowest:0.00}, at {player.GlobalPosition - Chapter1.Site}");
         await Frames(10);
         Check("Artifact -> Floor 2 drop, cap 0.60, slow-time unlocked", chapter.HasArtifact
             && chapter.Now == Chapter1.Phase.Floor2 && player.Classes.Self.StaminaCap == 0.6f
@@ -102,7 +117,21 @@ public partial class Chapter1Test : Node
         int hub = 0; void Walk3(Node n) { foreach (var c in n.GetChildren()) { if (c.Name.ToString().StartsWith("HubCard")) hub++; Walk3(c); } } Walk3(chapter);
         Check("Escape -> tavern hub 3 cards", chapter.Now == Chapter1.Phase.Done && hub == 3
             && player.Classes.Self.StaminaCap == 1f, $"{chapter.Now} hub {hub}");
-        Check("Torch pool capped, map visited", chapter.LightPoolActive <= 4 && chapter.Visited.Count >= 2,
-            $"pool {chapter.LightPoolActive} visited {chapter.Visited.Count}");
+        Check("Rock is whole (no bad points)", RockIsWhole(chapter));
+        int pool = chapter.LightPoolActive, visited = chapter.Visited.Count;
+        var view = player.GetViewport().GetCamera3D();
+        chapter.QueueFree();
+        await Frames(2);
+        Check("Leaving gives the sky back", view?.Environment == null && map.GetNode<DirectionalLight3D>("Sun").Visible);
+        Check("Torch pool capped, map visited", pool <= 4 && visited >= 2,
+            $"pool {pool} visited {visited}");
+    }
+
+    private static bool RockIsWhole(Node root)
+    {
+        foreach (var node in root.FindChildren("*Rock", "MeshInstance3D", true, false))
+            foreach (var at in ((MeshInstance3D)node).Mesh.GetFaces())
+                if (!at.IsFinite()) return false;
+        return true;
     }
 }

@@ -92,7 +92,7 @@ public partial class ClassController
         if (SwordGone > 0f && !Self.MissesWeapon && (SwordGone = Mathf.Max(0f, SwordGone - dt)) <= 0f && Kit.Fences && InCombat) SwordOut = true;
         if (Pad == null && Input.IsActionJustPressed(ButtonMap.Id(SwordAction))) ToggleSword();
         // A broken sword arm, or crawling, puts it away
-        if (SwordOut && (Self.Limp(BodyZone.RightArm) || Self.Crawling))
+        if (SwordOut && (Self.Limp(BodyZone.RightArm) || Self.Crawling || (Self.HasSmall && Self.Parts.Gone(Small.RightHand))))
         {
             SwordOut = false;
             if (_worn) (_worn, Self.Armed, Self.Holding) = (false, false, null);

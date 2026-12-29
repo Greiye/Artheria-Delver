@@ -33,6 +33,7 @@ public partial class WoundMarks : Node
     // Call it before anything is put in their hands
     public static WoundMarks On(Combatant fighter, Skeleton3D skeleton)
     {
+        fighter.Follow(skeleton);
         foreach (var mesh in skeleton.FindChildren("*", "MeshInstance3D", true, false)) ((MeshInstance3D)mesh).Layers |= Skin;
         var marks = new WoundMarks { Fighter = fighter, Skeleton = skeleton };
         fighter.AddChild(marks);

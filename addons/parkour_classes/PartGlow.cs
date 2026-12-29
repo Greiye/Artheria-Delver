@@ -26,6 +26,7 @@ public partial class PartGlow : Node
     private Combatant _on;
     private BodyZone _zone;
     private float _new;
+    private MeshInstance3D _dot;
 
     public override void _Ready() => _light.SetShaderParameter("color", Color);
 
@@ -35,13 +36,16 @@ public partial class PartGlow : Node
     {
         var aimed = Classes?.Kit is IHolds { Grabbable: not null } ? null : Classes?.AimedAt;      // the part a grab would close on has its own light
         // The middle of someone, with nothing picked, goes without saying
-        if (aimed is not { } at || (at.Zone == BodyZone.Torso && Classes.Called == null && (IsInstanceValid(Classes.Target) || !Classes.Kit.Aims))) { Clear(); return; }
+        if (aimed is not { } at || (at.Zone == BodyZone.Torso && Classes.Spot == AimSpot.Middle && Classes.Called == null && (IsInstanceValid(Classes.Target) || !Classes.Kit.Aims))) { Clear(); return; }
         if (at.Foe != _on || at.Zone != _zone || !IsInstanceValid(_on))
         {
             Clear();
             (_on, _zone, _new) = (at.Foe, at.Zone, 1f);
             foreach (var node in _on.Body.FindChildren("*", "MeshInstance3D", true, false)) Light((MeshInstance3D)node);
         }
+        // A dot on the smaller marks
+        if (Classes.Spot != AimSpot.Middle && _dot == null) AddChild(_dot = new MeshInstance3D { TopLevel = true, Mesh = new SphereMesh { Radius = 0.04f, Height = 0.08f, RadialSegments = 12, Rings = 6 }, MaterialOverride = _light, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        if (_dot != null && (_dot.Visible = Classes.Spot != AimSpot.Middle)) _dot.GlobalPosition = at.Foe.PointOn(at.Zone, Classes.Spot, Classes.Self.Body.GlobalPosition);
         _new = Mathf.MoveToward(_new, 0f, (float)delta * 3f);
         _light.SetShaderParameter("strength", Mathf.Lerp(Steady, 1f, _new * _new));
     }
@@ -52,6 +56,7 @@ public partial class PartGlow : Node
     {
         foreach (var mesh in _lit) if (IsInstanceValid(mesh)) mesh.QueueFree();
         _lit.Clear();
+        if (_dot != null) _dot.Visible = false;
         _on = null;
     }
 

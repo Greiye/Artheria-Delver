@@ -18,6 +18,7 @@ public partial class Projectile : Node3D
     public bool Sticks { get; init; }                       // stays in the wall, for its owner to remove
     public Combatant Homing { get; init; }
     public BodyZone? HomesOn { get; init; }         // the middle of them, without
+    public AimSpot HomesSpot { get; init; }
     public float Turn { get; init; } = 3f;                  // radians per second, when homing
     public Color? Trail { get; init; }
 
@@ -34,6 +35,7 @@ public partial class Projectile : Node3D
     {
         shot.Source.Body.GetParent().AddChild(shot);
         shot.GlobalPosition = from;
+        shot.Hit = shot.Hit with { Spot = shot.Hit.Spot ?? ClassController.Of(shot.Source)?.ShotSpot };
         if (look != null) shot.AddChild(look);
         if (shot.Trail is { } color)
         {
@@ -58,7 +60,7 @@ public partial class Projectile : Node3D
         if ((_age += dt) > Life) { Spent?.Invoke(this); QueueFree(); return; }
         if (IsInstanceValid(Homing) && Homing.IsAlive && Homing.IsInsideTree())
         {
-            Vector3 way = Velocity.Normalized(), to = ((HomesOn is { } part ? Homing.PointOn(part) : Area.Middle(Homing)) - GlobalPosition).Normalized();
+            Vector3 way = Velocity.Normalized(), to = ((HomesOn is { } part ? Homing.PointOn(part, HomesSpot, GlobalPosition) : Area.Middle(Homing)) - GlobalPosition).Normalized();
             float angle = way.AngleTo(to);
             if (angle > 0.001f) Velocity = way.Slerp(to, Mathf.Min(1f, Turn * dt / angle)).Normalized() * Velocity.Length();
         }
@@ -69,7 +71,7 @@ public partial class Projectile : Node3D
         while (Nearest(Source, _done, Thickness, from, point, out Vector3 at) is { } foe)
         {
             _done.Add(foe);
-            var result = foe.Take(Hit with { Source = Source, Direction = (Velocity with { Y = 0f }).Normalized(), Ranged = true, At = Hit.On == null ? at : null });
+            var result = foe.Take(Hit with { Source = Source, Direction = (Velocity with { Y = 0f }).Normalized(), Ranged = true, At = Hit.On == null ? at : null, Path = Velocity.Normalized() });
             if (result == HitResult.None) continue;
             if (IsInstanceValid(this) && !IsQueuedForDeletion()) Struck?.Invoke(this, foe, result);
             if (result == HitResult.Evaded && (foe.Invulnerable > 0f || foe.HeadOffLine)) continue;     // it passes them by
@@ -80,7 +82,7 @@ public partial class Projectile : Node3D
         GlobalPosition = point;
         Point();
         if (!wall) return;
-        if (what is IDamageable thing && what is not Combatant) thing.TakeHit(Hit.Damage, point, Velocity.Normalized());
+        if (what is IDamageable thing && what is not Combatant) thing.TakePierce(Hit.Damage, point, Velocity.Normalized(), Hit.Depth);
         IsStuck = true;
         Landed?.Invoke(this, point, normal, what);
         if (!Sticks) QueueFree();

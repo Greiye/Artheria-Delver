@@ -47,7 +47,7 @@ public partial class HealthKits : Node
         if (IsUsing) return "Already patching up";
         if (!Self.IsAlive || Self.HeldBy != null || Self.Stunned > 0f || Self.Floored > 0f) return "Not now";
         if (!Infinite && Count <= 0) return "No health kits";
-        if (Delve ? !Self.Wounds.Bleeding && Self.Wounds.BrokenOf(Wounds.All) == 0 : Self.Health >= Self.MaxHealth && !Self.Wounds.Bleeding) return Delve ? "Nothing to dress" : "Not hurt";
+        if (Delve ? !Self.Bleeding && Self.Wounds.BrokenOf(Wounds.All) == 0 && !(Self.HasSmall && Self.Parts.Dressable) : Self.Health >= Self.MaxHealth && !Self.Bleeding && !(Self.HasOrgans && Self.Organs.Hurt) && !(Self.HasSmall && Self.Parts.Hurt)) return Delve ? "Nothing to dress" : "Not hurt";
         if (2 - Self.LimpArms < Row.Hands || Classes.Kit is { HandsFull: true }) return "No free hand";
         return Moving ? "Not in the middle of a move" : "";
     }
@@ -93,7 +93,7 @@ public partial class HealthKits : Node
         if ((_left -= dt) > 0.0001f) return;
         (_left, _kept) = (0f, 0f);
         if (!Infinite) Count--;
-        Self.Wounds.Dress(Delve);
+        Self.Dress(Delve);
         Finished?.Invoke();
     }
 }

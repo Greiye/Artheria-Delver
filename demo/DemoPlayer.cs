@@ -254,6 +254,10 @@ public partial class DemoPlayer : CharacterBody3D
             if (result == HitResult.Hit) Flash($"Hit{(Wounds.Enabled && self.LastHit is { } part ? $" in the {Wounds.Name(part)}" : "")}, {damage:0} damage");
         };
         self.Wounds.Worsened += what => Flash(what);
+        self.Ailed += what => Flash(what);
+        self.Ailed += HearBone(self);
+        self.Grave += () => Flash("Gravely wounded: get away and use a health kit");
+        AddChild(new OrganMoment { Player = this });
         HearSword(Classes.Sword);
         Classes.Sword.Met += (kind, mine, at) =>
         {
@@ -277,7 +281,7 @@ public partial class DemoPlayer : CharacterBody3D
         WoundMarks.On(Classes.Self, Weapons.Skeleton);
         Animator.Slip.Classes = Classes;
         AddChild(new PartGlow { Classes = Classes });
-        Classes.PartCalled += part => Flash($"Aim: {Wounds.Name(part)}");
+        Classes.PartCalled += _ => Flash($"Aim: {Classes.AimName}");
         AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Slip = Animator.Slip });
         AddChild(new GrabGlow { Classes = Classes });
         LimpLimbs.On(Classes.Self, Weapons.Skeleton);
@@ -312,7 +316,7 @@ public partial class DemoPlayer : CharacterBody3D
         set
         {
             Wounds.Enabled = value;
-            foreach (var node in GetTree().GetNodesInGroup(Combatant.Group)) if (node is Combatant c) c.Wounds.Reset();
+            foreach (var node in GetTree().GetNodesInGroup(Combatant.Group)) if (node is Combatant c) { c.Wounds.Reset(); c.HealInside(); }
         }
     }
 
@@ -459,6 +463,7 @@ public partial class DemoPlayer : CharacterBody3D
     {
         if (foe.Sword != null) HearSword(foe.Sword);
         foe.Combatant.Wounds.Worsened += HearBone(foe.Combatant);
+        foe.Combatant.Ailed += HearBone(foe.Combatant);
         foe.Stepped += on => Animator.Sounds.PlayFor(foe, "step_" + on, -6f);
         foe.Combatant.Struck += (hit, result, damage) => { if (hit.Source == Classes.Self && result != HitResult.None) Music.Stir(damage); if (result == HitResult.Hit && damage >= 4f && foe.Combatant.IsAlive) HitSounds.Say("hurt", foe); };
         foe.Combatant.Died += () =>
@@ -657,12 +662,12 @@ public partial class DemoPlayer : CharacterBody3D
             if ((_outCold -= dt) <= 0f) { Respawn(); return; }
             wishDir = Vector3.Zero;
         }
-        else if (_sinceHurt > HealDelay && !(Wounds.Enabled && Classes.Self.Wounds.Bleeding))
+        else if (_sinceHurt > HealDelay && !(Wounds.Enabled && Classes.Self.Bleeding))
         {
             // By itself only back on the feet. The rest takes a health kit
             float upTo = Classes.Self.MaxHealth * (GameMode.Debug ? 1f : HealsTo);
             if (Classes.Self.Health < upTo) Classes.Self.Health = Mathf.Min(upTo, Classes.Self.Health + HealRate * dt);
-            Classes.Self.Wounds.Mend(dt);
+            Classes.Self.Mend(dt);
         }
         Classes.Shover.Tick(dt, v, wishDir);
         float speed = GaitSpeed(input) * Classes.MoveScale * PropHands.MoveScale * Kits.MoveScale;
@@ -761,7 +766,7 @@ public partial class DemoPlayer : CharacterBody3D
         if (Classes.Called is { } part && Classes.Calling)
         {
             // The stick picks the part, and the camera keeps them in view, a little toward it
-            Vector3 to = (Classes.Target.PointOn(part) + Classes.Target.PointOn(BodyZone.Torso)) * 0.5f - Camera.Camera.GlobalPosition;
+            Vector3 to = (Classes.Target.PointOn(part, Classes.Spot, GlobalPosition) + Classes.Target.PointOn(BodyZone.Torso)) * 0.5f - Camera.Camera.GlobalPosition;
             Camera.AddPitch((Mathf.Atan2(to.Y, (to with { Y = 0f }).Length()) - Camera.Pitch) * (1f - Mathf.Exp(-5f * dt)));
         }
         else if (Classes.Kit is ParkourClasses.BoxerKit && Classes.FacesTarget && Classes.Target != null)

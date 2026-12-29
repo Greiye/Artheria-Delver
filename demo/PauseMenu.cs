@@ -240,6 +240,9 @@ public partial class PauseMenu : CanvasLayer
         Rule("Time a joint lock or choke takes", 0.25f, 3f, 0.25f, r => r.LockTime, (r, v) => r.LockTime = v);
         Press(body, "Back to the usual numbers", () => { Wounds.Rules = new(); Refresh(); });
 
+        AddOrgans(Group(left, "Organs"));
+        AddSmallTargets(Group(left, "Small targets"));
+
         var drops = Group(left, "Dropped weapons");
         Toggle(drops, "They stay where they land", () => LooseWeapon.Drops.Real, on => LooseWeapon.Drops.Real = on);     // off, they come back by themselves
         Slide(drops, () => $"Chance that a blow disarms: {LooseWeapon.Drops.Grip * 100f:0}%", 0, 200, 10, () => Mathf.Round(LooseWeapon.Drops.Grip * 100f), v => LooseWeapon.Drops.Grip = (float)v / 100f);
@@ -511,7 +514,7 @@ public partial class PauseMenu : CanvasLayer
     private static readonly Dictionary<string, string> CategoryOf = new()
     {
         ["Movement"] = "Movement",
-        ["Combat"] = "Combat", ["Body parts"] = "Combat", ["Dropped weapons"] = "Combat", ["Hit impact"] = "Combat",
+        ["Combat"] = "Combat", ["Body parts"] = "Combat", ["Organs"] = "Combat", ["Small targets"] = "Combat", ["Dropped weapons"] = "Combat", ["Hit impact"] = "Combat",
         ["Skills"] = "Classes", ["Stats"] = "Classes", ["Shields"] = "Classes", ["Capoeirista"] = "Classes",
         ["Flying moves"] = "Classes", ["Gunslinger"] = "Classes", ["Boxing and clinch"] = "Classes", ["Duelist"] = "Classes",
         ["Enemies"] = "World", ["Allies"] = "World", ["Props"] = "World",
@@ -605,7 +608,7 @@ public partial class PauseMenu : CanvasLayer
             }
         }
         Order("Classes", "Skills", "Stats", "Shields", "Capoeirista", "Flying moves", "Gunslinger", "Boxing and clinch", "Duelist");
-        Order("Combat", "Combat", "Body parts", "Dropped weapons", "Hit impact");
+        Order("Combat", "Combat", "Body parts", "Organs", "Small targets", "Dropped weapons", "Hit impact");
         Order("World", "Enemies", "Allies", "Props");
         Order("Practice", "Practice", "Training map", "Campaign", "Timed trials");
         Order("System", "Camera and screen", "Sound", "Buttons");
@@ -619,6 +622,35 @@ public partial class PauseMenu : CanvasLayer
         };
         _categoryOptions["Classes"].AddChild(_otherClasses);
         UpdateContextual();
+    }
+
+    private void AddOrgans(Container group)
+    {
+        Toggle(group, "Enemies have organs", () => Organs.Rules.Enemies, on => Organs.Rules.Enemies = on);
+        Toggle(group, "You have organs", () => Organs.Rules.Player, on => Organs.Rules.Player = on);
+        Toggle(group, "Fatal organ hits can kill you", () => Organs.Rules.Lethal, on => Organs.Rules.Lethal = on);     // off, gravely wounded
+        Toggle(group, "Slow moment when an organ hit ends a fight", () => Organs.Rules.KillMoment, on => Organs.Rules.KillMoment = on);
+        void Rule(string text, int min, int max, System.Func<OrganRules, float> now, System.Action<OrganRules, float> set)
+            => Slide(group, () => $"{text}: {now(Organs.Rules) * 100f:0}%", min, max, 10, () => Mathf.Round(now(Organs.Rules) * 100f), v => set(Organs.Rules, (float)v / 100f));
+        Rule("Chance to rupture", 0, 200, r => r.Rupture, (r, v) => r.Rupture = v);
+        Rule("Inner bleeding of enemies", 0, 200, r => r.EnemyBleed, (r, v) => r.EnemyBleed = v);
+        Rule("Inner bleeding of yours", 0, 200, r => r.PlayerBleed, (r, v) => r.PlayerBleed = v);
+        Rule("What hurt organs cost", 0, 200, r => r.Penalty, (r, v) => r.Penalty = v);
+        Rule("How deep weapons go", 50, 150, r => r.Depth, (r, v) => r.Depth = v);
+        Rule("Wander of a locked aim", 0, 200, r => r.Scatter, (r, v) => r.Scatter = v);
+        Press(group, "Back to the usual numbers", () => { Organs.Rules = new(); Refresh(); });
+    }
+
+    private void AddSmallTargets(Container group)
+    {
+        Toggle(group, "Hits on a hand or weapon disarm", () => SmallTargets.Rules.Disarm, on => SmallTargets.Rules.Disarm = on);
+        Toggle(group, "Hits on the eyes blind", () => SmallTargets.Rules.Blinding, on => SmallTargets.Rules.Blinding = on);
+        Toggle(group, "A hurt jaw stops spoken spells", () => SmallTargets.Rules.Silence, on => SmallTargets.Rules.Silence = on);
+        Toggle(group, "Hands and feet can be crippled", () => SmallTargets.Rules.Cripple, on => SmallTargets.Rules.Cripple = on);
+        Slide(group, () => $"Time blinded or silenced: {SmallTargets.Rules.Time * 100f:0}%", 0, 200, 10, () => Mathf.Round(SmallTargets.Rules.Time * 100f), v => SmallTargets.Rules.Time = (float)v / 100f);
+        Slide(group, () => $"Size of small targets: {SmallTargets.Rules.Size * 100f:0}%", 50, 200, 10, () => Mathf.Round(SmallTargets.Rules.Size * 100f), v => SmallTargets.Rules.Size = (float)v / 100f);
+        Slide(group, () => $"Enemies aim at yours: {SmallTargets.Rules.Enemies * 100f:0}% of the time", 0, 100, 5, () => Mathf.Round(SmallTargets.Rules.Enemies * 100f), v => SmallTargets.Rules.Enemies = (float)v / 100f);
+        Press(group, "Back to the usual numbers", () => { SmallTargets.Rules = new(); Refresh(); });
     }
 
     private void UpdateContextual()

@@ -34,6 +34,10 @@ public partial class SlowMotion : Node
     private float _scale = 0.35f;
     private float _freeze;
 
+    // Slow for this many real seconds, whether or not the button may do it
+    public void Linger(float seconds) => _linger = Mathf.Max(_linger, seconds);
+    private float _linger;
+
     // For this many real seconds, from the next frame. The longest one asked for counts.
     public void Freeze(float seconds) => _freeze = Mathf.Max(_freeze, seconds);
 
@@ -42,9 +46,11 @@ public partial class SlowMotion : Node
         if (Allowed && InputMap.HasAction(Action) && Input.IsActionJustPressed(Action)) IsSlow = !IsSlow;
         float real = Real = (float)(delta / Engine.TimeScale);
         if (IsFrozen) _freeze = Mathf.Max(0f, _freeze - real);
-        if (_blend == (IsSlow ? 1f : 0f) && IsFrozen == _freeze > 0f) return;
+        _linger = Mathf.Max(0f, _linger - real);
+        bool slow = IsSlow || _linger > 0f;
+        if (_blend == (slow ? 1f : 0f) && IsFrozen == _freeze > 0f) return;
         IsFrozen = _freeze > 0f;
-        _blend = Mathf.MoveToward(_blend, IsSlow ? 1f : 0f, real / Mathf.Max(EaseTime, 0.01f));
+        _blend = Mathf.MoveToward(_blend, slow ? 1f : 0f, real / Mathf.Max(EaseTime, 0.01f));
         Apply();
     }
 

@@ -41,7 +41,7 @@ public partial class CalledShotTest : Node
         float pitch = _player.Camera.Pitch;
         Check("Nothing is called at first", Classes.Called == null && Classes.AimedAt?.Zone == BodyZone.Torso && Glow.Lit == null, $"{Classes.Called}, {Classes.AimedAt?.Zone}");
         // They face us, so their left is on our right
-        foreach (var (way, zone) in new[] { ("look_up", BodyZone.Head), ("look_down", BodyZone.Torso), ("look_right", BodyZone.LeftArm), ("look_down", BodyZone.LeftLeg), ("look_left", BodyZone.RightLeg),
+        foreach (var (way, zone) in new[] { ("look_up", BodyZone.Head), ("look_down", BodyZone.Head), ("look_down", BodyZone.Torso), ("look_right", BodyZone.LeftArm), ("look_down", BodyZone.LeftLeg), ("look_left", BodyZone.RightLeg),
             ("look_up", BodyZone.Torso), ("look_left", BodyZone.RightArm), ("look_right", BodyZone.Torso) })
         {
             await Push(way, 0.45f);
@@ -77,7 +77,7 @@ public partial class CalledShotTest : Node
         foreach (var (ways, zone) in Calls)
         {
             await Face(Vector3.Forward * 1.1f);
-            foreach (var way in ways) await Push(way, 0.45f);
+            await Pick(ways, zone);
             var (hand, shoulder) = (Follow("RightHand"), Follow("RightArm"));
             float near = 9f, off = 0f;
             await Tap("monk_right");
@@ -97,7 +97,7 @@ public partial class CalledShotTest : Node
         foreach (var (ways, zone) in Calls)
         {
             await Face(Vector3.Forward * 8f);
-            foreach (var way in ways) await Push(way, 0.45f);
+            await Pick(ways, zone);
             await Tap("sorcerer_bolt");
             await Until(() => Foe.Health < Foe.MaxHealth, 60);
             Check($"A bolt at the {Wounds.Name(zone)}", Foe.LastHit == zone, $"{Foe.LastHit}");
@@ -112,7 +112,7 @@ public partial class CalledShotTest : Node
             await Face(Vector3.Forward * 1.3f);
             if (!Classes.Sword.Drawn) Classes.ToggleSword();
             await Frames(5);
-            foreach (var way in ways) await Push(way, 0.45f);
+            await Pick(ways, zone);
             await Tap(ClassController.SwingAction);
             await Until(() => Foe.Health < Foe.MaxHealth, 60);
             Check($"A cut at the {Wounds.Name(zone)}", Foe.LastHit == zone, $"{Foe.LastHit}, called {Classes.Called}");
@@ -189,7 +189,7 @@ public partial class CalledShotTest : Node
         foreach (var (ways, zone) in Calls)
         {
             await Face(Vector3.Forward * 8f);
-            foreach (var way in ways) await Push(way, 0.45f);
+            await Pick(ways, zone);
             await Frames(30);
             await Tap("gunslinger_shoot");
             await Until(() => Foe.Health < Foe.MaxHealth, 60);
@@ -198,7 +198,7 @@ public partial class CalledShotTest : Node
         foreach (var (ways, zone) in Calls)
         {
             await Face(Vector3.Forward * 8f);
-            foreach (var way in ways) await Push(way, 0.45f);
+            await Pick(ways, zone);
             await Frames(30);
             Input.ActionPress("right");
             await Frames(15);
@@ -288,6 +288,13 @@ public partial class CalledShotTest : Node
         var it = new BoneAttachment3D { Name = "Test" + ending, BoneName = Enumerable.Range(0, sk.GetBoneCount()).Select(i => sk.GetBoneName(i)).First(n => n.EndsWith(ending)) };
         sk.AddChild(it);
         return it;
+    }
+
+    // The smaller steps between, such as jaw and belly, are gone past
+    private async Task Pick(string[] ways, BodyZone zone)
+    {
+        foreach (var way in ways) await Push(way, 0.45f);
+        for (int i = 0; i < 2 && Classes.Called != zone; i++) await Push(ways[^1], 0.45f);
     }
 
     private async Task Push(string way, float by) { Input.ActionPress(way, by); await Frames(10); Input.ActionRelease(way); await Frames(6); }

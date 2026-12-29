@@ -14,6 +14,9 @@ public partial class Chapter1
     private Camera3D _caveCamera;
     private DirectionalLight3D _sunOff;
 
+    public static bool LightEffects { get; set; } = true;       // about a third of what the caves cost to draw
+    private bool _effects = true;
+
     private void BuildDungeon()
     {
         AddChild(_upper = new Node3D { Name = "Floor1Cavern" });
@@ -45,6 +48,12 @@ public partial class Chapter1
         bool up = Now == Phase.Floor1, down = Now is Phase.Floor2 or Phase.Golem or Phase.Gold or Phase.Floor3;
         if (Now == Phase.Done) return;                 // the end cards are read over the last view
         (_upper.Visible, _lower.Visible) = (up, down);
+        if (_effects != LightEffects)
+        {
+            _effects = LightEffects;
+            foreach (var air in new[] { _upperAir, _lowerAir, _ascentAir }) air.VolumetricFogEnabled = air.SsaoEnabled = _effects;
+            _upperAir.SsrEnabled = _effects;
+        }
         if (!up && !down) { LeaveCave(); return; }
         if (_sunOff == null && GetParent().GetNodeOrNull<DirectionalLight3D>("Sun") is { } sun) (_sunOff, sun.Visible) = (sun, false);
         var camera = GetViewport().GetCamera3D();

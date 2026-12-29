@@ -336,6 +336,12 @@ public partial class PauseMenu : CanvasLayer
         Toggle(screen, "Pad labels: B at the bottom", () => PadButtons.NintendoStyle, on => PadButtons.NintendoStyle = on);
         Toggle(screen, "Meters on screen", () => Player.MetersOnScreen, on => Player.MetersOnScreen = on);
         Choice(screen, () => "UI mode (clips always minimal)", ["Full", "Minimal transparent", "Hidden"], () => (int)Player.UiModeSetting, i => Player.UiModeSetting = (UiMode)i);
+        Slide(screen, () => $"Render resolution: {GetTree().Root.Scaling3DScale * 100f:0}%", 50, 100, 5, () => GetTree().Root.Scaling3DScale * 100f, v =>
+        {
+            var root = GetTree().Root;      // lower is faster on a weak graphics card; the menus stay sharp
+            (root.Scaling3DScale, root.Scaling3DMode) = ((float)v / 100f, v < 100 ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear);
+        });
+        Toggle(screen, "Cave light effects (fog beams, reflections)", () => Chapter1.LightEffects, on => Chapter1.LightEffects = on);
         Slide(screen, () => $"Minimal UI opacity: {Player.UiOpacity * 100f:0}%", 5, 100, 5, () => Player.UiOpacity * 100f, v => Player.UiOpacity = (float)v / 100f);
         Slide(screen, () => $"Chapter trap damage: {Chapter1Rules.TrapDamageScale * 100f:0}%", 25, 150, 5, () => Chapter1Rules.TrapDamageScale * 100f, v => Chapter1Rules.TrapDamageScale = (float)v / 100f);
         Slide(screen, () => $"Slow-time assist: {Chapter1Rules.SlowTimeAssist * 100f:0}%", 50, 250, 10, () => Chapter1Rules.SlowTimeAssist * 100f, v => Chapter1Rules.SlowTimeAssist = (float)v / 100f);

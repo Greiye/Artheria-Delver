@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using SceneTuning;
 using ParkourMovement;
 
 // Someone about town with no part in any fight: the soldier in other clothes. Stands, or walks to and fro between two places.
@@ -32,6 +33,7 @@ public partial class Townsfolk : Node3D
         _from = Position;
         _anim.Play("idle");
         _anim.Advance(GD.Randf() * 2f);
+        AddChild(new SparseAnimation { Player = _anim, Body = this });
         if (To != null) return;
         var body = new StaticBody3D();      // somebody to bump into
         body.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = 1.8f * Size }, Position = Vector3.Up * 0.9f * Size });

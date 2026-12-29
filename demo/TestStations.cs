@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BuildingModule;
 using Godot;
+using SceneTuning;
 
 // Signs around the test map, one per feature. The pause menu sends the player to any of them,
 // with the agility rating it is meant for.
@@ -111,6 +112,8 @@ public partial class TestStations : Node3D
         // Delta texture slice: restyle the flat CSG course + depth fog.
         if (GetParent()?.GetNodeOrNull("Course") is { } course) BuildingModule.DeltaTextures.Restyle(course);
         if (GetParent() is { } scene) BuildingModule.DeltaTextures.Fog(scene, new Color(0.62f, 0.70f, 0.78f));
+        if (BuildingModule.DeltaTextures.Enabled && SceneTuner.Enabled) Player.Camera.Camera.Far = 100f;       // past the end of that fog everything is its colour
+        SceneTuner.Sun(GetParent()?.GetNodeOrNull<DirectionalLight3D>("Sun"));
 
         // Physical signs (board + post, no floating billboards). Stations
         // sharing a spot share one sign: overlapping labels were the clutter.

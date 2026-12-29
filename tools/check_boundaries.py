@@ -24,6 +24,7 @@ NAMESPACES = {
     "weapon_crafting": "WeaponCrafting",
     "parkour_dialogue": "ParkourDialogue",
     "parkour_sports": "ParkourSports",
+    "scene_tuning": "SceneTuning",
 }
 
 # Module folder -> other module folders it may reference.
@@ -34,6 +35,7 @@ ALLOWED = {
     "building_module": set(),
     "capture_tool": set(),
     "parkour_movement": set(),
+    "scene_tuning": set(),
     "parkour_weapons": {"parkour_movement"},
     "weapon_crafting": {"parkour_weapons"},  # WeaponFamiliarity only
     "parkour_classes": {"parkour_movement", "parkour_weapons", "agent_ai"},

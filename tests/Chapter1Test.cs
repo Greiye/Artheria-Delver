@@ -77,13 +77,20 @@ public partial class Chapter1Test : Node
             && chapter.Loan.Length == 3, string.Join(",", chapter.Loan));
         Check("Cave air on the camera, sun off", player.GetViewport().GetCamera3D()?.Environment != null && !map.GetNode<DirectionalLight3D>("Sun").Visible);
         // Out of the water by a fallen slab, then the whole way in on foot: landing, plank bridge, disc.
-        player.GoTo(Chapter1.Site + new Vector3(12f, -1.2f, -8f), Mathf.Pi / 2, player.Motor.Row.Rating);
-        await Frames(20);
-        float wade = player.GlobalPosition.Y;
-        Input.ActionPress("forward");
-        for (int i = 0; i < 300 && player.GlobalPosition.Y < -0.1f; i++) await Frames(1);
-        Input.ActionRelease("forward");
-        Check("Wades, and walks out up a fallen slab", wade < -1f && player.GlobalPosition.Y > -0.1f, $"wade {wade:0.00}, then {player.GlobalPosition - Chapter1.Site}");
+        string stuck = "";
+        foreach (var (edge, z) in new[] { (7f, -26f), (-7f, -30f), (7.6f, -8f), (-7.6f, -5.5f), (3f, 1.2f), (-3f, 1.2f), (-6.6f, -19.5f) })
+        {
+            float side = Mathf.Sign(edge);
+            player.GoTo(Chapter1.Site + new Vector3(edge + side * 3.9f, -1.2f, z), side * Mathf.Pi / 2, player.Motor.Row.Rating);
+            await Frames(20);
+            float wade = player.GlobalPosition.Y;
+            Input.ActionPress("forward");
+            for (int i = 0; i < 240 && (player.GlobalPosition.X - Chapter1.Site.X) * side > edge * side - 0.6f; i++) await Frames(1);
+            Input.ActionRelease("forward");
+            var end = player.GlobalPosition - Chapter1.Site;
+            if (wade > -1f || end.Y < -0.1f || end.X * side > edge * side - 0.6f) stuck += $" slab ({edge}, {z}): wade {wade:0.00}, ends {end};";
+        }
+        Check("Wades, and walks out up every fallen slab", stuck == "", stuck);
         player.GoTo(Chapter1.Site + new Vector3(0, 0.2f, -28), Mathf.Pi, player.Motor.Row.Rating);
         await Frames(10);
         float lowest = 0f;

@@ -189,11 +189,11 @@ public partial class Chapter1
         kit.Fall(new(2.6f, roof - 1f, 0.6f - 7f + 8f), PoolY, 1.1f, Vector3.Forward, 0.4f);
 
         // Way out of the water: a fallen slab leaning on each platform, shallow enough to walk up.
-        foreach (var (edge, z) in new[] { (7f, -26f), (-7f, -30f), (7.6f, -8f), (-7.2f, -5.5f), (3f, 1.2f), (-3f, 1.2f), (-6.6f, -19.5f) })
+        foreach (var (edge, z) in new[] { (7f, -26f), (-7f, -30f), (7.6f, -8f), (-7.6f, -5.5f), (3f, 1.2f), (-3f, 1.2f), (-6.6f, -19.5f) })
         {
             float s = Mathf.Sign(edge), lean = Mathf.Atan2(1.4f, 3.4f);
             var down = new Vector3(s * Mathf.Cos(lean), -Mathf.Sin(lean), 0f);
-            var mid = new Vector3(edge - s * 0.15f, 0.02f, z) + down * 1.84f - new Vector3(s * Mathf.Sin(lean), Mathf.Cos(lean), 0f) * 0.25f;
+            var mid = new Vector3(edge - s * 0.03f, 0.015f, z) + down * 1.85f - new Vector3(s * Mathf.Sin(lean), Mathf.Cos(lean), 0f) * 0.25f;
             kit.Block(mid, new(3.7f, 0.5f, 2.2f), solid: true, moss: 1f, wear: 0.04f, turn: new(0f, 0f, -s * lean));
         }
         foreach (var at in new Vector3[] { new(-9, -1.3f, -24), new(12, -1.3f, -10), new(-12, -1.3f, -14), new(9, -1.3f, -30), new(-17, -1.3f, -30), new(16, -1.3f, -29), new(-9, -1.3f, 3), new(11, -1.3f, 3) }) Rubble(kit, at, 6, 2.2f, 1.7f);

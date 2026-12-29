@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using SceneTuning;
 using ParkourClasses;
 using ParkourDialogue;
 using ParkourWeapons;
@@ -96,6 +97,8 @@ public partial class DelveIntro : Node3D
         Tavern();
         Yard();
         TempleRuins();
+        SceneTuner.Occlude(this);
+        SceneTuner.HideSmall(this);
         Night(true);
         Player.UseClass("None");
         Player.GoTo(GlobalPosition + new Vector3(0f, 0.1f, 2f), Mathf.Pi, Player.Motor.Row.Rating);
@@ -122,7 +125,7 @@ public partial class DelveIntro : Node3D
         var body = new StaticBody3D { Position = middle };
         body.SetMeta("surface", surface);
         body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
-        body.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size, Material = TavernCampaign.Paint(color) } });
+        body.AddChild(SceneTuner.Box(size, TavernCampaign.Paint(color)));
         AddChild(body);
         return body;
     }

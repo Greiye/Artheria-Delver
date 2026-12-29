@@ -72,6 +72,8 @@ def ring(z,rx,ry,tilt=0,n=8):
     c=N0.lerp(N1,(z-N0.z)/(N1.z-N0.z));return[Vector((math.sin(a)*rx,c.y-math.cos(a)*ry,z-math.cos(a)*tilt)) for a in(2*math.pi*i/n for i in range(n))]
 low['neck']=loft('lo_neck',[ring(N0.z,.047,.048),ring(N1.z+.075,.043,.046)],(False,False));by_height(low['neck'],[(N0.z-.02,NK),(N0.z+.04,NK),(N1.z,HE)])
 tube=loft('lo_collar',[ring(N0.z-.05,.062,.064,.04),ring(N0.z,.058,.056,.006),ring(N0.z+.046,.053,.054,.012)],(False,False));by_height(tube,[(N0.z-.05,SP),(N0.z-.01,SP),(N0.z+.04,NK)])
+for v in tube.data.vertices:
+    if v.co.y>N0.y and v.co.z<N0.z+.025:v.co.y=N0.y+(v.co.y-N0.y)*.7      # under the coat at the back
 low['shirt']=join([low['shirt'],tube],'lo_shirt')
 # boots: sole, upper, ankle and shaft
 shoes=[]

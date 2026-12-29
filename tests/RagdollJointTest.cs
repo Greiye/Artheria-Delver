@@ -9,7 +9,7 @@ using ParkourMovement;
 // Run: godot --headless --fixed-fps 60 --path . res://tests/ragdoll_joint_test.tscn
 public partial class RagdollJointTest : Node
 {
-    private static readonly Vector3 Open = new(50f, 0.05f, 36f);
+    private static readonly Vector3 Open = new(20f, 60.05f, 20f);      // a floor of its own, high above the map, clear of whatever is put in the hall
 
     private int _failures;
     private DemoPlayer _player;
@@ -24,6 +24,9 @@ public partial class RagdollJointTest : Node
         GD.Seed(7);
         var scene = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
         AddChild(scene);
+        var floor = new StaticBody3D { Position = Open + Vector3.Down * 0.55f };
+        floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(60f, 1f, 60f) } });
+        AddChild(floor);
         _player = scene.GetNode<DemoPlayer>("Player");
         await Frames(5);
         _player.Enemies = false;

@@ -5,7 +5,7 @@ namespace ParkourMovement;
 
 // Keeps the drawn body out of walls and furniture. Only a capsule collides while a character is on its feet, so a fist, a foot or a
 // head can reach through what the capsule is stopped by: here the limb gives, or for the head and trunk the whole body does.
-// Add it with LimbClearance.Add, after every modifier that places a limb. It costs one shape cast a frame with nothing near.
+// Add it with LimbClearance.Add, after every modifier that places a limb. It costs a ray and a shape cast a frame with nothing near.
 public partial class LimbClearance : SkeletonModifier3D
 {
     public CollisionObject3D Body { get; set; }
@@ -78,21 +78,24 @@ public partial class LimbClearance : SkeletonModifier3D
         Transform3D world = sk.GlobalTransform;
         Array.Clear(_push);
         bool off = Suspended(), limp = Limp(), whole = limp || Lying(), hands = !HandsBusy();
+        // Dropping past an edge, what is at the feet is in the way and not stood on. The capsule still rests on the edge by its
+        // round end for a moment, so what counts is ground right underneath
+        bool stands = hands && !off && Under(Body.GlobalPosition);
         float floor = limp ? float.MinValue : Body.GlobalPosition.Y + Lowest;
         // Somewhere sure to be clear: the line up the middle of the capsule, or the hips of a limp body
         Vector3 clear = limp ? world * sk.GetBoneGlobalPose(_bones[0]).Origin : Body.GlobalPosition;
-        if (!off && Touches(_near, limp ? clear : clear + Vector3.Up * (hands ? Lowest + 0.95f : 0.6f)))
+        if (!off && Touches(_near, limp ? clear : clear + Vector3.Up * (stands ? Lowest + 0.95f : hands ? 0.95f : 0.6f)))
         {
             // An elbow or knee is only cleared by the body giving, so those come first. More than once, since out of one thing can be into another
             for (int pass = 0; pass < 4; pass++)
             {
                 Vector3 most = Vector3.Zero;
                 for (int limb = 0; limb < 5; limb++)
-                    if (hands || limb is not (1 or 2)) most = Longer(most, Push(limb, _push[0], sk, world, floor, clear, limp, !whole, hands));
+                    if (hands || limb is not (1 or 2)) most = Longer(most, Push(limb, _push[0], sk, world, floor, clear, limp, !whole, stands));
                 _push[0] += most;
             }
             for (int limb = 1; limb < 5 && !limp; limb++)
-                if (hands || limb is not (1 or 2)) _push[limb] = Push(limb, _push[0], sk, world, floor, clear, limp, false, hands);
+                if (hands || limb is not (1 or 2)) _push[limb] = Push(limb, _push[0], sk, world, floor, clear, limp, false, stands);
         }
         Most = 0f;
         for (int i = 0; i < 5; i++)
@@ -157,6 +160,14 @@ public partial class LimbClearance : SkeletonModifier3D
             }
         }
         return most;
+    }
+
+    private bool Under(Vector3 feet)
+    {
+        _out.GlobalPosition = feet + Vector3.Up * 0.3f;
+        _out.TargetPosition = Vector3.Down * 0.5f;
+        _out.ForceRaycastUpdate();
+        return _out.IsColliding();
     }
 
     private static bool Touches(ShapeCast3D cast, Vector3 at)

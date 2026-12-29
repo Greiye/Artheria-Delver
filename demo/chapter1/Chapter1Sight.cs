@@ -34,8 +34,11 @@ public partial class Chapter1
 
         var camera = Player.Camera.Camera;
         float behind = camera.GlobalPosition.DistanceTo(Player.GlobalPosition + Vector3.Up * 1.4f);
-        _sight.FogDepthBegin = behind + SightRange * 0.4f;
-        _sight.FogDepthEnd = behind + SightRange;
+        foreach (var air in Darkened)
+        {
+            air.FogDepthBegin = behind + SightRange * 0.4f;
+            air.FogDepthEnd = behind + SightRange;
+        }
         camera.Far = Mathf.Max(Landmarks, behind + SightRange);
     }
 
@@ -45,20 +48,27 @@ public partial class Chapter1
         _sight = (Godot.Environment)_plain.Duplicate();
         _sight.BackgroundMode = Godot.Environment.BGMode.Color;
         _sight.BackgroundColor = Colors.Black;
-        _sight.FogEnabled = true;
-        _sight.FogMode = Godot.Environment.FogModeEnum.Depth;
-        _sight.FogLightColor = Colors.Black;
-        _sight.FogSunScatter = 0f;
-        _sight.FogDensity = 1f;
-        _sight.FogDepthCurve = 1f;
+        foreach (var air in Darkened)
+        {
+            air.FogEnabled = true;
+            air.FogMode = Godot.Environment.FogModeEnum.Depth;
+            air.FogLightColor = Colors.Black;
+            air.FogSunScatter = 0f;
+            air.FogDensity = 1f;
+            air.FogDepthCurve = 1f;
+        }
         _world.Environment = _sight;
     }
+
+    // The caves put their own air on the camera (Chapter1.Caves), and a camera's air wins over the map's, so it goes dark too.
+    private Godot.Environment[] Darkened => [_sight, _lowerAir, _ascentAir];
 
     private void SightOff()
     {
         if (_sight == null) return;
         if (IsInstanceValid(_world) && _world.Environment == _sight) _world.Environment = _plain;
         if (IsInstanceValid(Player) && IsInstanceValid(Player.Camera?.Camera)) Player.Camera.Camera.Far = _plainFar;
+        (_lowerAir.FogEnabled, _ascentAir.FogEnabled) = (false, false);
         (_sight, _plain) = (null, null);
     }
 

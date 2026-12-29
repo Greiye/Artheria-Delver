@@ -21,8 +21,17 @@ WebM-capable build loads the stream. Expressions beyond smirk not yet generated.
 Torch: 1 pooled shadowless OmniLight + brazier pool capped 4 nearest (distance-culled),
 emissive/label glow fakes, flicker = energy noise, 120 s burn, relight at braziers.
 
+## Temple caves (2026-12-29)
+`Chapter1.Caves.cs` lays out the three floors, `CaveKit.cs` has the pieces (worn blocks, rock sheets, roots,
+water, light shafts), `cave/` the CC0 textures, models and shaders. Rule positions (artifact, traps, pickups,
+golem ledges, gold opening) did not move. Each floor is merged per material (12 to 260 draw calls a view).
+Look: the air (fog, ambient) sits on the camera while in the caves and the map's sun is off; `LeaveCave` puts both back.
+Lights: at most one shadowed daylight shaft per open area, everything else shadowless; the torch and brazier pool are unchanged.
+These caves use smooth, realistic textures, not the 32 texel Delta atlas, to match the reference pictures.
+Stills: `res://tests/cave_shots.tscn -- out=/tmp/shots` (add `walk=2` with `--write-movie` for a clip).
+
 Limited sight (`Chapter1Sight.cs`): from Floor 2 down the world goes black past the torch, 18 m full and 6 m burnt
-out, counted from the character. Depth fog on a copy of the map's environment, no extra pass; the camera's far plane
+out, counted from the character. Depth fog on a copy of the map's environment and on the caves' own air, no extra pass; the camera's far plane
 comes in to 80 m. Brazier embers and the flare ignore the fog. Floor 1 is sunlit and unlimited; the ascent widens
 back to daylight. Live switch and range on the Systems screen. Enemies' own senses are unchanged.
 Pictures: tests/sight_capture.tscn.

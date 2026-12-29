@@ -118,10 +118,6 @@ public partial class Chapter1 : Node3D
         AddChild(body);
     }
 
-    // Delta-style glowing route strip (visual only, no collision).
-    private void Strip(Vector3 at, Vector3 size, BuildingModule.DeltaTextures.Tile tile) =>
-        AddChild(new MeshInstance3D { Position = at, Mesh = new BoxMesh { Size = size, Material = BuildingModule.DeltaTextures.Mat(tile, Colors.White, emissive: true) } });
-
     private Node3D Prop(string file, Vector3 at, float yaw = 0f, float scale = 1f)
     {
         var packed = GD.Load<PackedScene>("res://demo/chapter1/props/" + file);
@@ -137,7 +133,7 @@ public partial class Chapter1 : Node3D
     // Physical sign board, not floating text.
     private void Label(string text, Vector3 at, Color color)
     {
-        var root = new Node3D { Name = "Sign", Position = at with { Y = at.Y - 1.2f } };
+        var root = new Node3D { Name = "Sign", Position = at with { Y = at.Y - 1.2f }, Scale = Vector3.One * 0.62f };
         var wood = Paint(new Color(0.42f, 0.30f, 0.18f));
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.12f, 1.6f, 0.12f), Material = wood }, Position = new Vector3(0f, -0.4f, 0f) });
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(2.6f, 0.9f, 0.08f), Material = Paint(new Color(0.24f, 0.18f, 0.12f)) }, Position = new Vector3(0f, 0.6f, 0f) });
@@ -148,81 +144,6 @@ public partial class Chapter1 : Node3D
             HorizontalAlignment = HorizontalAlignment.Center, Modulate = color,
         });
         AddChild(root);
-    }
-
-    private void BuildDungeon()
-    {
-        var stone = new Color(0.42f, 0.44f, 0.40f);
-        var dark = new Color(0.16f, 0.17f, 0.18f);
-        var moss = new Color(0.25f, 0.38f, 0.22f);
-
-        // Floor 1: sunlit ruin, no monsters. z -32..0, y 0.
-        Box(new(0, -0.5f, -16), new(16, 1, 34), moss, "Floor1");
-        Box(new(-8, 3, -16), new(1, 7, 34), stone); Box(new(8, 3, -16), new(1, 7, 34), stone);
-        Prop("cave-facade.glb", new(0, 0, -31));
-        Prop("ruin-arch.glb", new(0, 0, -22));
-        Prop("ruin-column.glb", new(-5, 0, -16)); Prop("ruin-column-broken.glb", new(5, 0, -16));
-        Prop("ruin-dais.glb", new(0, 0, -8));
-        Prop("ruin-teal-pool.glb", new(4.5f, 0.05f, -12));
-        Prop("ruin-pedestal.glb", new(0, 0, -5));
-        _artifact = Prop("floor2-artifact.glb", new(0, 1.1f, -5));
-        AddChild(new OmniLight3D { Position = new(0, 2.5f, -5), LightColor = new(0.2f, 0.9f, 0.85f), OmniRange = 8f, LightEnergy = 1.6f });
-        Strip(new(-7.4f, 0.06f, -16), new(0.3f, 0.18f, 32), BuildingModule.DeltaTextures.Tile.EmissiveCyan);
-        Strip(new(7.4f, 0.06f, -16), new(0.3f, 0.18f, 32), BuildingModule.DeltaTextures.Tile.EmissiveCyan);
-        Label("The treasure (it hums like a battery)", new(0, 2.6f, -5), new(0.6f, 1f, 0.95f));
-
-        // Floor 2: darker, y -12, z 4..74. Traps telegraphed by their models + labels.
-        Box(new(0, -12.5f, 39), new(16, 1, 72), dark, "Floor2");
-        Box(new(-8, -9, 39), new(1, 7, 72), dark);
-        // East wall in two segments: gap z 60..68 is the gold-room opening (fake wall covers it).
-        Box(new(8, -9, 31.5f), new(1, 7, 57), dark); Box(new(8, -9, 71.5f), new(1, 7, 7), dark);
-        Prop("floor2-spike-pit.glb", new(0, -11.9f, 16));
-        Prop("floor2-scythe.glb", new(-3, -12, 24));
-        Prop("floor2-dart-wall.glb", new(6.5f, -12, 32), -Mathf.Pi / 2);
-        Prop("monster-sentinel.glb", new(-4, -12, 20));
-        Prop("monster-mushnub.glb", new(4, -12, 28));
-        Prop("monster-bat.glb", new(0, -9.5f, 38));
-        Prop("floor2-torch-lit.glb", new(-7, -11, 12)); Prop("floor2-torch-lit.glb", new(7, -11, 44));
-        Strip(new(-7.4f, -11.94f, 39), new(0.3f, 0.18f, 68), BuildingModule.DeltaTextures.Tile.EmissiveAmber);
-        Strip(new(7.4f, -11.94f, 39), new(0.3f, 0.18f, 68), BuildingModule.DeltaTextures.Tile.EmissiveAmber);
-        AddChild(new OmniLight3D { Position = new(0, -8, 30), LightColor = new(1f, 0.6f, 0.3f), OmniRange = 16f, LightEnergy = 1.2f });
-
-        // Golem arena z 52..74: climbable leg/back/core ledges (greybox colliders).
-        _golem = Prop("floor2-golem.glb", new(0, -12, 64), Mathf.Pi);
-        Box(new(-1.6f, -11.2f, 62.5f), new(1.2f, 0.4f, 1.2f), stone, "GolemLegLedge");
-        Box(new(0, -10.2f, 63.6f), new(1.6f, 0.4f, 1.2f), stone, "GolemBackLedge");
-        Box(new(0, -9.2f, 64.6f), new(1.2f, 0.4f, 1.2f), stone, "GolemCoreLedge");
-        Label("Temple guardian — climb it, drain the core (E)", new(0, -7.6f, 64), new(1f, 0.85f, 0.5f));
-
-        // Gold room east of arena, fake wall until golem dies.
-        Box(new(14, -12.5f, 64), new(12, 1, 16), dark, "GoldFloor");
-        Prop("floor2-gold-large.glb", new(15, -12, 64)); Prop("floor2-gold-small.glb", new(12, -12, 60));
-        _goldWall = new Node3D { Name = "GoldWall", Position = new(8.5f, -9, 64) };
-        AddChild(_goldWall);
-        var wallBody = new StaticBody3D();
-        wallBody.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1, 7, 8) } });
-        wallBody.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(1, 7, 8), Material = Paint(dark) } });
-        _goldWall.AddChild(wallBody);
-        _goldGlow = new OmniLight3D { Position = new(9.5f, -9.5f, 64), LightColor = new(1f, 0.8f, 0.25f), OmniRange = 7f, LightEnergy = 0f };
-        AddChild(_goldGlow);
-
-        // Floor 3: ascent ramp z 74..112 rising y -12 -> 0, 3 loot alcoves that seal.
-        for (int i = 0; i < 8; i++)
-            Box(new(0, -12.5f + i * 1.5f, 76 + i * 4.5f), new(12, 1, 5), stone, "Ramp" + i);
-        Box(new(0, -0.5f, 114), new(14, 1, 8), moss, "Escape");
-        for (int i = 0; i < 3; i++)
-        {
-            float z = 82 + i * 10, y = -10.5f + i * 3.4f;
-            Prop("floor2-gold-small.glb", new(6.5f, y, z));
-            var door = new Node3D { Name = "Seal" + i, Position = new(5f, y + 2f, z), Visible = false };
-            var b = new StaticBody3D();
-            b.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(0.6f, 4, 4) } });
-            b.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(0.6f, 4, 4), Material = Paint(new(0.3f, 0.2f, 0.15f)) } });
-            door.AddChild(b);
-            AddChild(door);
-            _sealDoors.Add(door);
-        }
-        Label("Way out — grab loot, beat the collapse", new(0, 2.5f, 112), new(0.7f, 1f, 0.7f));
     }
 
     private void BuildUi()
@@ -241,6 +162,7 @@ public partial class Chapter1 : Node3D
     {
         foreach (var foe in _foes) if (IsInstanceValid(foe)) foe.QueueFree();
         _foes.Clear();
+        LeaveCave();
         SightOff();
     }
 
@@ -284,6 +206,7 @@ public partial class Chapter1 : Node3D
         SystemsTick(dt);
         SlowTime(dt);
         DeathWatch();
+        CaveLook();
     }
 
     private float _trapCooldown;

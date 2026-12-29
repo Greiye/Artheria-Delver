@@ -20,3 +20,9 @@ VN bandit portrait: Reference-Artstyle art, chroma-keyed alpha, breathing idle a
 WebM-capable build loads the stream. Expressions beyond smirk not yet generated.
 Torch: 1 pooled shadowless OmniLight + brazier pool capped 4 nearest (distance-culled),
 emissive/label glow fakes, flicker = energy noise, 120 s burn, relight at braziers.
+
+Limited sight (`Chapter1Sight.cs`): from Floor 2 down the world goes black past the torch, 18 m full and 6 m burnt
+out, counted from the character. Depth fog on a copy of the map's environment, no extra pass; the camera's far plane
+comes in to 80 m. Brazier embers and the flare ignore the fog. Floor 1 is sunlit and unlimited; the ascent widens
+back to daylight. Live switch and range on the Systems screen. Enemies' own senses are unchanged.
+Pictures: tests/sight_capture.tscn.

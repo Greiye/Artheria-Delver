@@ -323,7 +323,9 @@ public partial class DuelistTest : Node
             await Until(() => foe.Classes.CanAct && its.CanCut && foe.Brain.Doing is not ("blocking" or "attacking") && !Classes.Striker.IsBusy, 150);
             foe.Combatant.Restore();
             Self.Restore();
-            Vector3 to = foe.GlobalPosition - _player.GlobalPosition;
+            // From close by: it circles at any distance, and rightly ignores a blow from more than 3.4 m away
+            Vector3 to = (foe.GlobalPosition - _player.GlobalPosition) with { Y = 0f };
+            _player.GlobalPosition += to - to.Normalized() * 2.4f;
             _player.Rotation = new Vector3(0f, Mathf.Atan2(-to.X, -to.Z), 0f);
             Classes.Striker.Begin(new Strike(3.3f, 1.6f, 10f, 0.35f, 0.3f));
             if (await Until(() => its.Steering && foe.Brain.Doing == "blocking", 50)) guards++;

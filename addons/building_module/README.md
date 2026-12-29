@@ -12,6 +12,10 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
   or `Load(path)`. Origin is footprint centre at ground level, door side
   toward -Z. `Data` holds size, solids, markers (entrance/loot/stations);
   `Cables` gives zip-line ends for the host to hang `ZipLine`s on.
+- `BuildingMachines` (`Building.Machines`, null when the file has none): runs the
+  file's machine parts through `addons/machines`. The host says who is about with
+  `Bodies`, works levers with `Use(id)` (`Parts` lists them) and decides what a trap
+  does in `Hurt`. The demo does this in `demo/TrapHarm.cs`.
 - `BuildingFile`: parsing (blocks, walls, fittings, prop decor).
 - `DeltaTextures`: Delta-style atlas materials (512x512, 32 texels/m,
   world-space shader, cached). Building pieces + placeholder props are
@@ -26,7 +30,8 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
 
 ## Dependencies
 
-- May reference: **no other addon.** Godot + BCL only.
+- May reference: **no other addon**, except that `BuildingMachines` loads the
+  GDScript in `addons/machines`. Godot + BCL only.
 - Forbidden: every other addon namespace and any `demo/` type. The demo's
   building yard wires zip lines and stations; the reader stays ignorant
   of parkour. Export note: add `*.json` to the export filter or building
@@ -36,6 +41,7 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
 
 ```sh
 godot --headless --fixed-fps 60 --path . res://tests/building_test.tscn
+godot --headless --fixed-fps 60 --path . res://tests/machines_test.tscn
 ```
 
 ## Changing this module

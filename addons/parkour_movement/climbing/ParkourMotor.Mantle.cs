@@ -79,6 +79,9 @@ public partial class ParkourMotor
         return true;
     }
 
+    // The floor went from under them, as over a trapdoor: for this long the hands catch no edge
+    public void LoseFooting(float seconds) => (_mantleCooldown, _ledgeCooldown) = (Mathf.Max(_mantleCooldown, seconds), Mathf.Max(_ledgeCooldown, seconds));
+
     private void BeginMantle(Vector3 top, AgilityRow row)
     {
         IsMantling = true;

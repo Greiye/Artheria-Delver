@@ -38,6 +38,8 @@ public sealed class BuildingFile
     public List<BuildingBox> FittingSolids { get; } = new();
     public List<BuildingMarker> Markers { get; } = new();
     public List<BuildingProp> Props { get; } = new();
+    public string Machines { get; private set; } = "";      // the table of machine parts as JSON, for BuildingMachines
+    public Transform3D Settled { get; private set; } = Transform3D.Identity;     // from the file's own coordinates to these
     public List<string> Skipped { get; } = new();           // pieces this reader doesn't know
 
     // Colours and footstep sounds of core/catalog.js MATERIALS
@@ -74,6 +76,7 @@ public sealed class BuildingFile
         if (file.Solids.Count == 0) throw new FormatException("The building file has no blocks, walls or pieces");
         if (wrapped && root.TryGetProperty("fittings", out var fittings)) file.ReadFittings(fittings);
         file.ReadProps(world);
+        if (wrapped && root.TryGetProperty("machines", out var machines)) file.Machines = machines.GetRawText();
         foreach (var m in Rows(world, "markers"))
             if (m.ValueKind == JsonValueKind.Object) file.Markers.Add(new(Text(m, "kind"), new(Number(m, "x"), Number(m, "y"), Number(m, "z")), m.Clone()));
         file.Settle(wrapped ? Text(root, "front") : "-z");
@@ -227,6 +230,7 @@ public sealed class BuildingFile
         for (int i = 0; i < Fittings.Count; i++) Fittings[i] = Fittings[i] with { At = move * Fittings[i].At };
         for (int i = 0; i < Markers.Count; i++) Markers[i] = Markers[i] with { Position = move * Markers[i].Position };
         for (int i = 0; i < Props.Count; i++) Props[i] = Props[i] with { At = move * Props[i].At };
+        Settled = move;
     }
 
     // Joins neighbouring cells into as few boxes as a simple sweep finds. Walls only join along and up, never sideways.

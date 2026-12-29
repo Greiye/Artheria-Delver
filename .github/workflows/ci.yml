@@ -101,6 +101,7 @@ jobs:
           - jiu_jitsu_test
           - lines_test
           - locomotion_input_test
+          - machines_test
           - menu_test
           - mix_test
           - mocap_boxing_test

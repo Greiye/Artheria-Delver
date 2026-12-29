@@ -23,8 +23,40 @@ public partial class Chapter1Test : Node
 
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
 
+    private async Task Sight(Chapter1 chapter, DemoPlayer player, WorldEnvironment world, Godot.Environment daylight, float far)
+    {
+        var camera = player.Camera.Camera;
+        float behind = camera.GlobalPosition.DistanceTo(player.GlobalPosition + Vector3.Up * 1.4f);
+        Check("Floor 2 goes black past the torch, counted from the character", chapter.SightLimited && world.Environment.FogEnabled
+            && world.Environment.FogLightColor == Colors.Black && Mathf.Abs(world.Environment.FogDepthEnd - behind - chapter.SightRange) < 0.5f,
+            $"range {chapter.SightRange:0.0} fog ends {world.Environment.FogDepthEnd:0.0} camera {behind:0.0} behind");
+        Check("The cave's own air goes black with it", camera.Environment is { FogEnabled: true } air && air.FogLightColor == Colors.Black
+            && air.FogDepthEnd == world.Environment.FogDepthEnd, $"{camera.Environment?.FogDepthEnd}");
+        Check("The camera stops drawing where nothing can show", camera.Far <= Chapter1.Landmarks && camera.Far >= world.Environment.FogDepthEnd, $"{camera.Far}");
+        SystemRegistry.SetPending("limited-sight", false);
+        await Frames(2);
+        Check("Switched off mid-game, the map's environment is back at once", !chapter.SightLimited && world.Environment == daylight && camera.Far == far
+            && camera.Environment is { FogEnabled: false });
+        SystemRegistry.SetPending("limited-sight", true);
+        await Frames(2);
+        Check("And on again", chapter.SightLimited && world.Environment != daylight);
+        float seconds = Chapter1Rules.TorchBurnSeconds;
+        Chapter1Rules.TorchBurnSeconds = 0.5f;
+        player.GlobalPosition = Chapter1.Site + new Vector3(0, -11f, 26);   // away from every brazier
+        await Frames(240);
+        Check("The torch burns for as long as its setting says, and sight closes in with it", chapter.TorchBurn == 0f
+            && Mathf.Abs(chapter.SightRange - Chapter1Rules.SightRange(0f)) < 0.1f, $"torch {chapter.TorchBurn:0.00} range {chapter.SightRange:0.0}");
+        Chapter1Rules.TorchBurnSeconds = seconds;
+        player.GlobalPosition = Chapter1.Site + new Vector3(-6, -11f, 13);
+        await Frames(120);
+        Check("A brazier lights it again and sight opens up", chapter.TorchBurn > 0.9f && chapter.SightRange > Chapter1Rules.SightRange(0.9f) - 0.5f,
+            $"torch {chapter.TorchBurn:0.00} range {chapter.SightRange:0.0}");
+    }
+
     private async Task Run()
     {
+        OptionsStore.File = "user://chapter1_test.cfg";     // flips a system switch: not the player's own
+        SystemRegistry.Reload();
         // Rules
         Check("Haggle tiers", Chapter1Rules.Haggle(9) == Chapter1Rules.Tier.Fail
             && Chapter1Rules.Haggle(10) == Chapter1Rules.Tier.Pass
@@ -51,6 +83,10 @@ public partial class Chapter1Test : Node
         Check("Torch/hub/settings rules", Chapter1Rules.TorchRadius(1f) == 9f && Chapter1Rules.HubPrice("buyout") == 200
             && Chapter1Rules.TrapPower(30f) == 30f * Chapter1Rules.TrapDamageScale);
 
+        float metres = Chapter1Rules.SightMetres;
+        Check("Sight: full torch the whole range, dead torch a third, wider on the way out", Mathf.IsEqualApprox(Chapter1Rules.SightRange(1f), metres)
+            && Mathf.IsEqualApprox(Chapter1Rules.SightRange(0f), metres / 3f) && Chapter1Rules.SightRange(0f, 1f) > 60f);
+
         // Flow in the real map/player
         var map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
         AddChild(map);
@@ -72,6 +108,10 @@ public partial class Chapter1Test : Node
         Check("VN haggle: 3 cards, rated enabled, dialogue+nameplate+webm portrait", cards == 3 && ratedEnabled && dialogue && plate && portrait, $"cards {cards} portrait {portrait}");
         chapter.StartDungeon();
         await Frames(5);
+        var world = map.GetNode<WorldEnvironment>("WorldEnvironment");
+        var daylight = world.Environment;
+        float far = player.Camera.Camera.Far;
+        Check("Floor 1 is sunlit: sight not limited", !chapter.SightLimited);
         Check("Floor 1, cap 1.00, slow-time locked", chapter.Now == Chapter1.Phase.Floor1
             && player.Classes.Self.StaminaCap == 1f && !player.SlowMotion.Allowed
             && chapter.Loan.Length == 3, string.Join(",", chapter.Loan));
@@ -102,6 +142,7 @@ public partial class Chapter1Test : Node
         Check("Artifact -> Floor 2 drop, cap 0.60, slow-time unlocked", chapter.HasArtifact
             && chapter.Now == Chapter1.Phase.Floor2 && player.Classes.Self.StaminaCap == 0.6f
             && player.SlowMotion.Allowed, $"{chapter.Now} cap {player.Classes.Self.StaminaCap}");
+        await Sight(chapter, player, world, daylight, far);
         player.GlobalPosition = Chapter1.Site + new Vector3(0, -11f, 55);
         await Frames(10);
         Check("Golem phase", chapter.Now == Chapter1.Phase.Golem, $"{chapter.Now}");
@@ -121,6 +162,8 @@ public partial class Chapter1Test : Node
         Check("Gold taken -> Floor 3", chapter.Gold == 500 && chapter.Now == Chapter1.Phase.Floor3, $"{chapter.Gold} {chapter.Now}");
         player.GlobalPosition = Chapter1.Site + new Vector3(0, 0.5f, 112);
         await Frames(10);
+        Check("Out of the dungeon: the map's environment and camera are back", !chapter.SightLimited && world.Environment == daylight
+            && player.Camera.Camera.Far == far, $"far {player.Camera.Camera.Far}");
         int hub = 0; void Walk3(Node n) { foreach (var c in n.GetChildren()) { if (c.Name.ToString().StartsWith("HubCard")) hub++; Walk3(c); } } Walk3(chapter);
         Check("Escape -> tavern hub 3 cards", chapter.Now == Chapter1.Phase.Done && hub == 3
             && player.Classes.Self.StaminaCap == 1f, $"{chapter.Now} hub {hub}");

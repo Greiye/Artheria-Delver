@@ -163,6 +163,7 @@ public partial class Chapter1 : Node3D
         foreach (var foe in _foes) if (IsInstanceValid(foe)) foe.QueueFree();
         _foes.Clear();
         LeaveCave();
+        SightOff();
     }
 
     // ---------- flow ----------

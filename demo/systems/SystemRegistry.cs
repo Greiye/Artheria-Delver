@@ -146,19 +146,19 @@ public static class SystemRegistry
     [
         ("Chapter 1", "The delve as written: dialogue, classes, weapons, monsters, loot, torch.",
             ["core", "classes", "weapons", "crafting", "enemies", "allies", "enemy-minds", "body", "hit-impact",
-             "dialogue", "chapter1", "monsters", "loot", "torch", "noise-map", "building", "props",
+             "dialogue", "chapter1", "monsters", "loot", "torch", "limited-sight", "noise-map", "building", "props",
              "capture", "sound", "hud", "slow-motion"]),
         ("Training", "The map and the yard: enemies, allies, props, buildings, crafting. No chapter.",
             ["core", "classes", "weapons", "crafting", "enemies", "allies", "enemy-minds", "campaign", "body",
              "hit-impact", "dialogue", "building", "props", "capture", "sound", "hud", "slow-motion"]),
         ("WIP Test", "Everything that exists, plus debug mode. For testing new work.",
             ["core", "classes", "weapons", "crafting", "enemies", "allies", "enemy-minds", "body", "hit-impact",
-             "dialogue", "chapter1", "monsters", "loot", "torch", "noise-map", "building", "props",
+             "dialogue", "chapter1", "monsters", "loot", "torch", "limited-sight", "noise-map", "building", "props",
              "capture", "sound", "hud", "slow-motion", "debug"]),
         ("Performance", "The lean set: movement, classes, weapons, enemies. Little else is made.",
             ["core", "classes", "weapons", "enemies", "hud"]),
         ("Explore", "No combat: walk the chapter and the yard. Monsters, enemies and wounds off.",
-            ["core", "classes", "weapons", "dialogue", "chapter1", "loot", "torch", "noise-map",
+            ["core", "classes", "weapons", "dialogue", "chapter1", "loot", "torch", "limited-sight", "noise-map",
              "building", "props", "capture", "sound", "hud", "slow-motion"]),
     ];
 

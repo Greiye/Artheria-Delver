@@ -34,7 +34,7 @@ public partial class Chapter1
     private void SystemsReady()
     {
         // Off means not made: no torch lights, no monster models, no loot, no labels.
-        if (SystemRegistry.IsOn("torch")) SystemRegistry.Run("torch", MakeLights);
+        if (SystemRegistry.IsOn("torch")) { SystemRegistry.Run("torch", MakeLights); MakeEmbers(); }
         if (SystemRegistry.IsOn("monsters")) SystemRegistry.Run("monsters", MakeMonsters);
         if (SystemRegistry.IsOn("loot")) SystemRegistry.Run("loot", MakeLoot);
         // Traversal set dressing: bounce mushrooms Floor 1, anchors, checkpoint totem.
@@ -85,6 +85,7 @@ public partial class Chapter1
         AddChild(_slamRing);
         _puffBall = Ball(new Color(0.4f, 0.95f, 0.8f), 0.45f);
         _flareBall = Ball(new Color(1f, 0.35f, 0.2f), 0.18f);
+        _flareBall.MaterialOverride = Beacon(new Color(1f, 0.35f, 0.2f));      // marks the way back, so the dark must not hide it
     }
 
     private void MakeLoot()
@@ -118,6 +119,7 @@ public partial class Chapter1
         NoiseNow = MonsterBehavior.NoiseRadius(speed, Player.IsSprinting, Player.Motor.IsCrouching) * Chapter1Rules.NoiseScale;
         if (_noiseLabel != null) _noiseLabel.Text = Now is Phase.Floor1 or Phase.Floor2 or Phase.Golem ? $"noise {NoiseNow:0}m  torch {TorchBurn * 100:0}%" : "";
         if (_torch != null) TorchTick(dt);
+        SightTick(dt);
         if (_sentinelNode != null) MonsterTick(dt);
         PickupTick();
         if (_mapLabel != null) MapTick();
@@ -132,7 +134,7 @@ public partial class Chapter1
     private void TorchTick(float dt)
     {
         bool lit = Loan.Length > 0 && Now is Phase.Floor1 or Phase.Floor2 or Phase.Golem or Phase.Gold or Phase.Floor3;
-        if (lit && TorchBurn > 0f) TorchBurn = Mathf.Max(0f, TorchBurn - dt / 120f);
+        if (lit && TorchBurn > 0f) TorchBurn = Mathf.Max(0f, TorchBurn - dt / Chapter1Rules.TorchBurnSeconds);
         foreach (var b in _braziers)
             if (At.DistanceTo(b) < 2.4f && TorchBurn < 1f) { TorchBurn = 1f; Say("Torch relit", "Brazier flame catches."); }
         _torch.Position = At + new Vector3(0.5f, 2.6f, 0);      // held high: at head height it burned the face white

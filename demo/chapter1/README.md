@@ -29,3 +29,9 @@ Look: the air (fog, ambient) sits on the camera while in the caves and the map's
 Lights: at most one shadowed daylight shaft per open area, everything else shadowless; the torch and brazier pool are unchanged.
 These caves use smooth, realistic textures, not the 32 texel Delta atlas, to match the reference pictures.
 Stills: `res://tests/cave_shots.tscn -- out=/tmp/shots` (add `walk=2` with `--write-movie` for a clip).
+
+Limited sight (`Chapter1Sight.cs`): from Floor 2 down the world goes black past the torch, 18 m full and 6 m burnt
+out, counted from the character. Depth fog on a copy of the map's environment and on the caves' own air, no extra pass; the camera's far plane
+comes in to 80 m. Brazier embers and the flare ignore the fog. Floor 1 is sunlit and unlimited; the ascent widens
+back to daylight. Live switch and range on the Systems screen. Enemies' own senses are unchanged.
+Pictures: tests/sight_capture.tscn.

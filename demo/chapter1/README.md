@@ -35,3 +35,16 @@ out, counted from the character. Depth fog on a copy of the map's environment an
 comes in to 80 m. Brazier embers and the flare ignore the fog. Floor 1 is sunlit and unlimited; the ascent widens
 back to daylight. Live switch and range on the Systems screen. Enemies' own senses are unchanged.
 Pictures: tests/sight_capture.tscn.
+
+## Project Delve intro (2026-12-29, rough version in plain blocks)
+Entry: start menu -> "Project Delve: from the start" (`Chapter1.Open(player, 5)`). The old Chapter 1 entry still starts at its tavern.
+Flow (`DelveIntro.cs`, `Beat`): night market, no class -> stall, five weapons, buying one sets the class -> ask at the bar ->
+first wave, the last one runs for help -> second wave -> the Dealbreaker's entrance (any confirm button skips it) -> fight in the yard ->
+the Dealmaker's offer -> Chapter 1's haggle -> fade -> temple climb with limb climbing on -> `StartDungeon()`.
+Knocked out: the fight starts over. A fall in the climb: back to the last ledge, nothing lost.
+Posts: his overhead smash breaks a post it comes down on and staggers him 2.6 s. That is the opening to finish him.
+The loan pays off in the climb on the interact button: the rope at the second wall, the grapple at the bridge.
+`Townsfolk.cs`: walkers and bystanders, the soldier model without a fighting mind. Talk: `dialogue/act1/delve_intro.dialogue`.
+Stand-ins: the longsword is the Fighter's blade with a sword's shape and the same reach; the spear is the staff with a point and has no
+thrust; the axe is a hatchet the Brawler swings as a prop; the Dealbreaker is a large Staff Fighter with a hammer head on the staff.
+Tests: `tests/delve_intro_test.tscn` (`-- --class=Rogue` for one class). Stills: `tests/delve_shots.tscn -- out=/tmp/delve`.

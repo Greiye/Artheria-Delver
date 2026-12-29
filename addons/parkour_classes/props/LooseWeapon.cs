@@ -129,6 +129,9 @@ public partial class LooseWeapon : Prop
             _ => Sort("knife", "knife", () => One(WeaponModels.Knife()), 0.3f, 12f),
         };
 
+    // A hatchet to carry about and swing like any other prop
+    public static PropKind Hatchet => KindOf(KitProp.Hatchet);
+
     private static PropKind KindOf(KitProp prop) => prop switch
     {
         KitProp.None => Sort("staff", "long staff", () => One(StaffArms.Model()), 1.6f, 14f, "wood"),
@@ -150,6 +153,16 @@ public partial class LooseWeapon : Prop
             Shape = mesh, Form = PropForm.Box, Surface = surface, Blow = blow, Length = Mathf.Clamp(half.Z + Mathf.Abs(middle.Z), 0.1f, 1f),
             Up = 0f, Grip = new(-middle.X / half.X, -middle.Y / half.Y, -middle.Z / half.Z),
         };
+    }
+
+    // The same with the hand still at the origin, as MadeWeapon wants it
+    public static ArrayMesh OneMesh(Node3D model)
+    {
+        var (mesh, middle) = One(model);
+        using var tool = new SurfaceTool();
+        var whole = new ArrayMesh();
+        for (int i = 0; i < mesh.GetSurfaceCount(); i++) { tool.Clear(); tool.AppendFrom(mesh, i, new Transform3D(Basis.Identity, middle)); tool.SetMaterial(mesh.SurfaceGetMaterial(i)); tool.Commit(whole); }
+        return whole;
     }
 
     // The parts of a model as one mesh about its own middle, and where that was from the hand

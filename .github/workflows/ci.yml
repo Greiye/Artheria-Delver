@@ -84,6 +84,7 @@ jobs:
           - crafting_bench_test
           - crafting_core_test
           - delta_textures_test
+          - delve_intro_test
           - dialogue_test
           - diegetic_test
           - dojo_interact_test

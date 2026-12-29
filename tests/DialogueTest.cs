@@ -29,7 +29,7 @@ public partial class DialogueTest : Node
 
     private async Task Run()
     {
-        string[] files = ["res://dialogue/common.dialogue", "res://dialogue/act1/chapter01_tavern.dialogue"];
+        string[] files = ["res://dialogue/common.dialogue", "res://dialogue/act1/chapter01_tavern.dialogue", "res://dialogue/act1/delve_intro.dialogue"];
         var members = typeof(DialogueState).GetMembers(BindingFlags.Public | BindingFlags.Instance)
             .Select(m => m.Name).ToHashSet();
         foreach (string file in files)

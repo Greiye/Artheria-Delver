@@ -28,6 +28,7 @@ public partial class StaffArms : Node
     private int _spine;
     private Hold _now = Ready;
     private float _up, _turned;
+    private StaffTip _tip;
 
     public override void _Ready() => ProcessPriority = 3;
 
@@ -35,12 +36,12 @@ public partial class StaffArms : Node
     {
         int Bone(string ending) { for (int i = 0; i < Skeleton.GetBoneCount(); i++) if (Skeleton.GetBoneName(i).EndsWith(ending)) return i; return 0; }
         (_shoulder[0], _shoulder[1], _spine) = (Bone("LeftArm"), Bone("RightArm"), Bone("Spine2"));
-        AddChild(Mesh = Model());
+        AddChild(Mesh = Model(_tip));
         Mesh.TopLevel = true;
     }
 
     // Along Z, its middle at the origin
-    public static Node3D Model()
+    public static Node3D Model(StaffTip tip = StaffTip.None)
     {
         var staff = new Node3D();
         Material wood = CombatFx.Matt(new(0.5f, 0.31f, 0.15f)), wrap = CombatFx.Matt(new(0.24f, 0.14f, 0.08f)), cap = CombatFx.Matt(new(0.62f, 0.55f, 0.4f), 0.5f);
@@ -49,6 +50,10 @@ public partial class StaffArms : Node
         Add(0.021f, Length, wood, 0f);
         Add(0.024f, 0.34f, wrap, 0.14f);
         foreach (float end in new[] { -1f, 1f }) Add(0.026f, 0.09f, cap, end * (Length * 0.5f - 0.045f));
+        Material iron = CombatFx.Matt(new(0.5f, 0.52f, 0.56f), 0.8f);
+        // Away from the hands, which is along -Z
+        if (tip == StaffTip.Spear) staff.AddChild(CombatFx.Shape(new CylinderMesh { TopRadius = 0f, BottomRadius = 0.05f, Height = 0.32f, RadialSegments = 4, Rings = 0 }, iron, new(0f, 0f, -Length * 0.5f - 0.14f), new(-90f, 0f, 0f)));
+        if (tip == StaffTip.Hammer) staff.AddChild(CombatFx.Shape(new BoxMesh { Size = new(0.24f, 0.46f, 0.24f) }, iron, new(0f, 0f, -Length * 0.5f + 0.06f), Vector3.Zero));
         return staff;
     }
 
@@ -57,6 +62,8 @@ public partial class StaffArms : Node
     public override void _Process(double delta)
     {
         if (Classes.Kit?.InHand is not IStaffUser { Staff: var staff } || Classes.Self is not { } self) { if (Mesh != null) Mesh.Visible = false; Release(); return; }
+        if (Mesh != null && staff.Tip != _tip) { Mesh.QueueFree(); Mesh = null; }
+        _tip = staff.Tip;
         if (Mesh == null) Attach();
         float dt = (float)delta;
         Mesh.Visible = Skeleton.IsVisibleInTree() && Classes.Disarmed <= 0f;

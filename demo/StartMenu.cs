@@ -17,6 +17,7 @@ public partial class StartMenu : Control
     [
         new("tutorial", "Tutorial", "Eight short lessons: moving, the three modes, climbing, fighting and weapons.", Map, map => { Crafted(map); map.AddChild(new Tutorial { Name = "Tutorial", Player = map.GetNode<DemoPlayer>("Player") }); }),
         new("chapter1", Chapter1.Title, "Full chapter: tavern fight, haggle for loan gear, then the delve: artifact, guardian, gold, collapse.", Map, map => { Crafted(map); var player = map.GetNode<DemoPlayer>("Player"); player.UseClass(ArenaClass); Chapter1.Open(player); }),
+        new("chapter1-delve", "Project Delve: from the start", "New intro, rough version: buy a weapon, tavern brawl, the Dealbreaker, the job, the climb to the temple, then the dungeon.", Map, map => { Crafted(map); Chapter1.Open(map.GetNode<DemoPlayer>("Player"), 5); }),
         new("chapter1-part1", Chapter1.PartTitles[1], "Tavern campaign only: waves in the back room, then the boss. Beat him to win.", Map, map => { Crafted(map); var player = map.GetNode<DemoPlayer>("Player"); player.UseClass(ArenaClass); Chapter1.Open(player, 1); }),
         new("chapter1-part2", Chapter1.PartTitles[2], "Skip the tavern: great haggle loan (torch, rope, grapple), Floor 1 ruin, take the artifact.", Map, map => { Crafted(map); var player = map.GetNode<DemoPlayer>("Player"); player.UseClass(ArenaClass); Chapter1.Open(player, 2); }),
         new("chapter1-part3", Chapter1.PartTitles[3], "The belly: artifact in hand, monsters, traps and the temple guardian.", Map, map => { Crafted(map); var player = map.GetNode<DemoPlayer>("Player"); player.UseClass(ArenaClass); Chapter1.Open(player, 3); }),
@@ -92,7 +93,7 @@ public partial class StartMenu : Control
     private static readonly System.Collections.Generic.Dictionary<string, string[]> ModuleNeeds = new()
     {
         ["chapter1"] = ["chapter1"], ["chapter1-part1"] = ["chapter1"], ["chapter1-part2"] = ["chapter1"],
-        ["chapter1-part3"] = ["chapter1"], ["chapter1-part4"] = ["chapter1"],
+        ["chapter1-part3"] = ["chapter1"], ["chapter1-part4"] = ["chapter1"], ["chapter1-delve"] = ["chapter1"],
         ["arena"] = ["classes"], ["swords"] = ["classes", "weapons"],
         ["weapons"] = ["weapons"], ["crafting"] = ["crafting"], ["buildings"] = ["building"],
     };

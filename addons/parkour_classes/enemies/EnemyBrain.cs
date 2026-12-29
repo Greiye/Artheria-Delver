@@ -178,6 +178,14 @@ public sealed partial class EnemyBrain
         (Doing, Face, Wish) = ("looking into a noise", to, Steer(to.Normalized()) * 0.8f);
     }
 
+    // As fast as it can, whoever is after it
+    public void RunFor(Vector3 place)
+    {
+        Vector3 to = Flat(place - Here);
+        if (!Able || to.Length() < 0.5f) return;
+        (Doing, Face, Wish, Run) = ("running for help", to, Steer(to.Normalized()), true);
+    }
+
     private void Forget(bool escaped = false)
     {
         if (Foe != null) Mind?.Lost(this, Foe, escaped);

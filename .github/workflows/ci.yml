@@ -67,6 +67,7 @@ jobs:
           - all_classes_test
           - ally_test
           - basketball_test
+          - block_hp_test
           - body_part_test
           - boxing_full_spectrum_test
           - building_test

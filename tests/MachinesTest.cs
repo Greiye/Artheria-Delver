@@ -32,6 +32,7 @@ public partial class MachinesTest : Node
             await Vault();
             await Castle();
             Blows();
+            await Walls();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
@@ -196,6 +197,58 @@ public partial class MachinesTest : Node
         query.Exclude = [_player.GetRid()];
         var hit = _player.GetWorld3D().DirectSpaceState.IntersectRay(query);
         return hit.Count == 0 ? 0f : (Machines.GlobalTransform.AffineInverse() * (Vector3)hit["position"]).Y;
+    }
+
+    // Machines and walls that break
+    private async Task Walls()
+    {
+        // The machine hall with a stone wall across the boulder's way. Its shaft lets go when the plate throws the clutch
+        var json = System.Text.Json.Nodes.JsonNode.Parse(FileAccess.GetFileAsString("res://demo/buildings/machine-hall.building.json"));
+        for (int y = 0; y < 5; y++) for (int z = -4; z < 5; z++) json["world"]["cells"].AsArray().Add(new System.Text.Json.Nodes.JsonArray(-11, y, z, 2));
+        json["machines"]["parts"].AsArray().First(p => (string)p["type"] == "mech_boulder")["reach"] = 1.98f;
+        var house = new Building { Position = new Vector3(0f, 0f, 400f), MakeBody = BuildingWall.Of };
+        _yard.AddChild(house);
+        house.Show(BuildingFile.Parse(json.ToJsonString()));
+        TrapHarm.Wire(house, _player);
+        int rams = 0;
+        Vector3 met = default;
+        house.Machines.Rammed += (_, at) => (rams, met) = (rams + 1, at);
+        var plate = house.Machines.Parts.Values.First(p => p.Type == "logic_hidden_plate");
+        for (int i = 0; i < 6 && house.Broken == 0; i++)
+        {
+            int before = rams;
+            await Frames(400);
+            _player.GlobalPosition = house.Machines.GlobalTransform * plate.At + Vector3.Up * 0.05f;
+            _player.Velocity = Vector3.Zero;
+            await Until(() => rams > before, 400);
+            _player.GlobalPosition += Vector3.Up * 12f + Vector3.Right * 30f;
+        }
+        Check("A boulder breaks through the wall in its way after a few rolls", rams is > 1 and < 6 && house.Broken > 0 && house.Machines.Parts.Count == 73, $"{rams} rolls, {house.Broken} blocks at {house.Machines.GlobalTransform.AffineInverse() * met}");
+        house.QueueFree();
+        int parts;
+
+        await Visit("trap-hall");
+        house = _yard.Visitor;
+        parts = Machines.Parts.Count;
+        var gate = One("mech_portcullis");
+        var lever = One("logic_lever");
+        var chest = One("logic_chest");
+        Machines.Use(chest.Id);
+        await Frames(5);
+        bool lit = Machines.IsOn(chest.Id);
+        var fell = new System.Collections.Generic.List<string>();
+        Machines.Fell += part => fell.Add(part.Type);
+        house.Damage(World(lever.At), 100000f, 0.7f);
+        await Frames(3);
+        Check("A lever goes with its wall, and its prompt too", fell.Contains("logic_lever") && !Machines.Parts.ContainsKey(lever.Id) && Interactable.All.All(i => i.Prompt() != "Use lever"), string.Join(", ", fell));
+        Check("The other machines go on as they were", Machines.Parts.Count == parts - fell.Count && fell.Count < 5 && lit && Machines.IsOn(chest.Id) && Machines.Openness(gate.Id) == 1f, $"{Machines.Parts.Count} of {parts}, chest {lit} {Machines.IsOn(chest.Id)}, gate {Machines.Openness(gate.Id)}");
+        house.Repair();
+        await Frames(3);
+        await Heal();
+        await Stand(All("logic_hidden_plate")[1].At);
+        await Frames(6);
+        await Stand(All("trap_spikes")[1].At);
+        Check("Repaired, the lever is back and the traps still hurt", Machines.Parts.Count == parts && Interactable.All.Any(i => i.Prompt() == "Use lever") && await Until(() => Self.Health < 100f, 60), $"{Machines.Parts.Count} parts, health {Self.Health}");
     }
 
     // What a hit is made of, without the game around it

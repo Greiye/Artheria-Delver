@@ -280,6 +280,17 @@ public partial class ParkourMotor : Node
     private static Vector3 Flat(Vector3 v) => new(v.X, 0f, v.Z);
 
     // Call after teleporting or respawning the body: stops any maneuver and clears counters.
+    // What they were holding or balancing on has gone
+    public void LetGo()
+    {
+        ReleaseZip();
+        ReleasePipe();
+        EndBalance();
+        ReleaseBar();
+        ReleasePole();
+        ReleaseLedge();
+    }
+
     public void CancelAll()
     {
         ResetLocomotionInputs();

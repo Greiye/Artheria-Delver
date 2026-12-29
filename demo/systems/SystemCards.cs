@@ -1,4 +1,5 @@
 using System;
+using BuildingModule;
 using ParkourClasses;
 using ParkourMovement;
 using ParkourSports;
@@ -91,7 +92,11 @@ public static class SystemCards
             [S("noise-map.noise", "Noise radius", 0, 200, 10,
                 () => Chapter1Rules.NoiseScale * 100, v => Chapter1Rules.NoiseScale = (float)v / 100f, "%")]),
         new("building", "Building yard", "Buildings from the BuildingModule, and dropping in your own .building.json.",
-            ["core"], [], Restart: true, Locked: false, DefaultOn: true, []),
+            ["core"], [], Restart: true, Locked: false, DefaultOn: true,
+            [S("building.breakable", "Blocks can break (0 no, 1 yes)", 0, 1, 1,
+                () => Building.Rules.Breakable ? 1 : 0, v => Building.Rules.Breakable = v > 0.5),
+             S("building.toughness", "Block toughness", 25, 500, 25,
+                () => Building.Rules.Toughness * 100, v => Building.Rules.Toughness = (float)v / 100f, "%")]),
         new("props", "Props", "Things to grab, throw and break. Off, they are never placed.",
             ["core"], [], Restart: true, Locked: false, DefaultOn: true,
             [S("props.toughness", "Prop toughness", 25, 500, 25,

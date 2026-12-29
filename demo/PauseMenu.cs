@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Godot;
+using BuildingModule;
 using ParkourClasses;
 using ParkourMovement;
 using ParkourWeapons;
@@ -303,6 +304,11 @@ public partial class PauseMenu : CanvasLayer
         Press(props, "Put them all back", () => Player.PropSpots?.Restock());
         Press(props, "Back to the usual numbers", () => { Prop.Rules = new(); Refresh(); });
 
+        var walls = Group(left, "Buildings");
+        Toggle(walls, "Walls, floors and roofs can break", () => Building.Rules.Breakable, on => Building.Rules.Breakable = on);
+        Slide(walls, () => $"Toughness: {Building.Rules.Toughness * 100f:0}%", 25, 500, 25, () => Mathf.Round(Building.Rules.Toughness * 100f), v => Building.Rules.Toughness = (float)v / 100f);
+        Press(walls, "Repair them all", () => { foreach (var building in GetTree().GetNodesInGroup(Building.Group).OfType<Building>()) building.Repair(); });
+
         var gunslinger = Group(left, "Gunslinger");
         Toggle(gunslinger, "Slows time in slides, dives and the air", () => GunslingerKit.SlowsTime, on => GunslingerKit.SlowsTime = on);
         Slide(gunslinger, () => $"Focus lasts: {GunslingerKit.FocusSeconds:0.#} s", 1, 15, 0.5, () => GunslingerKit.FocusSeconds, v => GunslingerKit.FocusSeconds = (float)v);
@@ -523,7 +529,7 @@ public partial class PauseMenu : CanvasLayer
         ["Combat"] = "Combat", ["Body parts"] = "Combat", ["Organs"] = "Combat", ["Small targets"] = "Combat", ["Dropped weapons"] = "Combat", ["Hit impact"] = "Combat",
         ["Skills"] = "Classes", ["Stats"] = "Classes", ["Shields"] = "Classes", ["Capoeirista"] = "Classes",
         ["Flying moves"] = "Classes", ["Gunslinger"] = "Classes", ["Boxing and clinch"] = "Classes", ["Duelist"] = "Classes",
-        ["Enemies"] = "World", ["Allies"] = "World", ["Props"] = "World",
+        ["Enemies"] = "World", ["Allies"] = "World", ["Props"] = "World", ["Buildings"] = "World",
         ["Training map"] = "Practice", ["Practice"] = "Practice", ["Campaign"] = "Practice", ["Timed trials"] = "Practice",
         ["Camera and screen"] = "System", ["Sound"] = "System", ["Buttons"] = "System",
     };
@@ -615,7 +621,7 @@ public partial class PauseMenu : CanvasLayer
         }
         Order("Classes", "Skills", "Stats", "Shields", "Capoeirista", "Flying moves", "Gunslinger", "Boxing and clinch", "Duelist");
         Order("Combat", "Combat", "Body parts", "Organs", "Small targets", "Dropped weapons", "Hit impact");
-        Order("World", "Enemies", "Allies", "Props");
+        Order("World", "Enemies", "Allies", "Props", "Buildings");
         Order("Practice", "Practice", "Training map", "Campaign", "Timed trials");
         Order("System", "Camera and screen", "Sound", "Buttons");
         _otherClasses = new Button { Text = "Other classes \u25b8", Alignment = HorizontalAlignment.Left };

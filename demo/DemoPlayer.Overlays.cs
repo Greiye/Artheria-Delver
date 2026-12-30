@@ -3,13 +3,13 @@ using Godot;
 using ParkourClasses;
 using ParkourMovement;
 
-// The two overlays the player can switch on: the gamepad with what each button does right now, and the body with its injuries.
+// The two overlays: the gamepad with what each button does right now, there unless switched off, and the body with its injuries, which is switched on.
 public partial class DemoPlayer
 {
     public const string InjuryHudAction = "hud_injuries";
     public PadOverlay PadView { get; private set; }
     public BodyOverlay BodyView { get; private set; }
-    private bool _padShown, _bodyShown;
+    private bool _padShown = true, _bodyShown;
 
     public bool PadShown { get => _padShown; set { _padShown = value; ShowOverlays(); } }
     public bool InjuriesShown { get => _bodyShown; set { _bodyShown = value; ShowOverlays(); } }
@@ -25,7 +25,7 @@ public partial class DemoPlayer
         layer.AddChild(PadView = new PadOverlay { Panel = Pad, HostNow = OtherButtonsNow, Instead = () => InteractPrompt == "" ? null : (InteractAction, InteractPrompt[(InteractPrompt.IndexOf(']') + 2)..]) });
         layer.AddChild(BodyView = new BodyOverlay { Of = Classes.Self });
         // Over the health bars at the bottom right, and at the left, over the help
-        const float up = 16f + PadPanel.BarsHigh + 6f;
+        const float up = 16f + PadPanel.High + 4f;
         PadView.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
         (PadView.OffsetLeft, PadView.OffsetTop, PadView.OffsetRight, PadView.OffsetBottom) = (-16f - PadOverlay.Wide, -up - PadOverlay.High, -16f, -up);
         BodyView.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
@@ -39,18 +39,17 @@ public partial class DemoPlayer
         if (Input.IsActionJustPressed(ButtonMap.Id(InjuryHudAction))) InjuriesShown = !InjuriesShown;
     }
 
-    // Switched on they are there in the minimal UI too, but not in clips
+    // Neither is in clips. The minimal UI has no list of buttons, but the body stays if it was asked for
     private void ShowOverlays()
     {
         if (PadView == null) return;
         bool may = _allHudVisible && !Ui.Recording && Ui.Effective != UiMode.Hidden;
-        PadView.SetDisplayed(may && _padShown);
+        PadView.SetDisplayed(may && _padShown && Ui.Effective == UiMode.Full);
         BodyView.SetDisplayed(may && _bodyShown);
-        PadView.Modulate = BodyView.Modulate = new Color(1f, 1f, 1f, Ui.Effective == UiMode.Minimal ? Mathf.Max(Ui.Opacity, 0.6f) : 1f);
-        // They say the same as the panel's list and its little figure, only better
-        Pad.ListShown = !PadView.Visible;
+        BodyView.Modulate = new Color(1f, 1f, 1f, Ui.Effective == UiMode.Minimal ? Mathf.Max(Ui.Opacity, 0.6f) : 1f);
+        // It says the same as the panel's little figure, only better
         Pad.FigureShown = !BodyView.Visible;
-        Pad.Raised = PadView.Visible ? PadOverlay.High + 6f : 0f;
+        Pad.Raised = PadView.Visible ? PadOverlay.High + 4f : 0f;
     }
 
     // What the sticks, the D-pad and the rest do as things stand. The class's own slots are the panel's to tell

@@ -18,6 +18,9 @@ public partial class ParkourMotor
 
     public float Stamina { get; private set; } = 1f;
 
+    // What moves cost now, as a share: 0 for free. Running is not a move
+    public float Effort { get; set; } = 1f;
+
     private float _staminaCeiling = 1f;
     // Cap on how far stamina can recover (e.g. lowered with dungeon depth). 1 = no cap, the old behaviour.
     // Lowering it below the current stamina brings stamina down to it at once.
@@ -33,7 +36,7 @@ public partial class ParkourMotor
 
     public ParkourMotor()
     {
-        void Cost(float part) => Tire(part);
+        void Cost(float part) => Tire(part * Effort);
         WallKicked += () => Cost(0.05f);
         WallClimbStarted += () => Cost(0.08f);
         WallRunStarted += () => Cost(0.05f);

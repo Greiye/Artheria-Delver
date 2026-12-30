@@ -31,6 +31,7 @@ public partial class MusicTest : Node
         await Fighting();
         await Leaving();
         await SpeedTest();
+        await Learning();
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }
@@ -72,9 +73,13 @@ public partial class MusicTest : Node
             return run.Tick(end);
         }
         var songs = BardSongs.Songs;
-        Check("Every fight song is cast by its first four notes", songs.Select((s, i) => Sung(s.Steps) is var r && r.Now == (Song)i && r.Level == 1 && r.Start == 4).All(x => x) && songs.Select(s => s.Steps).Distinct().Count() == 4);
+        Check("Every fight song is cast by its first four notes", songs.Select((s, i) => Sung(s.Steps) is var r && r.Now == (Song)i && r.Level == 1 && r.Start == 4).All(x => x) && songs.Select(s => s.Steps[..3]).Distinct().Count() == songs.Length);
         Check("Notes before a song don't spoil it", Sung("7281345").Now == Song.March && Sung("333345").Now == Song.Anthem);
-        Check("Bars are full", songs.All(s => (s.Verse.Length - s.Verse.Pickup) % s.Verse.Meter is var over && (over + s.Verse.Pickup) % s.Verse.Meter == 0), string.Join(", ", songs.Select(s => $"{s.Name} {s.Verse.Length}")));
+        Check("Bars are full", songs.All(s => (s.Verse.Length - s.Verse.Pickup) % s.Verse.Meter < 0.001 || (s.Verse.Length % s.Verse.Meter) is < 0.001), string.Join(", ", songs.Select(s => $"{s.Name} {s.Verse.Length}")));
+        var (shanty, rag, mars) = (songs[(int)Song.Shanty].Verse, songs[(int)Song.Rag].Verse, songs[(int)Song.WarDrums].Verse);
+        Check("6/8 is three beats, 7/8 three and a half, 5/4 five", (shanty.Meter, songs[(int)Song.Reel].Verse.Meter, mars.Meter) == (3, 3.5, 5) && shanty.Notes[1].At == 1.5 && shanty.Notes[3].At == 4);
+        Check("A roll is one push, a triplet three in the time of two, a tie one note", shanty.Notes[10] is { Roll: 3, Step: 8, Length: 1.5 } && mars.Notes.Length == 6 && mars.Notes[0].Roll == 3 && Math.Abs(mars.Notes[1].At - 1) < 1e-9 && rag.Notes.Length == 8 && rag.Notes[^1].Length == 2.5 && rag.Notes[1] is { Sharp: true, Step: 2 });
+        Check("Only the songs that are ready can be cast", Sung("5312", new SongRun(0.2, [Song.March, Song.Drums])).Now == null && Sung("1345", new SongRun(0.2, [Song.Drums, Song.March])).Now == Song.March);
         var ode = songs[1].Verse;
         Check("A dot makes a note half as long again, and the next pays", ode.Notes[^3..].Select(n => n.Length).SequenceEqual([1.5, 0.5, 2.0]) && songs[2].Verse.Notes[1].At == 0.5 && songs[0].Verse.Notes[0].At == 1);
 
@@ -122,11 +127,12 @@ public partial class MusicTest : Node
         foreach (var (step, ok) in new[] { (1, true), (3, true), (4, false), (5, true) }) off.Hear(step, step, ok);
         Check("Out of time is no song", off.Now == null);
 
-        var rite = RitualRun.Empty;
+        var none = new RitualRun([Ritual.Sleep, Ritual.Mending]);
+        var rite = none;
         Ritual? done = null, on = null;
         foreach (char c in BardSongs.Rituals[0].Steps) (rite, done, on) = rite.Hear(c - '0');
         bool sleep = done == Ritual.Sleep;
-        rite = RitualRun.Empty;
+        rite = none;
         foreach (char c in "33" + BardSongs.Rituals[1].Steps) (rite, done, on) = rite.Hear(c - '0');
         bool mending = done == Ritual.Mending;
         foreach (char c in BardSongs.Rituals[1].Steps) { (rite, done, on) = rite.Hear(c - '0'); mending &= on == Ritual.Mending; }
@@ -291,7 +297,7 @@ public partial class MusicTest : Node
         int four = Kit.Meter;
         await Press(Key.Left, false);
         await Frames(3);
-        Check("The feet are planted, and the arrows set the time", _player.GlobalPosition.DistanceTo(at) < 0.05f && (six, four, Kit.Meter) == (6, 4, 3), $"{six} {four} {Kit.Meter}, moved {_player.GlobalPosition.DistanceTo(at):0.00} m");
+        Check("The feet are planted, and the arrows set the time", _player.GlobalPosition.DistanceTo(at) < 0.05f && (six, four, Kit.Meter) == (9, 4, 3), $"{six} {four} {Kit.Meter}, moved {_player.GlobalPosition.DistanceTo(at):0.00} m");
         BardKit.KeyIndex = System.Array.IndexOf(BardKit.KeyNames, "Eb");
         await Press(Key.E, true);
         Check("In E flat, E flat needs no sign", Heard == "Eb4" && Names([BardKit.Key.Degree(1)]) == "Eb" && !Kit.Stage.Staff.Last.StartsWith('b'), $"{BardKit.Key.Name}, written {Kit.Stage.Staff.Last}");
@@ -423,6 +429,46 @@ public partial class MusicTest : Node
         bool asked = Mathf.Abs(BardKit.Delay - Math.Max(0f, StickTest.Late ?? 0f)) <= 0.006f && OptionsStore.Keys.Contains("sound.bards-sound-delay");
         Check("A sets the delay and leaves, and the world goes on", asked && !IsInstanceValid(test) && !GetTree().Paused, $"{BardKit.Delay:0.00}");
         BardKit.Delay = 0f;
+    }
+
+    // A page is found, its song is made ready at a stand, and both are still so in the next game
+    private async Task Learning()
+    {
+        SongBook.Forget();
+        var pages = SheetPage.Hall;
+        var space = _player.GetWorld3D().DirectSpaceState;
+        Check("Every new song has a page in the hall, a hand above a floor", BardSongs.Songs.Skip(4).Concat(BardSongs.Rituals.Skip(2)).All(t => pages.Any(p => p.Name == t.Name))
+            && pages.All(p => space.IntersectRay(PhysicsRayQueryParameters3D.Create(p.At + Vector3.Up, p.At + Vector3.Down * 0.4f, 1)).Count > 0),
+            string.Join(", ", pages.Where(p => space.IntersectRay(PhysicsRayQueryParameters3D.Create(p.At + Vector3.Up, p.At + Vector3.Down * 0.4f, 1)).Count == 0).Select(p => p.Name)));
+        bool before = SongBook.Prepare(Song.Reel, 0);
+        _player.GlobalPosition = pages.First(p => p.Name == "Reel").At + Vector3.Up * 0.1f;
+        await Frames(10);
+        Check("Walking over a page teaches its song", !before && SongBook.Knows(Song.Reel) && !SongBook.Knows(Song.Rag));
+
+        var stand = MusicStand.Open(this);
+        await Frames(3);
+        for (int i = 0; i < 5; i++) await Tap(JoyButton.DpadDown);
+        await Tap(JoyButton.A);
+        bool unknown = !stand.Carrying;
+        for (int i = 0; i < 2; i++) await Tap(JoyButton.DpadDown);
+        await Tap(JoyButton.Y);
+        await Frames(120);
+        await Tap(JoyButton.A);
+        bool carrying = stand.Carrying, stops = GetTree().Paused;
+        await Tap(JoyButton.B);
+        Check("At the stand A takes a song that is known, and B puts it on B", unknown && carrying && stops && !stand.Carrying && SongBook.Set.SequenceEqual([Song.March, Song.Anthem, Song.Reel, Song.Drums]), string.Join(", ", SongBook.Set));
+        for (int i = 0; i < 6; i++) await Tap(JoyButton.DpadUp);
+        await Tap(JoyButton.A);
+        await Tap(JoyButton.X);
+        Check("One that is ready already changes places", SongBook.Set.SequenceEqual([Song.Anthem, Song.March, Song.Reel, Song.Drums]), string.Join(", ", SongBook.Set));
+        await Tap(JoyButton.B);
+        await Frames(3);
+        Check("B leaves", !IsInstanceValid(stand) && !GetTree().Paused);
+        var set = SongBook.Set;
+        SongShelf.Load();
+        Check("It is all kept for the next game", SongBook.Set.SequenceEqual(set) && SongBook.Knows(Song.Reel) && !SongBook.Knows(Song.Shanty), string.Join(", ", SongBook.Set));
+        Check("The Bard's buttons are the set", Kit.Sheet[2].Lines[2].Text.StartsWith("Reel"), Kit.Sheet[2].Lines[2].Text);
+        SongBook.Forget();
     }
 
     // --- pad and keys

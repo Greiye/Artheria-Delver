@@ -139,7 +139,14 @@ public partial class PropTest : Node
             Hands.Thrown += Note;
             if (!kind.Heavy) { Input.ActionPress("aim"); await Frames(15); }
             Input.ActionPress("attack");
-            await Frames(held);
+            int off = 0;        // frames the ring is wrong: it is there exactly while there is more than a tap to show, as full as the charge, a frame behind at most
+            for (int i = 0; i < held; i++)
+            {
+                await Frames(1);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (Hands.ChargeShown != Hands.Charge > 0f || (Hands.ChargeShown && Mathf.Abs(Hands.ChargeFill - Hands.Charge) > 0.03f)) off++;
+            }
+            bool full_ = Hands.ChargeShown && Hands.ChargeFill == 1f;
             bool waits = Hands.Held == prop && Hands.IsCharging && !Hands.IsThrowing;
             float charge = Hands.Charge;
             Input.ActionRelease("aim");     // first, which must not put it down
@@ -150,7 +157,10 @@ public partial class PropTest : Node
             Hands.Thrown -= Note;
             speeds.Add(speed);
             Check($"A {kind.Name} is thrown when attack is let go, after {held} frames", waits && speed > 0f && !Hands.IsCharging && (held == 3 ? charge == 0f : charge == 1f), $"charge {charge:0.00}, {speed:0.0} m/s");
+            await Frames(2);
+            Check($"The ring fills with the charge of a {kind.Name}, after {held} frames", off <= 1 && full_ == (held > 3) && !Hands.ChargeShown, $"wrong for {off}, full {full_}, gone after {!Hands.ChargeShown}");
         }
+        await Frames(2);
         Check("A charged throw is faster", speeds[1] > speeds[0] * 1.2f && speeds[3] > speeds[2] * 1.2f, string.Join(", ", speeds.Select(s => $"{s:0.0}")));
         await Set();
         await InHand(PropKind.Bottle);
@@ -159,7 +169,7 @@ public partial class PropTest : Node
         Hands.PutDown();
         Input.ActionRelease("attack"); Input.ActionRelease("aim");
         await Frames(30);
-        Check("Losing it ends the charge", Hands.Held == null && !Hands.IsCharging && !Hands.IsThrowing, "");
+        Check("Losing it ends the charge", Hands.Held == null && !Hands.IsCharging && !Hands.IsThrowing && !Hands.ChargeShown, "");
     }
 
     private async Task Knives()
@@ -195,7 +205,45 @@ public partial class PropTest : Node
         float near = flying.GlobalPosition.DistanceTo(_player.GlobalPosition + Vector3.Up * 1.1f);
         await Press("attack", 5);
         Check("Attack catches a knife out of the air", seen && !IsInstanceValid(flying) && mine.Current == Weapon.Knife && item.Count == before + 1, $"seen {seen} at {near:0.0} m, {before} to {item.Count} knives, holding {mine.Current}");
+        await Frames(60);
         mine.Draw(Weapon.None);
+
+        // It flies on into the hand from where it was, without a jump
+        flying = Fly();
+        await Until(() => Hands.IncomingKnife() == flying, 60);
+        Vector3 at = flying.GlobalPosition, last = at;
+        Input.ActionPress("attack");
+        await Until(() => mine.IsCatching, 5);
+        Input.ActionRelease("attack");
+        var hand = mine.Skeleton.GetChildren().OfType<BoneAttachment3D>().SelectMany(b => b.GetChildren()).OfType<Node3D>().First(n => n.Name.ToString().StartsWith("Knife"));
+        float step = 0f, gap = float.MaxValue, reach = 0f, left = 0f;
+        bool nearer = true, once = true;
+        int frames = 0;
+        for (; mine.IsCatching && frames < 60; frames++)
+        {
+            if (mine.FlyingIn is { } look)
+            {
+                step = Mathf.Max(step, look.GlobalPosition.DistanceTo(last));
+                last = look.GlobalPosition;
+                left = last.DistanceTo(hand.GlobalPosition);
+                nearer &= left < gap + 0.02f;
+                gap = left;
+                once &= !hand.Visible;
+            }
+            else once &= hand.Visible;
+            reach = Mathf.Max(reach, mine.Ik.Right.Weight);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        Check("It flies from where it was caught to the hand, with no jump", nearer && once && step < 0.7f && gap < 0.6f && reach > 0.95f && frames is > 10 and < 60 && !mine.IsCatching && hand.Visible && mine.FlyingIn == null,
+            $"from {at.DistanceTo(_player.GlobalPosition + Vector3.Up * 1.1f):0.0} m, at most {step:0.00} m a frame, {gap:0.00} m at the last, one knife seen {once}, hand out {reach:0.00}, {frames} frames");
+        mine.Draw(Weapon.None);
+        flying = Fly();
+        await Until(() => Hands.IncomingKnife() == flying, 60);
+        await Press("attack", 1);
+        bool caught = mine.IsCatching;
+        mine.Draw(Weapon.None);
+        await Frames(3);
+        Check("Putting it away ends the catch", caught && !mine.IsCatching && mine.FlyingIn == null && !hand.Visible, $"caught {caught}, still {mine.IsCatching}, flying {mine.FlyingIn != null}, in hand {hand.Visible}, {mine.Current}");
         flying = Fly();
         await Frames(60);
         Check("Left alone it is not caught", IsInstanceValid(flying) && item.Count == before + 1, $"{item.Count} knives");

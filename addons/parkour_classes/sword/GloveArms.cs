@@ -16,6 +16,12 @@ public partial class GloveArms : Node
     // leans back from, so that the elbow stays bent and the hand is still where the glove is
     public bool Hunch { get; init; }
     private const float Bent = 0.68f;
+
+    // TRIAL. The arms follow the motion-captured punch that the body plays, and are only brought to the glove as it goes out: all the way
+    // by the time it lands. The other arm stays with the capture meanwhile. Off, both hands are held on the gloves all the time
+    public static bool Captured { get; set; }
+    private const float WindingUp = 0.1f, ComingBack = 0.35f, OtherArm = 0.15f;
+    private readonly float[] _held = { 1f, 1f };
     private float _up;
     private readonly float[] _tuck = new float[2];
 
@@ -41,6 +47,13 @@ public partial class GloveArms : Node
         Basis frame = body.GlobalBasis.Orthonormalized();
         Vector3 side = new(limb.Left ? -1f : 1f, 1f, 1f), way = frame * (-pose.Basis.Z * side), thumb = frame * (pose.Basis.Y * side);
         float weight = Mathf.SmoothStep(0f, 1f, _up);
+        ref float held = ref _held[limb.Left ? 0 : 1];
+        float hold = !Captured ? 1f : limb.State switch
+        {
+            SwordState.WindUp => WindingUp, SwordState.Recover when limb.Kind.Path is GlovePath => ComingBack, SwordState.Ready => limb.Pair.State is SwordState.WindUp or SwordState.Swing ? OtherArm : 1f, _ => 1f,
+        };
+        held = Mathf.Lerp(held, hold, 1f - Mathf.Exp(-(hold > held ? 30f : 14f) * dt));
+        weight *= held;
         ref float tuck = ref _tuck[limb.Left ? 0 : 1];
         tuck = Mathf.Lerp(tuck, limb.IsBusy || !Hunch ? 0f : 1f, 1f - Mathf.Exp(-(limb.IsBusy ? 40f : 10f) * dt));
         return new HandIK.Hand

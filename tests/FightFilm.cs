@@ -28,7 +28,7 @@ public partial class FightFilm : Node
         _p.UseClass("Boxer");
         if (_p.Dog != null) (_p.Dog.Visible, _p.Visual.Visible, _p.Dog.ProcessMode) = (false, true, ProcessModeEnum.Disabled);
         _p.GlobalPosition = Open; _p.Rotation = Vector3.Zero; _p.Velocity = Vector3.Zero;
-        var squad = new EnemySquad(new EnemyTuning { Aggression = 0.9f });
+        var squad = new EnemySquad(Arg("show", "fight") == "punches" ? new EnemyTuning { Attack = false, Block = false, Chase = false, Dodge = false, Kneel = false } : new EnemyTuning { Aggression = 0.9f });
         _foe = _p.MakeFoe("Boxer", Open + Vector3.Forward * 2.6f, squad, Mathf.Pi);
         await Frames(10);
         Input.ActionPress("shared_lock"); await Frames(2); Input.ActionRelease("shared_lock");
@@ -46,7 +46,8 @@ public partial class FightFilm : Node
         else AngleRig.On(_p, r => (r.Size, r.Focus, r.Depth) = (2.7f, () => _mid, 4f));
         int from = Engine.GetFramesDrawn();
         int most = int.Parse(Arg("ticks", "1500"));
-        _ = Arg("show", "fight") == "moves" ? Moves() : Play();
+        GloveArms.Captured = Arg("captured", "0") == "1";
+        _ = Arg("show", "fight") switch { "moves" => Moves(), "punches" => Punches(), _ => Play() };
         while (_tick < most && C.Self.IsAlive && _foe.Combatant.IsAlive && _foe.Combatant.Health > 1.5f) { await Frames(1); _tick++; if (_tick % 60 == 0) Log($"-- {Far:0.00} m, {C.Self.Health:0} v {_foe.Combatant.Health:0}, foe {_foe.Brain.Doing}, y {_foe.GlobalPosition.Y:0.0}"); }
         _over = true; Free();
         await Frames(_tick < most ? 110 : 20);
@@ -56,6 +57,9 @@ public partial class FightFilm : Node
     }
     private void Log(string s) => GD.Print($"T {_tick} {s}");
     private Vector3 Middle() => ((_p.GlobalPosition + _foe.GlobalPosition) * 0.5f) with { Y = 1.15f };
+
+    private Vector3? _pin;
+    public override void _PhysicsProcess(double d) { if (_pin is { } at && IsInstanceValid(_foe)) (_foe.GlobalPosition, _foe.Velocity) = (at, Vector3.Zero); }
 
     public override void _Process(double d)
     {
@@ -100,6 +104,19 @@ public partial class FightFilm : Node
             await Frames(1);
         }
         Free();
+    }
+
+    // A jab and a hook, twice, at someone who stands there
+    private async Task Punches()
+    {
+        _pin = _p.GlobalPosition + (_foe.GlobalPosition - _p.GlobalPosition).Normalized() * 0.95f;      // stands where it is put
+        await Frames(40);
+        for (int i = 0; i < 2; i++)
+        {
+            await Jab(); await Frames(50);
+            await Hook(); await Frames(60);
+        }
+        _over = true; _tick = 100000;
     }
 
     // One of each: a slip and the counter, a feint and what follows it, a clinch and the push away

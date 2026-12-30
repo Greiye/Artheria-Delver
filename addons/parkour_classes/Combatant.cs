@@ -241,7 +241,7 @@ public partial class Combatant : Node3D
         // A guard is held up with the arms, so they take what gets through
         var on = hit.Boxing ? [hit.BodyShot ? BodyZone.Torso : BodyZone.Head] : blocked ? Wounds.Arms : hit.On ?? [BodyZone.Torso];
         float costs = 1f;
-        if (Wounds.Enabled && !blocked && !hit.Boxing && hit.At is { } point && ZoneAt(point, hit.Along == null ? hit.Direction : default) is { } zone) (on, costs) = ([zone], Wounds.Costs(zone));
+        if (Wounds.Enabled && !blocked && !hit.Boxing && hit.At is { } point && ZoneAt(point, hit.Along != null ? default : Floored > 0f ? hit.Path ?? hit.Direction : hit.Direction) is { } zone) (on, costs) = ([zone], Wounds.Costs(zone));
         var small = blocked || !Wounds.Enabled || hit.Boxing || hit.On != null ? default : Finds(hit);
         if (small.Weapon || small.Part != null)
         {
@@ -390,24 +390,42 @@ public partial class Combatant : Node3D
     public Vector3 Shiver { get; set; }            // HitImpact's: how far to draw the body from where it is
     public HitInfo Blow { get; private set; }           // the one that hurt last, none after a fall
 
+    private const float LyingAt = 0.13f;            // metres off the floor, the middle of a body on it
+
+    // What a shot has to come near: up through the middle of them, or along the floor
+    internal (Vector3 From, Vector3 To) Spine
+    {
+        get
+        {
+            Vector3 feet = Body.GlobalPosition;
+            if (Floored > 0f && HeldPoseWeight <= 0.5f) { var lying = Frame(); return (lying * new Vector3(0f, 0.2f, 0f), lying * new Vector3(0f, 1.6f, 0f)); }
+            return (feet + Vector3.Up * 0.15f, feet + Vector3.Up * Mathf.Max(0.2f, (Floored > 0f ? 0.5f : Height) - 0.1f));
+        }
+    }
+
+    // Where to send a shot at no part in particular
+    public Vector3 Aimed => Floored > 0f ? PointOn(BodyZone.Torso) : Body.GlobalPosition + Vector3.Up * Mathf.Min(1.2f, Height * 0.65f);
+
     // The body as if it stood upright, 1.8 m tall, feet at the origin and facing -Z: from there to where it really is
     private Transform3D Frame()
     {
         if (HeldPoseWeight > 0.5f) return HeldPose.Orthonormalized() * new Transform3D(new Basis(Vector3.Up, Mathf.Pi), Vector3.Zero);
         Vector3 feet = Body.GlobalPosition, ahead = Facing;
         Transform3D Lying(Vector3 head, Vector3 chest, Vector3 from) => new(new Basis(chest.Cross(head), head, -chest), from);
-        if (Floored > 0f) return FaceDown ? Lying(ahead, Vector3.Down, feet) : Lying(-ahead, Vector3.Up, feet);
+        if (Floored > 0f) return FaceDown ? Lying(ahead, Vector3.Down, feet + Vector3.Up * LyingAt) : Lying(-ahead, Vector3.Up, feet + Vector3.Up * LyingAt);
         if (Height < 0.7f) return Lying(ahead, Vector3.Down, feet - ahead * 0.9f);
         return new(new Basis(ahead.Cross(Vector3.Up), Vector3.Up * Height / 1.8f, -ahead), feet);
     }
 
     // The part a point is on, or null when it is nowhere near the body. A shot lands on the skin of the capsule, so say which way
-    // it was going: at an angle, one at the middle of the chest comes in over an arm. From the side, the arm is in the way.
+    // it was going: at an angle, one at the middle of the chest comes in over an arm. From the side, the arm is in the way. On the floor, one
+    // from their head or their feet slants in over those, down to what it was meant for.
     public BodyZone? ZoneAt(Vector3 point, Vector3 way = default)
     {
         var body = Frame().AffineInverse();
         Vector3 p = body * point, on = (body.Basis * way).Normalized();
-        if (Mathf.Abs(on.Z) > 0.5f && -p.Z / on.Z is > 0f and < 1f and var far) p += on * far;
+        var (least, most) = Floored > 0f ? (0.1f, 2.5f) : (0.5f, 1f);
+        if (Mathf.Abs(on.Z) > least && -p.Z / on.Z is > 0f and var far && far < most) p += on * far;
         return new Vector2(p.X, p.Z).Length() > 0.9f || p.Y is < -0.4f or > 2.3f ? null : Wounds.At(p);
     }
 

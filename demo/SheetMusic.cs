@@ -100,8 +100,9 @@ public partial class SheetPage : Node3D
     public string Teaches { get; init; }            // a fight song's name or a ritual's
     public const float Reach = 1f;
 
-    private int SongAt => Array.FindIndex(BardSongs.Songs, s => s.Name == Teaches);
-    private int RiteAt => Array.FindIndex(BardSongs.Rituals, r => r.Name == Teaches);
+    private int SongAt => _song ??= Array.FindIndex(BardSongs.Songs, s => s.Name == Teaches);
+    private int RiteAt => _rite ??= Array.FindIndex(BardSongs.Rituals, r => r.Name == Teaches);
+    private int? _song, _rite;                      // looked up once: they are asked for every frame
     public bool IsThere => !(SongAt >= 0 ? SongBook.Knows((Song)SongAt) : SongBook.Knows((Ritual)RiteAt));
     private Node3D _page;
     private TunePlayer _player;

@@ -60,7 +60,7 @@ public partial class Projectile : Node3D
         if ((_age += dt) > Life) { Spent?.Invoke(this); QueueFree(); return; }
         if (IsInstanceValid(Homing) && Homing.IsAlive && Homing.IsInsideTree())
         {
-            Vector3 way = Velocity.Normalized(), to = ((HomesOn is { } part ? Homing.PointOn(part, HomesSpot, GlobalPosition) : Area.Middle(Homing)) - GlobalPosition).Normalized();
+            Vector3 way = Velocity.Normalized(), to = ((HomesOn is { } part ? Homing.PointOn(part, HomesSpot, GlobalPosition) : Homing.Floored > 0f ? Homing.Aimed : Area.Middle(Homing)) - GlobalPosition).Normalized();
             float angle = way.AngleTo(to);
             if (angle > 0.001f) Velocity = way.Slerp(to, Mathf.Min(1f, Turn * dt / angle)).Normalized() * Velocity.Length();
         }
@@ -100,9 +100,8 @@ public partial class Projectile : Node3D
         {
             var other = all[i];
             if (other == source || other.Team == source.Team || !other.IsAlive || done.Contains(other)) continue;
-            Vector3 feet = other.Body.GlobalPosition;
-            float tall = other.Floored > 0f ? 0.5f : other.Height;
-            var pair = Geometry3D.GetClosestPointsBetweenSegments(from, to, feet + Vector3.Up * 0.15f, feet + Vector3.Up * Mathf.Max(0.2f, tall - 0.1f));
+            var (low, high) = other.Spine;
+            var pair = Geometry3D.GetClosestPointsBetweenSegments(from, to, low, high);
             float along = from.DistanceSquaredTo(pair[0]);
             if (pair[0].DistanceTo(pair[1]) > thickness + other.Radius || along >= nearest) continue;
             (best, nearest, at) = (other, along, pair[0]);

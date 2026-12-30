@@ -1,5 +1,6 @@
 using Godot;
 using ParkourClasses;
+using ParkourWeapons;
 
 // On a broken leg: down on the front, pulling itself along by the arms, and still after whoever is near.
 public partial class CombatDummy
@@ -9,6 +10,7 @@ public partial class CombatDummy
     private const float CrawlPace = 0.95f, Middle = 0.9f, TurnOver = 0.6f;     // m/s, metres from the feet to the middle of the body, seconds
     private CapsuleShape3D _capsule;
     private CollisionShape3D _collider;
+    private HitPart _lying;
     private float _over, _crawlRest;        // how much of it is still on its back
     private Vector3 _slip;                  // of the model from the body, fading
 
@@ -48,6 +50,16 @@ public partial class CombatDummy
         }
         Shift(Combatant.Facing * Middle);
         (_capsule.Height, _collider.Position) = (0.7f * Size, Vector3.Up * 0.35f * Size);
+    }
+
+    // On its back or its front, the body is no longer over its feet. Low enough to see and shoot over, and shots find it where it lies
+    private void LieDown()
+    {
+        bool lies = Combatant.Floored > 0f && Combatant.IsAlive && !IsCrawling && Combatant.HeldBy == null && !Combatant.Carried && Combatant.HeldPoseWeight <= 0.5f;
+        if (lies) _lying.Position = new Vector3(0f, 0.2f * Size, (Combatant.FaceDown ? -1f : 1f) * Middle * Size);
+        if (lies == _lying.On) return;
+        _lying.On = lies;
+        if (!IsCrawling) (_capsule.Height, _collider.Position) = lies ? (0.7f * Size, Vector3.Up * 0.35f * Size) : (1.8f * Size, Vector3.Up * 0.9f * Size);
     }
 
     private void StopCrawling()

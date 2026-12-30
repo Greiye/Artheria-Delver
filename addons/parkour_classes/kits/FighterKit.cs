@@ -113,7 +113,7 @@ public class FighterKit : ClassKit
         Self.Guarding = Held("fighter_palette2") && !Palette && Host.CanAct;
         if (Weapons != null && Leads)
         {
-            Weapons.AimOverride = Host.Target != null ? Host.Target.Body.GlobalPosition + Vector3.Up * 1.2f : null;
+            Weapons.AimOverride = Host.Target != null ? Host.Target.Aimed : null;
             if (!Weapons.IsRaised && !Host.SwordOut && Host.Disarmed <= 0f) Weapons.Draw(ParkourWeapons.Weapon.Knife); // a fresh one, or one picked up
         }
         if (!Host.CanAct) return;

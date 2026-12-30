@@ -22,7 +22,7 @@ public partial class ClassEnemy : CombatDummy
     private static readonly System.Collections.Generic.Dictionary<string, float> Paces = new();
     private Vector3 _push, _facing;
     private readonly StepCycle _boxSteps = new();   // grounded steps while boxing
-    private float _stuckInMove;
+    private float _stuckInMove, _jammed;
     public bool Human { get; set; } = true;         // someone who can go down on their knees
 
     public override void _Ready()
@@ -143,7 +143,11 @@ public partial class ClassEnemy : CombatDummy
             bool moved = IsOnFloor() && !_onHead && !Motor.FreeToAct && !Combatant.Carried;
             Vector3 own = step.Velocity - _push;
             Velocity = moved ? Edges.Keep(Combatant, own) + _push : step.Velocity;
-            MoveAndSlide(); Prop.RunInto(this, step.Velocity); SlideOffHeads();
+            MoveAndSlide();
+            // Beside something solid the floor can jam the capsule: every way counts as blocked, up too. A hair's breadth higher it is free
+            _jammed = step.Velocity.LengthSquared() > 0.25f && GetRealVelocity() == Vector3.Zero ? _jammed + dt : 0f;
+            if (_jammed > 0.1f) GlobalPosition += Vector3.Up * 0.002f;
+            Prop.RunInto(this, step.Velocity); SlideOffHeads();
         }
         // It can't work its way out of a ledge or a bar it happened to catch
         _stuckInMove = Motor.FreeToAct ? 0f : _stuckInMove + dt;

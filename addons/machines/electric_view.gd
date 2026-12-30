@@ -63,6 +63,12 @@ func build(root: Node3D, id: int, def: MachineCatalog.MachineDef, d: Dictionary)
 				_block(root, Vector3(0.07, 0.09, 0.07), Vector3(x, s.y * 0.92, 0), COPPER)
 			_block(root, Vector3(0.12, 0.4, 0.02), Vector3(0, 0.25, s.z / 2), RUBBER)
 			_gauges[id] = _block(root, Vector3(0.08, 0.36, 0.02), Vector3(0, 0.25, s.z / 2 + 0.01), MachineWorks.ACCENT)
+			match MachineCatalog.face_of(d):  # it stays upright, or it would leak
+				"wall":
+					_block(root, Vector3(s.x + 0.04, 0.05, s.z), Vector3(0, 0.025, 0.01), MachineWorks.IRON)
+				"ceiling":
+					for x: float in [-0.2, 0.2]:
+						_block(root, Vector3(0.05, s.y, s.z + 0.03), Vector3(x, s.y / 2, 0), MachineWorks.IRON)
 		"elec_relay":
 			_block(root, s, Vector3(0, s.y / 2, 0), MachineWorks.SLATE)
 			_block(root, Vector3(0.2, 0.14, 0.05), Vector3(0, s.y * 0.4, s.z / 2), COPPER)
@@ -85,8 +91,12 @@ func build(root: Node3D, id: int, def: MachineCatalog.MachineDef, d: Dictionary)
 			_zones[id] = Traps.electric_zone(d)
 			lamp = Vector3(0, s.y, s.z * 0.48)
 		"trap_turret":
-			_block(root, Vector3(s.x, 0.12, s.z), Vector3(0, 0.06, 0), MachineWorks.SLATE)
-			_block(root, Vector3(0.16, 0.25, 0.16), Vector3(0, 0.24, 0), MachineWorks.IRON)
+			if MachineCatalog.face_of(d) == "wall":  # on an arm
+				_block(root, Vector3(s.x * 0.8, 0.4, 0.08), Vector3(0, Turret.MUZZLE - 0.08, 0.04 - s.z / 2), MachineWorks.SLATE)
+				_block(root, Vector3(0.12, 0.12, s.z / 2), Vector3(0, Turret.MUZZLE - 0.16, -s.z / 4), MachineWorks.IRON)
+			else:
+				_block(root, Vector3(s.x, 0.12, s.z), Vector3(0, 0.06, 0), MachineWorks.SLATE)
+				_block(root, Vector3(0.16, 0.25, 0.16), Vector3(0, 0.24, 0), MachineWorks.IRON)
 			var head := Node3D.new()
 			head.position.y = Turret.MUZZLE
 			_block(head, Vector3(0.3, 0.24, 0.34), Vector3.ZERO, MachineWorks.SLATE)
@@ -95,7 +105,8 @@ func build(root: Node3D, id: int, def: MachineCatalog.MachineDef, d: Dictionary)
 			root.add_child(head)
 			_heads[id] = head
 			_turrets[id] = Turret.new(d)
-			lamp = Vector3(0, 0.08, s.z / 2 + 0.01)
+			lamp = Vector3(0, 0.08, s.z / 2 + 0.01) if MachineCatalog.face_of(d) != "wall" \
+					else Vector3(0, Turret.MUZZLE + 0.08, 0.09 - s.z / 2)
 	_lamps[id] = _block(root, Vector3(0.07, 0.05, 0.03), lamp, MachineWorks.IRON)
 
 
@@ -189,7 +200,10 @@ func _aim(id: int, delta: float, awake: bool) -> void:
 			way = to
 			victim = i
 	var fired := gun.update(delta, way)
-	_heads[id].basis = Basis.from_euler(Vector3(-gun.pitch, gun.yaw - _heads[id].get_parent().rotation.y, 0))
+	var foot: Basis = _heads[id].get_parent().basis
+	var hangs := foot.y.y < 0
+	_heads[id].basis = foot.inverse() * Basis.from_euler(Vector3(-gun.pitch, gun.yaw, 0)) \
+			* (MachineCatalog.HANGS if hangs else Basis.IDENTITY)
 	if not fired:
 		return
 	works.traps.hurt(id, works.bodies[victim], gun.shots, delta)

@@ -85,7 +85,7 @@ static func _mesh(parent: Node3D, mesh: Mesh, color: Color) -> MeshInstance3D:
 ## while building.
 func build(root: Node3D, id: int, def: MachineCatalog.MachineDef, d: Dictionary, box: AABB) -> Vector3:
 	var s := def.size
-	var under := AABB(box.position - Vector3(0, 0.06, 0), Vector3(box.size.x, 0.06, box.size.z))
+	var under := MachineCatalog.behind(d)
 	match d.type:
 		"logic_hidden_plate":
 			works.like_floor(root, id, AABB(Vector3(-s.x / 2, 0, -s.z / 2), s), under)
@@ -113,13 +113,13 @@ func build(root: Node3D, id: int, def: MachineCatalog.MachineDef, d: Dictionary,
 		"logic_tripwire":
 			var wire := Traps.zone(works.site, d)
 			_wires[id] = wire
-			var length := maxf(wire.size.x, wire.size.z)
+			var length := Traps.length_of(d, wire)
 			MachineWorks._block(root, s, Vector3(0, s.y / 2, 0), MachineWorks.WOOD)
 			MachineWorks._block(root, Vector3(0.012, 0.012, length), Vector3(0, s.y / 2, s.z / 2 + length / 2), STEEL)
 			return Vector3(0, s.y + 0.03, 0)
 	_ids.append(id)
 	_zones[id] = Traps.zone(works.site, d)
-	var reach: float = maxf(_zones[id].size.x, _zones[id].size.z)
+	var reach := Traps.length_of(d, _zones[id])
 	var lamp := Vector3(0, s.y + 0.03, 0)
 	match d.type:
 		"trap_spikes":

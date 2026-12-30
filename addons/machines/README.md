@@ -2,7 +2,7 @@
 
 Levers, gates, doors, shafts, electricity, lifts and traps of buildings made in
 Artheria-Architect: the sims and the nodes that show them. **A copy** of that
-repo's `machines/` folder (last taken at 0ed22cb), in GDScript, so a building does
+repo's `machines/` folder (last taken at 29fa154), in GDScript, so a building does
 here exactly what it did in the editor.
 
 - Never edit it here. Change it in Artheria-Architect, whose tests cover it, then

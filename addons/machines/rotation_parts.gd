@@ -184,7 +184,7 @@ static func place(type: String, point: Vector3, normal: Vector3, turn := 0, on :
 		Kind.MILLSTONE, Kind.CRUSHER: dir = Vector3.UP
 		Kind.TREADWHEEL, Kind.WINDMILL, Kind.CRANK, Kind.RAM, Kind.BOULDER, Kind.DYNAMO:
 			if n.y == 0 or (kind == Kind.CRANK and target and n.y > 0): dir = n
-			elif kind == Kind.WINDMILL or n.y < 0: return {}
+			elif kind == Kind.WINDMILL or (n.y < 0 and not kind in [Kind.CRANK, Kind.DYNAMO]): return {}
 			else: dir = [Vector3.BACK, Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT][posmod(turn, 4)]
 		Kind.BRIDGE, Kind.LIFT:  # away from the wall clicked, else by R
 			if end != null: dir = n * (1.0 if turn % 2 == 0 else -1.0)

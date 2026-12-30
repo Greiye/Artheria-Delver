@@ -55,6 +55,7 @@ public static class OptionsStore
     // class's own move-set choices land before the rows that can override them)
     public static void Apply()
     {
+        SongShelf.Load();
         var (file, state) = Load();
         if (state == State.Missing) return;                    // defaults already stand
         if (state == State.Bad) { ResetToDefaults(); Save(); return; }

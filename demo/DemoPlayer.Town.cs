@@ -96,5 +96,5 @@ public partial class DemoPlayer
         _ => null,
     };
 
-    private static string TownToolText => OpenWorld.Now != null ? "Journal. Hold: senses" : "Senses (hold)";
+    private static string TownToolText => OpenWorld.Now != null ? "Journal, senses (hold)" : "Senses (hold)";
 }

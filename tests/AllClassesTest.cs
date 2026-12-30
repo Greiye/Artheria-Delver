@@ -32,6 +32,7 @@ public partial class AllClassesTest : Node
         Motor.ClumsyMovement = false;
         _player.Enemies = false;
         Wounds.Roll = () => 0.95f; // nothing bleeds, so damage is to the point
+        Wounds.Rules.BloodLoss = 0f; // and a cut from a pierced organ costs nothing either: the sway of the aim decides which one an arrow meets
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";
         (string Name, Func<Task> Test)[] all = [("Ranger", Ranger), ("Monk", Monk), ("Boxer", Boxer), ("Karate", Karate), ("Taekwondo", Taekwondo), ("Capoeirista", Capoeirista), ("Brawler", Brawler), ("Gymnast", Gymnast),
             ("Sorcerer", Sorcerer), ("Trapper", Trapper), ("Tinkerer", Tinkerer), ("Bard", Bard), ("Wizard", Wizard), ("Cartomancer", Cartomancer), ("Generalist", Generalist), ("Gunslinger", Gunslinger), ("Shieldbearer", Shieldbearer), ("Staff Fighter", StaffFighter), ("Luchador", Luchador)];

@@ -123,7 +123,7 @@ public partial class LooseWeapon : Prop
         ? Sort(item.Name.ToLower(), item.Id, () => One(new MeshInstance3D { Mesh = item.Made.Mesh }), 1.4f, 14f)
         : item.Slot switch
         {
-            Weapon.Sword => Sort("sword", "sword", () => One(WeaponModels.Sword()), 1.3f, 16f),
+            Weapon.Sword when SteeredWeapon.Of(item) is var kind => Sort(kind.Name.ToLower(), kind.Id == WeaponFamiliarity.Sword ? "sword" : "steered " + kind.Id, () => One(kind.Model()), 1.3f, 16f),
             Weapon.Hammer => Sort("hammer", "hammer", () => One(WeaponModels.Hammer()), 3f, 20f),
             Weapon.Pistol => Sort("pistol", "pistol", () => One(WeaponModels.Pistol()), 0.9f, 9f),
             _ => Sort("knife", "knife", () => One(WeaponModels.Knife()), 0.3f, 12f),

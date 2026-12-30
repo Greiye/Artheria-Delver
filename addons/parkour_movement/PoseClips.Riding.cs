@@ -1,0 +1,30 @@
+using Godot;
+
+namespace ParkourMovement;
+
+// Sitting on a horse, in a boat and on a bench, and standing with a book open. Hips stay where the seat is; the host puts them there.
+public static partial class PoseClips
+{
+    private static readonly Arm Reins = A(0.22f, -0.8f, 0.42f, -0.3f, 0.08f, 0.95f), Lap = A(0.22f, -0.85f, 0.35f, -0.25f, -0.25f, 0.9f), Holds = A(0.2f, -0.85f, 0.4f, -0.35f, 0.45f, 0.8f);
+
+    private static Pose OnHorse(float at, float dip, float bend) => new(at, new(62, 34, 78, 8), new(62, 34, 78, 8), Reins, Reins) { Bend = bend, Nod = -bend * 0.5f, Hips = new(0f, dip, 0f) };
+
+    // Up and down with the horse's step, twice a stride
+    private static readonly Pose[] RideHorse = [OnHorse(0f, 0f, 6f), OnHorse(0.25f, 0.035f, 9f), OnHorse(0.5f, 0f, 6f), OnHorse(0.75f, 0.035f, 9f), OnHorse(1f, 0f, 6f)];
+
+    // Facing the bow, pushing the oars away and drawing them back: the first half of the clip is the stroke
+    private static Pose Rowing(float at, float bend, float reach) => new(at, new(72, 9, 52), new(72, 9, 52),
+        A(0.3f, Mathf.Lerp(-0.75f, -0.35f, reach), Mathf.Lerp(-0.15f, 0.85f, reach), 0.1f, 0.1f, 1f), A(0.3f, Mathf.Lerp(-0.75f, -0.35f, reach), Mathf.Lerp(-0.15f, 0.85f, reach), 0.1f, 0.1f, 1f)) { Bend = bend, Nod = -bend * 0.6f };
+    private static readonly Pose[] RowBoat = [Rowing(0f, 26f, 1f), Rowing(0.25f, 8f, 0.5f), Rowing(0.5f, -8f, 0f), Rowing(0.75f, 10f, 0.55f), Rowing(1f, 26f, 1f)];
+
+    private static readonly Pose[] SitBench = [new(0f, new(84, 7, 86), new(84, 7, 86), Lap, Lap) { Bend = 4 }, new(1f, new(84, 7, 86), new(84, 7, 86), Lap, Lap) { Bend = 4 }];
+
+    private static Pose Book(float at, float nod) => new(at, new(4, 6, 6), new(-3, 6, 6), Holds, Holds) { Nod = nod, Bend = 3 };
+    private static readonly Pose[] ReadBook = [Book(0f, 20f), Book(1f, 26f)];
+
+    private static readonly (string Name, Pose[] Poses, bool Loop)[] Riding =
+        [("ride_horse", RideHorse, true), ("row_boat", RowBoat, true), ("sit_bench", SitBench, true), ("read_book", ReadBook, false)];
+
+    // Only one of them, for somebody who needs no more: bystanders share it
+    public static Animation Seated(Skeleton3D skeleton, string path) => Build(skeleton, path, SitBench, true);
+}

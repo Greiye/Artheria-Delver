@@ -119,7 +119,7 @@ public partial class Dojo : Node3D
         var button = new Interactable
         {
             Position = at, Range = 2.6f, AnchorHeight = 1.5f,
-            Prompt = () => AliveCount(ally) >= Cap ? $"{label} — full ({Cap}/{Cap})" : $"Summon {(ally ? "ally" : "enemy")} ({SummonKind})",
+            Prompt = () => AliveCount(ally) >= Cap ? $"{label} — full ({Cap}/{Cap})" : $"Summon {(ally ? "ally" : "enemy")} ({ClassDefinition.LabelOf(SummonKind)})",
             StateText = () => $"{AliveCount(ally)}/{Cap}",
             Act = () => Summon(ally),
         };

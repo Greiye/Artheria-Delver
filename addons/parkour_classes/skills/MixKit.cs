@@ -65,7 +65,7 @@ public sealed class MixKit : ClassKit
 
     public override ClassDefinition Definition { get; }     // the body's, so it keeps that class's name, shirt, speed and moves
     public override KitAction[] Actions { get; }
-    public override string Title => $"{Definition.Name} mix";
+    public override string Title => $"{Definition.Label} mix";
     public IEnumerable<ClassKit> Kits => _parts.Select(p => p.Kit);
     public ClassKit Front { get; private set; }             // whoever acted last. Its weapon is in the hands
     public override ClassKit InHand => Front;

@@ -495,7 +495,7 @@ public partial class DemoPlayer : CharacterBody3D
     public static readonly string[] FighterNames = [.. ClassNames.Except(["None", "Parkour", "Gymnast", "Sword-rider", "Literal Trickster"])];
 
     // What a list of classes calls it
-    public static string ListName(string name) => SkillBook.TypeOf(name) == SkillBook.NonCombat ? $"Non-combat: {name}" : name;
+    public static string ListName(string name) => SkillBook.TypeOf(name) == SkillBook.NonCombat ? $"Non-combat: {name}" : ClassDefinition.LabelOf(name);
 
     public static ClassKit KitNamed(string name) => name switch { "Parkour" => new ParkourKit(), "Fighter" => new FighterKit(), "Duelist" => new DuelistKit(), "Rogue" => new RogueKit(), "Grappler" => new GrapplerKit(), "Jiu-Jitsu Fighter" => new JiuJitsuKit(), "Gunslinger" => new GunslingerKit(),
         "Ranger" => new RangerKit(), "Monk" => new MonkKit(), "Boxer" => new BoxerKit(), "Karate" => new KarateKit(), "Taekwondo" => new TaekwondoKit(), "Capoeirista" => new CapoeiristaKit(), "Brawler" => new BrawlerKit(), "Gymnast" => new GymnastKit(),

@@ -36,8 +36,8 @@ public partial class ClassController
         var near = _limbLean;
         BodyLean goal = Limb.Kind.Body != null && Limb.State is SwordState.WindUp or SwordState.Swing ? Into(Limb, -1f) : OffLimb.State is SwordState.WindUp or SwordState.Swing ? Into(OffLimb, 1f) : default;
         _limbLean = near.Toward(goal, 1f - Mathf.Exp(-22f * dt));
-        // A short step goes in with it, unless they are at arm's length already
-        bool goes = LimbsBusy && (Limb.State is SwordState.WindUp or SwordState.Swing || OffLimb.State is SwordState.WindUp or SwordState.Swing);
+        // A short step goes in with a punch, unless they are at arm's length already. Kicks bring their own
+        bool goes = kind.Path is GlovePath && LimbsBusy && (Limb.State is SwordState.WindUp or SwordState.Swing || OffLimb.State is SwordState.WindUp or SwordState.Swing);
         if (goes) Self.Lunge = _stepsIn && Near(LimbReach + LimbStep) is { } foe && Distance(foe) > LimbReach ? Self.Facing * LimbStep * 5f : Vector3.Zero;
         else if (_limbWent) Self.Lunge = Vector3.Zero;
         _limbWent = goes;

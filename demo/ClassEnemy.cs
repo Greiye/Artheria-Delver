@@ -22,7 +22,8 @@ public partial class ClassEnemy : CombatDummy
     private static readonly System.Collections.Generic.Dictionary<string, float> Paces = new();
     private Vector3 _push, _facing;
     private readonly StepCycle _boxSteps = new();   // grounded steps while boxing
-    private float _stuckInMove;
+    private float _stuckInMove, _jammed;
+    public bool Human { get; set; } = true;         // someone who can go down on their knees
 
     public override void _Ready()
     {
@@ -48,6 +49,7 @@ public partial class ClassEnemy : CombatDummy
         Motor.Rolled += () => OneShot(Motor.Roll == RollKind.Back ? "back_roll" : "forward_roll", 0f, 0.99f, Motor.RollDuration);
         Motor.CartwheelKicked += () => { var (clip, _, to, blend) = FlipPose.Of(Motor); OneShot(clip, Motor.FlipProgress, to, Motor.FlipDuration * (1f - Motor.FlipProgress), blend); };
         Motor.FlipStarted += _ => { var (clip, from, to, blend) = FlipPose.Of(Motor); OneShot(clip, from, to, Motor.FlipDuration, blend); };
+        Combatant.WentDown += () => { Classes.StandDown(); Motor.CancelAll(); Striker.Cancel(); };
         Combatant.Died += () => { Classes.StandDown(); Motor.CancelAll(); };
 
         var arms = new HandIK();
@@ -78,6 +80,7 @@ public partial class ClassEnemy : CombatDummy
     protected virtual void Tune()
     {
         float most = Most;
+        Combatant.Kneels = Human && Squad.Tuning.Kneel;
         Combatant.Tough = Squad.Tuning.Tough && (Leader || Type is { Tough: true });
         if (!Mathf.IsEqualApprox(most, Combatant.MaxHealth)) (Combatant.Health, Combatant.MaxHealth) = (Combatant.Health * most / Combatant.MaxHealth, most);
         Combatant.Might = Squad.Tuning.Damage;
@@ -129,17 +132,25 @@ public partial class ClassEnemy : CombatDummy
             Motor.BreakFall();
         }
         else if (IsOnFloor() && Brain.Hop && !Classes.BlocksJump) v = v with { Y = HopSpeed } + wish.Normalized() * 1.5f;
-        if (IsOnFloor() && !Combatant.Swims)
-        {
-            v = Brain.Heed(v);
-            if (Combatant.Lunge != Vector3.Zero) Combatant.Lunge = Brain.Heed(Combatant.Lunge);
-        }
+        // A push still takes it over an edge or into lava, its own feet and blows don't
+        if (IsOnFloor() && !Combatant.Swims && !Combatant.Carried && !_onHead) v = Brain.Heed(Edges.Keep(Combatant, v + Combatant.Lunge)) - Combatant.Lunge;
         v += _push = Combatant.Push;
 
         Motor.FaceView = true;
         var step = Motor.Step(delta, v, IsOnFloor() ? wish : Vector3.Zero);
         if (step.TookOver) _push = Vector3.Zero;
-        else { Velocity = step.Velocity; MoveAndSlide(); Prop.RunInto(this, step.Velocity); SlideOffHeads(); }
+        else
+        {
+            // Nor does a step aside or a roll
+            bool moved = IsOnFloor() && !_onHead && !Motor.FreeToAct && !Combatant.Carried;
+            Vector3 own = step.Velocity - _push;
+            Velocity = moved ? Edges.Keep(Combatant, own) + _push : step.Velocity;
+            MoveAndSlide();
+            // Beside something solid the floor can jam the capsule: every way counts as blocked, up too. A hair's breadth higher it is free
+            _jammed = step.Velocity.LengthSquared() > 0.25f && GetRealVelocity() == Vector3.Zero ? _jammed + dt : 0f;
+            if (_jammed > 0.1f) GlobalPosition += Vector3.Up * 0.002f;
+            Prop.RunInto(this, step.Velocity); SlideOffHeads();
+        }
         // It can't work its way out of a ledge or a bar it happened to catch
         _stuckInMove = Motor.FreeToAct ? 0f : _stuckInMove + dt;
         if (_stuckInMove > 1.5f) Motor.CancelAll();
@@ -172,14 +183,21 @@ public partial class ClassEnemy : CombatDummy
     }
 
     // Come down on someone after a leap, it would stand there
+    private bool _onHead;
     private void SlideOffHeads()
     {
+        _onHead = false;
         for (int i = 0; i < GetSlideCollisionCount(); i++)
         {
             var hit = GetSlideCollision(i);
             if (hit.GetNormal().Y < 0.5f || hit.GetCollider() is not CharacterBody3D under) continue;
+            _onHead = true;
             Vector3 off = (GlobalPosition - under.GlobalPosition) with { Y = 0f };
-            Velocity = (off.LengthSquared() > 0.001f ? off.Normalized() : GlobalBasis.X) * 4f;
+            off = off.LengthSquared() > 0.001f ? off.Normalized() : GlobalBasis.X with { Y = 0f };
+            // Off to a side with floor, if there is one
+            foreach (float turn in new[] { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f })
+                if (off.Rotated(Vector3.Up, Mathf.DegToRad(turn)) is var way && Edges.Floor(Combatant, under.GlobalPosition + way * 1.1f)) { off = way; break; }
+            Velocity = off * 4f;
         }
     }
 

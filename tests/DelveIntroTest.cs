@@ -36,7 +36,7 @@ public partial class DelveIntroTest : Node
 
     private async Task Tap(string action, int held = 3) { Input.ActionPress(action); await Frames(held); Input.ActionRelease(action); await Frames(2); }
 
-    private async Task Open()
+    private async Task Open(bool skip = true)
     {
         if (_map != null) { _map.QueueFree(); await Frames(3); }
         _map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
@@ -45,9 +45,10 @@ public partial class DelveIntroTest : Node
         _player = _map.GetNode<DemoPlayer>("Player");
         _player.Enemies = false;
         await Frames(3);
-        _chapter = Chapter1.Open(_player, 5);
+        _chapter = Chapter1.Open(_player);
         _intro = _map.GetNode<DelveIntro>("DelveIntro");
-        await Frames(10);
+        await Frames(3);
+        if (skip) { _intro.Shot.End(); await Frames(7); }
     }
 
     // Stands at something and uses it with the button, as a player would
@@ -79,11 +80,27 @@ public partial class DelveIntroTest : Node
         await Frames(4);
     }
 
+    // On to the next question, and this answer to it
+    private async Task Pick(int answer)
+    {
+        for (int i = 0; i < 30; i++)
+        {
+            await Frames(3);
+            if (_intro.Dialogue.Balloon is not { } balloon || !IsInstanceValid(balloon)) continue;
+            balloon.CompleteTyping();
+            if (balloon.ResponseCount > 0) { balloon.ChooseResponse(answer); await Frames(3); return; }
+            balloon.Advance();
+        }
+    }
+
+    // From the middle of a palm to the nearest of the weapon's held parts
+    private float PalmGap(bool right) => _intro.Taking?.Off(right) ?? 1f;
+
     private void Fell(ClassEnemy foe)
     {
         foe.Combatant.Invulnerable = 0f;
         foe.Combatant.Tough = false;
-        foe.Combatant.Take(new HitInfo { Damage = 9999f, Unblockable = true, Source = null });
+        foe.Combatant.Take(new HitInfo { Damage = 9999f, Unblockable = true, Source = Self });
     }
 
     private async Task Run()
@@ -91,23 +108,83 @@ public partial class DelveIntroTest : Node
         OptionsStore.File = "user://delve_intro_test.cfg";
         SystemRegistry.Reload();
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..];
+        if (only == null) { await Opening(); await EmptyHands(); }
         foreach (var ware in DelveIntro.Wares) if (only == null || ware.Class == only) await Purchase(ware);
         if (only == null || only == "Fighter") await Playthrough();
+    }
+
+    // The opening: skipped only by holding, and left alone it comes to rest where the player's camera is
+    private async Task Opening()
+    {
+        await Open(skip: false);
+        Check("It opens on the town, with nothing to do", _intro.Now == DelveIntro.Beat.Opening && !_player.Camera.Camera.Current && _player.ProcessMode == ProcessModeEnum.Disabled);
+        await Frames(120);
+        await Tap("jump", 5);
+        Check("A press doesn't skip it", !_intro.Shot.Over);
+        Check("Holding does", await Held("jump", () => _intro.Now == DelveIntro.Beat.Street, 60) && _player.Camera.Camera.Current && _player.ProcessMode == ProcessModeEnum.Inherit);
+        await Open(skip: false);
+        Transform3D last = default;
+        float seconds = 0f;
+        for (; seconds < 40f && _intro.Now == DelveIntro.Beat.Opening; seconds += 1f / 60f) { last = GetViewport().GetCamera3D().GlobalTransform; await Frames(1); }
+        await Frames(1);
+        var own = _player.Camera.Camera.GlobalTransform;
+        Check("It lasts 20 to 30 seconds", seconds is >= 20f and <= 30f, $"{seconds:0.0} s");
+        Check("And ends where the player's camera is", last.Origin.DistanceTo(own.Origin) < 0.05f && last.Basis.Z.AngleTo(own.Basis.Z) < 0.02f, $"{last.Origin.DistanceTo(own.Origin):0.000} m, {last.Basis.Z.AngleTo(own.Basis.Z):0.000} rad");
+    }
+
+    private async Task<bool> Held(string action, Func<bool> done, int frames) { Input.ActionPress(action); bool did = await Until(done, frames); Input.ActionRelease(action); await Frames(3); return did; }
+
+    // Nothing but walking, running, looking and using things until there is a weapon
+    private async Task EmptyHands()
+    {
+        await Open();
+        Vector3 from = At;
+        Input.ActionPress("forward"); await Frames(60); Input.ActionRelease("forward"); await Frames(20);
+        Check("Walks", At.Z > from.Z + 1.5f, $"{At}");
+        Vector3 stood = At;
+        float high = At.Y, tall = ((CapsuleShape3D)_player.Motor.Collider.Shape).Height;
+        foreach (string action in new[] { "jump", "crouch", "dash", "fighter_light", "fighter_heavy", "attack", "slide", "roll", "flip", "prime_stance", "spin_modifier" })
+        {
+            if (!InputMap.HasAction(action)) continue;
+            Input.ActionPress(action);
+            for (int i = 0; i < 12; i++) { await Frames(1); high = Mathf.Max(high, At.Y); tall = Mathf.Min(tall, ((CapsuleShape3D)_player.Motor.Collider.Shape).Height); }
+            Input.ActionRelease(action); await Frames(4);
+        }
+        Check("Nor does any of it move the player", ((At - stood) with { Y = 0f }).Length() < 0.1f, $"{At - stood}");
+        Check("No jump, no crouch, nothing drawn, no blow", high < 0.25f && tall > 1.5f && !_player.Weapons.IsRaised && _player.Weapons.Items.Count == 0 && _player.Classes.Kit == null, $"{high:0.00} {tall:0.00} {_player.Weapons.Items.Count}");
     }
 
     // Each weapon: talked over, paid for, held, and its class able to get up the temple by hand
     private async Task Purchase(DelveIntro.Ware ware)
     {
         await Open();
-        Check($"{ware.Name}: starts with no class", _player.Classes.Kit == null && _intro.Now == DelveIntro.Beat.Street);
+        Check($"{ware.Name}: starts with no class", _player.Classes.Kit == null && _player.Bare && _intro.Now == DelveIntro.Beat.Street);
         int i = Array.IndexOf(DelveIntro.Wares, ware);
         var spot = new Vector3(-3.6f, 0.1f, 34f + (i - 2) * 0.75f);
         await Use(spot, Vector3.Left);
         Check($"{ware.Name}: the button opens the talk", _intro.Dialogue.IsActive, _player.Task);
-        await Converse(1);
-        Check($"{ware.Name}: looking costs nothing", _intro.Bought == null && _intro.Talk.Gold == DelveIntro.Purse && _player.Classes.Kit == null);
-        await Use(spot, Vector3.Left);
-        await Converse(0);
+        var talk = _intro.Dialogue;
+        Check($"{ware.Name}: she asks what weapon tonight", talk.Balloon.BodyText == "What weapon tonight?", talk.Balloon.BodyText);
+        await Pick(i);
+        await Frames(5);
+        Check($"{ware.Name}: the camera goes to it", talk.Shows == ware.Cue, talk.Shows);
+        await Pick(1);
+        Check($"{ware.Name}: another costs nothing", _intro.Bought == null && _intro.Talk.Gold == DelveIntro.Purse && _player.Classes.Kit == null && talk.IsActive);
+        await Pick(i);
+        await Pick(0);
+        for (int t = 0; t < 30 && talk.IsActive; t++) { talk.Balloon?.CompleteTyping(); talk.Balloon?.Advance(); await Frames(3); }
+        await Frames(2);
+        var taking = _intro.Taking;
+        Check($"{ware.Name}: it changes hands", taking != null && _player.ProcessMode == ProcessModeEnum.Disabled);
+        if (taking == null) return;
+        float far = 0f, seconds = 0f;
+        for (; IsInstanceValid(taking) && !taking.Over; seconds += 1f / 60f)
+        {
+            if (seconds > 3.2f) far = Mathf.Max(far, Mathf.Max(PalmGap(true), PalmGap(false)));
+            await Frames(1);
+        }
+        Check($"{ware.Name}: four to six seconds, both hands on it", seconds is > 4f and < 6f && far < 0.05f, $"{seconds:0.0} s, {far * 100f:0.0} cm off");
+        await Frames(4);
         Check($"{ware.Name}: makes a {ware.Class}", _intro.Bought == ware && _player.Classes.Kit?.Definition.Name == ware.Class && _intro.Talk.Gold == DelveIntro.Purse - 50, _player.Classes.Kit?.Definition.Name);
         Check($"{ware.Name}: the task names its buttons", !ParkourMovement.MoveList.Fill(_player.Task, true).Contains("not bound"), ParkourMovement.MoveList.Fill(_player.Task, true));
         if (ware.Cue == "axe") Check("The axe is in the hand", _player.PropHands.Held?.Kind.Name == "hatchet");
@@ -196,9 +273,12 @@ public partial class DelveIntroTest : Node
         await Open();
         Check("It is night", _map.GetNode<DirectionalLight3D>("Sun").LightEnergy < 0.2f);
         await Use(new(-3.6f, 0.1f, 32.5f), Vector3.Left);
-        await Converse(0);
+        await Pick(0); await Pick(0); await Converse(0);
+        await Until(() => _intro.Taking != null, 30);
+        _intro.Taking.End();
+        await Frames(4);
         Check("Three of them wait in the tavern without a fight", _intro.Now == DelveIntro.Beat.Tavern && _intro.Left == 3);
-        await Use(new(4f, 0.1f, 74f), Vector3.Right);
+        await Use(new(-3.8f, 0.1f, 70.6f), Vector3.Right * -1f);
         await Frames(120);
         Check("Nobody swings before the question", Self.Health >= Self.MaxHealth || _intro.Dialogue.IsActive);
         await Converse(0);
@@ -207,6 +287,12 @@ public partial class DelveIntroTest : Node
         // Down in the first wave: it starts over
         Self.Take(new HitInfo { Damage = 9999f, Unblockable = true });
         await Until(() => !Self.IsAlive, 30);
+        Check("Down is game over", await Until(() => _chapter.Over is { Title: "Game over" }, 600) && GetTree().Paused);
+        Check("With another go lit first, and the menu below", _chapter.Over.First.Text == "Retry from checkpoint" && _chapter.Over.First.HasFocus() && _chapter.Over.Named("Main menu") != null);
+        await Frames(60);
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true }); await Frames(3);
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = false });
+        await Frames(5);
         Check("After a knockout the wave starts over", await Until(() => Self.IsAlive && _intro.Now == DelveIntro.Beat.WaveOne && _intro.Left == 3 && _intro.Falls == 1, 900), $"{_intro.Now} {_intro.Left}");
         Self.MaxHealth = Self.Health = 99999f;
 
@@ -216,12 +302,16 @@ public partial class DelveIntroTest : Node
         Check("And gets to the door to call it", await Until(() => _intro.Now == DelveIntro.Beat.WaveTwo, 330) && runner.GlobalPosition.Z - DelveIntro.Site.Z < 66f, $"{runner.GlobalPosition - DelveIntro.Site}");
         Check("Five more, and him", _intro.Left == 6, $"{_intro.Left}");
         Check("They come in at the door", await Until(() => _intro.Foes.All(f => f.GlobalPosition.Z - DelveIntro.Site.Z > 62f), 900), string.Join(" ", _intro.Foes.Select(f => (f.GlobalPosition - DelveIntro.Site).ToString("0.0"))));
+        _player.GlobalPosition = DelveIntro.Site + new Vector3(4f, 0.1f, 92f);
+        Check("And follow into the back room", await Until(() => _intro.Foes.All(f => !f.Combatant.IsAlive || f.Combatant.Downed || f.GlobalPosition.Z - DelveIntro.Site.Z > 80f), 900), string.Join(" ", _intro.Foes.Select(f => (f.GlobalPosition - DelveIntro.Site).ToString("0.0"))));
         foreach (var foe in _intro.Foes.ToArray()) Fell(foe);
         Check("The last of them down, the Dealbreaker comes in", await Until(() => _intro.Now == DelveIntro.Beat.BossEntry, 240) && _player.ProcessMode == ProcessModeEnum.Disabled);
         Check("The scene ends by itself", await Until(() => _intro.Now == DelveIntro.Beat.Boss, 400) && _player.ProcessMode == ProcessModeEnum.Inherit && _player.Camera.Camera.Current);
         await Frames(5);
         Self.MaxHealth = Self.Health = 99999f;
         var boss = _intro.Boss;
+        var suit = boss.FindChildren("Plate_*", "BoneAttachment3D", true, false).Cast<BoneAttachment3D>().ToArray();
+        Check("He wears his plate, both sides", suit.Length == 17 && suit.All(p => p.GetChild<MeshInstance3D>(0).Mesh.GetSurfaceCount() > 0), $"{suit.Length} pieces");
         Check("He carries a hammer", boss.Classes.Kit is IStaffUser { Staff.Tip: StaffTip.Hammer });
 
         // Left to himself beside a post he hits it sooner or later
@@ -241,10 +331,9 @@ public partial class DelveIntroTest : Node
         Check("Then somebody has an offer", await Until(() => _intro.Now == DelveIntro.Beat.Offer, 60));
         Check("He walks up and talks", await Until(() => _intro.Dialogue.IsActive, 1500));
         await Converse(0);
-        Check("And haggles over the gear", await Until(() => _chapter.Now == Chapter1.Phase.Haggle, 60));
-        await Frames(5);
-        var card = _chapter.FindChildren("HaggleCard*", "Button", true, false).Cast<Button>().Last(b => !b.Disabled);
-        card.EmitSignal(BaseButton.SignalName.Pressed);
+        await Until(() => _intro.Dialogue.IsActive, 10);
+        await Converse(0);          // straight on into what he lends
+        Check("And over the gear, and that is Part 2", _chapter.Part == 2 && _chapter.Loan.Length > 0, $"{_chapter.Now} {_chapter.Loan.Length}");
         Check("Agreed, it fades to the temple", await Until(() => _intro.Now == DelveIntro.Beat.Climb, 200) && _map.GetNode<DirectionalLight3D>("Sun").LightEnergy > 0.5f);
 
         // Off a ledge

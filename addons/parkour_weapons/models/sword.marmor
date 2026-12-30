@@ -1,5 +1,0 @@
-units("cm")
-blade = extrude2d([(-2.6,0),(2.6,0),(2.2,56),(0,66),(-2.2,56)],-0.5,0.5) | rot(90,0,0) | move(0,0,0) | bevel(sharp,0.3) | mat("blade_steel",color=(0.72,0.75,0.8),metallic=1,roughness=0.25)
-guard = box(17,2.6,2.2) | bevel(all,0.5) | move(0,0,-1.1) | mat("guard_iron",color=(0.28,0.26,0.25),metallic=0.9,roughness=0.45)
-grip = cyl(1.4,13,segs=8) | move(0,0,-8.6) | mat("leather",color=(0.25,0.12,0.06),roughness=0.85)
-pommel = icosphere(2.4,subdivs=1) | move(0,0,-16.8) | mat("pommel_iron",color=(0.28,0.26,0.25),metallic=0.9,roughness=0.45)

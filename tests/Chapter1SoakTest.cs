@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -17,6 +18,7 @@ public partial class Chapter1SoakTest : Node
 
     public override async void _Ready()
     {
+        ProcessMode = ProcessModeEnum.Always;
         try { await Run(); }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "SOAK ALL PASSED" : $"SOAK {_failures} FAILED");
@@ -25,14 +27,25 @@ public partial class Chapter1SoakTest : Node
 
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
 
-    private static Button FindButton(Node root, string text)
+    // The first answer that can be given, after asking for more once if push
+    private async Task Talk(Conversation talk, bool push)
     {
-        foreach (var child in root.GetChildren())
+        for (int i = 0; i < 60 && IsInstanceValid(talk) && talk.IsActive; i++)
         {
-            if (child is Button b && b.Text.StartsWith(text)) return b;
-            if (FindButton(child, text) is { } found) return found;
+            if (talk.Balloon is { } balloon && IsInstanceValid(balloon))
+            {
+                balloon.CompleteTyping();
+                if (balloon.ResponseCount == 0) balloon.Advance();
+                else
+                {
+                    int last = balloon.ResponseCount - 1, pick = 0;
+                    while (balloon.ResponseDisabled(pick)) pick++;
+                    if (push && !balloon.ResponseDisabled(last)) (pick, push) = (last, false);
+                    balloon.ChooseResponse(pick);
+                }
+            }
+            await Frames(3);
         }
-        return null;
     }
 
     private static int CountNamed(Node root, string name)
@@ -46,6 +59,7 @@ public partial class Chapter1SoakTest : Node
     {
         var map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
         AddChild(map);
+        map.ProcessMode = ProcessModeEnum.Pausable;
         var player = map.GetNode<DemoPlayer>("Player");
         await Frames(2);
         player.UseClass("Fighter");
@@ -59,34 +73,30 @@ public partial class Chapter1SoakTest : Node
         {
             // Fresh chapter each loop: free previous chapter + tavern, reset player state.
             map.GetNodeOrNull<Chapter1>("Chapter1")?.QueueFree();
-            map.GetNodeOrNull<TavernCampaign>("TavernCampaign")?.QueueFree();
+            map.GetNodeOrNull<DelveIntro>("DelveIntro")?.QueueFree();
+            GetTree().Paused = false;
             await Frames(3);
             (self.Health, self.Stamina, self.StaminaCap) = (self.MaxHealth, 100f, 1f);
             player.SlowMotion.IsSlow = false;
             self.Stats.Charisma = chas[run % 4];
             var chapter = Chapter1.Open(player);
             await Frames(3);
-            Check($"run{run} tavern", chapter.Now == Chapter1.Phase.Tavern, $"{chapter.Now}");
+            Check($"run{run} market", chapter.Now == Chapter1.Phase.Intro, $"{chapter.Now}");
             Check($"run{run} fresh state", chapter.Gold == 0 && chapter.Deaths == 0 && chapter.Verbs.Count == 0 && !chapter.HasArtifact);
+            var intro = map.GetNode<DelveIntro>("DelveIntro");
+            intro.Shot.End();
+            DelveIntro.Equip(player, DelveIntro.WareNamed("longsword"));
 
             chapter.BeginHaggle();
             await Frames(2);
-            Check($"run{run} one haggle overlay", CountNamed(chapter, "HaggleCenter") == 1, $"{CountNamed(chapter, "HaggleCenter")}");
-            var tavern = map.GetNodeOrNull<TavernCampaign>("TavernCampaign");
-            Check($"run{run} no win overlay", tavern is { EndScreenShown: false });
-            Check($"run{run} three loan cards", CountNamed(chapter, "HaggleCardFail") == 1
-                && CountNamed(chapter, "HaggleCardPass") == 1 && CountNamed(chapter, "HaggleCardGreat") == 1);
-            if (run % 2 == 0 && FindButton(chapter, "Push") is { } push) { push.EmitSignal(Button.SignalName.Pressed); await Frames(2); }
-            Check($"run{run} still one overlay after push", CountNamed(chapter, "HaggleCenter") == 1);
-            // Accept the rated-tier card (VN option cards replace the old Accept button).
-            Button rated = null;
-            void FindRated(Node n) { foreach (var c in n.GetChildren()) { if (c is Button b && b.Name == "HaggleCard" + chapter.Tier) rated = b; FindRated(c); } }
-            FindRated(chapter);
-            Check($"run{run} rated card enabled", rated is { Disabled: false });
-            rated?.EmitSignal(Button.SignalName.Pressed);
+            Check($"run{run} one talk", intro.Dialogue.IsActive);
+            await Talk(intro.Dialogue, push: run % 2 == 0);
+            Check($"run{run} agreed", intro.Now == DelveIntro.Beat.Leaving && chapter.Part == 2, $"{intro.Now}");
+            intro.QueueFree();
+            await Frames(2);
+            chapter.StartDungeon();
             await Frames(3);
             Check($"run{run} floor1 loan", chapter.Now == Chapter1.Phase.Floor1 && chapter.Loan.Length >= 1, $"{chapter.Now} {string.Join(",", chapter.Loan)}");
-            Check($"run{run} haggle overlay gone", CountNamed(chapter, "HaggleCenter") == 0);
 
             // Death on a rotating floor.
             int deathFloor = run % 3;
@@ -98,10 +108,9 @@ public partial class Chapter1SoakTest : Node
             if (run % 3 == 0) { player.SlowMotion.IsSlow = true; await Frames(30); player.SlowMotion.IsSlow = false; }
             if (deathFloor == 1) await Die(player, chapter, run);
 
-            player.GlobalPosition = Chapter1.Site + new Vector3(0, -11f, 55);
+            player.GlobalPosition = Chapter1.Site + new Vector3(0, -11.95f, 57);
             await Frames(8);
-            player.GlobalPosition = Chapter1.Site + new Vector3(0, -8.4f, 64.6f);
-            for (int i = 0; i < 4; i++) { chapter.DrainCore(); await Frames(2); }
+            for (int i = 0; i < 3; i++) { chapter.Guardian.Break(); await Frames(2); }
             Check($"run{run} golem down", chapter.Now == Chapter1.Phase.Gold, $"{chapter.Now}");
             // Walk the opening (no teleport past wall): step through x 4 -> 12 at z 64.
             for (float x = 4f; x <= 12f; x += 2f) { player.GlobalPosition = Chapter1.Site + new Vector3(x, -11f, 64); await Frames(3); }
@@ -110,16 +119,18 @@ public partial class Chapter1SoakTest : Node
 
             if (run == 0)
             {
-                // Standing about for 31 s among the floor's enemies may cost another life.
                 // Collapse timer expiry: fast-forward, all 3 seal doors should show.
-                await Frames(1900);   // 31 s at fixed 60 fps: first room seals
+                // Kept alive, as the Game over screen would stop the clock
+                for (int i = 0; i < 190; i++) { await Frames(10); self.Health = self.MaxHealth; }   // 31 s at fixed 60 fps: first room seals
                 Check("collapse seals first room at 30s", chapter.GetNode<Node3D>("Seal0").Visible && !chapter.GetNode<Node3D>("Seal1").Visible);
             }
 
             player.GlobalPosition = Chapter1.Site + new Vector3(0, 0.5f, 112);
             await Frames(8);
             Check($"run{run} done cap restored", chapter.Now == Chapter1.Phase.Done && self.StaminaCap == 1f, $"{chapter.Now} cap {self.StaminaCap}");
-            Check($"run{run} one hub overlay", CountNamed(chapter, "HubCenter") == 1);
+            await Talk(chapter.Talking, push: false);
+            await Frames(3);
+            Check($"run{run} one end screen", CountNamed(chapter, "EndScreen") == 1, $"{CountNamed(chapter, "EndScreen")}");
             Check($"run{run} deaths counted", run == 0 ? chapter.Deaths >= 1 : chapter.Deaths == 1, $"{chapter.Deaths}");
 
             int foes = 0;
@@ -139,7 +150,10 @@ public partial class Chapter1SoakTest : Node
         self.Take(new HitInfo { Damage = 9999f, Unblockable = true });
         await Frames(10);
         Check($"run{run} death registered", chapter.Deaths >= 1, $"{chapter.Deaths}");
-        for (int i = 0; i < 600 && !self.IsAlive; i++) await Frames(10);   // out-cold respawn
+        for (int i = 0; i < 60 && chapter.Over == null; i++) await Frames(10);
+        Check($"run{run} game over", chapter.Over is { Title: "Game over" });
+        chapter.Over?.First.EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(10);
         Check($"run{run} respawned alive", self.IsAlive);
     }
 }

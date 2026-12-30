@@ -50,6 +50,7 @@ public partial class ParkourMotor
         Body.GlobalPosition = feet;
         _climbCooldown = 0f;
         StepResult none = default;
+        FindHolds();
         if (!HoldOn(feet, normal, ref none)) { IsRopeFlying = true; _ropeWay = Vector3.Zero; }
     }
 }

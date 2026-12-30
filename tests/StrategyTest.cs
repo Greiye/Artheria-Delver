@@ -81,7 +81,7 @@ public partial class StrategyTest : Node
             await Frames(2);
             string said = Said;
             await Tap(Button, 90);
-            Check($"Off balance {what}: {says}", !before.Contains("spare") && said == $"{says}. Hold: spare" && !foe.Combatant.IsAlive, $"{before}, {said}, {foe.Combatant.Health}, {foe.GlobalPosition - Open}");
+            Check($"Off balance {what}: {says}", before != says && said == says && !foe.Combatant.IsAlive, $"{before}, {said}, {foe.Combatant.Health}, {foe.GlobalPosition - Open}");
             bool down = foe.GlobalPosition.Y < 2f;
             foreach (var thing in _things) if (IsInstanceValid(thing)) thing.QueueFree();
             _things.Clear();
@@ -94,26 +94,52 @@ public partial class StrategyTest : Node
         Check("Over a drop they go down it", await End("over a drop", "Push off", () => Block(new(0f, 2f, 0f), new(3f, 4f, 3.8f))), "");
     }
 
+    // Someone on their knees: a tap does nothing, attack held kills, heavy held knocks out, and they wait for as long as it takes
     private async Task TapOrHold()
     {
-        await Stand("Boxer");
-        var foe = Dummy(1.4f);
-        await Frames(3);
-        foe.Combatant.Unbalance(999f, 0f);
-        await Frames(2);
-        Input.ActionPress(Button);
-        await Frames(40);
-        Input.ActionRelease(Button);
-        await Frames(30);
-        Check("Held, they give up", foe.Combatant.IsAlive && foe.Combatant.Yielded > 30f && foe.Combatant.Health == foe.Combatant.MaxHealth, $"{foe.Combatant.Yielded:0}, {foe.Combatant.Health}");
-        Check("And it isn't asked again", Said == "", Said);
+        async Task<CombatDummy> Beaten()
+        {
+            await Stand("Boxer");
+            var foe = Dummy(1.4f);
+            foe.Combatant.Kneels = true;
+            await Frames(3);
+            foe.Combatant.Take(Blow(Self, 9999f, 0f));
+            await Frames(10);
+            return foe;
+        }
+        async Task Hold(PadSlot slot, int frames)
+        {
+            Input.ActionPress(PadLayout.ActionOf(slot));
+            await Frames(frames);
+            Input.ActionRelease(PadLayout.ActionOf(slot));
+            await Frames(50);
+        }
+        var foe = await Beaten();
+        Check("At no health they go down on their knees", foe.Combatant is { IsAlive: true, Downed: true } && Classes.Fallen == foe.Combatant && foe.Current == "yield", $"{foe.Combatant.Health}, {foe.Current}");
+        await Tap(PadLayout.ActionOf(PadSlot.X), 30);
+        await Tap(PadLayout.ActionOf(PadSlot.Y), 30);
+        foe.Combatant.Take(Blow(Self, 50f, 0f));
+        Check("A tap or a stray blow does nothing", foe.Combatant.Downed && !Classes.Striker.IsBusy && _player.IsOnFloor(), $"{foe.Combatant.Health}");
+        await Hold(PadSlot.X, 25);
+        Check("Nor does holding it too briefly", foe.Combatant.Downed && Classes.EndingDone == 0f, "");
+        await Frames(600);
+        Check("They wait", foe.Combatant.Downed && Classes.Fallen == foe.Combatant, "");
+        await Hold(PadSlot.X, 45);
+        Check("Attack held kills", foe.Combatant is { IsAlive: false, KnockedOut: false }, $"{foe.Combatant.Health}");
+        foe = await Beaten();
+        await Hold(PadSlot.Y, 45);
+        Check("Heavy held knocks out", foe.Combatant is { IsAlive: false, KnockedOut: true }, $"{foe.Combatant.Health}");
+        foe = await Beaten();
+        var other = Dummy(1.2f);
+        (other.GlobalPosition, foe.GlobalPosition) = (other.GlobalPosition, foe.GlobalPosition + Vector3.Right * 0.9f);
+        await Frames(5);
+        Check("Someone still standing in front comes first", Classes.Fallen == null, "");
+        other.Combatant.Take(Blow(null, 9999f, 0f));
         await Stand("Boxer");
         foe = Dummy(1.4f);
-        await Frames(3);
-        foe.Combatant.Unbalance(999f, 0f);
-        await Frames(2);
-        await Tap(Button, 60);
-        Check("Tapped, it is over", !foe.Combatant.IsAlive, "");
+        foe.Combatant.Kneels = true;
+        foe.Combatant.Take(Blow(null, 9999f, 0f));
+        Check("A pit is still the end", !foe.Combatant.IsAlive, "");
     }
 
     private async Task Balance()

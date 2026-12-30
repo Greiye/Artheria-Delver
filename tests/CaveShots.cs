@@ -16,6 +16,7 @@ public partial class CaveShots : Node
         ("f2_mid", 3, new(-4f, -9.5f, 34f), new(1f, -9.5f, 60f), 72f),
         ("f2_guardian", 3, new(4.5f, -9f, 51f), new(-1f, -8f, 64f), 72f),
         ("f3_top", 4, new(-3f, 0.5f, 98f), new(1f, 3f, 114f), 75f),
+        ("f3_traps", 4, new(3.5f, -6.5f, 77f), new(0f, -7.4f, 88f), 75f),
         ("f3_climb", 4, new(2f, -8.5f, 78f), new(0f, -1f, 104f), 75f),
     ];
 
@@ -38,7 +39,7 @@ public partial class CaveShots : Node
                 player.Enemies = false;
                 await Frames(2);
                 player.UseClass("Fighter");
-                Chapter1.Open(player, part = view.Part);
+                Enter(player, part = view.Part);
                 await Frames(20);
                 foreach (var layer in GetTree().Root.FindChildren("*", "CanvasLayer", true, false)) ((CanvasLayer)layer).Visible = false;
                 map.AddChild(camera = new Camera3D { Far = 300f });
@@ -53,6 +54,15 @@ public partial class CaveShots : Node
         GetTree().Quit();
     }
 
+    // Part 2 starts with the climb up to the temple: past it, to Floor 1
+    private static void Enter(DemoPlayer player, int part)
+    {
+        var chapter = Chapter1.Open(player, part);
+        if (part != 2) return;
+        player.GetParent().GetNode<DelveIntro>("DelveIntro").QueueFree();
+        chapter.StartDungeon();
+    }
+
     // For --write-movie: the player's own camera, walking in. walk=2 the cavern, walk=4 the climb out.
     private async Task Walk(int part)
     {
@@ -62,7 +72,7 @@ public partial class CaveShots : Node
         player.Enemies = false;
         await Frames(2);
         player.UseClass("Fighter");
-        Chapter1.Open(player, part);
+        Enter(player, part);
         foreach (var layer in GetTree().Root.FindChildren("*", "CanvasLayer", true, false)) ((CanvasLayer)layer).Visible = false;
         await Frames(30);
         Input.ActionPress("forward");

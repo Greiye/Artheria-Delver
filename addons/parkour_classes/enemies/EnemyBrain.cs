@@ -81,7 +81,7 @@ public sealed partial class EnemyBrain
             Behavior.When(() => _hands.Playing, Behavior.Do(Attack)),
             Behavior.When(() => Heals, Behavior.Do(PatchUp)),
             Behavior.When(() => Lagging, Behavior.Do(GoHome)),
-            Behavior.When(() => Fighting && HasTurn && Tuning.Attack && _rest <= 0f, Behavior.Do(Approach)),
+            Behavior.When(() => Fighting && HasTurn && Tuning.Attack && _rest <= 0f && !GoingRound, Behavior.Do(Approach)),
             Behavior.When(() => Fighting, Behavior.Do(Circle)),
             Behavior.When(() => Foe != null, Behavior.Do(Search)),
             Behavior.When(() => _doubt != null, Behavior.Do(LookInto)),
@@ -275,9 +275,9 @@ public sealed partial class EnemyBrain
         if ((_calm += dt) > 2f) (_calm, _blows) = (0f, 0);
         if (_react < 0f || (_react -= dt) > 0f) return;
         _react = -1f;
-        if (_stepping) { _stepping = false; if (Able && coming && _host.CanDodge) Step(); return; }
+        if (_stepping) { _stepping = false; if (Able && coming && _host.CanDodge && !NearDrop) Step(); return; }
         if (!Able || Lame || _guard > 0f || Self.Fooled > 0f || GD.Randf() > ChanceToStop) return;
-        bool dodge = Tuning.Dodge && _book.Dodge != null && _host.CanDodge && (!Tuning.Block || _book.Guard == null || GD.Randf() < 0.35f);
+        bool dodge = Tuning.Dodge && _book.Dodge != null && _host.CanDodge && !NearDrop && (!Tuning.Block || _book.Guard == null || GD.Randf() < 0.35f);
         // Only just before it lands: any sooner and the step is over by then
         if (dodge && Foe.BlowIn > StepAhead) (_stepping, _react) = (true, Foe.BlowIn - StepAhead);
         else if (dodge) Step();
@@ -374,6 +374,8 @@ public sealed partial class EnemyBrain
         Doing = "lining up";
         if (!_host.CanAct || (Self.Facing.AngleTo(ToFoe) > 0.3f && !_next.Prop)) return;
         if (_book.KeepsAway && _next.To > 3f && !_host.Striker.CanSee(Foe)) { Wish = Sideways(); return; }
+        // Nothing that leaps goes over a gap or down to someone
+        if (_next.From > 3f && !_book.KeepsAway && !Edges.Between(Self, Foe)) { _used[_next] = _clock; _next = null; Circle(dt); return; }
         _used[_next] = _clock;
         _hands.Play(_next.Buttons);
         _squad.Began(this);
@@ -489,6 +491,7 @@ public sealed partial class EnemyBrain
     // Between attacks, and while others have their turn: round the foe, at arm's length and a bit
     private void Circle(float dt)
     {
+        if (Post != null && Tuning.Chase) { TakePost(dt); return; }
         Doing = _book.KeepsAway ? "keeping away" : "circling";
         Face = ToFoe;
         float far = ToFoe.Length(), stand = _book.Stand + (HasTurn || _book.KeepsAway ? 0f : 1.6f);
@@ -502,8 +505,12 @@ public sealed partial class EnemyBrain
         }
         else if (far < stand - 0.6f) Wish = (-ToFoe.Normalized() + Sideways() * 0.5f).Normalized() * (_book.KeepsAway && far < 3f ? 1f : 0.75f);
         else Wish = Sideways() * 0.55f;
-        // A circling boxer keeps its guard up in range instead of
-        // standing passive while a squadmate has the turn.
+        BoxGuard(dt, far);
+    }
+
+    // A circling boxer keeps its guard up in range instead of standing passive while a squadmate has the turn.
+    private void BoxGuard(float dt, float far)
+    {
         _boxGuardCd -= dt;
         if (IsBoxer && far < 3.5f && !_hands.Playing && _boxGuardCd <= 0f)
         {
@@ -590,6 +597,7 @@ public sealed partial class EnemyBrain
 
     private Vector3 Steer(Vector3 wish)
     {
+        float ahead = Ahead;
         Vector3 apart = Vector3.Zero;
         foreach (var mate in _squad.Brains)
             if (mate != this && mate.Self.IsAlive && Flat(Here - mate.Here) is var gap && gap.Length() is > 0.01f and < 1.5f) apart += gap.Normalized() * (1.5f - gap.Length());
@@ -603,24 +611,30 @@ public sealed partial class EnemyBrain
         _round = wet ? 2f : _round - 0.1f;
         if (_round > 0f)
             foreach (float turn in new[] { 0f, 35f, 75f, 115f, 150f })
-                if (wish.Rotated(Vector3.Up, Mathf.DegToRad(turn * _side)) is var round && Clear(round)) return round;
+                if (wish.Rotated(Vector3.Up, Mathf.DegToRad(turn * _side)) is var round && Clear(round, ahead)) return round;
         foreach (float turn in new[] { 0f, 35f * _turn, -35f * _turn, 75f * _turn, -75f * _turn, 115f * _turn, -115f * _turn })
         {
             Vector3 way = wish.Rotated(Vector3.Up, Mathf.DegToRad(turn));
-            if (Clear(way)) return way;
+            if (Clear(way, ahead)) return way;
         }
         return Vector3.Zero;
     }
 
-    private bool Clear(Vector3 way)
+    // How far ahead there must be floor: what it covers until it next looks, and what it takes to stop or to finish a step aside
+    private float Ahead => _hands.Playing && Doing == "dodging" ? 2.8f : 0.9f + 0.25f * Flat(Self.Body.Velocity).Length();
+
+    private bool Clear(Vector3 way, float ahead)
     {
         Vector3 feet = Here;
         float chest = Self.Crawling ? 0.4f : 1.25f;
         // At the chest: what is lower can be hopped over
         if (Area.Ray(Self, feet + Vector3.Up * chest, feet + Vector3.Up * chest + way * 1.3f, out _, out _, out _)) return false;
-        bool ground = Ground(way * 0.9f, out var at);
         if (Shunned(way)) return false;
-        return (ground && at.Y >= feet.Y - 1.6f) || (Foe != null && Foe.Body.GlobalPosition.Y < feet.Y - 1.6f);
+        for (float s = 0.9f; ; s = Mathf.Min(s + 0.7f, ahead))
+        {
+            if (!Edges.Floor(Self, feet + way * s)) return false;
+            if (s >= ahead) return true;
+        }
     }
 
     // Twice, for the gaps between stepping stones. Once in it, any way is a way out
@@ -699,11 +713,51 @@ public sealed class EnemySquad(EnemyTuning tuning)
         foreach (var brain in Brains) _since[brain] = brain.HasTurn ? _since.GetValueOrDefault(brain) + dt : 0f;
         if ((_wait -= dt) > 0f) return;
         _wait = 0.25f;
+        // Whoever has lost sight of it has no turn either, or theirs is given out twice
+        foreach (var brain in Brains) if (!brain.Self.IsAlive || !brain.Fighting) brain.HasTurn = false;
         foreach (var group in Brains.Where(b => b.Self.IsAlive && b.Fighting && !b.Withdraws).GroupBy(b => b.Foe))
         {
-            float Score(EnemyBrain b) => b.Self.GlobalPosition.DistanceTo(group.Key.GlobalPosition) + (b.HasTurn ? _since[b] > Longest ? 4f : -Holding : 0f) + (b.Self.Stunned > 0f ? 3f : 0f);
+            // Who is in front or has got behind goes first, who is still on the way round last
+            float Score(EnemyBrain b) => (b.Post == null ? 0f : b.GoingRound ? 3f : b.Post.Role == "side" ? 0f : -0.8f) + b.Self.GlobalPosition.DistanceTo(group.Key.GlobalPosition) + (b.HasTurn ? _since[b] > Longest ? 4f : -Holding : 0f) + (b.Self.Stunned > 0f ? 3f : 0f);
             int at = 0;
             foreach (var brain in group.OrderBy(Score).ToList()) brain.HasTurn = !Tuning.TakeTurns || at++ < Tuning.AttackAtOnce;
+            if (Leader == null && Tuning.TakeTurns && Tuning.Surround) Surround(group.Key, group.ToList());
         }
+    }
+
+    // One in front, one behind, the others round about: AgentAi.Ring says who goes where. Those who fight from far off see to themselves
+    private readonly AgentAi.Ring _ring = new();
+    private readonly Dictionary<Combatant, Vector3> _heading = new();
+
+    private void Surround(Combatant foe, List<EnemyBrain> all)
+    {
+        foreach (var gone in _heading.Keys.Where(k => !GodotObject.IsInstanceValid(k) || !k.IsAlive).ToList()) _heading.Remove(gone);
+        var ahead = _heading.TryGetValue(foe, out var before) && before.Lerp(foe.Facing, 0.4f) is var turned && turned.LengthSquared() > 0.01f ? turned.Normalized() : foe.Facing;     // doesn't jump with every glance
+        _heading[foe] = ahead;
+        var near = all.Where(b => !b.KeepsOff && b.Self.HeldBy == null && b.Self.Floored <= 0f && b.Self.Yielded <= 0f).ToList();
+        foreach (var brain in all) if (!near.Contains(brain)) brain.Post = null;
+        if (near.Count < 2) { foreach (var brain in near) brain.Post = null; return; }
+        Vector3 at = foe.Body.GlobalPosition;
+        var ids = near.ToDictionary(b => b.Self.GetInstanceId().ToString());
+        var places = _ring.Place(foe.GetInstanceId().ToString(), ids.Select(p => new AgentAi.Stand(p.Key, Mathf.RadToDeg(ahead.SignedAngleTo((p.Value.Self.Body.GlobalPosition - at) with { Y = 0f }, Vector3.Up)))));
+        foreach (var (id, place) in places)
+        {
+            var brain = ids[id];
+            brain.Post = Standing(foe, ahead, place, brain);
+        }
+    }
+
+    // The place itself, or the nearest to it where there is room to stand and no drop behind
+    private static EnemyPost Standing(Combatant foe, Vector3 ahead, AgentAi.RingPlace place, EnemyBrain who)
+    {
+        Vector3 at = foe.Body.GlobalPosition;
+        foreach (float off in new[] { 0f, 25f, -25f, 50f, -50f })
+        {
+            Vector3 way = ahead.Rotated(Vector3.Up, Mathf.DegToRad((float)place.Angle + off));
+            float far = EnemyPost.Usual + (place.Row > 0 ? 1.3f : 0f);
+            if (Area.Ray(who.Self, at + Vector3.Up * 1.25f, at + Vector3.Up * 1.25f + way * (far + 0.4f), out _, out _, out _)) continue;
+            if (Edges.Floor(who.Self, at + way * far) && Edges.Floor(who.Self, at + way * (far + 1.2f))) return new(place.Role, way, far);
+        }
+        return null;
     }
 }

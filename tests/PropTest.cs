@@ -34,7 +34,7 @@ public partial class PropTest : Node
         foreach (var arg in OS.GetCmdlineUserArgs()) if (arg.StartsWith("--part=")) part = arg[7..].ToInt();
         try
         {
-            if (part is 0 or 1) { await Rest(); await Carrying(); await Throwing(); }
+            if (part is 0 or 1) { await Rest(); await Carrying(); await Throwing(); await Charging(); await Knives(); }
             if (part is 0 or 2) { await Swinging(); await Breaking(); await Bodies(); }
             if (part is 0 or 3) { await Weapons(); await Rules(); await Places(); }
         }
@@ -119,6 +119,90 @@ public partial class PropTest : Node
         bool broke = await Until(() => !IsInstanceValid(bottle) || bottle.IsBroken, 90);
         Check("A bottle breaks on a wall", broke && Pieces > 3, $"{Pieces} pieces");
         wall.QueueFree();
+    }
+
+    private async Task Charging()
+    {
+        float tap = PropHands.ThrowSpeed(2f, 1f), full = PropHands.ThrowSpeed(2f, 1f, 1f);
+        float last = 0f;
+        bool rising = true;
+        for (int i = 0; i <= 10; i++) { float s = PropHands.ThrowSpeed(2f, 1f, i / 10f); rising &= s > last; last = s; }
+        Check("Charge only adds speed, within its bounds", rising && Mathf.IsEqualApprox(full, tap * 1.35f) && PropHands.ThrowSpeed(2f, 1f, -1f) == tap && PropHands.ThrowSpeed(2f, 1f, 9f) == full, $"{tap:0.00} to {full:0.00} m/s");
+        var speeds = new List<float>();
+        foreach (var kind in new[] { PropKind.Bottle, PropKind.Crate })
+        foreach (int held in new[] { 3, 90 })
+        {
+            await Set();
+            var prop = await InHand(kind);
+            float speed = -1f;
+            void Note(Prop p) => speed = p.LinearVelocity.Length();
+            Hands.Thrown += Note;
+            if (!kind.Heavy) { Input.ActionPress("aim"); await Frames(15); }
+            Input.ActionPress("attack");
+            await Frames(held);
+            bool waits = Hands.Held == prop && Hands.IsCharging && !Hands.IsThrowing;
+            float charge = Hands.Charge;
+            Input.ActionRelease("aim");     // first, which must not put it down
+            await Frames(3);
+            waits &= Hands.Held == prop;
+            Input.ActionRelease("attack");
+            await Until(() => speed >= 0f, 60);
+            Hands.Thrown -= Note;
+            speeds.Add(speed);
+            Check($"A {kind.Name} is thrown when attack is let go, after {held} frames", waits && speed > 0f && !Hands.IsCharging && (held == 3 ? charge == 0f : charge == 1f), $"charge {charge:0.00}, {speed:0.0} m/s");
+        }
+        Check("A charged throw is faster", speeds[1] > speeds[0] * 1.2f && speeds[3] > speeds[2] * 1.2f, string.Join(", ", speeds.Select(s => $"{s:0.0}")));
+        await Set();
+        await InHand(PropKind.Bottle);
+        Input.ActionPress("aim"); await Frames(15);
+        Input.ActionPress("attack"); await Frames(10);
+        Hands.PutDown();
+        Input.ActionRelease("attack"); Input.ActionRelease("aim");
+        await Frames(30);
+        Check("Losing it ends the charge", Hands.Held == null && !Hands.IsCharging && !Hands.IsThrowing, "");
+    }
+
+    private async Task Knives()
+    {
+        await Set();
+        var mine = _player.Weapons;
+        var theirs = new ParkourWeapons.ParkourWeapons { Motor = _player.Motor, Skeleton = mine.Skeleton, Camera = mine.Camera, ProcessMode = ProcessModeEnum.Disabled };
+        _scene.AddChild(theirs);
+        ThrownKnife Fly()
+        {
+            var from = _player.GlobalPosition + _player.Classes.Self.Facing * 6f + Vector3.Up * 1.1f;
+            var knife = new ThrownKnife { Owner_ = theirs, Item = theirs.Pick(Weapon.Knife), Velocity = -_player.Classes.Self.Facing * 14f + Vector3.Up * 2f, Position = from };
+            _scene.AddChild(knife);
+            return knife;
+        }
+        mine.Draw(Weapon.Knife);
+        mine.TryThrow();
+        await Until(() => GetTree().GetNodesInGroup(ThrownKnife.Group).Count > 0, 90);
+        mine.Draw(Weapon.None);
+        Check("Not their own", GetTree().GetNodesInGroup(ThrownKnife.Group).Count == 1 && Hands.IncomingKnife() == null, "");
+        mine.Restock();
+        await Frames(2);
+        var item = mine.Pick(Weapon.Knife);
+        bool infinite = mine.InfiniteKnives;
+        mine.InfiniteKnives = false;
+        mine.Draw(Weapon.Knife);
+        mine.TryThrow();           // one short, so the catch shows in the count
+        await Frames(60);
+        mine.Draw(Weapon.None);
+        int before = item.Count;
+        var flying = Fly();
+        bool seen = await Until(() => Hands.IncomingKnife() == flying, 60);
+        float near = flying.GlobalPosition.DistanceTo(_player.GlobalPosition + Vector3.Up * 1.1f);
+        await Press("attack", 5);
+        Check("Attack catches a knife out of the air", seen && !IsInstanceValid(flying) && mine.Current == Weapon.Knife && item.Count == before + 1, $"seen {seen} at {near:0.0} m, {before} to {item.Count} knives, holding {mine.Current}");
+        mine.Draw(Weapon.None);
+        flying = Fly();
+        await Frames(60);
+        Check("Left alone it is not caught", IsInstanceValid(flying) && item.Count == before + 1, $"{item.Count} knives");
+        flying.QueueFree();
+        mine.InfiniteKnives = infinite;
+        mine.Restock();
+        theirs.QueueFree();
     }
 
     private async Task Swinging()

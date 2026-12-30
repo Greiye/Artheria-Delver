@@ -18,7 +18,7 @@ public partial class Chapter1
     public List<string> Relics { get; } = [];
     public HashSet<string> Visited { get; } = [];
 
-    private OmniLight3D _torch, _coreLight, _flareLight;
+    private OmniLight3D _torch, _flareLight;
     private readonly List<OmniLight3D> _brazierPool = [];
     private readonly Vector3[] _braziers = [new(-7, -10.4f, 12), new(7, -10.4f, 44), new(-6, -10.4f, 58), new(6, -10.4f, 70), new(0, 1.2f, -14)];
     private Node3D _sentinelNode, _sporeNode, _batNode;
@@ -43,8 +43,8 @@ public partial class Chapter1
             AddChild(new MeshInstance3D { Position = at, Mesh = new SphereMesh { Radius = 0.9f, Height = 0.7f, Material = new StandardMaterial3D { AlbedoColor = new(0.10f, 0.42f, 0.38f), Roughness = 0.45f, EmissionEnabled = true, Emission = new(0.05f, 0.55f, 0.48f), EmissionEnergyMultiplier = 0.5f } } });
             Label("bounce", at + new Vector3(0, 0.9f, 0), new Color(0.6f, 1f, 0.9f));
         }
-        Label("rope anchor (E)", new(-6.5f, -8.6f, 40), new Color(1f, 0.9f, 0.6f));
-        Label("grapple point (E)", new(-2.5f, -10f, 40), new Color(1f, 0.9f, 0.6f));
+        Label("rope anchor", new(-6.5f, -8.6f, 40), new Color(1f, 0.9f, 0.6f));
+        Label("grapple point", new(-2.5f, -10f, 40), new Color(1f, 0.9f, 0.6f));
         Label("checkpoint totem", new(3, -10.6f, 9), new Color(0.8f, 1f, 0.8f));
         Prop("ruin-pedestal.glb", new(3, -12, 9));
         if (SystemRegistry.IsOn("noise-map"))
@@ -58,8 +58,27 @@ public partial class Chapter1
             _mapLabel.AddThemeFontSizeOverride("font_size", 16);
             _ui.AddChild(_mapLabel);
         }
+        BindTools();
+        for (int i = 0; i < Guardian.Cores.Count; i++)
+        {
+            int which = i;
+            Guardian.Cores[i].AddChild(new Interactable
+            {
+                Name = "Core", AnchorHeight = 0.3f, Prompt = () => $"Hold: drain the core {Guardian.Drained * 100f:0}%", Range = 2.4f, Enabled = () => Guardian.Broken == which && Guardian.AtCore, Held = Guardian.Drain,
+            });
+        }
+        Use("RopeAnchor", RopeAt, () => Lent("rope") ? "Climb the rope" : "No rope. He lent you none", 3f, () => InBelly && At.DistanceTo(RopeAt) < 3f, UseRope);
+        Use("GrapplePoint", GrappleAt, () => Lent("grapple") ? "Swing on the grapple" : "No grapple. He lent you none", 2.5f, () => InBelly && At.DistanceTo(GrappleAt) < 2.5f, UseGrapple);
         _systemsReady = true;
     }
+
+    private static readonly Vector3 RopeAt = new(-6.5f, -11f, 40), GrappleAt = new(-2.5f, -11f, 40);
+    private const float BatSize = 0.2f, BatHits = 0.9f;        // the model is 4.3 m from wing tip to wing tip as it comes
+    private bool InBelly => Now is Phase.Floor2 or Phase.Golem;
+    private bool Lent(string item) => Array.Exists(Loan, i => i == item);
+
+    private void Use(string name, Vector3 at, Func<string> prompt, float range, Func<bool> when, Action act)
+        => AddChild(new Interactable { Name = name, Position = at, Prompt = prompt, Range = range, Enabled = when, Act = act });
 
     private void MakeLights()
     {
@@ -70,8 +89,6 @@ public partial class Chapter1
             var l = new OmniLight3D { LightColor = new(1f, 0.55f, 0.25f), ShadowEnabled = false, OmniRange = 10f, LightEnergy = 0f };
             AddChild(l); _brazierPool.Add(l);
         }
-        _coreLight = new OmniLight3D { Position = new(0, -8.8f, 64.6f), LightColor = new(0.2f, 0.95f, 0.9f), ShadowEnabled = false, OmniRange = 7f };
-        AddChild(_coreLight);
         _flareLight = new OmniLight3D { LightColor = new(1f, 0.3f, 0.2f), ShadowEnabled = false, OmniRange = 12f, LightEnergy = 0f };
         AddChild(_flareLight);
     }
@@ -80,7 +97,7 @@ public partial class Chapter1
     {
         _sentinelNode = Prop("monster-sentinel.glb", new(-5, -12, 34));
         _sporeNode = Prop("monster-mushnub.glb", new(4, -12, 28));
-        _batNode = Prop("monster-bat.glb", _batHome);
+        _batNode = Prop("monster-bat.glb", _batHome, 0f, BatSize);
         _slamRing = new MeshInstance3D { Visible = false, Mesh = new CylinderMesh { TopRadius = 3.2f, BottomRadius = 3.2f, Height = 0.08f, Material = Paint(new Color(0.9f, 0.25f, 0.15f, 0.7f)) } };
         AddChild(_slamRing);
         _puffBall = Ball(new Color(0.4f, 0.95f, 0.8f), 0.45f);
@@ -120,11 +137,11 @@ public partial class Chapter1
         if (_noiseLabel != null) _noiseLabel.Text = Now is Phase.Floor1 or Phase.Floor2 or Phase.Golem ? $"noise {NoiseNow:0}m  torch {TorchBurn * 100:0}%" : "";
         if (_torch != null) TorchTick(dt);
         SightTick(dt);
+        Player.NoLimpOnPad = InBelly;
         if (_sentinelNode != null) MonsterTick(dt);
         PickupTick();
         if (_mapLabel != null) MapTick();
         if (_flareAt > 0f && _flareLight != null) { _flareAt -= dt; _flareLight.LightEnergy = Mathf.Max(0f, _flareAt); _flareBall.Visible = _flareAt > 0f; }
-        if (_coreLight != null) _coreLight.LightEnergy = Now == Phase.Golem ? 1.2f + 0.8f * Mathf.Sin(Time * 4f) : 0.4f;
         // Bounce mushrooms.
         if (Now == Phase.Floor1 && Player.Velocity.Y <= 0.5f)
             foreach (var at in new[] { new Vector3(-3, 0.5f, -20), new Vector3(3, 0.5f, -13) })
@@ -204,7 +221,7 @@ public partial class Chapter1
                 + new Vector3(0, Mathf.Sin(t * Mathf.Pi) * -1.2f, 0);
             if (t >= 1f)
             {
-                if (At.DistanceTo(_batNode.Position) < 2f) Hurt(Chapter1Rules.TrapPower(16f) * Chapter1Rules.MonsterDamageScale, "Swooped");
+                if ((At + Vector3.Up * 1.2f).DistanceTo(_batNode.Position) < BatHits) Hurt(Chapter1Rules.TrapPower(16f) * Chapter1Rules.MonsterDamageScale, "Swooped");
                 _swoopAt = -1f; _batNode.Position = _batHome;
             }
         }
@@ -261,96 +278,49 @@ public partial class Chapter1
         _mapLabel.Text = Visited.Count == 0 ? "" : "map: " + string.Join(" · ", Visited);
     }
 
-    // Traversal keys: E rope/grapple anchors, F piton, G flare (PEAK-inspired mechanics).
-    private bool SystemsInput(InputEventKey key)
+    // ---------- piton and flare (PEAK-inspired mechanics), on a button each ----------
+    public const string PitonAction = "piton", FlareAction = "flare";
+    public const int Pitons = 3;
+
+    public static void BindTools()
     {
-        if (key.Keycode == Key.F && _pitons < 3 && Now is Phase.Floor2 or Phase.Golem)
-        {
-            _pitons++;
-            Box(At + new Vector3(0, -0.4f, 0), new(0.5f, 0.3f, 0.5f), new Color(0.8f, 0.7f, 0.3f), "Piton" + _pitons);
-            Say("Piton placed", $"{_pitons}/3 anchors. Stand on it, rest.");
-            return true;
-        }
-        if (key.Keycode == Key.G && Now is Phase.Floor2 or Phase.Golem or Phase.Floor3)
-        {
-            if (_flareBall == null || _flareLight == null) { Say("No flare", "Torch and monster systems are off."); return true; }
-            _flareAt = 6f;
-            _flareBall.Position = At + new Vector3(0, 0.4f, -4f);
-            _flareLight.Position = _flareBall.Position;
-            _flareBall.Visible = true;
-            Say("Flare", "Red light marks the way back.");
-            return true;
-        }
-        if (key.Keycode != Key.E) return false;
-        if (At.DistanceTo(new Vector3(-6.5f, -11f, 40)) < 3f)
-        {
-            if (!Array.Exists(Loan, i => i == "rope")) { Say("No rope", "The loan tier gates this shortcut."); return true; }
-            Player.GoTo(GlobalPosition + new Vector3(-6.5f, -7.6f, 40), Mathf.Pi, Player.Motor.Row.Rating);
-            if (!Verbs.Contains("rope")) Verbs.Add("rope");
-            Say("Rope climb", "Anchor holds. Shortcut up.");
-            return true;
-        }
-        if (At.DistanceTo(new Vector3(-2.5f, -11f, 40)) < 2.5f)
-        {
-            if (!Array.Exists(Loan, i => i == "grapple")) { Say("No grapple", "Great tier only. The long way is open."); return true; }
-            var v = Player.Velocity; v = new Vector3(0, 6.5f, 10.5f); Player.Velocity = v;
-            if (!Verbs.Contains("grapple")) Verbs.Add("grapple");
-            Say("Grapple swing", "Over the drop.");
-            return true;
-        }
-        return false;
+        ParkourClasses.PadLayout.Register(PitonAction, JoyButton.DpadLeft, key: Key.F);
+        ParkourClasses.PadLayout.Register(FlareAction, JoyButton.DpadDown, key: Key.G);
     }
 
-    // Golem death crumble + shake (procedural anims).
-    private void GolemCrumble()
+    private void Piton()
     {
-        for (int i = 0; i < 8; i++)
-        {
-            var chunk = new MeshInstance3D
-            {
-                Position = new Vector3((i % 4 - 1.5f) * 1.1f, -9.5f + (i / 4) * 1.4f, 63f + (i % 3)),
-                Mesh = new BoxMesh { Size = Vector3.One * (0.5f + i * 0.07f), Material = Paint(new Color(0.42f, 0.44f, 0.40f)) },
-            };
-            AddChild(chunk);
-            var tween = CreateTween();
-            tween.TweenProperty(chunk, "position:y", -11.7f, 0.7f + i * 0.08f).SetTrans(Tween.TransitionType.Bounce);
-            tween.Parallel().TweenProperty(chunk, "rotation:x", 1.8f, 0.9f);
-        }
-        Say("Guardian crumbles", "Stone rain. The fake wall sighs open.");
+        if (!InBelly || !Self.IsAlive) return;
+        if (_pitons >= Pitons) { Say("No pitons left", ""); return; }
+        _pitons++;
+        Box(At + new Vector3(0, -0.4f, 0), new(0.5f, 0.3f, 0.5f), new Color(0.8f, 0.7f, 0.3f), "Piton" + _pitons);
+        Say("Piton placed", $"{_pitons}/{Pitons} anchors. Stand on it, rest.");
     }
 
-    // Tavern hub post-escape: VN staging, 3 upgrade cards, then recap.
-    private void ShowHub()
+    private void Flare()
     {
-        var root = VnRoot("Hub");
-        VnDialogue(root, "He counts the gold twice. \"You knew it was a battery.\" A smile. \"Spend, delver.\"\n" +
-            $"[b]Gold {Gold}[/b] — buyout 200, tavern upgrade 300, or keep it all.");
-        var cards = new[]
-        {
-            ("buyout", "Buy the loan gear", "torch"),
-            ("upgrade", "Tavern upgrade", "rope"),
-            ("keep", "Keep the gold", "grapple"),
-        };
-        Button first = null;
-        for (int i = 0; i < cards.Length; i++)
-        {
-            var (id, label, item) = cards[i];
-            int price = Chapter1Rules.HubPrice(id);
-            var card = VnCard((Chapter1Rules.Tier)i, price > 0 ? $"{label} — {price}g" : label, [item], 0.075f + i * 0.205f, neutral: true);
-            card.Name = "HubCard" + id;
-            card.Disabled = Gold < price;
-            card.Pressed += () =>
-            {
-                Gold -= price;
-                if (id == "buyout") Verbs.Add("own-gear");
-                if (id == "upgrade") Verbs.Add("tavern-upgrade");
-                CloseVn(root);
-                ShowRecap();
-            };
-            root.AddChild(card);
-            first ??= card;
-        }
-        Input.MouseMode = Input.MouseModeEnum.Visible;
-        first?.GrabFocus();
+        if (Now is not (Phase.Floor2 or Phase.Golem or Phase.Floor3) || !Self.IsAlive) return;
+        if (_flareBall == null || _flareLight == null) { Say("No flare", "Torch and monster systems are off."); return; }
+        _flareAt = 6f;
+        _flareBall.Position = At + new Vector3(0, 0.4f, 0) + Self.Facing * 4f;
+        _flareLight.Position = _flareBall.Position;
+        _flareBall.Visible = true;
+        Say("Flare", "Red light marks the way back.");
+    }
+
+    private void UseRope()
+    {
+        if (!Lent("rope")) { Say("No rope", "The loan tier gates this shortcut."); return; }
+        Player.GoTo(GlobalPosition + new Vector3(-6.5f, -7.6f, 40), Mathf.Pi, Player.Motor.Row.Rating);
+        if (!Verbs.Contains("rope")) Verbs.Add("rope");
+        Say("Rope climb", "Anchor holds. Shortcut up.");
+    }
+
+    private void UseGrapple()
+    {
+        if (!Lent("grapple")) { Say("No grapple", "Great tier only. The long way is open."); return; }
+        Player.Velocity = new Vector3(0, 6.5f, 10.5f);
+        if (!Verbs.Contains("grapple")) Verbs.Add("grapple");
+        Say("Grapple swing", "Over the drop.");
     }
 }

@@ -206,7 +206,7 @@ public partial class Combatant : Node3D
 
     public HitResult Take(HitInfo hit)
     {
-        if (!IsAlive || (hit.Source != null && hit.Source != this && hit.Source.Team == Team)) return HitResult.None;
+        if (!IsAlive || (hit.Source != null && (Downed || (hit.Source != this && hit.Source.Team == Team)))) return HitResult.None;
         bool atHead = hit.On is [BodyZone.Head] || (hit.On == null && hit.At is { } aimed && ZoneAt(aimed) == BodyZone.Head);
         if (Invulnerable > 0f || (HeadOffLine && atHead) || Avoids(hit) || (Ducking && hit is { Ranged: false, Swept: false, OnBlade: false } && hit.On is not [BodyZone.LeftLeg or BodyZone.RightLeg, ..])) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
 
@@ -245,7 +245,8 @@ public partial class Combatant : Node3D
         (Shield, damage) = (Shield - soaked, damage - soaked);
         float least = Mathf.Max(hit.NeverKills ? 1f : 0f, Least);
         bool spent = Tough && !blocked && Health - damage < least;
-        Health = Mathf.Max(least, Health - damage);
+        bool down = Kneels && !Downed && !Endless && hit is { Source: not null, NeverKills: false } && (Tough ? spent : Health - damage <= 0f);
+        Health = Mathf.Max(down ? 1f : least, Health - damage);
         LastHit = on.Length == 1 ? on[0] : null;
         Blow = blocked ? hit with { At = null, Along = null } : hit;
         float grip = Grips.Of(this);        // as it was when the blow came
@@ -297,6 +298,7 @@ public partial class Combatant : Node3D
         if (IsAlive) Grips.Test(this, hit, result, grip);
         if (small.Weapon || small.Part != null) HitSmall(small, hit);
         if (!IsAlive) { Guarding = false; Died?.Invoke(); }
+        else if (down) GoDown();
         return result;
     }
 
@@ -404,7 +406,7 @@ public partial class Combatant : Node3D
     // Harm that is no one's attack, such as a fall. Nothing blocks it. Over the whole body, unless it says where.
     public void Suffer(float damage, BodyZone[] on = null, bool fall = false)
     {
-        if (!IsAlive || damage <= 0f) return;
+        if (!IsAlive || damage <= 0f || (Downed && !fall)) return;
         Blow = null;
         if (Wounds.Enabled && !Endless) Wounds.Take(damage, on ?? Wounds.All, false, fall);
         Lose(damage, fall);
@@ -423,6 +425,7 @@ public partial class Combatant : Node3D
     // Sure: a fall, or a finish, that nobody is too tough for
     private void Lose(float damage, bool sure = false)
     {
+        if (Kneels && !Downed && !sure && !Endless && !Tough && Health - damage <= 0f) { Health = 1f; GoDown(); return; }
         Health = Mathf.Max(sure && !Endless ? 0f : Least, Health - damage);
         if (!IsAlive) { Guarding = false; Died?.Invoke(); }
     }
@@ -477,8 +480,8 @@ public partial class Combatant : Node3D
             Burning = Mathf.Max(0f, Burning - dt);
             if ((_burn += dt) >= CombatRules.BurnEvery) { _burn = 0f; Suffer(CombatRules.BurnDamage); }
         }
-        if (Wounds.Enabled && IsAlive && Wounds.Tick(dt) is > 0f and var lost) Lose(lost);
-        TickOrgans(dt);
+        if (Wounds.Enabled && IsAlive && !Downed && Wounds.Tick(dt) is > 0f and var lost) Lose(lost);
+        if (!Downed) TickOrgans(dt);
         Yielded = Mathf.Max(0f, Yielded - dt);
         if (HeldBy == null) (HeldPoseWeight, Lean) = (Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f), Lean * Mathf.Exp(-8f * dt));
         if (Resting && Breathless <= 0f && IsAlive) Stamina = Mathf.Min(Mathf.Max(FullStamina, Stamina), Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * (Rallied > 0f ? CombatRules.Rally * (1f + CombatRules.RallyPerLevel * (SongLevel - 1)) : 1f) * Stats.Regrowth * (HasOrgans ? Organs.Regrowth : 1f) * dt);
@@ -502,7 +505,7 @@ public partial class Combatant : Node3D
         Guarding = false;
         Resting = true;
         Stunned = Invulnerable = Marked = Buffed = Exposed = Floored = Yielded = BlowIn = 0f;
-        FaceDown = Tired = false;
+        FaceDown = Tired = Downed = KnockedOut = false;
         (Avoiding, Lunge) = (Avoid.None, Vector3.Zero);
         Parrying = Slowed = Rooted = Hasted = Rallied = LightFooted = Firm = Lured = Burning = Staggered = Shield = Asleep = 0f;
         Poise = MostPoise;

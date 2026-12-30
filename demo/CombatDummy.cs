@@ -114,8 +114,9 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Play("idle");
         _anim.Advance(GD.Randf() * 2f);
 
+        Combatant.WentDown += () => { Striker.Cancel(); _lock = 0f; };
+        Combatant.Died += () => { _down = DownTime; Striker.Cancel(); CollisionLayer = 0; if (IsCrawling) { StopCrawling(); _onFront = true; OneShot("fall_front", 3.84f, 3.85f, 0.05f, 0.3f); } else if (Combatant.HeldPoseWeight > 0.5f) LieAsHeld(); else if (Current == "yield") { _onFront = true; OneShot("fall_front", 1.7f, 3.85f, 0.7f, 0.15f); } else if (!_floored) OneShot("fall_back", 0.06f, 0.56f, 0.6f); _floored = true; };
         Combatant.Raised += () => { _down = 0f; Arm(); CollisionLayer = Combatant.FighterLayer; };
-        Combatant.Died += () => { _down = DownTime; Striker.Cancel(); CollisionLayer = 0; if (IsCrawling) { StopCrawling(); _onFront = true; OneShot("fall_front", 3.84f, 3.85f, 0.05f, 0.3f); } else if (Combatant.HeldPoseWeight > 0.5f) LieAsHeld(); else if (!_floored) OneShot("fall_back", 0.06f, 0.56f, 0.6f); _floored = true; };
         Combatant.Struck += Feel;
         Striker.Started += Swing;
     }
@@ -469,7 +470,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
         _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f * Size)), own.Origin + Combatant.Shiver);
 
-        _markText = Thought + (Combatant.Ailment != "" ? Combatant.Ailment.ToLower() : !Combatant.IsAlive ? "" : Combatant.Asleep > 0f ? "asleep" : Combatant.Staggered > 0f ? "staggered" : Combatant.Fooled > 0f ? "fooled" : Combatant.Stamina <= 0f ? "winded" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Summary() : "");
+        _markText = Combatant.Downed ? "" : Thought + (Combatant.Ailment != "" ? Combatant.Ailment.ToLower() : !Combatant.IsAlive ? "" : Combatant.Asleep > 0f ? "asleep" : Combatant.Staggered > 0f ? "staggered" : Combatant.Fooled > 0f ? "fooled" : Combatant.Stamina <= 0f ? "winded" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Summary() : "");
     }
 
     // Covers up against a feint, and forgets what it was about to do

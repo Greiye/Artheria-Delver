@@ -7,7 +7,7 @@ namespace ParkourClasses;
 // Where someone is, or what has just happened, that opens up a move of its own
 public enum Situation { SideAerial, Bar, Line, Ledge, Wall, Sliding, Parried, Dodged, Downed, Behind, AtWall }
 
-// What the context button does just now. With a Foe it is an end to them, and holding the button spares them instead
+// What the context button does just now. With a Foe it is an end to them
 public sealed record ContextMove(string Name, Action Do) { public Combatant Foe { get; init; } }
 
 // LB, while there is something particular to do with it. Each class says what in ClassKit.ContextFor; finishing someone who has lost their
@@ -15,16 +15,15 @@ public sealed record ContextMove(string Name, Action Do) { public Combatant Foe 
 public partial class ClassController
 {
     public const PadSlot ContextSlot = PadSlot.LB;
-    [Export] public float HoldToSpare { get; set; } = 0.35f;        // seconds
 
     public ContextMove Context { get; private set; }                // for the player it is always up to date, for others only as they press
     public bool ContextTakes { get; private set; }                  // the press was the context's, and the class doesn't hear of it until it is let go
     public Combatant Broken => Context?.Foe;                        // who could be finished
-    public event Action<Combatant> Finished, Spared;
+    public event Action<Combatant> Finished;
 
     private const float AfterParry = 0.9f, AfterDodge = 0.8f, Patience = 0.6f, TimedGuard = 0.25f;
-    private float _parried, _dodged, _guardFor, _waited, _holding;
-    private Combatant _parriedFrom, _doomed;
+    private float _parried, _dodged, _guardFor, _waited;
+    private Combatant _parriedFrom;
     private ContextMove _wanted;
     private readonly List<(Situation Now, Combatant Foe)> _now = new();
 
@@ -48,8 +47,7 @@ public partial class ClassController
         bool pressed = Pad == null ? Input.IsActionJustPressed(button) : Pad.IsPressed(ContextSlot), held = Pad == null ? Input.IsActionPressed(button) : Pad.IsHeld(ContextSlot);
         if (!held && !pressed) ContextTakes = false;
         Context = null;
-        if (!InCombat || !Able || Limp || Kit.Performing || Kit.TakesOver(ContextSlot)) { (_doomed, _wanted) = (null, null); return; }
-        if (_doomed != null) { Decide(dt, held); return; }
+        if (!InCombat || !Able || Limp || Kit.Performing || Kit.TakesOver(ContextSlot)) { _wanted = null; return; }
         if (_wanted != null)
         {
             if (CanAct || CanActMoving) { var move = _wanted; _wanted = null; move.Do(); return; }
@@ -62,13 +60,13 @@ public partial class ClassController
         ContextTakes = true;
         Kit.Forget(ContextSlot);
         StayInCombat();
-        if (Context.Foe != null) (_doomed, _holding) = (Context.Foe, 0f);
+        if (Context.Foe is { } broken) { Striker.Cancel(); Finish(broken); }       // the last blow had landed
         else (_wanted, _waited) = (Context, 0f);
     }
 
     private ContextMove Offer()
     {
-        if (KitHasButtons && OffBalance() is { } broken) return new($"{Ending(broken).Name}. Hold: spare", null) { Foe = broken };
+        if (KitHasButtons && OffBalance() is { } broken) return new(HowTo(broken).Name, null) { Foe = broken };
         Look();
         foreach (var (now, foe) in _now) if (Kit.ContextFor(now, foe) is { } move) return move;
         if (KitHasButtons && Target != null && !Kit.UsesProps && FurnitureAhead() is { } prop) return new($"Kick {prop.Kind.Name}", () => KickFurniture(prop));
@@ -142,29 +140,16 @@ public partial class ClassController
         return best;
     }
 
-    private void Decide(float dt, bool held)
-    {
-        var foe = _doomed;
-        if (!IsInstanceValid(foe) || !foe.IsAlive || foe.HeldBy != null || Distance(foe) > 3f || !(CanAct || Striker.IsBusy)) { _doomed = null; return; }
-        foe.StayStaggered(0.1f);       // it is up to them now
-        Context = new("Hold: spare", null) { Foe = foe };
-        if (held) { if ((_holding += dt) >= HoldToSpare) { _doomed = null; Spare(foe); } return; }
-        _doomed = null;
-        Striker.Cancel();       // it had landed
-        Finish(foe);
-    }
-
-    // They give up, and are out of it
+    // They give up, and it is up to you what then
     public void Spare(Combatant foe)
     {
-        (foe.Yielded, foe.Guarding) = (Combatant.Surrender, false);
+        foe.GoDown();
         Recover(0.3f);
         Say("They give up");
         if (Target == foe) Target = Nearest(NextTargetRange);
-        Spared?.Invoke(foe);
     }
 
-    private (string Name, Strike Blow, float Push, Prop With) Ending(Combatant foe)
+    private (string Name, Strike Blow, float Push, Prop With) HowTo(Combatant foe)
     {
         if (foe.Floored > 0f) return ("Finish them on the floor", Stomp, 0f, null);
         if (WallBehind(foe, out _)) return ("Head slam", HeadSlam, 7f, null);
@@ -181,7 +166,7 @@ public partial class ClassController
 
     private void Finish(Combatant foe)
     {
-        var (name, blow, push, prop) = Ending(foe);
+        var (name, blow, push, prop) = HowTo(foe);
         Vector3 way = Flat(foe.Body.GlobalPosition).Normalized();
         if (prop != null) { prop.PickUp(Self); (_smash, _smashFrom, _smashOn) = (prop, prop.GlobalPosition, foe); }
         Striker.Begin(blow with

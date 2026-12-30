@@ -105,7 +105,40 @@ public partial class PadPanel : Control
             DrawStringOutline(_font, over, tell, HorizontalAlignment.Center, 300f, 17, 6, Colors.Black);
             DrawString(_font, over, tell, HorizontalAlignment.Center, 300f, 17, Hurt);
         }
+        if (Camera != null) foreach (var foe in Combatant.All) if (foe.Downed && foe.Team != self.Team && foe.IsInsideTree()) EndPrompt(foe);
         if (IsInstanceValid(Classes.Target) && Classes.Target.IsInsideTree() && Camera != null) Marker(Classes.Target);
+    }
+
+    private const float EndSeen = 14f, EndRing = 17f;
+
+    // Over whoever is on their knees, for as long as they are: what ends it for them, with a ring that fills while the button is held.
+    // Faint until you are near enough and face them
+    private void EndPrompt(Combatant foe)
+    {
+        Vector3 head = foe.Body.GlobalPosition + Vector3.Up * 1.65f * foe.Size;
+        float far = foe.Body.GlobalPosition.DistanceTo(Classes.Self.Body.GlobalPosition);
+        if (far > EndSeen || Camera.IsPositionBehind(head)) return;
+        bool here = Classes.Fallen == foe;
+        float shown = here ? 1f : 0.45f;
+        Vector2 at = Camera.UnprojectPosition(head);
+        Choice(at + new Vector2(-62f, -26f), ClassController.KillSlot, "Kill", Gone);
+        Choice(at + new Vector2(62f, -26f), ClassController.KnockOutSlot, "Knock out", Lit);
+
+        void Choice(Vector2 middle, PadSlot slot, string what, Color ink)
+        {
+            string key = PadOverlay.Short(PadLayout.Name(slot, UsingPad));
+            DrawCircle(middle, EndRing, new Color(0f, 0f, 0f, 0.6f * shown));
+            DrawArc(middle, EndRing, 0f, Mathf.Tau, 40, new Color(1f, 1f, 1f, 0.35f * shown), 3f, true);
+            if (here && Classes.Ending == slot) DrawArc(middle, EndRing, -Mathf.Pi * 0.5f, -Mathf.Pi * 0.5f + Mathf.Tau * Classes.EndingDone, 40, ink, 5f, true);
+            int size = key.Length < 3 ? 17 : 12;
+            Text(middle + new Vector2(-60f, size * 0.36f), key, size);
+            Text(middle + new Vector2(-60f, EndRing + 17f), here ? $"Hold: {what.ToLower()}" : what, 14);
+        }
+        void Text(Vector2 from, string text, int size)
+        {
+            DrawStringOutline(_font, from, text, HorizontalAlignment.Center, 120f, size, 5, new Color(0f, 0f, 0f, shown));
+            DrawString(_font, from, text, HorizontalAlignment.Center, 120f, size, new Color(1f, 1f, 1f, shown));
+        }
     }
 
     // The action TextFor speaks of

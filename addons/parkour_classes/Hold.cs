@@ -68,7 +68,7 @@ public partial class Hold : Node
 
     private void OnStruck(HitInfo hit, HitResult result, float damage) { if (Victim != null && damage >= GripBreakDamage) Release(); }
 
-    public bool CanTake(Combatant victim) => Victim == null && victim.IsAlive && victim.HeldBy == null && !victim.Carried && Fighter.Stunned <= 0f;
+    public bool CanTake(Combatant victim) => Victim == null && victim is { IsAlive: true, Downed: false } && victim.HeldBy == null && !victim.Carried && Fighter.Stunned <= 0f;
 
     public bool Take(Combatant victim, BodyPart part = BodyPart.Torso)
     {
@@ -163,7 +163,7 @@ public partial class Hold : Node
 
     private void Carry(float dt)
     {
-        if (!IsInstanceValid(Victim) || Victim.IsQueuedForDeletion() || !Victim.IsAlive || !Fighter.IsAlive || Fighter.Stunned > 0f) { Release(); return; }
+        if (!IsInstanceValid(Victim) || Victim.IsQueuedForDeletion() || !Victim.IsAlive || Victim.Downed || !Fighter.IsAlive || Fighter.Stunned > 0f) { Release(); return; }
         HeldFor += dt;
         Fighter.Resting = !Pinning;
         bool tires = EscapeTime != EscapeTime.Never;

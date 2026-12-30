@@ -9,7 +9,7 @@ public partial class DemoPlayer
     public const string InjuryHudAction = "hud_injuries";
     public PadOverlay PadView { get; private set; }
     public BodyOverlay BodyView { get; private set; }
-    private bool _padShown = true, _bodyShown;
+    private bool _padShown = true, _bodyShown, _filming;
 
     public bool PadShown { get => _padShown; set { _padShown = value; ShowOverlays(); } }
     public bool InjuriesShown { get => _bodyShown; set { _bodyShown = value; ShowOverlays(); } }
@@ -43,7 +43,7 @@ public partial class DemoPlayer
     private void ShowOverlays()
     {
         if (PadView == null) return;
-        bool may = _allHudVisible && !Ui.Recording && Ui.Effective != UiMode.Hidden;
+        bool may = _allHudVisible && !_filming && !Ui.Recording && Ui.Effective != UiMode.Hidden;
         PadView.SetDisplayed(may && _padShown && Ui.Effective == UiMode.Full);
         BodyView.SetDisplayed(may && _bodyShown);
         BodyView.Modulate = new Color(1f, 1f, 1f, Ui.Effective == UiMode.Minimal ? Mathf.Max(Ui.Opacity, 0.6f) : 1f);
@@ -59,6 +59,7 @@ public partial class DemoPlayer
         yield return ("camera_view", "View, restart (hold)");
         yield return (CaptureTool.CaptureTool.RecordAction, "Record");
         if (!Classes.Self.IsAlive) yield break;
+        if (Bare) { yield return ("forward", "Move"); yield return ("look_up", "Look"); yield break; }
 
         bool music = Classes.Kit is BardKit { Playing: true }, boxes = Classes.InCombat && Classes.Kit is BoxerKit { FullSpectrumHost: true };
         bool zooms = (Classes.Kit == null || Classes.Kit is ParkourKit) && !music;
@@ -72,6 +73,7 @@ public partial class DemoPlayer
             if (boxes) yield return ("boxing_stance", "Stance");
             yield return (HealAction, Kits.Infinite || Kits.Count > 0 ? "Heal (hold)" : "");
             if (Motor.IsRagdolling) yield return ("ragdoll", "Let go: get up");
+            else if (NoLimpOnPad) { yield return (Chapter1.PitonAction, "Piton"); yield return (Chapter1.FlareAction, "Flare"); }
             else if (Motor.RagdollAction != ClassController.Unused) yield return ("ragdoll", "Go limp (hold)");
         }
         if (zooms) yield return ("camera_mod", "Zoom (hold)");

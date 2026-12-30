@@ -7,7 +7,7 @@ using ParkourClasses;
 // and got past by looking, waiting or going round.
 //   Floor 1   a plate in the middle of the landing sets off darts from the pillar beside it
 //   Floor 2   blades swing across the safe way, plates set off the dart wall on the right, spikes come and go on the left
-//   Floor 3   flames out of the second step, presses on the fourth, spikes on the sixth
+//   Floor 3   flames out of the stairs, then presses, then spikes
 public partial class Chapter1
 {
     private sealed record TrapSet(MachineTable Table, Material Stone, Node3D Floor, string Name) { public BuildingMachines Machines; public bool Short; }
@@ -20,8 +20,7 @@ public partial class Chapter1
     private const float South = Mathf.Pi, East = Mathf.Pi / 2f, West = -Mathf.Pi / 2f;      // ways a front can face: towards -Z, +X and -X
     private const float Shafts = Ground + 4f;                                               // height of the axles in the gallery
 
-    private static float StepAt(int i) => Ground + i * 1.5f;
-    private static float StepZ(int i) => 76f + i * 4.5f;
+    private static float StepZ(int i) => 76f + i * 4.5f;                                    // along the stairs
 
     private TrapSet Run(MachineTable table, CaveKit kit, Node3D floor, string name)
     {
@@ -98,12 +97,12 @@ public partial class Chapter1
     private void AscentTrap(CaveKit kit)
     {
         var table = new MachineTable();
-        int clock = table.Add("logic_not", new(-9f, StepAt(1), StepZ(1)));
-        // Flames out of the riser ahead. The two sets keep different time, and there is room between any two
-        for (int i = 0; i < 5; i++) table.Link(clock, table.Add("trap_flame", new(i * 2.2f - 4.4f, StepAt(1) + 0.5f, StepZ(2) - 2.6f), South, 2.8f, i % 2 == 0 ? 2.4f : 1.6f));
+        int clock = table.Add("logic_not", new(-9f, FloorAt(StepZ(1)), StepZ(1)));
+        // Flames out of the stairs, down them. The two sets keep different time, and there is room between any two
+        for (int i = 0; i < 5; i++) table.Link(clock, table.Add("trap_flame", new(i * 2.2f - 4.4f, FloorAt(StepZ(2) - 2.6f) + 0.35f, StepZ(2) - 2.6f), South, 2.8f, i % 2 == 0 ? 2.4f : 1.6f));
 
         // Two presses under a lintel, driven from behind the rock
-        float y = StepAt(3), z = StepZ(3), axle = y + 4.25f;
+        float z = StepZ(3), y = FloorAt(z) + 0.3f, axle = y + 4.25f;
         table.Turn("mech_windmill", new(-14f, axle, z), Vector3.Left);
         table.Shaft(new(-13.25f, axle, z), new(-2.75f, axle, z));
         table.Shaft(new(-2.25f, axle, z), new(2.25f, axle, z));
@@ -117,7 +116,7 @@ public partial class Chapter1
 
         // Spikes over the whole width, every other one on the other beat
         for (int row = 0; row < 2; row++)
-            for (int i = 0; i < 10; i++) table.Link(clock, table.Add("trap_spikes", new(i - 4.5f, StepAt(5), StepZ(5) - 0.5f + row), time: (i / 2 + row) % 2 == 0 ? 2.6f : 1.8f));
+            for (int i = 0; i < 10; i++) table.Link(clock, table.Add("trap_spikes", new(i - 4.5f, FloorAt(StepZ(5) - 0.5f + row), StepZ(5) - 0.5f + row), time: (i / 2 + row) % 2 == 0 ? 2.6f : 1.8f));
         _ascent = Run(table, kit, _lower, "AscentTraps");
     }
 

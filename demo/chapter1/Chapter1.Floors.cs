@@ -19,7 +19,7 @@ public partial class Chapter1
         Vector3 at = ToLocal(top);
         foreach (var child in GetChildren())
         {
-            if (child is not Node3D node || node == _golem || node == _artifact || _sunk.ContainsKey(node) || node.SceneFilePath == "" && !node.Name.ToString().StartsWith("Sign")) continue;
+            if (child is not Node3D node || node == Guardian || node == _artifact || _sunk.ContainsKey(node) || node.SceneFilePath == "" && !node.Name.ToString().StartsWith("Sign")) continue;
             Vector3 off = node.Position - at;
             if (Mathf.Max(Mathf.Abs(off.X), Mathf.Abs(off.Z)) > reach || off.Y is < -0.3f or > 1.5f) continue;
             _sunk[node] = node.Position.Y;

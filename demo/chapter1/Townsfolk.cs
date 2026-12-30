@@ -25,6 +25,7 @@ public partial class Townsfolk : Node3D
         _soldier ??= GD.Load<PackedScene>("res://demo/models/soldier.glb");
         var model = _soldier.Instantiate<Node3D>();
         AddChild(model);
+        model.Rotation = new(0f, Mathf.Pi, 0f);     // it faces +Z
         model.Scale = Vector3.One * (1.8f / 2.79f * Size);
         CombatDummy.DressSoldier(model, Shirt, Pants);
         _anim = (AnimationPlayer)model.FindChildren("*", "AnimationPlayer", true, false)[0];

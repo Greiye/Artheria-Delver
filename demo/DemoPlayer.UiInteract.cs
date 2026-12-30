@@ -112,11 +112,15 @@ public partial class DemoPlayer
         _promptAnchor = chosen.At;
         string prompt = chosen.Target != null ? chosen.Target.Prompt() : $"Pick up {chosen.Prop.Kind.Name}";
         InteractPrompt = _promptText = $"[{MoveList.ButtonFor(InteractAction, _usingPad)}] {prompt}";
-        if (!Input.IsActionJustPressed(ButtonMap.Id(InteractAction))) return;
+        // The same button on a pad ends whoever is on their knees in front of you
+        if (Classes.Fallen != null) _promptText = "";       // and the words over their head stay readable
+        if (Classes.Fallen != null && _usingPad) { InteractPrompt = ""; return; }
+        bool holds = chosen.Target?.Held != null;
+        if (holds ? !Input.IsActionPressed(ButtonMap.Id(InteractAction)) : !Input.IsActionJustPressed(ButtonMap.Id(InteractAction))) return;
         _interactFired = true;
         Classes.Mute(PadSlot.X);
         Classes.Mute(PadSlot.B);
-        if (chosen.Target != null) chosen.Target.Act(); else PropHands.TakeContext(chosen.Prop);
+        if (holds) chosen.Target.Held((float)GetPhysicsProcessDeltaTime()); else if (chosen.Target != null) chosen.Target.Act(); else PropHands.TakeContext(chosen.Prop);
     }
 
     // After Classes.Tick, before Motor.Step: dash shares the button.

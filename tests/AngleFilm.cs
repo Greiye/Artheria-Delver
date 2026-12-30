@@ -83,6 +83,11 @@ public partial class AngleFilm : Node
                 Input.ActionRelease("forward"); await Frames(40); await Still();
                 await Tap("jump"); for (int i = 0; i < 4; i++) { await Frames(9); await Still(); }
                 await Frames(25); break;
+            case "climbdown":
+                m.Agility.Rating = 10; await At(new(-15.4f, 4.05f, -14f), -Mathf.Pi / 2f); Start(3.2f);
+                Input.ActionPress("forward"); await Frames(12); await Tap("slide"); Input.ActionRelease("forward");
+                for (int i = 0; i < 6; i++) { await Frames(9); await Still(); }
+                await Frames(20); break;
             case "vault":
                 await At(new(-29.5f, 0.05f, 26f), -Mathf.Pi / 2f); Start(2.6f);
                 Input.ActionPress("forward"); for (int i = 0; i < 90 && _p.GlobalPosition.X < -26.3f; i++) await Frames(1);

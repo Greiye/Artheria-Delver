@@ -100,6 +100,7 @@ jobs:
           - grappling_test
           - gymnastics_test
           - hit_impact_test
+          - idle_test
           - jiu_jitsu_test
           - level_test
           - lines_test

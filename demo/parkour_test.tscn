@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://ufv2bhqvaeu2"]
 
 [ext_resource type="Script" uid="uid://76c7c6guw3ow" path="res://demo/DemoPlayer.cs" id="1_player"]
+[ext_resource type="PackedScene" path="res://demo/idle/water_bowl.tscn" id="90_bowl"]
 [ext_resource type="Script" uid="uid://ijt7edrinx4w" path="res://addons/parkour_movement/ParkourMotor.cs" id="2_motor"]
 [ext_resource type="Script" uid="uid://v60yaljhr7w" path="res://addons/parkour_movement/ParkourAgility.cs" id="3_agility"]
 [ext_resource type="PackedScene" uid="uid://dyl8rqf2o3u1m" path="res://demo/models/kori.glb" id="4_model"]
@@ -733,10 +734,14 @@ material = SubResource("grey")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 73, 0, 24)
 script = ExtResource("30_climb")
 
+[node name="WaterBowl" parent="." instance=ExtResource("90_bowl")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 3)
+
 [node name="Player" type="CharacterBody3D" parent="." unique_id=1355346293 node_paths=PackedStringArray("Motor", "Camera", "Visual", "Hud", "Capture", "Smoother", "SlowMotion")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 script = ExtResource("1_player")
 Motor = NodePath("ParkourMotor")
+PlayAsDog = true
 Camera = NodePath("CameraPivot")
 Visual = NodePath("Visual")
 Hud = NodePath("../HUD/Label")

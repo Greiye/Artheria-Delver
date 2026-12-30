@@ -144,6 +144,23 @@ public sealed class BuildingFile
             string id = row[1].GetString();
             var (color, surface, name) = Material(row, 2);
             var basis = new Basis(Vector3.Up, row.GetArrayLength() > 6 ? row[6].GetSingle() : 0f);
+            // Pieces made of several boxes (ruins) say in the file how they are drawn and where they are solid
+            if (row.GetArrayLength() > 9 && row[9].TryGetProperty("parts", out var parts))
+            {
+                if (row[7].GetInt32() is var pitch && pitch != 0) basis *= new Basis(Vector3.Right, pitch * Mathf.Pi / 12f);
+                if (row[8].GetInt32() is var roll && roll != 0) basis *= new Basis(Vector3.Back, roll * Mathf.Pi / 12f);
+                var at = new Transform3D(basis, new(row[3].GetSingle(), row[4].GetSingle(), row[5].GetSingle()));
+                foreach (var part in parts.EnumerateArray()) Visuals.Add(Part(part, Vector3.Back));
+                foreach (var part in Rows(row[9], "solids")) Solids.Add(Part(part, Vector3.Right));
+                BuildingBox Part(JsonElement part, Vector3 about)
+                {
+                    float[] v = Floats(part, 0);
+                    var look = v.Length > 7 ? Html(color).Darkened(0.85f) : Html(color);
+                    var turn = new Transform3D(new Basis(about, v.Length > 6 ? v[6] : 0f), new(v[0], v[1], v[2]));
+                    return new(at * turn, new(v[3], v[4], v[5]), look, look, surface, id) { Material = name };
+                }
+                continue;
+            }
             if (Slopes.TryGetValue(id, out var slope))
                 basis *= new Basis(Vector3.Right, -Mathf.Atan2(slope.rise, slope.run));
             else if (!Pieces.ContainsKey(id)) { Skipped.Add(id); continue; }

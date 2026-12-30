@@ -83,6 +83,9 @@ public partial class BuildingTest : Node
 
         var yard = _yard.GetNode<Building>("Yard");
         int bodies = yard.GetChildren().OfType<StaticBody3D>().Count();
+        var temple = BuildingFile.Parse(FileAccess.GetFileAsString("res://demo/chapter1/drowned-temple.building.json"));
+        Check("Ruin pieces are drawn and solid as their file says", temple.Skipped.Count == 0 && temple.Visuals.Count(b => b.Part == "ruinDoor") == 10 && temple.Solids.Count(b => b.Part == "ruinDoor") == 3
+            && temple.Solids.Count(b => b.Part == "ruinSteps" && Mathf.Abs(b.At.Basis.Y.Z) > 0.3f) == 2, $"{temple.Visuals.Count} drawn, {temple.Solids.Count} solid");
         Check("The yard is whole", yard.Data.Skipped.Count == 0 && yard.Data.Markers.Count(m => m.Kind == "station") == 17 && bodies == 19, $"{yard.Data.Solids.Count} solids in {bodies} bodies");
     }
 

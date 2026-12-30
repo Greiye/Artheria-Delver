@@ -1,10 +1,11 @@
 using System;
+using BuildingModule;
 using Godot;
 
 // The temple caves (Mike's four reference pictures, 2026-12-29): a flooded cavern under a hole in the
 // roof with a temple cut into its end wall (Floor 1), rooted halls lit by torch and thin shafts (Floor 2),
 // and an overgrown climb to daylight (Floor 3). Where things stand for the rules (artifact, traps, pickups,
-// golem ledges, gold room) is unchanged from the greybox.
+// guardian, gold room) is unchanged from the greybox.
 public partial class Chapter1
 {
     private const float PoolY = -0.7f;                 // Floor 1 water; the bed is 0.6 m under it, so it is a wade
@@ -95,28 +96,6 @@ public partial class Chapter1
         }
     }
 
-    // Sunk window: a frame around a black recess.
-    private static void Window(CaveKit kit, Vector3 at, float w, float h, Material dark)
-    {
-        kit.Block(at + new Vector3(0, 0, 0.02f), new(w, h, 0.12f), dark, moss: 0f, wear: 0f, shade: 0.12f);
-        foreach (int s in new[] { -1, 1 }) kit.Block(at + new Vector3(s * (w * 0.5f + 0.18f), 0, -0.12f), new(0.36f, h + 0.3f, 0.42f), moss: 0.3f);
-        kit.Block(at + new Vector3(0, h * 0.5f + 0.2f, -0.18f), new(w + 1.1f, 0.4f, 0.55f), moss: 0.7f);
-        kit.Block(at + new Vector3(0, -h * 0.5f - 0.15f, -0.18f), new(w + 0.9f, 0.3f, 0.55f), moss: 0.7f);
-    }
-
-    private static void Cornice(CaveKit kit, float x0, float x1, float y, float z, float depth)
-    {
-        for (int step = 0; step < 3; step++)
-        {
-            float outBy = 0.18f + step * 0.2f;
-            for (float x = x0 - outBy; x < x1 + outBy - 0.1f; x += 2.4f)
-            {
-                float w = Mathf.Min(2.4f, x1 + outBy - x);
-                kit.Block(new(x + w * 0.5f, y + 0.14f + step * 0.27f, z - outBy + depth * 0.5f), new(w * 0.99f, 0.27f, depth), moss: 0.85f, wear: 0.03f);
-            }
-        }
-    }
-
     // ---------- Floor 1: the flooded cavern ----------
     private void BuildCavern(CaveKit kit)
     {
@@ -136,8 +115,8 @@ public partial class Chapter1
         Vector4 left = new(-7f, 5.9f, 6f, 0), right = new(7f, 5.9f, 6f, 0), side = new(17.5f, -1f, 7f, 0), roofFall = new(2.6f, 1.6f, 3f, 0);
         kit.Pool(new(0, PoolY, -12), new(52, 56), left, right, side, roofFall);
 
-        // Landing where the delver walks in, and the way they came (shut by rockfall).
-        Paving(kit, -7, 7, -33, -23, 0f, 2.4f, thick: 1.6f);
+        Masonry(kit);
+        // The way the delver came in, shut by rockfall.
         kit.Carving("rock_face_01.glb", new(-6.5f, -1.2f, -34.5f), new(0, 0.3f, 0), 2.1f, solid: true);
         kit.Carving("rock_face_02.glb", new(6.8f, -1.2f, -34.5f), new(0, -0.25f, 0), 2.8f, solid: true);
         for (int i = 0; i < 9; i++) kit.Boulder(new(kit.Rand(-4.5f, 4.5f), kit.Rand(0f, 2.6f), kit.Rand(-37f, -34f)), kit.Rand(1.8f, 3.6f));
@@ -159,8 +138,6 @@ public partial class Chapter1
             kit.Tube(rope, 0.035f, 0.035f, kit.Wood, 0.2f, 4);
         }
 
-        // Broken pier beside the bridge (first bounce cap and the charm stand on it).
-        Paving(kit, -6.6f, -2f, -21.8f, -17.2f, 0f, 1.6f, thick: 1.5f);
         // The carved disc under the hole in the roof.
         kit.Solid(new(0, -0.75f, -8), new(15.2f, 1.5f, 6.4f)); kit.Solid(new(0, -0.75f, -8), new(15.2f, 1.5f, 6.4f), new(0, Mathf.Pi / 4, 0));
         kit.Solid(new(0, -0.75f, -8), new(15.2f, 1.5f, 6.4f), new(0, Mathf.Pi / 2, 0)); kit.Solid(new(0, -0.75f, -8), new(15.2f, 1.5f, 6.4f), new(0, -Mathf.Pi / 4, 0));
@@ -173,17 +150,6 @@ public partial class Chapter1
         carved.SetShaderParameter("albedo_tex", CaveKit.Tex("masonry_diff.jpg"));
         carved.SetShaderParameter("moss_tex", CaveKit.Tex("moss_diff.jpg"));
         _upper.AddChild(new MeshInstance3D { Name = "CarvedDisc", Position = new(0, -0.24f, -8), Mesh = new CylinderMesh { TopRadius = 6.3f, BottomRadius = 6.3f, Height = 0.5f, RadialSegments = 48, Material = carved } });
-
-        // Fallen causeway either side: piers with cracked lintels, one down in the water.
-        foreach (var (x, z, tall) in new[] { (-10.5f, -13f, 1.9f), (-10.5f, -8.5f, 1.9f), (10.5f, -20f, 1.5f), (10.5f, -15.5f, 1.5f), (13f, -25f, 2.4f), (-14f, -20f, 2.8f), (-14f, -25f, 1.2f) })
-            kit.Pillar(new(x, -1.3f, z), 1.1f, tall + 1.3f);
-        kit.Block(new(-10.5f, 2.15f, -10.8f), new(1.6f, 0.5f, 6.2f), solid: true, moss: 1f);
-        kit.Block(new(10.5f, 1.72f, -19.2f), new(1.6f, 0.45f, 3.2f), solid: true, moss: 1f);
-        kit.Block(new(10.9f, 0.2f, -13.6f), new(1.5f, 0.45f, 4.2f), solid: true, moss: 1f, turn: new(0.42f, 0.15f, 0.08f));
-        // Standing gate on the left bank.
-        kit.Block(new(-16.5f, -0.6f, -4f), new(7f, 2f, 9f), solid: true, moss: 0.9f);
-        kit.Pillar(new(-13.8f, 0.4f, -6.6f), 1.0f, 4.8f); kit.Pillar(new(-13.8f, 0.4f, -1.4f), 1.2f, 4.8f);
-        kit.Block(new(-13.8f, 5.6f, -4f), new(1.5f, 0.8f, 7.4f), solid: true, moss: 1f); kit.Block(new(-13.8f, 6.25f, -4.3f), new(1.9f, 0.45f, 5.6f), moss: 1f);
 
         BuildTempleFront(kit);
         BuildWarmHouse(kit);
@@ -224,7 +190,7 @@ public partial class Chapter1
             float a = kit.Rand(0f, Mathf.Tau);
             kit.Hang(new(Mathf.Cos(a) * 3.5f, roof - 0.5f, -8 + Mathf.Sin(a) * 3.5f), kit.Rand(2f, 10f), 0.05f, kit.Wood, 0.12f, 1f);
         }
-        foreach (var (x, y, z) in new[] { (-6.4f, 0f, -29f), (6.3f, 0f, -31f), (-6f, 0f, -21.2f), (-6.2f, 0f, -17.8f), (6.4f, 0f, -24f), (-14f, .4f, -7.6f), (-17f, .4f, -1f), (-10.5f, 2.4f, -8.6f), (10.6f, 1.95f, -20f), (-13.8f, 6.4f, -2.4f), (-3.6f, 0f, 3f), (3.7f, 0f, 3.3f), (-10f, 1.2f, 6f), (10f, 1.2f, 6f), (13f, 4.7f, -12f), (13.2f, 4.7f, -8f), (-8.6f, 8.9f, 7.6f), (4.5f, 8.9f, 7.8f), (-3f, 13.3f, 9f) })
+        foreach (var (x, y, z) in new[] { (-6.4f, 0f, -29f), (6.3f, 0f, -31f), (-6f, 0f, -21.2f), (-6.2f, 0f, -17.8f), (6.4f, 0f, -24f), (-14f, .4f, -7.6f), (-17f, .4f, -1f), (-10.5f, 2.4f, -8.6f), (10.6f, 1.95f, -20f), (-13.8f, 6.2f, -4.4f), (-3.6f, 0f, 3f), (3.7f, 0f, 3.3f), (-10f, 1.2f, 6f), (10f, 1.2f, 6f), (13f, 4.7f, -12f), (13.2f, 4.7f, -8f), (-8.6f, 8.9f, 7.6f), (4.5f, 8.9f, 7.8f), (-3f, 13.3f, 9f) })
             for (int i = 0; i < 4; i++) kit.Fern(new(x + kit.Rand(-0.6f, 0.6f), y, z + kit.Rand(-0.6f, 0.6f)));
         for (int i = 0; i < 46; i++)
         {
@@ -254,58 +220,44 @@ public partial class Chapter1
 
     private void BuildTempleFront(CaveKit kit)
     {
-        var dark = kit.Rock;
-        // Causeway and steps up from the disc.
-        Paving(kit, -3f, 3f, -1.2f, 3.6f, 0f, 1.5f, thick: 1.5f);
-        for (int i = 0; i < 6; i++) kit.Block(new(0, -0.45f + i * 0.2f, 3.8f + i * 0.5f), new(7f - i * 0.25f, 1.3f, 0.55f), moss: 0.6f, wear: 0.03f);
-        kit.Solid(new(0, 0.05f, 4.9f), new(6.4f, 1f, 3.4f), new(-Mathf.Atan2(1.2f, 3f), 0, 0));
-        foreach (int s in new[] { -1, 1 }) kit.Pillar(new(s * 4.1f, 0f, 4.2f), 0.9f, 1.9f);
-
-        // Plinth, then three tiers stepping back into the rock.
-        for (int i = 0; i < 12; i++) kit.Block(new(-15f + 2.7f * i + 0.15f, -0.1f, 10.4f), new(2.66f, 2.6f, 7.8f), moss: 0.8f, wear: 0.06f);
-        kit.Solid(new(0, -0.1f, 10.4f), new(32f, 2.6f, 7.8f));
-        Cornice(kit, -16f, 16f, 1.0f, 6.7f, 0.9f);
+        // Two lion mouths, each on a slab over the first tier, and a bust before the third.
         foreach (int s in new[] { -1, 1 })
         {
-            kit.Block(new(s * 7.1f, 4.7f, 11f), new(10.4f, 7.4f, 6f), solid: true, moss: 0.25f);
-            kit.Block(new(s * 14f, 3.6f, 11.4f), new(3.6f, 5.4f, 5.6f), solid: true, moss: 0.5f, wear: 0.2f);
-            kit.Block(new(s * 16.6f, 2.6f, 11.6f), new(2.4f, 3.4f, 5.2f), solid: true, moss: 0.7f, wear: 0.3f);
-        }
-        kit.Block(new(0, 7.35f, 11f), new(4f, 2.1f, 6f), solid: true, moss: 0.3f);
-        kit.Block(new(0, 3.8f, 11.2f), new(4f, 5.4f, 0.3f), dark, moss: 0f, wear: 0f, shade: 0.05f, solid: true);
-        Cornice(kit, -12.3f, 12.3f, 8.4f, 8f, 1.4f);
-        kit.Block(new(0, 10.9f, 11.5f), new(18.4f, 4.6f, 4.6f), solid: true, moss: 0.3f);
-        Cornice(kit, -9.2f, 9.2f, 12.9f, 9.2f, 1.4f);
-        kit.Block(new(0, 15f, 12f), new(11.4f, 3.6f, 4f), moss: 0.4f); Cornice(kit, -5.7f, 5.7f, 16.6f, 10f, 1.4f);
-        kit.Block(new(0, 18.2f, 12.4f), new(6.4f, 2.4f, 3.2f), moss: 0.6f); kit.Block(new(0, 20f, 12.6f), new(3.4f, 1.8f, 2.6f), moss: 0.7f, wear: 0.15f);
-
-        // Door: three frames, each standing prouder than the last.
-        for (int f = 0; f < 3; f++)
-        {
-            float w = 1.95f + f * 0.42f, z = 7.95f - f * 0.2f;
-            foreach (int s in new[] { -1, 1 }) kit.Block(new(s * w, 3.75f + f * 0.12f, z), new(0.42f, 5.1f + f * 0.24f, 0.5f), moss: 0.2f, wear: 0.03f);
-            kit.Block(new(0, 6.5f + f * 0.42f, z), new(w * 2f + 0.5f + f * 0.3f, 0.42f, 0.55f), moss: 0.5f, wear: 0.03f);
-        }
-        kit.Block(new(0, 8.15f, 7.35f), new(6.6f, 0.4f, 1f), moss: 1f);
-        // Pilasters, windows, and carved panels in between.
-        foreach (int s in new[] { -1, 1 })
-        {
-            foreach (float x in new[] { 4.1f, 5.6f, 8.4f, 11.6f })
-            {
-                kit.Block(new(s * x, 1.5f, 7.7f), new(1.15f, 0.6f, 0.9f), moss: 0.7f);
-                kit.Block(new(s * x, 4.6f, 7.8f), new(0.8f, 5.8f, 0.7f), moss: 0.25f);
-                for (int g = 0; g < 4; g++) kit.Block(new(s * x, 2.6f + g * 1.35f, 7.42f), new(0.5f, 0.9f, 0.14f), moss: 0.2f, turn: new(0, 0, Mathf.Pi / 4));
-                kit.Block(new(s * x, 7.7f, 7.7f), new(1.2f, 0.55f, 0.95f), moss: 0.8f);
-            }
-            Window(kit, new(s * 7f, 4.6f, 7.95f), 1.1f, 2.0f, dark); Window(kit, new(s * 10f, 4.2f, 7.95f), 1.1f, 1.8f, dark);
-            foreach (float x in new[] { 2.1f, 4.4f, 8.7f }) { kit.Block(new(s * x, 10.8f, 9.05f), new(0.7f, 4.1f, 0.6f), moss: 0.3f); }
-            Window(kit, new(s * 3.25f, 10.9f, 9.15f), 0.8f, 1.7f, dark); Window(kit, new(s * 6.8f, 11.3f, 9.15f), 0.9f, 1.5f, dark);
             kit.Block(new(s * 7f, 9.35f, 7.7f), new(1.7f, 0.5f, 2.2f), moss: 1f);
             kit.Carving("lion_head.glb", new(s * 7f, 9.4f, 7.5f), new(0.1f, Mathf.Pi, 0), 3.6f, kit.Masonry);
         }
-        Window(kit, new(0, 10.8f, 9.15f), 1.5f, 2.3f, dark);
         kit.Carving("marble_bust_01.glb", new(0, 13.1f, 10.6f), new(0, Mathf.Pi, 0), 6.5f, kit.Masonry);
         for (int i = 0; i < 16; i++) kit.Hang(new(kit.Rand(-12f, 12f), 9.1f, 7.0f), kit.Rand(1f, 4.5f), 0.045f, kit.Wood, 0.1f, 1f);
+    }
+
+    // Everything built in the first room but the bridge and the house: landing, walkway, steps, columns, gate and
+    // temple front. Laid out in Artheria: Architect (scene "temple"), drawn here in this cave's own stone.
+    private static void Masonry(CaveKit kit)
+    {
+        const float walk = 1.3f;        // the walkway's height in the file
+        var file = BuildingFile.Parse(FileAccess.GetFileAsString("res://demo/chapter1/drowned-temple.building.json"));
+        var home = Transform3D.Identity.Translated(Vector3.Down * walk) * file.Settled.AffineInverse();
+        foreach (var box in file.Solids)
+        {
+            var at = home * box.At;
+            kit.Solid(at.Origin, box.Size, at.Basis.GetEuler());
+        }
+        foreach (var box in file.Visuals)
+        {
+            if (box.Material == "iron") continue;       // bars inside the walls
+            var at = home * box.At;
+            Vector3 size = box.Size, turn = at.Basis.GetEuler();
+            bool dark = box.Color.Luminance < 0.2f, wall = box.Part == "block";
+            // Flat and low things have gathered the most moss
+            float moss = dark ? 0f : wall ? (at.Origin.Y < 1.2f ? 0.8f : 0.28f) : size.Y < 0.55f || box.Part.StartsWith("ruinPaving") ? 0.75f : 0.3f;
+            // Long walls are laid from stones of about 2.7 m, so that no two are the same shade
+            int nx = wall ? Mathf.CeilToInt(size.X / 2.7f) : 1, nz = wall ? Mathf.CeilToInt(size.Z / 2.7f) : 1;
+            var each = new Vector3(size.X / nx, size.Y, size.Z / nz);
+            for (int i = 0; i < nx; i++)
+                for (int k = 0; k < nz; k++)
+                    kit.Block(at * new Vector3((i + 0.5f) * each.X - size.X * 0.5f, 0f, (k + 0.5f) * each.Z - size.Z * 0.5f), each,
+                        dark ? kit.Rock : null, moss, dark || wall ? 0.01f : 0.03f, turn, shade: dark ? 0.05f : 1f);
+        }
     }
 
     // The lived-in ruin on the right bank: firelight in a dead temple.

@@ -67,6 +67,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         CollisionLayer = Combatant.FighterLayer;
         CollisionMask = 1 | Combatant.FighterLayer;
         AddChild(_collider = new CollisionShape3D { Shape = _capsule = new CapsuleShape3D { Radius = 0.35f * Size, Height = 1.8f * Size }, Position = Vector3.Up * 0.9f * Size });
+        AddChild(_lying = new HitPart { Whose = this });
+        _lying.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.2f * Size, Height = 1.75f * Size }, RotationDegrees = new Vector3(90f, 0f, 0f) });
         if (Size != 1f) (Combatant.Size, Combatant.Height, Combatant.Radius) = (Size, 1.8f * Size, 0.35f * Size);
         AddChild(Combatant);
         AddChild(Striker);
@@ -260,6 +262,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         float dt = (float)delta;
         Rise(dt);
         KeepLow(dt);
+        LieDown();
         bool able = Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored && Combatant.Yielded <= 0f;
         if (Mode == DummyMode.Guard) Combatant.Guarding = able && !IsCrawling;
         if (Sword == null) Cover(able && !IsCrawling);

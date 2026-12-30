@@ -323,6 +323,9 @@ public partial class DelveIntroTest : Node
         bool stuck = false;
         for (int i = 0; i < 60 * 60 && !stuck; i++)
         {
+            // He can break one another way, kicking it over as a thing to hand, and then it is gone: stand by the next
+            if (!IsInstanceValid(post) || post.IsBroken) post = _intro.Things.Standing.FirstOrDefault(p => IsInstanceValid(p) && !p.IsBroken && p.Kind.Name == "post");
+            if (post == null) break;
             Vector3 beside = post.GlobalPosition with { Y = 0.1f }, away = ((beside - boss.GlobalPosition) with { Y = 0f }).Normalized();
             if (_player.GlobalPosition.DistanceTo(beside) > 1.1f) _player.GlobalPosition = beside + away.Rotated(Vector3.Up, 1.3f) * 0.8f;
             await Frames(1);

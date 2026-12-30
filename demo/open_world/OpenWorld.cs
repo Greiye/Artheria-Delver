@@ -84,6 +84,7 @@ public partial class OpenWorld : Node3D
         AddChild(Town = new TownLife { Name = "TownLife", Map = map, Around = () => Player.GlobalPosition, Movers = Movers, Fights = Fights });
         Bell(map.GetNode<Marker3D>("Bell"));
         MakeJournal();
+        AsDog(false);
 
         _world = GetParent().GetNodeOrNull<WorldEnvironment>("WorldEnvironment");
         _sun = GetParent().GetNodeOrNull<DirectionalLight3D>("Sun");
@@ -103,6 +104,13 @@ public partial class OpenWorld : Node3D
         Light(true);
         GC.Collect();           // what loading left, while the screen is still black
         Player.Task = "Open World Test: ride the horse by the smithy, take the ferry east and the rope lift up the cliff. Ring the market bell for the next part of the day";
+    }
+
+    // Riding, rowing, sitting and reading are poses of the human body, so that is the one shown here
+    private void AsDog(bool on)
+    {
+        if (Player.Dog == null) return;
+        (Player.Dog.Visible, Player.Visual.Visible, Player.Dog.ProcessMode) = (on, !on, on ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled);
     }
 
     private void Tune(Vector2I at, Node3D cell)
@@ -304,6 +312,7 @@ public partial class OpenWorld : Node3D
             (_sun.Transform, _sun.LightEnergy, _sun.LightColor) = (_sunWas, _lightWas.Energy, _lightWas.Color);
         }
         if (!IsInstanceValid(Player)) return;
+        AsDog(true);
         Player.Mounted -= Took;
         _book?.QueueFree();
         Player.ThrowOff();

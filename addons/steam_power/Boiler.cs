@@ -22,6 +22,7 @@ public sealed class Boiler
     // 1 is sound. Damage and wear lower them
     public float Tightness { get; set; } = 1f;              // tubes and seams: leaks steam
     public float Draws { get; set; } = 1f;                  // grate and chimney: a dull fire
+    public float Feeds { get; set; } = 1f;                  // the pump: too little and it runs dry
 
     public event Action<bool> Blew;                         // the safety valve lifts or shuts
     public event Action Stoked, Melted;
@@ -77,7 +78,7 @@ public sealed class Boiler
 
     private void Tend(float dt)
     {
-        if (Level < 0.8f) Feed(Tuning.FeedFlow * dt);
+        if (Level < 0.8f) Feed(Tuning.FeedFlow * Feeds * dt);
         _shovel -= dt;
         if (_shovel > 0f || PlugMelted || !Lit || Fire > Tuning.FireFull * 0.75f || Bunker <= 0f) return;
         _shovel = 2.5f;

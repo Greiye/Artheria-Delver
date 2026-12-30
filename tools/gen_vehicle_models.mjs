@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const MARMOR = process.env.MARMOR?.split(' ') ?? ['npx', '-y', 'marmor-3d@0.8.0'];
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), work = mkdtempSync(join(tmpdir(), 'marmor-'));
-const VEHICLES = ['addons/steam_wagon/models/steam-wagon.marmor'];
+const VEHICLES = ['addons/steam_wagon/models/steam-wagon.marmor', 'addons/steam_garage/models/wagon-insides.marmor'];
 
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const spin = (v, [a, b, c, w]) => { const t = cross([a, b, c], v).map(q => 2 * q), u = cross([a, b, c], t); return v.map((q, i) => q + w * t[i] + u[i]); };

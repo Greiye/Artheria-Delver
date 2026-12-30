@@ -134,17 +134,29 @@ public sealed class BuildingFile
         {
             string id = row[1].GetString();
             var (color, surface, name) = Material(row, 2);
-            var basis = new Basis(Vector3.Up, row.GetArrayLength() > 6 ? row[6].GetSingle() : 0f);
-            if (Slopes.TryGetValue(id, out var slope))
-                basis *= new Basis(Vector3.Right, -Mathf.Atan2(slope.rise, slope.run));
-            else if (!Pieces.ContainsKey(id)) { Skipped.Add(id); continue; }
+            // After the yaw: extra pitch and roll in steps of 15 degrees, then an object whose "size" a stretched piece has
+            float Turn(int at) => row.GetArrayLength() > at && row[at].ValueKind == JsonValueKind.Number ? row[at].GetSingle() : 0f;
+            const float Step = Mathf.Pi / 12f;
+            float pitch = Turn(7) * Step;
+            if (Slopes.TryGetValue(id, out var slope)) pitch -= Mathf.Atan2(slope.rise, slope.run);
+            var basis = Basis.FromEuler(new(pitch, Turn(6), Turn(8) * Step), EulerOrder.Yxz);
+            if (!Slopes.ContainsKey(id) && !Pieces.ContainsKey(id)) { Skipped.Add(id); continue; }
             Vector3 size = Pieces.TryGetValue(id, out var box) ? box : new(2f, 0.2f, new Vector2(slope.run, slope.rise).Length());
             if (id == Cable) size = size with { X = CableThickness, Y = CableThickness };
+            else if (row.GetArrayLength() > 9 && StretchedSize(row[9]) is { } stretched) size = stretched;
             var piece = new BuildingBox(new(basis, new(row[3].GetSingle(), row[4].GetSingle(), row[5].GetSingle())), size, Html(color), Html(color), surface, id) { Material = name };
             (id == Cable ? Cables : Solids).Add(piece);
             Visuals.Add(piece);
         }
         while (JoinThin(Solids) || JoinThin(Cables)) { }
+    }
+
+    private static Vector3? StretchedSize(JsonElement extras)
+    {
+        var size = new List<float>();
+        foreach (var v in extras.ValueKind == JsonValueKind.Object ? Rows(extras, "size") : Enumerable.Empty<JsonElement>())
+            if (v.ValueKind == JsonValueKind.Number && v.GetSingle() is > 0f and <= 50f) size.Add(v.GetSingle());
+        return size.Count == 3 ? new Vector3(size[0], size[1], size[2]) : null;
     }
 
     // What hands close round; each needs a body of its own

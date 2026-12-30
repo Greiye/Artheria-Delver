@@ -29,7 +29,7 @@ const PARTS := {
 	"mech_windmill": {"kind": Kind.WINDMILL, "name": "Windmill", "w": 5.0, "d": 0.5, "price": 200,
 		"rpm": 12.0, "power": 96.0, "hint": "Always turns. Its axle goes through the wall behind it."},
 	"mech_shaft": {"kind": Kind.SHAFT, "name": "Shaft", "w": 0.5, "d": 0.5, "price": 4,
-		"hint": "Carries rotation in a straight line."},
+		"hint": "Carries rotation in a straight line. Drag its end in the Edit tab to make it longer."},
 	"mech_cog": {"kind": Kind.COG, "name": "Small cog", "w": 0.5, "d": 0.5, "price": 8,
 		"hint": "Meshes with cogs beside it, which turn the other way."},
 	"mech_large_cog": {"kind": Kind.LARGE_COG, "name": "Large cog", "w": 1.0, "d": 0.5, "price": 14,
@@ -138,8 +138,9 @@ static func shape_of(decor: Dictionary) -> Shape:
 				var f := 1.0 if k == 0 else -1.0
 				s.ends.append([s.centre + axis_vector(across) * 0.25, across, 0, f])
 				s.ends.append([s.centre - axis_vector(across) * 0.25, across, 0, -f])
-		_:
-			s.ends = [[s.centre - a * 0.25, s.axis, 0, 1.0], [s.centre + a * 0.25, s.axis, 0, 1.0]]
+		_:  # only a shaft is ever longer than its cell
+			var half := s.size[s.axis] / 2
+			s.ends = [[s.centre - a * half, s.axis, 0, 1.0], [s.centre + a * half, s.axis, 0, 1.0]]
 	return s
 
 
@@ -245,6 +246,7 @@ static func reach(kind: Kind, axis: int) -> Vector3:
 static func hold_box(decor: Dictionary) -> AABB:
 	var s := shape_of(decor)
 	var r := reach(s.kind, s.axis)
+	if s.kind == Kind.SHAFT: r[s.axis] = s.size[s.axis] / 2
 	var box := AABB(s.centre - r, r * 2)
 	if s.kind == Kind.WINDMILL: box = box.merge(AABB(s.centre - s.dir * 0.5 - r, r * 2))
 	return box
@@ -260,7 +262,9 @@ static func _solids(s: Shape) -> Array[AABB]:
 	var thin := Vector3.ONE * 0.1
 	thin[s.axis] = 0.25
 	match s.kind:
-		Kind.SHAFT: return [at.call(s.centre, thin)]
+		Kind.SHAFT:
+			thin[s.axis] = s.size[s.axis] / 2
+			return [at.call(s.centre, thin)]
 		Kind.WINDMILL: return [at.call(s.centre, s.size / 2), at.call(s.centre - s.dir * 0.5, thin)]
 		Kind.LARGE_COG: # a cross: the corners of its box are free for small cogs
 			var boxes: Array[AABB] = []
@@ -291,6 +295,11 @@ static func clash(a: Dictionary, b: Dictionary) -> bool:
 		for q in theirs:
 			if p.grow(-0.01).intersects(q.grow(-0.01)): return true
 	return false
+
+
+## Length over the usual one, for its price.
+static func share(decor: Dictionary) -> float:
+	return bounds_of(decor).get_longest_axis_size() / CELL if decor.type == "mech_shaft" else 1.0
 
 
 ## Why two parts can't share a belt; "" when they can.

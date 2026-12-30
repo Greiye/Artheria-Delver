@@ -27,6 +27,7 @@ Most clips in `soldier.glb` and `kori.glb` come from [Mesh2Motion](https://githu
 | guard, punch_cross, punch_jab, overhead_slam | fighting-idle, punch-cross, punch-jab, two-handed-overhead-slam |
 | push, shove | push, two-hand-blast |
 | hit_chest, hit_head | hit-chest, hit-head |
+| swim, swim_under, swim_idle (`kori.glb` only) | swim-fwd, swim-2, swim-idle |
 
 The boxing, karate, walk, jog, jump and landing clips are motion capture of real people from the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), free for use in research and commercial projects, in [Bruce Hahne's BVH conversion](https://github.com/una-dinosauria/cmu-mocap). `tools/retarget_bvh.py` baked them onto both models and lists the moment each was taken from. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 

@@ -455,7 +455,7 @@ public partial class ParkourWeapons : Node3D
         bool shown = IsShown;
         _pistol.Visible = shown && Current == Weapon.Pistol;
         var made = Item?.Made;
-        bool inHand = shown && !(_swing == 4 && _released);
+        bool inHand = !FliesIn(dt, shown) && shown && !(_swing == 4 && _released);
         _knife.Visible = inHand && made == null && Current == Weapon.Knife;
         _hammer.Visible = shown && made == null && Current == Weapon.Hammer;
         if (_made.Visible = inHand && made != null) (_made.Mesh, _made.Transform) = (made.Mesh, Current == Weapon.Knife ? _knife.Transform : _knifeGrip);
@@ -472,10 +472,11 @@ public partial class ParkourWeapons : Node3D
         // Crouched, lying or leaning on a wall, the weapon is held ready in front rather than hanging down behind the knee
         bool low = shown && !up && _swing == 0 && (Motor.IsCrouching || Motor.IsTakingCover) && !Motor.IsSliding && !(Motor.IsCrawling && Motor.Body.Velocity.LengthSquared() > 0.1f);
         _low = Mathf.MoveToward(_low, low ? 1f : 0f, dt * 6f);
-        Hands.RightHandBusy = shown && (IsRaised || _low > 0f);
+        Hands.RightHandBusy = shown && (IsRaised || _low > 0f || IsCatching);
         Motor.OneHanded = Hands.RightHandBusy && (Motor.IsHanging || Motor.IsOnZip || Motor.IsOnPipe);
         Motor.FreeRightHand = !shown;
         if (Motor.Ragdoll != null) Motor.Ragdoll.AimAt = Motor.IsRagdolling && shown && IsRaised ? AimPoint : null;
+        if (IsCatching) MeetIt();
         if (Motor.IsRagdolling || !shown || (!IsRaised && _low <= 0f)) return;
 
         bool upright = Skeleton.GlobalBasis.Y.Normalized().Y > 0.7f && !Motor.IsFlipping && !Motor.IsRolling;
@@ -559,9 +560,12 @@ public partial class ParkourWeapons : Node3D
 
     // --- pistol
 
+    public bool Drowned { get; set; }           // under water: powder doesn't burn
+
     private void Fire()
     {
         _queued = false;
+        if (Drowned) { _cooldown = ShotInterval; Sounds?.Play("reload", Shoulder, -6f, 1.8f); return; }
         if (Ammo <= 0) { Sounds?.Play("reload", Shoulder, -6f, 1.8f); Reload(); return; }      // only a click
         _cooldown = _every > 0f ? _every : ShotInterval;
         _every = 0f;
@@ -761,12 +765,59 @@ public partial class ParkourWeapons : Node3D
     {
         knife.Owner_._thrown.Remove(knife);
         knife.RemoveFromGroup(ThrownKnife.Group);
+        var (at, speed) = (knife.GlobalTransform.Orthonormalized(), knife.Velocity.Length());
         knife.Take();
         if (Items.Find(i => i.Slot == Weapon.Knife && i.Made == null && !i.Taken) is { } own) GainKnife(own);
         Sounds?.Play("knife_draw", Shoulder, -5f);
         KnifeTaken?.Invoke();
         if (Current == Weapon.None) Draw(Weapon.Knife);
+        if (Current != Weapon.Knife || _pistol == null) return;
+        EndCatch();
+        _incoming = new Node3D { TopLevel = true, Name = "Caught" };
+        _incoming.AddChild(ThrownKnife.Look(knife.Item));
+        AddChild(_incoming);
+        _incoming.GlobalTransform = _cameFrom = at;
+        (_catch, _flight) = (0f, Mathf.Clamp(at.Origin.DistanceTo(Shoulder) / Mathf.Max(speed, 1f), 0.1f, 0.3f));
     }
+
+    // --- the catch, only for show: it is theirs from the press. The knife flies on into a hand held out to it, which gives with it and comes home
+
+    public bool IsCatching => _catch >= 0f;
+    public Node3D FlyingIn => _incoming;
+    private const float Gives = 0.1f, Settles = 0.35f;      // seconds after it is in the hand
+    private Node3D _incoming;
+    private Transform3D _cameFrom;
+    private float _catch = -1f, _flight;
+
+    // Whether it is still on its way
+    private bool FliesIn(float dt, bool shown)
+    {
+        if (!IsCatching) return false;
+        _catch += dt;
+        if (!shown || Current != Weapon.Knife || _swing > 0 || Motor.IsRagdolling || _catch >= _flight + Settles) EndCatch();
+        else if (_catch >= _flight) DropLook();
+        else
+        {
+            float t = _catch / _flight;
+            Transform3D hand = _knife.GlobalTransform.Orthonormalized();
+            _incoming.GlobalTransform = new Transform3D(_cameFrom.Basis.Slerp(hand.Basis, Mathf.SmoothStep(0f, 1f, t)), _cameFrom.Origin.Lerp(hand.Origin, t));
+        }
+        return _incoming != null;
+    }
+
+    private void MeetIt()
+    {
+        Vector3 shoulder = Shoulder.Lerp(Camera.GlobalTransform.Orthonormalized() * new Vector3(0.2f, -0.22f, 0f), FirstPerson), way = (_cameFrom.Origin - shoulder).Normalized();
+        float after = _catch - _flight, weight = Mathf.SmoothStep(0f, _flight * 0.9f, _catch) * (1f - Mathf.SmoothStep(Gives, Settles, after));
+        Ik.Right = new HandIK.Hand
+        {
+            Target = shoulder + way * _arm * Mathf.Lerp(0.88f, 0.55f, Mathf.SmoothStep(0f, Gives, after)), Weight = weight,
+            Aim = (way + Vector3.Up * 0.8f).Normalized(), Up = Vector3.Up, AimWeight = weight, Reach = 0.35f * FirstPerson,
+        };
+    }
+
+    private void DropLook() { _incoming?.QueueFree(); _incoming = null; }
+    private void EndCatch() { DropLook(); _catch = -1f; }
 
     // Attacking beside a stuck knife pulls it out: the one being hung from, or the nearest in reach.
     private bool PullOut()

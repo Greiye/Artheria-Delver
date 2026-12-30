@@ -1,0 +1,15 @@
+~ start
+guide: Legs. We don't see many of those down here. [#mood=surprised]
+guide: This temple went under before my mother's mother was born. The only way out is through it. [#mood=neutral]
+- Can you show me?
+	guide: Stay close and I will. [#mood=pleased]
+- I can't breathe water.
+	guide: No. You have about as long as a slow song. When your sight closes in, find air. [#mood=worried]
+- What lives down there?
+	guide: My sisters, who won't harm you. And one shark, who will. [#mood=suspicious]
+guide: Look where you want to go and swim. Come. [#mood=pleased]
+=> END
+
+~ again
+guide: Follow me when you're ready. [#mood=pleased]
+=> END

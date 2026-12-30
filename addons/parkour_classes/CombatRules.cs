@@ -60,6 +60,10 @@ public static class Depths
 // The arithmetic of a hit, with no nodes involved.
 public static class CombatRules
 {
+    // Water stops a swing. Only a point goes through it at full strength; harm that is nobody's blow doesn't mind
+    public const float WetSwing = 0.5f;
+    public static float UnderWater(HitInfo hit) => hit.Source == null || (hit.Cuts && hit.Along == null && !hit.Kick) ? 1f : WetSwing;
+
     public const float Flinch = 0.2f, ShrugOff = 0.3f;     // seconds
     public const float PoisePool = 100f, PoiseRegrowth = 5f, StaggerTime = 1.4f, EnemyStaggerTime = 2.5f, ParryPoise = 40f, ParryStun = 0.35f;
     public const float BlockedPoise = 0.6f, RestAfter = 2f, RestedRegrowth = 12f;      // of a blocked blow's; seconds unhurt, and a second after that

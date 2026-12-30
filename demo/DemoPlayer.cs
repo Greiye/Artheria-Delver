@@ -727,6 +727,7 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.BadHand = Motor.HurtArms != 1 ? -1 : Classes.Self.Wounds.Crippled(BodyZone.LeftArm) || Classes.Self.Wounds.Broken(BodyZone.LeftArm) ? 0 : 1;
         Weapons.FirstPerson = Camera.Inside;
         Camera.Sprinting = IsSprinting && new Vector2(v.X, v.Z).Length() > Motor.ScaleGroundSpeed(BaseRunSpeed) * 1.05f;
+        if (Swim(dt, v, input)) { UpdateHud(dt); return; }
         float lerp = IsOnFloor() ? GroundLerp * Classes.Grip : Motor.ScaleAirControl(BaseAirLerp);
         Vector3 target = wishDir * speed;
         if (WipVelocity is { } wip) { target = new Vector3(wip.X, 0f, wip.Z); lerp = 30f; wishDir = Vector3.Zero; }
@@ -967,6 +968,8 @@ public partial class DemoPlayer : CharacterBody3D
         PropSpots?.Mend();
         _sinceHurt = 100f;
         Classes.StandDown();
+        LeaveWater();
+        Air.Fill();
         WipVelocity = null;
         WipOwnsVertical = WipSuppressLook = false;
         WipVisualPose = null;
@@ -1014,6 +1017,7 @@ public partial class DemoPlayer : CharacterBody3D
         { hud.Append("Stamina "); AppendNum(hud, Motor.Stamina * 100f, "0"); hud.Append("%\n"); }
         if (MetersOnScreen && Motor.LimitedGrip && Motor.Grip < 1f)
         { hud.Append("Grip "); AppendNum(hud, Motor.Grip * 100f, "0"); hud.Append("%, "); AppendNum(hud, Motor.Grip * row.GripTime, "0"); hud.Append(" s left\n"); }
+        if (MetersOnScreen && Air.Left < 1f) { hud.Append("Breath "); AppendNum(hud, Air.SecondsLeft, "0"); hud.Append(" s\n"); }
         if (Ride is SteamPower.ISteamDriven steam) SteamHud(hud, steam);
         if (Motor.IsHanging) hud.Append(Say("On ledge: sideways to shimmy, {jump} up / to the side / away, {slide} drop"));
         if (Motor.IsLimbClimbing) hud.Append(Say("Climbing: push to move. Hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} to place one limb. {jump} springs up, {slide} lets go")).Append(Drag.Enabled ? "Drag a hand or foot onto a hold with the mouse. Hold the right button to look\n" : "");

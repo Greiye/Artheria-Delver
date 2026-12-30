@@ -41,6 +41,7 @@ public static class PadPages
         [
             plain,
             PadLayer.Bound("Class", "with a class, weapons away", ("prime_stance", "Hold into an obstacle: vault. Hold longer for jump power, aim with the left stick, let go to jump"), ("roll", "Recovery roll. With {prime_stance} at a drop: dive roll"), ("spin_modifier", "Hold in the air: the right stick turns the body")),
+            PadLayer.Bound("Swim", "in deep water", ("forward", "Swim where you look: look down to dive"), ("jump", "Up. At the edge: climb out"), ("slide", "Down"), ("sprint", "Kick hard, for twice the breath"), ("roll", "Dart aside or back")),
             PadLayer.Bound("Prone", "lying down", ("jump", "Stand up"), ("slide", "Rise to a crouch"), ("dash", "Roll over, face up or down")),
             PadLayer.Bound("Free", "free-running on", ("jump", "Front flip, webster, wallspin"), ("flip", "Handspring at a run")),
         ]);

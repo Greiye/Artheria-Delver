@@ -11,9 +11,10 @@ public partial class ParkourMotor
 {
     [ExportGroup("Manual power")]
     [Export] public bool ManualPower { get; set; }
+    [Export] public bool AimedJumps { get; set; } = true;           // the jump button still aims at posts and beams by itself
     [Export] public bool StrictLandings { get; set; }               // off: turns level out by themselves and most landings are kept
     [Export] public float PowerJumpNear { get; set; } = 1.2f;       // m/s from a standstill with an empty meter, before agility
-    [Export] public float PowerJumpFar { get; set; } = 2.95f;       // and with a full one
+    [Export] public float PowerJumpFar { get; set; } = 2.8f;       // and with a full one
     [Export] public float PowerRunGain { get; set; } = 2f;          // m/s a full meter adds to a run
     [Export] public float PowerJumpLow { get; set; } = 0.75f;       // share of the ordinary jump's height, empty
     [Export] public float PowerJumpHigh { get; set; } = 1.1f;       // and full

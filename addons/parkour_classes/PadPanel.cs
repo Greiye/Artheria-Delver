@@ -94,7 +94,7 @@ public partial class PadPanel : Control
                 DrawString(_font, at, lines[i], HorizontalAlignment.Right, 188f, 14, Bad);
             }
         }
-        Write(o + new Vector2(12f, 54f), Classes.Kit == null ? ShowStatus ? $"No class   {Note?.Invoke()}" : Classes.Notice : $"{Classes.Kit.Title}: {(Classes.Notice != "" ? Classes.Notice : !ShowStatus ? "" : Classes.InCombat ? Classes.SwordStatus ?? Classes.Kit.Status : "weapons away")}", 13, Classes.Notice != "" ? Colors.White : Lit);
+        Write(o + new Vector2(12f, 54f), Classes.Kit == null ? ShowStatus ? $"No class   {Note?.Invoke()}" : Classes.Notice : $"{Classes.Kit.Title}: {(Classes.Notice != "" ? Classes.Notice : !ShowStatus ? "" : Classes.InCombat || Classes.Kit.NonCombat ? Classes.SwordStatus ?? Classes.Kit.Status : "weapons away")}", 13, Classes.Notice != "" ? Colors.White : Lit);
 
         if (Extra?.Invoke() is { Length: > 0 } extra) Write(o + new Vector2(258f, 54f), extra, 13, Colors.White, HorizontalAlignment.Right, 230f);
 

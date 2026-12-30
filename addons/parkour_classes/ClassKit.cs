@@ -39,6 +39,12 @@ public abstract partial class ClassKit
     // The same for the reference sheet, every situation at once. The words begin as Label's do.
     public virtual PadLayer[] Sheet => [];
     public virtual string SheetNote => "";
+    public virtual PadLayer[] SkillSheet => Sheet;      // what the buttons do where another class has borrowed them
+
+    // Only moves: it never draws or locks on, and Roam hears its buttons all the time instead of Tick
+    public virtual bool NonCombat => false;
+    public virtual void Roam(float dt, Vector3 wishDir) { }
+    public virtual bool ClaimsDash => false;            // roaming, the dash button is the class's just now
     public virtual string WeaponInHand => ParkourWeapons.WeaponFamiliarity.Unarmed;     // whose familiarity counts just now
     public virtual string Status => "";                 // one line for the screen
     public virtual bool ClaimsSprintToggle => false;    // L3 is the class's in combat

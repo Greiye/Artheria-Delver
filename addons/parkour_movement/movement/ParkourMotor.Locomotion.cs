@@ -7,7 +7,6 @@ public partial class ParkourMotor
 {
     [ExportGroup("Locomotion actions")]
     [Export] public StringName PrimeStanceAction { get; set; } = "prime_stance";
-    [Export] public StringName FlowAction { get; set; } = "flow";
     [Export] public StringName SpinModifierAction { get; set; } = "spin_modifier";
     [Export] public StringName RollAction { get; set; } = "roll";
     [Export] public StringName PrecisionModeAction { get; set; } = "precision_mode";
@@ -15,9 +14,6 @@ public partial class ParkourMotor
     [Export] public float PlyoChargeStartTime { get; set; } = 0.25f;
     [Export] public float PlyoMaxChargeTime { get; set; } = 1.2f;
     [Export] public float PlyoForwardImpulse { get; set; } = 2f;
-    [Export] public float FlowTapDuration { get; set; } = 0.2f;
-    [Export] public float FlowBufferMultiplier { get; set; } = 1.35f;
-    [Export] public float FlowLandingFrictionScale { get; set; } = 0.75f;
     [Export] public float RollBufferWindow { get; set; } = 0.12f;
     [Export] public float PrecisionMoveSpeed { get; set; } = 1.5f;
     [Export] public float AirSpinRate { get; set; } = 3.2f;
@@ -25,25 +21,19 @@ public partial class ParkourMotor
     private readonly LocomotionInputState _locomotionInput = new();
 
     public bool PrimeStanceEnabled { get; set; } = true;
-    public bool FlowEnabled { get; set; } = true;
     public bool SpinModifierEnabled { get; set; } = true;
     public bool PrecisionModeEnabled { get; set; } = true;
     public bool IsVaultPrimed => _locomotionInput.IsVaultPrimed;
     public bool IsPlyoCharging => _locomotionInput.IsPlyoCharging;
     public float PlyoChargeFactor => _locomotionInput.ChargeFactor;
-    public bool IsFlowActive => _locomotionInput.IsFlowActive;
     public bool SpinModifierHeld => _locomotionInput.SpinModifierHeld;
     public bool IsRollBuffered => _locomotionInput.IsRollBuffered;
     public bool PrecisionModeActive { get; private set; }
     public Vector2 AirSpinInput { get; set; }
     public Vector2 AirSpinRotation { get; private set; }
-    public float InputBufferMultiplier => IsFlowActive ? FlowBufferMultiplier : 1f;
-    public float LandingBlendOutFrictionScale => IsFlowActive ? FlowLandingFrictionScale : 1f;
 
     public event Action<float> PlyoReleased;
-    public event Action<bool> FlowChanged;
     public event Action<bool> PrecisionModeChanged;
-    public event Action FacingRecenterRequested;
 
     private void ClampPrecisionSpeed(ref StepResult result)
     {
@@ -58,26 +48,18 @@ public partial class ParkourMotor
 
     private void UpdateLocomotionInputs(float delta)
     {
-        bool flowAvailable = FlowEnabled && InputMap.HasAction(FlowAction);
-        bool flowHeld = flowAvailable && Input.IsActionPressed(FlowAction);
-        bool wasFlowing = IsFlowActive;
         bool spinHeld = SpinModifierEnabled && InputMap.HasAction(SpinModifierAction) && Input.IsActionPressed(SpinModifierAction);
-        bool recenterChord = flowHeld && spinHeld;
         _locomotionInput.Update(
             delta,
             PrimeStanceEnabled && Body.IsOnFloor() && !InMove,
             PrimeStanceEnabled && InputMap.HasAction(PrimeStanceAction) && Input.IsActionPressed(PrimeStanceAction),
-            flowHeld,
-            flowAvailable && Input.IsActionJustPressed(FlowAction),
             spinHeld,
-            recenterChord,
             VaultPrimeLeadTime,
             PlyoChargeStartTime,
-            PlyoMaxChargeTime,
-            FlowTapDuration);
+            PlyoMaxChargeTime);
 
         if (InputMap.HasAction(RollAction) && Input.IsActionJustPressed(RollAction))
-            _locomotionInput.BufferRoll(RollBufferWindow * InputBufferMultiplier);
+            _locomotionInput.BufferRoll(RollBufferWindow);
         if (PrecisionModeEnabled && InputMap.HasAction(PrecisionModeAction) && Input.IsActionJustPressed(PrecisionModeAction))
         {
             PrecisionModeActive = !PrecisionModeActive;
@@ -88,8 +70,6 @@ public partial class ParkourMotor
             PrecisionModeActive = false;
             PrecisionModeChanged?.Invoke(false);
         }
-        if (wasFlowing != IsFlowActive) FlowChanged?.Invoke(IsFlowActive);
-        if (_locomotionInput.RecenterReleased) FacingRecenterRequested?.Invoke();
     }
 
     private void StepAirSpin(float delta)
@@ -125,53 +105,41 @@ public partial class ParkourMotor
 
     private void ResetLocomotionInputs()
     {
-        bool wasFlowing = IsFlowActive;
         _locomotionInput.Reset();
         AirSpinInput = AirSpinRotation = Vector2.Zero;
-        if (wasFlowing) FlowChanged?.Invoke(false);
     }
 }
 
 internal sealed class LocomotionInputState
 {
     private float _primeHoldTime;
-    private float _flowRemaining;
     private float _releasedCharge;
     private float _rollBufferRemaining;
     private bool _primeWasHeld;
     private bool _wasCharging;
-    private bool _recenterChordHeld;
+    private bool _spent;            // it went on a vault: no jump builds up until it is let go
     private bool _plyoReleasePending;
 
     public bool IsVaultPrimed { get; private set; }
     public bool IsPlyoCharging { get; private set; }
     public float ChargeFactor { get; private set; }
-    public bool IsFlowActive { get; private set; }
     public bool SpinModifierHeld { get; private set; }
     public bool IsRollBuffered => _rollBufferRemaining > 0f;
-    public bool RecenterReleased { get; private set; }
+    public bool WantsVault => IsVaultPrimed || IsPlyoCharging;
 
     public void Update(
         float delta,
         bool canPrime,
         bool primeHeld,
-        bool flowHeld,
-        bool flowPressed,
         bool spinHeld,
-        bool recenterChordHeld,
         float vaultPrimeLeadTime,
         float chargeStartTime,
-        float maxChargeTime,
-        float flowTapDuration)
+        float maxChargeTime)
     {
         float dt = Mathf.Max(0f, delta);
         _rollBufferRemaining = Mathf.Max(0f, _rollBufferRemaining - dt);
-        RecenterReleased = _recenterChordHeld && !recenterChordHeld;
-        _recenterChordHeld = recenterChordHeld;
-        _flowRemaining = Mathf.Max(0f, _flowRemaining - dt);
-        if (flowPressed) _flowRemaining = Mathf.Max(_flowRemaining, Mathf.Max(0f, flowTapDuration));
-        IsFlowActive = flowHeld || _flowRemaining > 0f;
         SpinModifierHeld = spinHeld;
+        _spent &= primeHeld;
 
         if (_primeWasHeld && !primeHeld && _wasCharging && canPrime)
         {
@@ -196,7 +164,7 @@ internal sealed class LocomotionInputState
         float lead = Mathf.Max(0f, vaultPrimeLeadTime);
         float start = Mathf.Max(lead, chargeStartTime);
         float maximum = Mathf.Max(start, maxChargeTime);
-        IsPlyoCharging = _primeHoldTime >= start;
+        IsPlyoCharging = _primeHoldTime >= start && !_spent;
         IsVaultPrimed = _primeHoldTime >= lead && !IsPlyoCharging;
         ChargeFactor = Mathf.Clamp(_primeHoldTime / maximum, 0f, 1f);
         _wasCharging = IsPlyoCharging;
@@ -211,6 +179,8 @@ internal sealed class LocomotionInputState
         return true;
     }
 
+    public void SpendPrime() => _spent = true;
+
     public void BufferRoll(float seconds) => _rollBufferRemaining = Mathf.Max(_rollBufferRemaining, Mathf.Max(0f, seconds));
 
     public bool TryConsumeRoll()
@@ -223,12 +193,9 @@ internal sealed class LocomotionInputState
     public void Reset()
     {
         ClearPrime();
-        _flowRemaining = 0f;
         _rollBufferRemaining = 0f;
-        IsFlowActive = false;
         SpinModifierHeld = false;
-        RecenterReleased = false;
-        _recenterChordHeld = false;
+        _spent = false;
         _plyoReleasePending = false;
         _releasedCharge = 0f;
     }

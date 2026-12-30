@@ -111,6 +111,14 @@ public partial class DemoPlayer
         bool fullSpectrumBoxer = Classes.Kit is BoxerKit && Classes.InCombat;
         if (!fullSpectrumBoxer) ReadModeRadial(dt);
         if (Classes.Kit is ParkourSports.BasketballKit) { ReadBoxing(dt); return; }     // the triggers and the stick are for the ball
+        if (Classes.Kit is { NonCombat: true })       // no foe is ever picked out, faced or struck
+        {
+            SoftTarget = null;
+            ReadSlideQte(dt);
+            ReadParkourQte(dt);
+            _prevStick = RightStick;
+            return;
+        }
         SoftTarget = Classes.Kit is BoxerKit ? Classes.Target : SoftLock.Pick(Classes.Self);
         bool r2 = Input.IsActionPressed(ButtonMap.Id("attack")) && !(Motor.PrimeStanceEnabled && Input.IsActionPressed(Motor.PrimeStanceAction));
         // Soft lock: face nearest foe in cone while R2 held / attacking.

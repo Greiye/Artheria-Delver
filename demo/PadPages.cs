@@ -37,9 +37,10 @@ public static class PadPages
             ("sprint_toggle", "Sprint"), ("camera_view", "Camera view"), ("aim", "Aim. Tap: put a prop down"), ("attack", "RT: shoot, slash, throw. Empty-handed near a prop: pick it up, then swing it"),
             ("weapon_next", "Pistol, knives, hammer, none. Hold: weapon wheel, the right stick picks"), ("slowmo", "Slow motion (keyboard X)"), ("reset", ButtonMap.Of("reset", true).Any(e => e.IsAction("camera_view")) ? "Hold: start over" : "Start over"), ("pause", "Pause menu"),
             (ClassController.LockAction, "With a class: lock on, draw or put away weapons"), (DemoPlayer.HealAction, "Hold: use a health kit"), ("grapple_throw", "Throw down the foe you are close to"), (DemoPlayer.ReloadAction, "Pistol out: reload. Hold: check the magazine"), (CaptureTool.CaptureTool.RecordAction, "Record"));
-        return new("On foot", $"Without a class, or with one before weapons are drawn. A class has no pistol. Its {PadLayout.Name(PadSlot.LT, true)} and {PadLayout.Name(PadSlot.RT, true)} draw its weapons and act at once, and {MoveList.ButtonFor(ClassController.LockAction, true)} draws them or puts them away. Ragdoll is disabled while the Bard owns the D-pad.",
+        return new("On foot", $"Without a class, or with one before weapons are drawn. A class has no pistol. Its {PadLayout.Name(PadSlot.LT, true)} draws its weapons and acts at once, and {MoveList.ButtonFor(ClassController.LockAction, true)} draws them or puts them away. Ragdoll is disabled while the Bard owns the D-pad.",
         [
             plain,
+            PadLayer.Bound("Class", "with a class, weapons away", ("prime_stance", "Hold into an obstacle: vault. Hold longer for jump power, aim with the left stick, let go to jump"), ("roll", "Recovery roll. With {prime_stance} at a drop: dive roll"), ("spin_modifier", "Hold in the air: the right stick turns the body")),
             PadLayer.Bound("Prone", "lying down", ("jump", "Stand up"), ("slide", "Rise to a crouch"), ("dash", "Roll over, face up or down")),
             PadLayer.Bound("Free", "free-running on", ("jump", "Front flip, webster, wallspin"), ("flip", "Handspring at a run")),
         ]);

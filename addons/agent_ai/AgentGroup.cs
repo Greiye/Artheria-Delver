@@ -33,6 +33,7 @@ public sealed class AgentGroup
     public Unlocks Unlocks { get; }
     public Memory Memory { get; }
     public Roles Roles { get; }
+    public Ring Ring { get; }
     public Barks Barks { get; }
     public Needs Needs { get; }
     public Toying Toying { get; }
@@ -63,6 +64,7 @@ public sealed class AgentGroup
         Unlocks = new(Data.List(config, "unlocks"), mind);
         Memory = new(Of("memory"), mind);
         Roles = new(Of("roles"), mind);
+        Ring = new(Of("ring"), mind);
         Barks = new(Of("barks"), _rng);
         Needs = new(Of("needs"), mind);
         Toying = new(Of("toying"), _rng, mind);
@@ -168,6 +170,7 @@ public sealed class AgentGroup
         var d = LongTerm();
         d["unlocks"] = Unlocks.ToJson();
         d["roles"] = Roles.ToJson();
+        d["ring"] = Ring.ToJson();
         d["barks"] = Barks.ToJson();
         d["needs"] = Needs.ToJson();
         d["toying"] = Toying.ToJson();
@@ -196,6 +199,7 @@ public sealed class AgentGroup
         Alert.Restore(Data.Object(d, "alert"));
         Unlocks.Restore(Data.Object(d, "unlocks"));
         Roles.Restore(Data.Object(d, "roles"));
+        Ring.Restore(Data.Object(d, "ring"));
         Barks.Restore(Data.Object(d, "barks"));
         Needs.Restore(Data.Object(d, "needs"));
         Toying.Restore(Data.Object(d, "toying"));

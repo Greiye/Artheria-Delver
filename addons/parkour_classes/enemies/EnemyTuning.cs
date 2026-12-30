@@ -10,6 +10,7 @@ public class EnemyTuning
     public bool Block { get; set; } = true;
     public bool Dodge { get; set; } = true;
     public bool TakeTurns { get; set; } = true;         // off, all of them attack at once
+    public bool Surround { get; set; } = true;          // one gets behind, the rest spread out. Off, each circles as it likes
     public bool GetUp { get; set; } = true;             // some time after they are beaten
     public bool Mind { get; set; } = true;              // hear, get suspicious, learn a foe's favourite blow and hold grudges
     public bool Tough { get; set; } = true;             // the types and leaders that are so can only be finished off balance

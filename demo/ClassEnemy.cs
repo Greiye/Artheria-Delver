@@ -122,12 +122,20 @@ public partial class ClassEnemy : CombatDummy
         (v.X, v.Z) = (Mathf.Lerp(v.X, target.X, ease), Mathf.Lerp(v.Z, target.Z, ease));
         if (!IsOnFloor()) v.Y -= _gravity * dt;
         else if (Brain.Hop && !Classes.BlocksJump) v = v with { Y = HopSpeed } + wish.Normalized() * 1.5f;
+        if (IsOnFloor() && !Combatant.Carried) v = Edges.Keep(Combatant, v + Combatant.Lunge) - Combatant.Lunge;      // a push still takes it over, its own feet and blows don't
         v += _push = Combatant.Push;
 
         Motor.FaceView = true;
         var step = Motor.Step(delta, v, IsOnFloor() ? wish : Vector3.Zero);
         if (step.TookOver) _push = Vector3.Zero;
-        else { Velocity = step.Velocity; MoveAndSlide(); Prop.RunInto(this, step.Velocity); SlideOffHeads(); }
+        else
+        {
+            // Nor does a step aside or a roll
+            bool moved = IsOnFloor() && !Motor.FreeToAct && !Combatant.Carried;
+            Vector3 own = step.Velocity - _push;
+            Velocity = moved ? Edges.Keep(Combatant, own) + _push : step.Velocity;
+            MoveAndSlide(); Prop.RunInto(this, step.Velocity); SlideOffHeads();
+        }
         // It can't work its way out of a ledge or a bar it happened to catch
         _stuckInMove = Motor.FreeToAct ? 0f : _stuckInMove + dt;
         if (_stuckInMove > 1.5f) Motor.CancelAll();

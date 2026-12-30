@@ -9,13 +9,14 @@ internal sealed class Validator
 {
     private static readonly Dictionary<string, string[]> Fields = new()
     {
-        ["config"] = ["habits", "unlocks", "memory", "roles", "barks", "needs", "toying", "senses", "conditions", "alert", "types", "levels", "off", "human", "mimic"],
+        ["config"] = ["habits", "unlocks", "memory", "roles", "ring", "barks", "needs", "toying", "senses", "conditions", "alert", "types", "levels", "off", "human", "mimic"],
         ["habits"] = ["rules", "decay", "maxKeys"],
         ["habitRule"] = ["id", "category", "key", "minCount", "minShare"],
         ["unlockRule"] = ["id", "all", "any"],
         ["memory"] = ["kinds", "decay", "maxEvents"],
         ["memoryKind"] = ["regard", "mark"],
         ["roles"] = ["slots", "fallback", "sticky"],
+        ["ring"] = ["perSide", "sticky"],
         ["roleSlot"] = ["role", "max", "intelligence"],
         ["barks"] = ["lines", "globalGap", "speakerGap", "replyDelay"],
         ["barkLine"] = ["lines", "priority", "cooldown", "reply"],
@@ -70,7 +71,7 @@ internal sealed class Validator
     private void Config(JsonNode config)
     {
         Check(config, "config", "config");
-        foreach (var section in new[] { "habits", "memory", "roles", "barks", "needs", "toying", "senses", "alert", "human", "mimic" }) if (Data.Has(config, section)) Check(config[section], section, section);
+        foreach (var section in new[] { "habits", "memory", "roles", "ring", "barks", "needs", "toying", "senses", "alert", "human", "mimic" }) if (Data.Has(config, section)) Check(config[section], section, section);
 
         foreach (var rule in Data.List(Data.Object(config, "habits"), "rules"))
         {

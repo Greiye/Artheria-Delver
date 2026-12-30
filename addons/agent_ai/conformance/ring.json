@@ -1,0 +1,395 @@
+{
+  "about": "Places round a target. Angles are degrees from where the target faces.",
+  "seed": 1,
+  "config": {
+    "ring": {
+      "perSide": 2,
+      "sticky": 45
+    }
+  },
+  "steps": [
+    {
+      "call": "ring.place",
+      "args": [
+        "p",
+        [
+          {
+            "id": "a",
+            "angle": 10
+          }
+        ]
+      ],
+      "expect": {
+        "a": {
+          "role": "front",
+          "angle": 0,
+          "row": 0
+        }
+      }
+    },
+    {
+      "call": "ring.place",
+      "args": [
+        "p",
+        [
+          {
+            "id": "a",
+            "angle": 10
+          },
+          {
+            "id": "b",
+            "angle": -20
+          }
+        ]
+      ],
+      "expect": {
+        "b": {
+          "role": "back",
+          "angle": -180,
+          "row": 0
+        },
+        "a": {
+          "role": "front",
+          "angle": 0,
+          "row": 0
+        }
+      }
+    },
+    {
+      "call": "ring.place",
+      "args": [
+        "p",
+        [
+          {
+            "id": "a",
+            "angle": 5
+          },
+          {
+            "id": "b",
+            "angle": -20
+          },
+          {
+            "id": "c",
+            "angle": 12
+          },
+          {
+            "id": "d",
+            "angle": -4
+          }
+        ]
+      ],
+      "expect": {
+        "b": {
+          "role": "back",
+          "angle": -180,
+          "row": 0
+        },
+        "a": {
+          "role": "front",
+          "angle": 0,
+          "row": 0
+        },
+        "d": {
+          "role": "side",
+          "angle": -90,
+          "row": 0
+        },
+        "c": {
+          "role": "side",
+          "angle": 90,
+          "row": 0
+        }
+      }
+    },
+    {
+      "call": "ring.place",
+      "args": [
+        "p",
+        [
+          {
+            "id": "a",
+            "angle": 90
+          },
+          {
+            "id": "b",
+            "angle": -170
+          },
+          {
+            "id": "c",
+            "angle": 40
+          },
+          {
+            "id": "d",
+            "angle": -90
+          }
+        ]
+      ],
+      "expect": {
+        "b": {
+          "role": "back",
+          "angle": -180,
+          "row": 0
+        },
+        "c": {
+          "role": "front",
+          "angle": 0,
+          "row": 0
+        },
+        "d": {
+          "role": "side",
+          "angle": -90,
+          "row": 0
+        },
+        "a": {
+          "role": "side",
+          "angle": 90,
+          "row": 0
+        }
+      }
+    },
+    {
+      "call": "ring.place",
+      "args": [
+        "p",
+        [
+          {
+            "id": "a",
+            "angle": 90
+          },
+          {
+            "id": "c",
+            "angle": 40
+          },
+          {
+            "id": "d",
+            "angle": -90
+          }
+        ]
+      ],
+      "expect": {
+        "c": {
+          "role": "front",
+          "angle": 0,
+          "row": 0
+        },
+        "a": {
+          "role": "back",
+          "angle": 180,
+          "row": 0
+        },
+        "d": {
+          "role": "side",
+          "angle": -90,
+          "row": 0
+        }
+      }
+    },
+    {
+      "call": "ring.place",
+      "args": [
+        "q",
+        [
+          {
+            "id": "x",
+            "angle": 30
+          },
+          {
+            "id": "y",
+            "angle": 30
+          },
+          {
+            "id": "z",
+            "angle": 30
+          }
+        ]
+      ],
+      "expect": {
+        "x": {
+          "role": "front",
+          "angle": 0,
+          "row": 0
+        },
+        "y": {
+          "role": "back",
+          "angle": 180,
+          "row": 0
+        },
+        "z": {
+          "role": "side",
+          "angle": 90,
+          "row": 0
+        }
+      }
+    },
+    {
+      "call": "ring.place",
+      "args": [
+        "p",
+        [
+          {
+            "id": "a",
+            "angle": 0
+          },
+          {
+            "id": "b",
+            "angle": 180
+          },
+          {
+            "id": "c",
+            "angle": 80
+          },
+          {
+            "id": "d",
+            "angle": 100
+          },
+          {
+            "id": "e",
+            "angle": 60
+          },
+          {
+            "id": "f",
+            "angle": -30
+          },
+          {
+            "id": "g",
+            "angle": 20
+          },
+          {
+            "id": "h",
+            "angle": 120
+          },
+          {
+            "id": "i",
+            "angle": 140
+          }
+        ]
+      ],
+      "expect": {
+        "b": {
+          "role": "back",
+          "angle": -180,
+          "row": 0
+        },
+        "a": {
+          "role": "front",
+          "angle": 0,
+          "row": 0
+        },
+        "e": {
+          "role": "side",
+          "angle": -60,
+          "row": 0
+        },
+        "f": {
+          "role": "side",
+          "angle": -120,
+          "row": 0
+        },
+        "g": {
+          "role": "side",
+          "angle": -90,
+          "row": 1
+        },
+        "c": {
+          "role": "side",
+          "angle": 60,
+          "row": 0
+        },
+        "h": {
+          "role": "side",
+          "angle": 120,
+          "row": 0
+        },
+        "d": {
+          "role": "side",
+          "angle": 60,
+          "row": 1
+        },
+        "i": {
+          "role": "side",
+          "angle": 120,
+          "row": 1
+        }
+      }
+    },
+    {
+      "call": "ring.place",
+      "args": [
+        "p",
+        [
+          {
+            "id": "a",
+            "angle": 540
+          },
+          {
+            "id": "b",
+            "angle": -181
+          },
+          {
+            "id": "c",
+            "angle": 361
+          }
+        ]
+      ],
+      "expect": {
+        "c": {
+          "role": "front",
+          "angle": 0,
+          "row": 0
+        },
+        "b": {
+          "role": "back",
+          "angle": 180,
+          "row": 0
+        },
+        "a": {
+          "role": "side",
+          "angle": -90,
+          "row": 0
+        }
+      }
+    },
+    {
+      "call": "ring.forget",
+      "args": [
+        "p"
+      ]
+    },
+    {
+      "call": "ring.place",
+      "args": [
+        "p",
+        [
+          {
+            "id": "c",
+            "angle": 100
+          },
+          {
+            "id": "d",
+            "angle": 60
+          }
+        ]
+      ],
+      "expect": {
+        "d": {
+          "role": "front",
+          "angle": 0,
+          "row": 0
+        },
+        "c": {
+          "role": "back",
+          "angle": 180,
+          "row": 0
+        }
+      }
+    },
+    {
+      "call": "ring.place",
+      "args": [
+        "p",
+        []
+      ],
+      "expect": {}
+    }
+  ]
+}

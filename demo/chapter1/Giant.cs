@@ -18,10 +18,10 @@ public partial class Giant : Node3D
 
     public const float Tall = 10f;
     public const uint Layer = 1u << 9;
-    public const float DrainTime = 2.5f, CoreReach = 1.25f;
+    public const float DrainTime = 3f, CoreReach = 1.25f;
     public const float Pace = 1.1f, TurnRate = 0.55f;               // metres and radians a second
-    public const float WalkFor = 6f, WarnFor = 1f, ShakeFor = 2.4f, KneelFor = 7f, SlamFor = 2.6f, SlamEvery = 5f;
-    public const float ShakeStrain = 1.1f;                          // on top of what the climb costs, twice that while a limb moves
+    public const float WalkFor = 9f, WarnFor = 1f, ShakeFor = 2.4f, KneelFor = 7f, SlamFor = 2.6f, SlamEvery = 5f;
+    public const float ShakeStrain = 0.55f;                          // on top of what the climb costs, twice that while a limb moves
     public const float SlamReach = 3.2f, SlamHurts = 40f;
 
     public DemoPlayer Player { get; init; }
@@ -34,23 +34,28 @@ public partial class Giant : Node3D
     public Vector3 CoreAt => _cores[Mathf.Min(Broken, _cores.Count - 1)].Node.GlobalPosition;
     public string CoreName => _cores[Mathf.Min(Broken, _cores.Count - 1)].Name;
     public IReadOnlyList<Node3D> Holds => _holds;
+    public IReadOnlyList<Node3D> Cores => _cores.ConvertAll(c => c.Node);
 
     public event Action<int> Broke;                                 // how many are gone now
     public event Action<Vector3> Slammed;
     public event Action<Doing> Changed;
 
     private sealed record Core(string Name, Node3D Node, MeshInstance3D Ball, OmniLight3D Light);
-    private sealed record Solid(CollisionObject3D Body, float Radius, float Half);
+    private sealed record Solid(CollisionShape3D Shape, string Part, float Radius, float Half);
 
     private Skeleton3D _skeleton;
     private AnimationPlayer _anim;
     private readonly Dictionary<int, AnimatableBody3D> _bones = new();
     private readonly List<Node3D> _holds = new();
+    private readonly List<Spot> _spots = new();
+    private MultiMesh _chips;
+    private float[] _places;
+    private Transform3D[] _moved;
     private readonly List<Core> _cores = new();
     private readonly List<Solid> _solids = new();
     private float _scale, _time, _walkPace = 1f, _sinceSlam;
     private int _step;
-    private bool _struck, _through;
+    private bool _struck, _through, _soft, _fallsHurt;
 
     public override void _Ready()
     {
@@ -84,10 +89,11 @@ public partial class Giant : Node3D
     }
 
     // ---------- the body ----------
-    private readonly record struct Skin(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal, int Bone);
+    private readonly record struct Skin(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal, int Bone, (int Bone, float Weight)[][] Weights);
+    // A hold where the skin over it goes, so that it stays on the surface where a limb bends
+    private readonly record struct Spot(Node3D Node, Transform3D Rest, (int Bone, float Weight)[] Weights, Basis Chip);
 
     // At rest, in the giant's own space
-    private Vector3 At(Transform3D rest, Vector3 local) => rest * local * _scale;
     private Transform3D Rest(int bone) => new(Basis.Identity, Vector3.Zero) { Origin = _skeleton.GetBoneGlobalRest(bone).Origin * _scale, Basis = _skeleton.GetBoneGlobalRest(bone).Basis.Orthonormalized() };
 
     // Gives a mesh its stone, and says where its surface is at rest and which bone each bit goes with
@@ -109,6 +115,7 @@ public partial class Giant : Node3D
         var at = new Vector3[v.Length];
         var facing = new Vector3[v.Length];
         var with = new int[v.Length];
+        var on = new (int, float)[v.Length][];
         float[] rest = new float[v.Length * 3], restN = new float[v.Length * 3];
         for (int i = 0; i < v.Length; i++)
         {
@@ -122,6 +129,7 @@ public partial class Giant : Node3D
                 facing[i] += bind.Place.Basis * n[i] * w;
                 if (w > most) (most, with[i]) = (w, bind.Bone);
             }
+            on[i] = Enumerable.Range(0, each).Where(k => weights[i * each + k] > 0f).Select(k => (binds[bones[i * each + k]].Bone, weights[i * each + k])).ToArray();
             at[i] *= _scale;
             facing[i] = facing[i].Normalized();
             for (int k = 0; k < 3; k++) (rest[i * 3 + k], restN[i * 3 + k]) = (at[i][k], facing[i][k]);
@@ -140,7 +148,7 @@ public partial class Giant : Node3D
         {
             var (a, b, c) = (index[i], index[i + 1], index[i + 2]);
             Vector3 out_ = (facing[a] + facing[b] + facing[c]).Normalized();
-            skin.Add(new(at[a], at[b], at[c], out_, with[a] == with[c] ? with[a] : with[b]));
+            skin.Add(new(at[a], at[b], at[c], out_, with[a] == with[c] ? with[a] : with[b], [on[a], on[b], on[c]]));
         }
         return skin;
     }
@@ -166,8 +174,9 @@ public partial class Giant : Node3D
             Vector3 end = Rest(bone).AffineInverse() * Rest(Bone(to)).Origin;
             float half = end.Length() * 0.5f;
             Vector3 up = end.Normalized(), side = (Mathf.Abs(up.X) < 0.9f ? Vector3.Right : Vector3.Back).Cross(up).Normalized();
-            body.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = radius, Height = half * 2f + radius }, Transform = new Transform3D(new Basis(side, up, side.Cross(up)), end * 0.5f) });
-            _solids.Add(new(body, radius, half));
+            var shape = new CollisionShape3D { Shape = new CapsuleShape3D { Radius = radius, Height = half * 2f + radius }, Transform = new Transform3D(new Basis(side, up, side.Cross(up)), end * 0.5f) };
+            body.AddChild(shape);
+            _solids.Add(new(shape, from, radius, half));
         }
     }
 
@@ -175,23 +184,21 @@ public partial class Giant : Node3D
     private void MakeHolds(List<Skin> skin)
     {
         const float apart = 0.3f;
-        var spots = new List<(Vector3 At, Vector3 Out, int Bone)>();
+        var spots = new List<(Vector3 At, Skin On, float U, float W)>();
         foreach (var s in skin)
         {
-            if (Mathf.Abs(s.Normal.Y) > 0.85f || s.A.Y < 0.35f) continue;
+            if (Mathf.Abs(s.Normal.Y) > 0.85f || s.A.Y < 0.35f || Bald(s.Bone)) continue;
             int cuts = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(s.A.DistanceTo(s.B), Mathf.Max(s.B.DistanceTo(s.C), s.C.DistanceTo(s.A))) / 0.12f));
             for (int i = 0; i <= cuts; i++) for (int j = 0; j <= cuts - i; j++)
             {
                 float u = (float)i / cuts, w = (float)j / cuts;
-                spots.Add((s.A + (s.B - s.A) * u + (s.C - s.A) * w, s.Normal, s.Bone));
+                spots.Add((s.A + (s.B - s.A) * u + (s.C - s.A) * w, s, u, w));
             }
         }
         var taken = new Dictionary<Vector3I, List<Vector3>>();
         Vector3I Cell(Vector3 at) => (Vector3I)(at / apart).Floor();
-        var chips = new Dictionary<int, List<Transform3D>>();
-        foreach (var (at, out_, bone) in spots.OrderBy(s => Mathf.Round(s.At.Y / 0.3f)).ThenBy(s => Mathf.Atan2(s.At.X, s.At.Z)))
+        foreach (var (at, on, u, w) in spots.OrderBy(s => Mathf.Round(s.At.Y / 0.3f)).ThenBy(s => Mathf.Atan2(s.At.X, s.At.Z)))
         {
-            if (Bald(bone)) continue;
             var cell = Cell(at);
             bool close = false;
             for (int x = -1; x <= 1 && !close; x++) for (int y = -1; y <= 1 && !close; y++) for (int z = -1; z <= 1 && !close; z++)
@@ -199,26 +206,23 @@ public partial class Giant : Node3D
             if (close) continue;
             if (!taken.TryGetValue(cell, out var list)) taken[cell] = list = new();
             list.Add(at);
-            // Good behind, where the cores are, and poorer in front
-            float quality = out_.Z < -0.2f ? 0.92f : out_.Z < 0.4f ? 0.8f : 0.6f;
-            var place = Rest(bone).AffineInverse() * new Transform3D(Facing(out_), at + out_ * 0.03f);
-            var hold = new Marker3D { Transform = place };
+            Vector3 out_ = on.Normal;
+            float quality = out_.Z < -0.2f ? 0.95f : 0.88f;     // a little better behind, where the cores are
+            var hold = new Marker3D();
             hold.SetMeta("quality", quality);
             hold.SetMeta("faces", true);
             hold.AddToGroup("climb_hold");
-            With(bone).AddChild(hold);
+            AddChild(hold);
             _holds.Add(hold);
-            if (!chips.TryGetValue(bone, out var on)) chips[bone] = on = new();
-            float wide = Mathf.Lerp(0.12f, 0.24f, Mathf.InverseLerp(0.6f, 0.92f, quality));
-            on.Add(place * new Transform3D(new Basis(Vector3.Back, (_holds.Count * 5 % 9 - 4) * 0.07f) * Basis.FromScale(new Vector3(wide, 0.09f, 0.13f)), Vector3.Zero));
+            var weights = new[] { (on.Weights[0], 1f - u - w), (on.Weights[1], u), (on.Weights[2], w) }.SelectMany(c => c.Item1.Select(b => (b.Bone, Weight: b.Weight * c.Item2))).GroupBy(b => b.Bone).Select(b => (Bone: b.Key, Weight: b.Sum(x => x.Weight))).Where(b => b.Weight > 0.03f).ToArray();
+            float all = weights.Sum(b => b.Weight);
+            float wide = quality > 0.9f ? 0.24f : 0.17f;
+            _spots.Add(new(hold, new Transform3D(Facing(out_), at + out_ * 0.03f), Array.ConvertAll(weights, b => (b.Bone, b.Weight / all)), new Basis(Vector3.Back, (_holds.Count * 5 % 9 - 4) * 0.07f) * Basis.FromScale(new Vector3(wide, 0.09f, 0.13f))));
         }
-        var paint = new StandardMaterial3D { AlbedoColor = new Color(0.72f, 0.68f, 0.52f), Roughness = 0.95f };
-        foreach (var (bone, places) in chips)
-        {
-            var boxes = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new BoxMesh { Size = Vector3.One, Material = paint }, InstanceCount = places.Count };
-            for (int i = 0; i < places.Count; i++) boxes.SetInstanceTransform(i, places[i]);
-            With(bone).AddChild(new MultiMeshInstance3D { Multimesh = boxes });
-        }
+        var paint = new StandardMaterial3D { AlbedoColor = new Color(0.5f, 0.48f, 0.38f), Roughness = 0.95f };
+        _chips = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new BoxMesh { Size = Vector3.One, Material = paint }, InstanceCount = _spots.Count };
+        _places = new float[_spots.Count * 12];
+        AddChild(new MultiMeshInstance3D { Multimesh = _chips, CustomAabb = new Aabb(new Vector3(-Tall, -1f, -Tall), new Vector3(Tall * 2f, Tall * 1.4f, Tall * 2f)) });
     }
 
     // Nothing on hands and feet: a slam or a step would crush whoever hung there
@@ -263,10 +267,10 @@ public partial class Giant : Node3D
     public void Wake() { if (Now == Doing.Asleep) Turn(Doing.Walking); }
 
     // Down already, for whoever starts after it
-    public void Lie() { Broken = _cores.Count; Turn(Doing.Done); _anim.Advance(5f); Advance(0f); }
+    public void Lie() { Broken = _cores.Count; Turn(Doing.Done); _anim.Advance(5f); Advance(5f); _time = 9f; }
 
     // Is the player where they can get at the lit core
-    public bool AtCore => Now != Doing.Asleep && Now != Doing.Done && Climbed && (Player.GlobalPosition + Vector3.Up * 1.2f).DistanceTo(CoreAt) < CoreReach;
+    public bool AtCore => Now != Doing.Asleep && Now != Doing.Done && Climbed && (Player.GlobalPosition + Vector3.Up * 1.4f).DistanceTo(CoreAt) < CoreReach;
 
     public void Drain(float dt)
     {
@@ -277,7 +281,7 @@ public partial class Giant : Node3D
 
     public void Break()
     {
-        if (Now is Doing.Asleep or Doing.Done) return;
+        if (Now == Doing.Done) return;
         CombatFx.Burst(GetParent(), CoreAt, new Color(0.3f, 1f, 0.95f), 40, 5f, 0.14f);
         Drained = 0f;
         Broken++;
@@ -295,7 +299,7 @@ public partial class Giant : Node3D
             case Doing.Warning: Play("giant_idle", 0.8f, 0.5f); break;
             case Doing.Shaking: Play("giant_shake", 1f / ShakeFor, 0.25f); break;
             case Doing.Kneeling: Play("giant_kneel", 0.3f, 1.1f); break;
-            case Doing.Done: Play("giant_bow", 1f, 2.2f); break;
+            case Doing.Done: Play("giant_bow", 1f, 3.5f); break;
         }
         ShowCores();
         Changed?.Invoke(what);
@@ -305,6 +309,7 @@ public partial class Giant : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        if (Now == Doing.Asleep || Now == Doing.Done && _time > 6f && !_soft && !Climbed && !_through && !Player.Motor.IsLimbClimbing) return;
         float dt = (float)delta;
         _time += dt;
         _sinceSlam += dt;
@@ -336,6 +341,9 @@ public partial class Giant : Node3D
         if (Now != Doing.Walking) _anim.SpeedScale = 1f;
         Player.Motor.HoldShake = Climbed && Now == Doing.Shaking ? ShakeStrain : 0f;
         Player.Motor.LimbButtons = !AtCore;
+        // Nobody is hurt by winning
+        if (Now == Doing.Done && !_soft && _time < 1f && Climbed) (_soft, _fallsHurt, Player.Motor.FallDamage) = (true, Player.Motor.FallDamage, false);
+        else if (_soft && !Climbed && Player.IsOnFloor()) (_soft, Player.Motor.FallDamage) = (false, _fallsHurt);
         Advance(dt);
         LetThrough();
         if (Broken < _cores.Count) _cores[Broken].Light.LightEnergy = 1.6f + 0.8f * Mathf.Sin(_time * 4f);
@@ -355,19 +363,42 @@ public partial class Giant : Node3D
     private void Advance(float dt)
     {
         _anim.Advance(dt);
-        // Its feet carry it: whatever the clip does with the hips, the lower one stays on the ground
         Transform3D here = GlobalTransform;
-        foreach (var (bone, body) in _bones)
+        _moved ??= new Transform3D[_skeleton.GetBoneCount()];
+        for (int bone = 0; bone < _moved.Length; bone++)
         {
             var pose = _skeleton.GetBoneGlobalPose(bone);
-            body.GlobalTransform = here * new Transform3D(pose.Basis.Orthonormalized(), pose.Origin * _scale);
+            var now = new Transform3D(pose.Basis.Orthonormalized(), pose.Origin * _scale);
+            _moved[bone] = now * Rest(bone).AffineInverse();
+            if (_bones.TryGetValue(bone, out var body)) body.GlobalTransform = here * now;
         }
+        for (int i = 0; i < _spots.Count; i++)
+        {
+            var spot = _spots[i];
+            Vector3 at = Vector3.Zero, up = Vector3.Zero, out_ = Vector3.Zero;
+            foreach (var (bone, weight) in spot.Weights)
+            {
+                var moved = _moved[bone];
+                at += moved * spot.Rest.Origin * weight;
+                up += moved.Basis * spot.Rest.Basis.Y * weight;
+                out_ += moved.Basis * spot.Rest.Basis.Z * weight;
+            }
+            out_ = out_.Normalized();
+            Vector3 right = up.Cross(out_).Normalized();
+            var place = new Transform3D(new Basis(right, out_.Cross(right), out_), at);
+            spot.Node.Transform = place;
+            var chip = place.Basis * spot.Chip;
+            for (int row = 0; row < 3; row++)
+                (_places[i * 12 + row * 4], _places[i * 12 + row * 4 + 1], _places[i * 12 + row * 4 + 2], _places[i * 12 + row * 4 + 3]) = (chip.X[row], chip.Y[row], chip.Z[row], at[row]);
+        }
+        _chips.Buffer = _places;
     }
 
     // Climbers pass through its body, until they are clear of it again
     private void LetThrough()
     {
         bool through = Climbed || Player.Motor.IsLimbClimbing || _through && Touching();
+        Player.Motor.KeepClear = Climbed ? PushOut : null;
         if (through == _through) return;
         _through = through;
         foreach (var solid in _bones.Values) if (through) Player.AddCollisionExceptionWith(solid); else Player.RemoveCollisionExceptionWith(solid);
@@ -376,23 +407,58 @@ public partial class Giant : Node3D
     private bool Touching() => Clearance(Player.GlobalPosition + Vector3.Up * 0.35f, Player.GlobalPosition + Vector3.Up * 1.45f) < 0.4f;
 
     // How far an upright line is outside the solid parts, less than nothing when inside one
-    public float Clearance(Vector3 low, Vector3 high)
+    public float Clearance(Vector3 low, Vector3 high) => Nearest(low, high, out _);
+
+    private float Nearest(Vector3 low, Vector3 high, out string part)
     {
         float least = float.MaxValue;
+        part = "";
         foreach (var solid in _solids)
         {
-            var shape = solid.Body.GetChildren().OfType<CollisionShape3D>().First().GlobalTransform;
-            Vector3 up = shape.Basis.Y * solid.Half;
-            var near = Geometry3D.GetClosestPointsBetweenSegments(shape.Origin - up, shape.Origin + up, low, high);
-            least = Mathf.Min(least, near[0].DistanceTo(near[1]) - solid.Radius);
+            float far = Gap(solid, low, high, out _);
+            if (far < least) (least, part) = (far, solid.Part);
         }
         return least;
     }
 
+    private static float Gap(Solid solid, Vector3 low, Vector3 high, out Vector3 away)
+    {
+        var shape = solid.Shape.GlobalTransform;
+        Vector3 up = shape.Basis.Y * solid.Half;
+        var near = Geometry3D.GetClosestPointsBetweenSegments(shape.Origin - up, shape.Origin + up, low, high);
+        away = near[1] - near[0];
+        return away.Length() - solid.Radius;
+    }
+
+    public string NearestPart(Vector3 low, Vector3 high) { Nearest(low, high, out string part); return part; }
+
+    // A knee or an arm that swings into the climber, or the other leg, pushes them off it and outward
+    private Vector3 PushOut()
+    {
+        const float clear = 0.16f;
+        Vector3 feet = Player.GlobalPosition, low = feet + Vector3.Up * 0.35f, high = feet + Vector3.Up * 1.45f, push = Vector3.Zero;
+        float most = 0f;
+        foreach (var solid in _solids)
+        {
+            float inside = clear - Gap(solid, low, high, out Vector3 away);
+            if (inside <= 0f) continue;
+            push += away.Normalized() * inside;
+            most = Mathf.Max(most, inside);
+        }
+        if (most <= 0f) return Vector3.Zero;
+        Vector3 out_ = (feet - GlobalPosition) with { Y = 0f };
+        return (push.Normalized() + out_.Normalized() * 0.8f + Player.Motor.ClimbNormal * 0.4f).Normalized() * most;
+    }
+
+    // Where a part of it is, by the name of its bone
+    public Vector3 PartAt(string bone) => _solids.Find(s => s.Part == bone).Shape.GlobalPosition;
+
     public override void _ExitTree()
     {
         if (!IsInstanceValid(Player)) return;
+        if (_soft) Player.Motor.FallDamage = _fallsHurt;
         Player.Motor.HoldShake = 0f;
+        Player.Motor.KeepClear = null;
         Player.Motor.LimbButtons = true;
     }
 }

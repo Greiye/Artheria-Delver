@@ -9,10 +9,10 @@ public static partial class PoseClips
         HandOnKnee = A(0.3f, -0.7f, 0.7f, -0.35f, -0.35f, 0.8f), OnGround = A(0.3f, -1f, 0.4f, 0.05f, -1f, 0.15f), FlungOut = A(1f, 0.1f, 0.2f, 0.8f, 0.5f, 0.4f), Swatting = A(0.6f, 0.4f, 0.5f, -0.8f, 0.6f, -0.2f);
 
     private static readonly Pose GiantStands = new(0f, new(10, 9, 18), new(4, 9, 14), GiantArm, GiantArm) { Bend = 8, Nod = 6 };
-    // The right knee on the ground and the left foot in front of it
-    private static readonly Pose GiantKnees = new(0f, new(78, 12, 84, -4), new(2, 8, 88, 35), HandOnKnee, OnGround) { Bend = 22, Nod = 22, Hips = new(0f, -0.44f, 0f) };
-    // Both knees, and down over them
-    private static readonly Pose GiantBows = new(0f, new(48, 14, 128, 30), new(48, 14, 128, 30), OnGround, OnGround) { Pitch = 22, Bend = 34, Nod = 20, Hips = new(0f, -0.56f, 0f) };
+    // The left knee on the ground and the right foot in front of it, so that whoever is on the right calf can stay there
+    private static readonly Pose GiantKnees = new(0f, new(2, 8, 88, 35), new(78, 12, 84, -4), OnGround, HandOnKnee) { Bend = 22, Nod = 22, Hips = new(0f, -0.44f, 0f) };
+    // Both knees and the head down, the back still steep enough to climb down
+    private static readonly Pose GiantBows = new(0f, new(48, 14, 128, 30), new(48, 14, 128, 30), OnGround, OnGround) { Pitch = 8, Bend = 26, Nod = 34, Hips = new(0f, -0.56f, 0f) };
 
     private static readonly Pose[] GiantIdle = Standing(GiantStands, GiantStands with { At = 0.5f, Bend = 11, Twist = 3 }, GiantStands with { At = 1f });
     // Both fists up behind the head, held there long enough to be seen, and down on the ground in front

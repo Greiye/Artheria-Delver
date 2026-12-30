@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -109,8 +110,7 @@ public partial class Chapter1SoakTest : Node
 
             player.GlobalPosition = Chapter1.Site + new Vector3(0, -11f, 55);
             await Frames(8);
-            player.GlobalPosition = Chapter1.Site + new Vector3(0, -8.4f, 64.6f);
-            for (int i = 0; i < 4; i++) { chapter.DrainCore(); await Frames(2); }
+            for (int i = 0; i < 3; i++) { chapter.Guardian.Break(); await Frames(2); }
             Check($"run{run} golem down", chapter.Now == Chapter1.Phase.Gold, $"{chapter.Now}");
             // Walk the opening (no teleport past wall): step through x 4 -> 12 at z 64.
             for (float x = 4f; x <= 12f; x += 2f) { player.GlobalPosition = Chapter1.Site + new Vector3(x, -11f, 64); await Frames(3); }
@@ -119,9 +119,9 @@ public partial class Chapter1SoakTest : Node
 
             if (run == 0)
             {
-                // Standing about for 31 s among the floor's enemies may cost another life.
                 // Collapse timer expiry: fast-forward, all 3 seal doors should show.
-                await Frames(1900);   // 31 s at fixed 60 fps: first room seals
+                // Kept alive, as the Game over screen would stop the clock
+                for (int i = 0; i < 190; i++) { await Frames(10); self.Health = self.MaxHealth; }   // 31 s at fixed 60 fps: first room seals
                 Check("collapse seals first room at 30s", chapter.GetNode<Node3D>("Seal0").Visible && !chapter.GetNode<Node3D>("Seal1").Visible);
             }
 

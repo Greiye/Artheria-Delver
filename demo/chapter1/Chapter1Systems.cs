@@ -18,7 +18,7 @@ public partial class Chapter1
     public List<string> Relics { get; } = [];
     public HashSet<string> Visited { get; } = [];
 
-    private OmniLight3D _torch, _coreLight, _flareLight;
+    private OmniLight3D _torch, _flareLight;
     private readonly List<OmniLight3D> _brazierPool = [];
     private readonly Vector3[] _braziers = [new(-7, -10.4f, 12), new(7, -10.4f, 44), new(-6, -10.4f, 58), new(6, -10.4f, 70), new(0, 1.2f, -14)];
     private Node3D _sentinelNode, _sporeNode, _batNode;
@@ -59,13 +59,20 @@ public partial class Chapter1
             _ui.AddChild(_mapLabel);
         }
         BindTools();
-        Use("Core", new(0, CoreAt.Y - 1.35f, CoreAt.Z), () => "Drain the core", 3.2f, () => Now == Phase.Golem && At.DistanceTo(CoreAt) <= 3.2f, () => DrainCore());
+        for (int i = 0; i < Guardian.Cores.Count; i++)
+        {
+            int which = i;
+            Guardian.Cores[i].AddChild(new Interactable
+            {
+                Name = "Core", AnchorHeight = 0.3f, Prompt = () => $"Hold: drain the core {Guardian.Drained * 100f:0}%", Range = 2.4f, Enabled = () => Guardian.Broken == which && Guardian.AtCore, Held = Guardian.Drain,
+            });
+        }
         Use("RopeAnchor", RopeAt, () => Lent("rope") ? "Climb the rope" : "No rope. He lent you none", 3f, () => InBelly && At.DistanceTo(RopeAt) < 3f, UseRope);
         Use("GrapplePoint", GrappleAt, () => Lent("grapple") ? "Swing on the grapple" : "No grapple. He lent you none", 2.5f, () => InBelly && At.DistanceTo(GrappleAt) < 2.5f, UseGrapple);
         _systemsReady = true;
     }
 
-    private static readonly Vector3 CoreAt = new(0, -8.6f, 64.6f), RopeAt = new(-6.5f, -11f, 40), GrappleAt = new(-2.5f, -11f, 40);
+    private static readonly Vector3 RopeAt = new(-6.5f, -11f, 40), GrappleAt = new(-2.5f, -11f, 40);
     private const float BatSize = 0.2f, BatHits = 0.9f;        // the model is 4.3 m from wing tip to wing tip as it comes
     private bool InBelly => Now is Phase.Floor2 or Phase.Golem;
     private bool Lent(string item) => Array.Exists(Loan, i => i == item);
@@ -82,8 +89,6 @@ public partial class Chapter1
             var l = new OmniLight3D { LightColor = new(1f, 0.55f, 0.25f), ShadowEnabled = false, OmniRange = 10f, LightEnergy = 0f };
             AddChild(l); _brazierPool.Add(l);
         }
-        _coreLight = new OmniLight3D { Position = new(0, -8.8f, 64.6f), LightColor = new(0.2f, 0.95f, 0.9f), ShadowEnabled = false, OmniRange = 7f };
-        AddChild(_coreLight);
         _flareLight = new OmniLight3D { LightColor = new(1f, 0.3f, 0.2f), ShadowEnabled = false, OmniRange = 12f, LightEnergy = 0f };
         AddChild(_flareLight);
     }
@@ -137,7 +142,6 @@ public partial class Chapter1
         PickupTick();
         if (_mapLabel != null) MapTick();
         if (_flareAt > 0f && _flareLight != null) { _flareAt -= dt; _flareLight.LightEnergy = Mathf.Max(0f, _flareAt); _flareBall.Visible = _flareAt > 0f; }
-        if (_coreLight != null) _coreLight.LightEnergy = Now == Phase.Golem ? 1.2f + 0.8f * Mathf.Sin(Time * 4f) : 0.4f;
         // Bounce mushrooms.
         if (Now == Phase.Floor1 && Player.Velocity.Y <= 0.5f)
             foreach (var at in new[] { new Vector3(-3, 0.5f, -20), new Vector3(3, 0.5f, -13) })
@@ -318,23 +322,5 @@ public partial class Chapter1
         Player.Velocity = new Vector3(0, 6.5f, 10.5f);
         if (!Verbs.Contains("grapple")) Verbs.Add("grapple");
         Say("Grapple swing", "Over the drop.");
-    }
-
-    // Golem death crumble + shake (procedural anims).
-    private void GolemCrumble()
-    {
-        for (int i = 0; i < 8; i++)
-        {
-            var chunk = new MeshInstance3D
-            {
-                Position = new Vector3((i % 4 - 1.5f) * 1.1f, -9.5f + (i / 4) * 1.4f, 63f + (i % 3)),
-                Mesh = new BoxMesh { Size = Vector3.One * (0.5f + i * 0.07f), Material = Paint(new Color(0.42f, 0.44f, 0.40f)) },
-            };
-            AddChild(chunk);
-            var tween = CreateTween();
-            tween.TweenProperty(chunk, "position:y", -11.7f, 0.7f + i * 0.08f).SetTrans(Tween.TransitionType.Bounce);
-            tween.Parallel().TweenProperty(chunk, "rotation:x", 1.8f, 0.9f);
-        }
-        Say("Guardian crumbles", "Stone rain. The fake wall sighs open.");
     }
 }

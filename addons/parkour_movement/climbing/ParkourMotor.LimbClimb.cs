@@ -51,13 +51,14 @@ public partial class ParkourMotor
 
     [Export] public bool LimbButtons { get; set; } = true;          // off while the host has another use for them
     public float HoldShake { get; set; }                            // what is being climbed tries to throw them off: added strain, twice that while a limb moves
+    public Func<Vector3> KeepClear { get; set; }                    // how far to move the body so it isn't inside what it climbs, for something the motor can't see
     public bool IsOnMovingHolds => IsLimbClimbing && Array.Exists(_limbs, l => l.On && IsInstanceValid(l.Hold) && l.Hold.HasMeta("faces"));
 
     private const float ClimbDistance = 0.38f, ShoulderHeight = 1.42f, HipHeight = 0.95f, ArmReach = 0.74f, LegReach = 0.88f;
 
     private readonly ClimbLimb[] _limbs = { new() { IsHand = true, Side = -1f }, new() { IsHand = true, Side = 1f }, new() { Side = -1f }, new() { Side = 1f } };
     private Vector3 _limbAim;
-    private float _climbCooldown;
+    private float _climbCooldown, _loose;
 
     private Vector3 ClimbRight => Vector3.Up.Cross(ClimbNormal).Normalized();
 
@@ -320,6 +321,7 @@ public partial class ParkourMotor
             if (flat.LengthSquared() > 0.01f) ClimbNormal = ClimbNormal.Slerp(flat.Normalized(), 1f - Mathf.Exp(-8f * dt)).Normalized();
             Body.MoveAndCollide((middle / held - feet) * (1f - Mathf.Exp(-9f * dt)));
         }
+        if (KeepClear?.Invoke() is { } clear && clear != Vector3.Zero) Body.MoveAndCollide(clear.LimitLength(1.5f * dt));
         if (TireLimbs(dt, moving >= 0 || FreeLimb >= 0)) return;
         Vector3 off = ClimbNormal;
         EndLimbClimb(1f);
@@ -395,7 +397,10 @@ public partial class ParkourMotor
             }
             else { feet += limb.Quality; under += limb.Point; feetOn++; }
         }
-        if (hands == 0) return false;
+        // Knocked loose by something that moves, there is a moment to find the next hold
+        bool rides = Array.Exists(_limbs, l => l.Quality > 0f && l.Hold != null);
+        _loose = hands == 0 ? _loose + dt : 0f;
+        if (hands == 0) return feetOn > 0 && rides && _loose < 0.5f;
         float lean = feetOn == 0 ? 0f : Mathf.Abs((Body.GlobalPosition - under / feetOn).Dot(ClimbRight));
         float share = 1f - 0.36f * feet;                                                // what the feet don't carry
         ClimbStrain = share * (1.5f - held / hands) * (hands == 1 ? 1.7f : 1f) + 0.2f * bent + 0.5f * Mathf.Max(0f, lean - 0.15f) + HoldShake * (moving ? 2f : 1f);

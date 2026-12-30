@@ -4,6 +4,7 @@ using System.Linq;
 using BuildingModule;
 using Godot;
 using ParkourClasses;
+using ParkourMovement;
 
 // Chapter 1, Project Delve, in four parts that run on into one another; the menu can start at any of them.
 //   1 Tavern              the night market, the weapon, the brawl, the Dealbreaker, the loan (DelveIntro)
@@ -21,7 +22,8 @@ public partial class Chapter1 : Node3D
     public Chapter1Rules.Tier Tier { get; private set; }
     public string[] Loan { get; private set; } = [];
     public bool HasArtifact { get; private set; }
-    public float Core { get; private set; } = 100f;
+    public float Core => 100f * (1f - (Guardian?.Broken ?? 0) / 3f);
+    public Giant Guardian { get; private set; }
     public int Gold { get; private set; }
     public int Deaths { get; private set; }
     public float Time { get; private set; }
@@ -30,7 +32,7 @@ public partial class Chapter1 : Node3D
     private DelveIntro _intro;
     private CanvasLayer _ui;
     private Label _banner;
-    private Node3D _goldWall, _artifact, _golem;
+    private Node3D _goldWall, _artifact;
     private OmniLight3D _goldGlow;
     private readonly List<Node3D> _sealDoors = [];
     private readonly List<ClassEnemy> _sentinels = [];
@@ -93,8 +95,7 @@ public partial class Chapter1 : Node3D
         else
         {
             Verbs.Add("core-drain");
-            Core = 0f;
-            _golem.Visible = false;
+            Guardian.Lie();
             Place(new Vector3(3f, -11.5f, 60), -Mathf.Pi / 2);
             GolemDown();
             Say(PartTitles[4], "The guardian is down, and there is gold behind that wall.");
@@ -181,6 +182,7 @@ public partial class Chapter1 : Node3D
     public override void _ExitTree()
     {
         GameMode.Debug = _debug;
+        LeaveGuardian();
         if (IsInstanceValid(Player)) { Player.Downed = null; Player.NoLimpOnPad = false; }
         foreach (var foe in _foes) if (IsInstanceValid(foe)) foe.QueueFree();
         _foes.Clear();
@@ -201,7 +203,7 @@ public partial class Chapter1 : Node3D
                 break;
             case Phase.Floor2 when At.Z > 50f:
                 Now = Phase.Golem;
-                Say("Temple guardian", "Climb leg, back, core, and hold on. Slow-time helps.");
+                WakeGuardian();
                 break;
             case Phase.Golem:
                 GolemTick(dt);
@@ -210,6 +212,7 @@ public partial class Chapter1 : Node3D
                 _goldTaken = true;
                 Gold += 500; _floorLoot += 500;
                 Now = Phase.Floor3;
+                LeaveGuardian();
                 _collapse = 0f;
                 Player.Checkpoint(GlobalPosition + new Vector3(0, -11.5f, 74), Mathf.Pi);
                 Say("Mountains of gold", "The way up is collapsing. Loot rooms seal every 30 s.");
@@ -359,18 +362,52 @@ public partial class Chapter1 : Node3D
             _sentinels.Add(foe);
             Say("Sentinels wake", "The guardian calls its little brothers.");
         }
-        // Grounded AoE: stamina-first, no one-shot.
-        if (_golemTick <= -4f)
-        {
-            _golemTick = 0f;
-            if (At.DistanceTo(new Vector3(0, -12, 64)) < 6f && At.Y < -10.5f)
-            {
-                var (stam, hp) = Chapter1Rules.TrapHit(Self.Stamina, 40f);
-                Self.Stamina -= stam;
-                if (hp > 0f) Self.Take(new HitInfo { Damage = hp, Unblockable = true });
-                Say("Guardian slam", "Climb it — the ground is not safe.");
-            }
-        }
+    }
+
+    private bool _climbs;
+    private void WakeGuardian()
+    {
+        _climbs = Player.Motor.LimbClimbing;
+        Player.Motor.LimbClimbing = true;
+        Player.CollisionMask |= Giant.Layer;
+        Shot = CameraShot.Play(Player, this, 4.5f, () => Guardian.Wake(), (ToGlobal(new(1.6f, -11.3f, 55.5f)), ToGlobal(new(0f, -9.5f, 64f))), (ToGlobal(new(-1.4f, -10.6f, 54.5f)), ToGlobal(new(0f, -5.6f, 64f))));
+        Player.Task = PartTitles[3] + ": climb the guardian and break its three cores";
+        Say("Temple guardian", $"Jump ({Button("jump")}) at a leg and climb. The first core is in its right calf.");
+    }
+
+    // What the guardian's hall asked for goes back to how it was
+    private void LeaveGuardian()
+    {
+        if (!IsInstanceValid(Player) || (Player.CollisionMask & Giant.Layer) == 0) return;
+        Player.Motor.LimbClimbing = _climbs;
+        Player.CollisionMask &= ~Giant.Layer;
+    }
+
+    private string Button(string action) => MoveList.ButtonFor(action, Player.UsingPad);
+
+    private void GuardianDoes(Giant.Doing what)
+    {
+        if (Now != Phase.Golem) return;
+        if (what == Giant.Doing.Warning) Say("It is about to shake", "Keep still and hold on.");
+        else if (what == Giant.Doing.Walking) Say($"Core in the {Guardian.CoreName}", $"Climb to it, then hold {Button(DemoPlayer.InteractAction)}. Keep still to rest your hands.");
+    }
+
+    private void GuardianSlam(Vector3 at)
+    {
+        if (Player.GlobalPosition.DistanceTo(at) > Giant.SlamReach || !Player.IsOnFloor()) return;
+        // Stamina first, so that no blow kills outright
+        var (stam, hp) = Chapter1Rules.TrapHit(Self.Stamina, Giant.SlamHurts);
+        Self.Stamina -= stam;
+        if (hp > 0f) Self.Take(new HitInfo { Damage = hp, Unblockable = true });
+        Say("Guardian slam", "Climb it. The ground is not safe.");
+    }
+
+    private void CoreBroke(int gone)
+    {
+        _slowCharge = 1f;       // a broken core fills the slow-time charge
+        if (!Verbs.Contains("core-drain")) Verbs.Add("core-drain");
+        if (Core <= 0f) GolemDown();
+        else Say(gone == 1 ? "It goes down on one knee" : "One core left", $"The next is in the {Guardian.CoreName}. Climb while it kneels.");
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -379,29 +416,14 @@ public partial class Chapter1 : Node3D
         else if (e.IsActionPressed(FlareAction)) Flare();
     }
 
-    // Core drain: must be up on the core ledge. Refills slow-time charge.
-    public bool DrainCore()
-    {
-        if (Now != Phase.Golem) return false;     // already down: a late press must not bring it down twice
-        if (At.DistanceTo(new Vector3(0, -8.6f, 64.6f)) > 3.2f) { Say("Too far", "Climb to the core first."); return false; }
-        Core = Mathf.Max(0f, Core - (Chapter1Rules.GolemPhase(Core, 100f) == 2 ? 50f : 25f)); // core rip: phase-2 drain doubles
-        _slowCharge = 1f;
-        if (!Verbs.Contains("core-drain")) Verbs.Add("core-drain");
-        if (Core <= 0f) GolemDown();
-        else Say($"Core {Core:0}%", Chapter1Rules.GolemPhase(Core, 100f) == 2 ? "Phase 2 — sentinels!" : "Keep draining.");
-        return true;
-    }
-
     private void GolemDown()
     {
-        _golem.Rotation = new Vector3(Mathf.Pi / 2, 0, 0);
-        GolemCrumble();
         _goldWall.Visible = false;
         _goldWall.QueueFree();
         _goldGlow.LightEnergy = 2.2f;                     // artifact-glow/dust tell (light stub)
         Now = Phase.Gold;
         Verbs.Add("loot");
-        Say("Guardian down", "Your artifact glows east. Dust falls from a fake wall.");
+        Say("The guardian bows and is still", "Your artifact glows east. Dust falls from a fake wall.");
         Reach(4);
         Player.Task = PartTitles[4] + ": find the gold room";
     }

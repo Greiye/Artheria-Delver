@@ -385,12 +385,12 @@ public partial class Chapter1
         Prop("floor2-torch-lit.glb", new(-7, -11, 12)); Prop("floor2-torch-lit.glb", new(7, -11, 44));
         kit.Glow(new(0, -8, 38), new(0.9f, 0.66f, 0.42f), 1.1f, 15f, 0.2f);
 
-        // Guardian's hall: daylight falls on it. Ledges are where they were.
-        _golem = Prop("floor2-golem.glb", new(0, -12, 64), Mathf.Pi);
-        kit.Block(new(-1.6f, -11.2f, 62.5f), new(1.2f, 0.4f, 1.2f), solid: true, wear: 0.02f);
-        kit.Block(new(0, -10.2f, 63.6f), new(1.6f, 0.4f, 1.2f), solid: true, wear: 0.02f);
-        kit.Block(new(0, -9.2f, 64.6f), new(1.2f, 0.4f, 1.2f), solid: true, wear: 0.02f);
-        Label("Temple guardian — climb it, drain the core", new(3.4f, -10.4f, 58f), new(1f, 0.85f, 0.5f));
+        // Guardian's hall: daylight falls on it.
+        AddChild(Guardian = new Giant { Name = "Guardian", Player = Player, Position = new(0, -12, 65), Rotation = new(0, Mathf.Pi, 0), Path = [new(-1.8f, -12, 60), new(1.8f, -12, 60.5f), new(1.8f, -12, 67), new(-1.8f, -12, 67.5f)], Bounds = new(-2.5f, 58.5f, 5f, 10f) });
+        Guardian.Broke += CoreBroke;
+        Guardian.Slammed += GuardianSlam;
+        Guardian.Changed += GuardianDoes;
+        Label("Temple guardian: climb it, break its three cores", new(5.2f, -10.4f, 52.5f), new(1f, 0.85f, 0.5f));
         foreach (var (x, z) in new[] { (-5.6f, 55f), (5.6f, 55f), (-5.6f, 73f), (5.6f, 73f) }) kit.Pillar(new(x, -12, z), 0.9f, 6.4f);
 
         // Gold room: a shut chamber, not a ledge over nothing.

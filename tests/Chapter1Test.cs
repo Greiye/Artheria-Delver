@@ -163,8 +163,7 @@ public partial class Chapter1Test : Node
             return chapter.GetWorld3D().DirectSpaceState.IntersectRay(q).Count > 0;
         }
         Check("Gold opening sealed by fake wall before golem", RayBlocked());
-        player.GlobalPosition = Chapter1.Site + new Vector3(0, -8.4f, 64.6f);
-        for (int i = 0; i < 4; i++) { chapter.DrainCore(); await Frames(2); }
+        for (int i = 0; i < 3; i++) { chapter.Guardian.Break(); await Frames(2); }
         await Frames(3);
         Check("Core drained -> gold opens", chapter.Core == 0f && chapter.Now == Chapter1.Phase.Gold, $"{chapter.Now}");
         Check("Gold opening passable after golem (no east wall)", !RayBlocked());

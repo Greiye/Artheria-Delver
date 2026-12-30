@@ -161,6 +161,7 @@ public sealed partial class EnemyBrain
     private const float KickEvery = 7f, KickSearch = 3f;
     private float _kickAt;
     private Prop _boot;
+    private const string Kicking = "kicking something over";
     private bool Kicks => Tuning.Furniture && _squad.Leader == null && (Kind is "Brawler" or "Shieldbearer" || Self.Weight >= 1.2f);
 
     // True while it is at it
@@ -170,7 +171,7 @@ public sealed partial class EnemyBrain
         if (!Worth(_boot)) _boot = Prop.All.Where(Worth).MinBy(p => p.GlobalPosition.DistanceSquaredTo(Here));
         if (_boot == null) return false;
         Vector3 to = Flat(_boot.GlobalPosition - Here);
-        Doing = "kicking something over";
+        Doing = Kicking;
         Face = to;
         if (to.Length() > _boot.Along(to.Normalized()) + Self.Radius + 0.55f) { Wish = to.Normalized(); return true; }
         if (!_host.CanAct || Self.Facing.AngleTo(to) > 0.4f) return true;

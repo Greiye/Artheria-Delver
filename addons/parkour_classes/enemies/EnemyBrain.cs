@@ -660,9 +660,9 @@ public sealed partial class EnemyBrain
         // At the chest: what is lower can be got over
         if (Area.Ray(Self, feet + Vector3.Up * chest, feet + Vector3.Up * chest + way * 1.3f, out _, out _, out _)) return false;
         if (Shunned(way)) return false;
-        // In the middle of a blow it leans on what is there
+        // In the middle of a blow it leans on what is there, and what it means to kick it walks up to
         bool low = false;
-        if (!Self.Crawling && !_hands.Playing && Low(way, out float far) && !(low = Bound && Lands(way, far))) return false;
+        if (!Self.Crawling && !_hands.Playing && Doing != Kicking && Low(way, out float far) && !(low = Bound && Lands(way, far))) return false;
         for (float s = 0.9f; ; s = Mathf.Min(s + 0.7f, ahead))
         {
             if (!Edges.Floor(Self, feet + way * s)) return false;

@@ -433,11 +433,12 @@ public partial class ParkourWeapons : Node3D
     internal bool Cast(Vector3 from, Vector3 to, out Vector3 point, out Vector3 normal, out GodotObject what)
     {
         _ray ??= new PhysicsRayQueryParameters3D { Exclude = [Motor.Body.GetRid(), .. _friends] };
-        (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, Motor.WorldMask | TargetLayers);
+        (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, Motor.WorldMask | TargetLayers | HitPart.Layer);
         using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         (point, normal, what) = (default, default, null);
         if (hit.Count == 0) return false;
         (point, normal, what) = (hit[RayHit.Position].AsVector3(), hit[RayHit.Normal].AsVector3(), hit[RayHit.Collider].AsGodotObject());
+        if (what is HitPart part) what = part.Whose;
         return true;
     }
 

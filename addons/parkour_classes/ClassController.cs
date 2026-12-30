@@ -321,7 +321,7 @@ public partial class ClassController : Node
         Vector3 at;
         if (foe != null && !IsInstanceValid(Target) && Looked(foe) is { } seen) at = seen;
         else if (foe != null && (foe.HasOrgans || Spot != AimSpot.Middle)) at = MarkOn(foe, ZoneFor(true), from);
-        else if (foe != null) at = ZoneFor(true) is var zone && zone != BodyZone.Torso ? foe.PointOn(zone) : foe.Body.GlobalPosition + Vector3.Up * Mathf.Min(1.2f, foe.Height * 0.65f);
+        else if (foe != null) at = ZoneFor(true) is var zone && zone != BodyZone.Torso ? foe.PointOn(zone) : foe.Aimed;
         else
         {
             var (eye, look) = View;

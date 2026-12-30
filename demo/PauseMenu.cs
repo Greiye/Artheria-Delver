@@ -485,6 +485,9 @@ public partial class PauseMenu : CanvasLayer
         Percent("Chance to use a health kit when hurt", 0, 100, () => tuning.HealChance, v => tuning.HealChance = v);
         Slide(group, () => $"Reaction time: {tuning.Reaction * 1000f:0} ms", 0, 1000, 50, () => Mathf.Round(tuning.Reaction * 1000f), v => tuning.Reaction = (float)v / 1000f);
         Slide(group, () => $"See as far as: {tuning.Sight:0} m", 2, 40, 1, () => tuning.Sight, v => tuning.Sight = (float)v);
+        Toggle(group, "Go and look at noises", () => tuning.Noises, on => tuning.Noises = on);
+        Toggle(group, "Use cover and hold doorways", () => tuning.Cover, on => tuning.Cover = on);
+        Toggle(group, "Kick crates and tip tables", () => tuning.Furniture, on => tuning.Furniture = on);
     }
 
     // Those on the player's side, and how they go about it

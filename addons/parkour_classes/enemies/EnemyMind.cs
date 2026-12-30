@@ -113,6 +113,10 @@ public sealed class EnemyMind
         Group.Senses.Report(IdOf(brain), IdOf(foe), _signals, new JsonObject { ["x"] = at.X, ["y"] = at.Y, ["z"] = at.Z }, Group.Now);
     }
 
+    // Something loud over there. By ear alone it goes to look, and isn't sure of anyone
+    public void Noise(EnemyBrain brain, Vector3 at, float strength)
+        => Group.Senses.Notice(IdOf(brain), "noise", "hearing", Mathf.Max(0.3f, strength), new JsonObject { ["x"] = at.X, ["y"] = at.Y, ["z"] = at.Z });
+
     // Wakes up slowly: what a daze does to eyes and ears
     public void Daze(EnemyBrain brain, float seconds) => Group.Conditions.Apply(IdOf(brain), "dazed", Group.Now, seconds);
 

@@ -17,7 +17,7 @@ public partial class ClassEnemy : CombatDummy
     public HealthKits Kits { get; private set; }
 
     public static readonly Color RedPants = new(0.75f, 0.04f, 0.03f);
-    private const float WalkSpeed = 2.4f, RunSpeed = 5.2f, Accelerate = 12f, Turn = 9f, HopSpeed = 5.6f;
+    private const float WalkSpeed = 2.4f, RunSpeed = 5.2f, Accelerate = 12f, Turn = 9f, HopSpeed = 3.1f, OutOfWater = 5.6f;     // a hop is 0.5 m, the hands do the rest
 
     private static readonly System.Collections.Generic.Dictionary<string, float> Paces = new();
     private Vector3 _push, _facing;
@@ -38,6 +38,8 @@ public partial class ClassEnemy : CombatDummy
         StringName none = ClassController.Unused;
         AddChild(Motor = new ParkourMotor { Body = this, Agility = new ParkourAgility(), JumpAction = none, DashAction = none, SlideAction = none, FlipAction = none, FreerunAction = none, ProneAction = none, RagdollAction = none });
         Motor.UseStamina = false;
+        Motor.AutoVaultSpeed = 1.5f;
+        Motor.BraceAtWalls = false;     // hands on the wall, it would stand there for as long as its way led along it
         AddChild(Classes = new ClassController { Motor = Motor, Self = Combatant, Striker = Striker, Pad = new VirtualPad() });
         Classes.Use(kit);
         Type?.Shape(Combatant);
@@ -66,11 +68,16 @@ public partial class ClassEnemy : CombatDummy
         AddChild(new KitInHand { Kits = Kits, Ik = arms, Skeleton = _skeleton });
         Brain = new EnemyBrain(Classes, Squad, GlobalPosition, _facing) { Type = Type, Kits = Kits };
         Squad.Brains.Add(Brain);
+        Racket.Ears.Add(Brain);
+        Motor.VaultStarted += () => OneShot(Motor.Vault switch { VaultKind.Kong => "vault_kong", VaultKind.Step => "vault_step", VaultKind.Speed => "vault_speed" + VaultSide, _ => "vault_lazy" + VaultSide }, 0f, 0.99f, Motor.VaultDuration);
+        Motor.MantleStarted += () => OneShot("mantle", 0f, 0.62f, Motor.ScaleDuration(Motor.MantleBaseDuration));
     }
 
     protected override void LastOn(Skeleton3D skeleton) { }     // its arms aren't on yet
 
-    public override void _ExitTree() => Squad.Brains.Remove(Brain);
+    public override void _ExitTree() { Squad.Brains.Remove(Brain); Racket.Ears.Remove(Brain); }
+
+    private string VaultSide => Motor.VaultSide < 0f ? "_left" : "_right";
 
     protected override bool GetsUp => Squad.Tuning.GetUp;
     protected override string Thought => Squad.Tuning.ShowThoughts && Brain.Doing != "" ? $"{Kind}: {Brain.Doing}{(Brain.HasTurn ? " *" : "")}\n{(Brain.Said == "" ? "" : $"\"{Brain.Said}\"\n")}" : "";
@@ -128,7 +135,7 @@ public partial class ClassEnemy : CombatDummy
         if (Combatant.Swims)
         {
             // Up to the surface, and out where it meets the side
-            v.Y = IsOnWall() && wish != Vector3.Zero ? HopSpeed : LiquidHarm.Swim(v.Y, true, dt);
+            v.Y = IsOnWall() && wish != Vector3.Zero ? OutOfWater : LiquidHarm.Swim(v.Y, true, dt);
             Motor.BreakFall();
         }
         else if (IsOnFloor() && Brain.Hop && !Classes.BlocksJump) v = v with { Y = HopSpeed } + wish.Normalized() * 1.5f;
@@ -137,6 +144,7 @@ public partial class ClassEnemy : CombatDummy
         v += _push = Combatant.Push;
 
         Motor.FaceView = true;
+        Motor.AutoVault = Brain.Crossing && !Striker.IsBusy;
         var step = Motor.Step(delta, v, IsOnFloor() ? wish : Vector3.Zero);
         if (step.TookOver) _push = Vector3.Zero;
         else

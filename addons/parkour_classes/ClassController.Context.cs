@@ -228,7 +228,7 @@ public partial class ClassController
         return best;
     }
 
-    private void KickFurniture(Prop prop)
+    internal void KickFurniture(Prop prop, bool tip = false)
     {
         Self.Spend(6f);
         Striker.Begin(new Strike(-1f, 1f, 0f, 0.28f, 0.35f)
@@ -238,7 +238,7 @@ public partial class ClassController
             {
                 if (!IsInstanceValid(prop) || prop.IsBroken) return;
                 Vector3 way = (IsInstanceValid(Target) ? (Target.Body.GlobalPosition - prop.GlobalPosition) with { Y = 0f } : Self.Facing).Normalized();
-                prop.Kick(way, Self);
+                if (!tip || !prop.Kind.Fixed || !prop.Tip(way, Self)) prop.Kick(way, Self);
                 Sound("punch", prop.GlobalPosition, 0f, 0.7f);
             },
         });

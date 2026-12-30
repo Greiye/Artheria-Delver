@@ -178,6 +178,7 @@ public partial class Striker : Node
             if (result == HitResult.Hit) strike.OnHit?.Invoke(target);
         }
         if (reached == 0 && strike is { Timed: false, Damage: > 0f, Range: > 0f } && CombatTempo.Weight > 0f) _missed = strike.Recover * (CombatTempo.Miss - 1f);
+        if (hurt) Racket.Fight(Fighter.Body.GlobalPosition);
         Prop.Swept(Fighter, strike);
         if (reached == 0) Structures.Swept(Fighter, strike, WorldMask);
         Familiarity?.Earn(strike.Weapon, strike.Xp, hurt);

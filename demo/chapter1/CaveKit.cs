@@ -18,6 +18,38 @@ public sealed class CaveKit
 
     private sealed class Bag { public readonly List<Vector3> V = [], N = []; public readonly List<Color> C = []; }
 
+    // Blocks that are kept apart from the rest, so that some of them can be left out later
+    public sealed class Stones
+    {
+        internal readonly List<Vector3> V = [], N = [];
+        internal readonly List<Color> C = [];
+        private const int Each = 36;        // corners a block is drawn with
+
+        public Godot.Mesh Mesh(bool[] without, float[] shade)
+        {
+            if (without == null) return CaveKit.Mesh(V, N, C);
+            var (v, n, c) = (new List<Vector3>(), new List<Vector3>(), new List<Color>());
+            for (int i = 0; i < V.Count; i++)
+            {
+                if (without[i / Each]) continue;
+                v.Add(V[i]); n.Add(N[i]); c.Add(C[i] with { R = C[i].R * shade[i / Each] });
+            }
+            return v.Count == 0 ? null : CaveKit.Mesh(v, n, c);
+        }
+    }
+
+    public Stones Apart(Material mat, Action lay)
+    {
+        _bags.Remove(mat, out var rest);
+        lay();
+        var stones = new Stones();
+        if (_bags.Remove(mat, out var bag)) { stones.V.AddRange(bag.V); stones.N.AddRange(bag.N); stones.C.AddRange(bag.C); }
+        if (rest != null) _bags[mat] = rest;
+        return stones;
+    }
+
+    public void Add(Node3D node) => _root.AddChild(node);
+
     public CaveKit(Node3D root, float waterY, ulong seed)
     {
         (_root, _rng.Seed, _noise.Seed) = (root, seed, (int)seed);

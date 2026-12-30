@@ -70,19 +70,18 @@ public partial class Chapter1
     }
 
     // ---------- shared pieces ----------
-    // Flagstones over one flat collider.
-    private static void Paving(CaveKit kit, float x0, float x1, float z0, float z1, float y, float tile = 1.9f, float moss = 0.75f, float thick = 1f, Func<float, float, bool> skip = null)
+    // Flagstones over one flat collider, until some of them are broken: see StoneFloor
+    private static void Paving(CaveKit kit, float x0, float x1, float z0, float z1, float y, float tile = 1.9f, float moss = 0.75f, float thick = 1f)
     {
         int nx = Mathf.Max(1, Mathf.RoundToInt((x1 - x0) / tile)), nz = Mathf.Max(1, Mathf.RoundToInt((z1 - z0) / tile));
         float w = (x1 - x0) / nx, d = (z1 - z0) / nz;
-        for (int i = 0; i < nx; i++)
-            for (int k = 0; k < nz; k++)
-            {
-                float x = x0 + (i + 0.5f) * w, z = z0 + (k + 0.5f) * d;
-                if (skip != null && skip(x, z)) continue;
-                kit.Block(new(x, y - thick * 0.5f - kit.Rand(0f, 0.045f), z), new(w * 0.985f, thick, d * 0.985f), moss: moss, wear: 0.03f);
-            }
-        kit.Solid(new((x0 + x1) * 0.5f, y - thick * 0.5f, (z0 + z1) * 0.5f), new(x1 - x0, thick, z1 - z0));
+        var stones = kit.Apart(kit.Masonry, () =>
+        {
+            for (int i = 0; i < nx; i++)
+                for (int k = 0; k < nz; k++)
+                    kit.Block(new(x0 + (i + 0.5f) * w, y - thick * 0.5f - kit.Rand(0f, 0.045f), z0 + (k + 0.5f) * d), new(w * 0.985f, thick, d * 0.985f), moss: moss, wear: 0.03f);
+        });
+        kit.Add(new StoneFloor(stones, kit.Masonry, kit.Rock, new(x0, y - thick, z0), new(x1 - x0, thick, z1 - z0), nx, nz));
     }
 
     private static void Rubble(CaveKit kit, Vector3 at, int count, float spread, float big = 0.9f)

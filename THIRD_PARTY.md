@@ -115,3 +115,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Marmor
+
+`addons/parkour_weapons/models/sword.glb` was generated with [Marmor](https://github.com/AndreaDev3D/Marmor) (GPL-3.0) from our own `sword.marmor` beside it. Only the output is here; none of Marmor's code is in the game.

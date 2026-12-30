@@ -455,7 +455,7 @@ public partial class ClassController : Node
     {
         Combatant best = null;
         // Whoever has given up only when there is nobody else
-        float Far(Combatant foe) => Distance(foe) + (foe.Yielded > 0f ? 100f : 0f);
+        float Far(Combatant foe) => Distance(foe) + (foe.Yielded > 0f || foe.Routed ? 100f : 0f);
         foreach (var foe in Foes(range)) if (best == null || Far(foe) < Far(best)) best = foe;
         return best;
     }

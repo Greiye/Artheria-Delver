@@ -142,6 +142,7 @@ jobs:
           - smoke_test
           - sound_test
           - spell_orb_test
+          - status_test
           - steam_wagon_test
           - stick_fighter_test
           - strategy_test

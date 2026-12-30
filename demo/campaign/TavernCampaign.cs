@@ -22,7 +22,7 @@ public partial class TavernCampaign : Node3D
     public IReadOnlyList<ClassEnemy> Foes => _foes;
     public int Left => _foes.Count(Fights);
     private const float ForGood = 1000f;                            // seconds: whoever is spared stays out of it
-    private static bool Fights(ClassEnemy foe) => foe.Combatant.IsAlive && foe.Combatant.Yielded < ForGood * 0.5f;
+    private static bool Fights(ClassEnemy foe) => foe.Combatant is { IsAlive: true, Routed: false } && foe.Combatant.Yielded < ForGood * 0.5f;
     public ClassEnemy Boss { get; private set; }
     public int Falls { get; private set; }
     public int Beaten { get; private set; }
@@ -230,6 +230,7 @@ public partial class TavernCampaign : Node3D
         void Count() { if (!counted && _foes.Contains(foe)) { counted = true; Beaten++; } }
         foe.Combatant.WentDown += Count;
         foe.Combatant.Died += Count;
+        foe.Combatant.Broke += Count;
         _foes.Add(foe);
         foe.Brain.Notice(Player.Classes.Self);
         return foe;

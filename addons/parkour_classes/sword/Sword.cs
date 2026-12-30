@@ -239,7 +239,7 @@ public partial class Sword : Node
     private float _shake;
     private Vector2 Steadied(Vector2 stick, float dt)
     {
-        float tremor = Mathf.Clamp(Tremor, 0f, 1f), slack = Steadiness * (1f - tremor);
+        float tremor = Mathf.Clamp(Mathf.Max(Tremor, Fighter.Shaking), 0f, 1f), slack = Steadiness * (1f - tremor);
         Vector2 held = _held ?? stick, away = stick - held;
         if (away.Length() > 0.15f) held = stick;        // meant, and followed at once: a feint is over in a few frames
         else if (away.Length() > slack) held = held.Lerp(stick - away.Normalized() * slack, slack <= 0f ? 1f : 1f - Mathf.Exp(-dt / 0.04f));

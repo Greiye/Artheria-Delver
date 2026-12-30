@@ -88,7 +88,7 @@ public partial class DelveIntro : Node3D
 
     private Combatant Self => Player.Classes.Self;
     private Vector3 At => Player.GlobalPosition - GlobalPosition;
-    private static bool Fights(ClassEnemy foe) => foe.Combatant.IsAlive && foe.Combatant.Yielded < ForGood * 0.5f;
+    private static bool Fights(ClassEnemy foe) => foe.Combatant is { IsAlive: true, Routed: false } && foe.Combatant.Yielded < ForGood * 0.5f;
 
     public static DelveIntro Open(DemoPlayer player, Chapter1 chapter, bool climbOnly = false)
     {

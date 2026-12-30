@@ -288,6 +288,7 @@ public partial class DemoPlayer : CharacterBody3D
         foreach (var weapon in WeaponNames.Keys) Familiarity.SetWeight(weapon, 1f);
         UseFamiliarity = true;
         WoundMarks.On(Classes.Self, Weapons.Skeleton);
+        ReadyStatuses();
         Animator.Slip.Classes = Animator.Kicks.Classes = Classes;
         AddChild(new PartGlow { Classes = Classes });
         Classes.PartCalled += _ => Flash($"Aim: {Classes.AimName}");
@@ -488,6 +489,7 @@ public partial class DemoPlayer : CharacterBody3D
         foe.Combatant.Ailed += HearBone(foe.Combatant);
         foe.Stepped += on => Animator.Sounds.PlayFor(foe, "step_" + on, -6f);
         foe.Combatant.Struck += (hit, result, damage) => { if (hit.Source == Classes.Self && result != HitResult.None) Music.Stir(damage); if (result == HitResult.Hit && damage >= 4f && foe.Combatant.IsAlive) HitSounds.Say("hurt", foe); };
+        HearStatuses(foe.Combatant);
         foe.Combatant.Died += () =>
         {
             HitSounds.Say("death", foe);
@@ -649,6 +651,7 @@ public partial class DemoPlayer : CharacterBody3D
             SetHudLayersVisible(_allHudVisible);
             ShowOverlays();
         }
+        TickStatuses();
         ReadTown(dt);
         if (TickAside(dt)) return;
         // Without a class movement stays simple: vaults and rolls come by themselves. With one it is by hand while weapons are away

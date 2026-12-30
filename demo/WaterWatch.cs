@@ -8,7 +8,7 @@ using Swimming;
 // They wade in it, swim where it is too deep to stand, and are under it once it closes over the head.
 public partial class WaterWatch : Node
 {
-    private const float Splash = 0.3f;                  // how deep water puts out who is on fire, m
+    private const float Splash = 0.3f;                  // how deep water soaks who stands in it, and puts out their fire, m
     private static WaterWatch _now;
     private readonly HashSet<Combatant> _wet = new();
 
@@ -37,7 +37,7 @@ public partial class WaterWatch : Node
             _wet.Add(who);
             float depth = water.Surface - who.Body.GlobalPosition.Y;
             (who.Wading, who.Swims, who.Submerged) = (water.Slow, depth > BuildingModule.BuildingLiquids.Wade, water.Dive && depth > who.Height * 0.9f);
-            if (water.Dive && depth > Splash) who.Burning = 0f;
+            if (water.Dive && depth > Splash) who.Soak();
         }
         _wet.RemoveWhere(who => !IsInstanceValid(who));
     }

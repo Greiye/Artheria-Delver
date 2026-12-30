@@ -60,7 +60,7 @@ public class WizardKit : ClassKit
 
     public override PadLayer[] Sheet { get; } =
     [
-        PadLayer.Of("", "In combat, triggers in every move", (PadSlot.X, "Fire: burns, bursting, cone"), (PadSlot.Y, "Air: pushes, swift, bolt"), (PadSlot.B, "Water: slows, seeking, ring"), (PadSlot.RB, "Sidestep"),
+        PadLayer.Of("", "In combat, triggers in every move", (PadSlot.X, "Fire: burns, bursting, cone"), (PadSlot.Y, "Air: pushes, chills the wet, swift, bolt"), (PadSlot.B, "Water: slows, soaks, seeking, ring"), (PadSlot.RB, "Sidestep"),
             (PadSlot.LB, "Earth: stuns, lasting, ward"), (PadSlot.LT, "Prepared spells (hold)"), (PadSlot.RT, "Cast what is written, or the next prepared")),
         PadLayer.Of("+LT", "while LT is held", (PadSlot.X, "Prepare or cast 1"), (PadSlot.Y, "Prepare or cast 2"), (PadSlot.B, "Prepare or cast 3"), (PadSlot.RB, "Prepare or cast 4")),
     ];
@@ -176,7 +176,7 @@ public class WizardKit : ClassKit
         var hit = new HitInfo { Damage = BaseDamage * power, Poise = 10f * power, Knockback = 2f };
         hit = what switch
         {
-            Glyph.Fire => hit with { Burn = 3f }, Glyph.Air => hit with { Knockback = 10f }, Glyph.Water => hit with { Slow = 3f }, _ => hit with { Stun = 0.6f, Poise = hit.Poise + 12f },
+            Glyph.Fire => hit with { Burn = 3f }, Glyph.Air => hit with { Knockback = 10f, Wind = 0.35f }, Glyph.Water => hit with { Slow = 3f, Wet = 1f }, _ => hit with { Stun = 0.6f, Poise = hit.Poise + 12f },
         };
         Host.Sound(what switch { Glyph.Fire => "spell_fire", Glyph.Water => "spell_frost", _ => "spell_cast" }, Host.Chest);
         switch (shape)

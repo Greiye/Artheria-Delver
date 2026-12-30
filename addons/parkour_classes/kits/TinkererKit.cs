@@ -106,7 +106,7 @@ public class TinkererKit : TrapperKit
         Host.Recover(0.4f);
         CombatFx.Beam(Self.Body.GetParent(), Host.Chest, ally.GlobalPosition + Vector3.Up, CombatFx.Gold);
         CombatFx.Ring(Self.Body.GetParent(), ally.GlobalPosition + Vector3.Up * 0.1f, 1.2f, CombatFx.Gold);
-        if (Picked == 0) ally.OnHit = foe => { foe.Stunned = Mathf.Max(foe.Stunned, 0.5f); CombatFx.Burst(Self.Body.GetParent(), Area.Middle(foe), CombatFx.Frost, 24); };
+        if (Picked == 0) ally.OnHit = foe => { foe.Stunned = Mathf.Max(foe.Stunned, 0.5f); foe.Shock(0.5f); CombatFx.Burst(Self.Body.GetParent(), Area.Middle(foe), CombatFx.Frost, 24); };
         else if (Picked == 1) (_drops, _drop) = (true, 0f);
         else { ally.Combatant.Shield = 40f; Self.Shield = Mathf.Max(Self.Shield, 20f); }
     }

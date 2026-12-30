@@ -248,6 +248,15 @@ public partial class PauseMenu : CanvasLayer
         Rule("Time a joint lock or choke takes", 0.25f, 3f, 0.25f, r => r.LockTime, (r, v) => r.LockTime = v);
         Press(body, "Back to the usual numbers", () => { Wounds.Rules = new(); Refresh(); });
 
+        var fear = Group(left, "Fear");
+        Toggle(fear, "You can be frightened", () => FearRules.Players, on => FearRules.Players = on);
+        Toggle(fear, "Enemies can be frightened", () => FearRules.Enemies, on => FearRules.Enemies = on);
+        Toggle(fear, "Frightened enemies run away", () => Player.FoeTuning.Flees, on => Player.FoeTuning.Flees = on);
+        Toggle(fear, "Enemies on fire panic", () => Player.FoeTuning.Panics, on => Player.FoeTuning.Panics = on);
+        Slide(fear, () => $"How much frightens: {FearRules.Strength * 100f:0}%", 0, 300, 10, () => Mathf.Round(FearRules.Strength * 100f), v => FearRules.Strength = (float)v / 100f);
+        Slide(fear, () => $"Most your hands shake: {FearRules.Shake * 100f:0}%", 0, 100, 5, () => Mathf.Round(FearRules.Shake * 100f), v => FearRules.Shake = (float)v / 100f);
+        Press(fear, "Back to the usual numbers", () => { FearRules.Reset(); (Player.FoeTuning.Flees, Player.FoeTuning.Panics) = (true, true); Refresh(); });
+
         AddOrgans(Group(left, "Organs"));
         AddSmallTargets(Group(left, "Small targets"));
 
@@ -540,7 +549,7 @@ public partial class PauseMenu : CanvasLayer
     private static readonly Dictionary<string, string> CategoryOf = new()
     {
         ["Movement"] = "Movement",
-        ["Combat"] = "Combat", ["Body parts"] = "Combat", ["Organs"] = "Combat", ["Small targets"] = "Combat", ["Dropped weapons"] = "Combat", ["Hit impact"] = "Combat",
+        ["Combat"] = "Combat", ["Body parts"] = "Combat", ["Fear"] = "Combat", ["Organs"] = "Combat", ["Small targets"] = "Combat", ["Dropped weapons"] = "Combat", ["Hit impact"] = "Combat",
         ["Skills"] = "Classes", ["Stats"] = "Classes", ["Shields"] = "Classes", ["Capoeirista"] = "Classes",
         ["Flying moves"] = "Classes", ["Gunslinger"] = "Classes", ["Boxing and clinch"] = "Classes", ["Duelist"] = "Classes",
         ["Enemies"] = "World", ["Allies"] = "World", ["Props"] = "World", ["Buildings"] = "World",
@@ -634,7 +643,7 @@ public partial class PauseMenu : CanvasLayer
             }
         }
         Order("Classes", "Skills", "Stats", "Shields", "Capoeirista", "Flying moves", "Gunslinger", "Boxing and clinch", "Duelist");
-        Order("Combat", "Combat", "Body parts", "Organs", "Small targets", "Dropped weapons", "Hit impact");
+        Order("Combat", "Combat", "Body parts", "Fear", "Organs", "Small targets", "Dropped weapons", "Hit impact");
         Order("World", "Enemies", "Allies", "Props", "Buildings");
         Order("Practice", "Practice", "Training map", "Campaign", "Timed trials");
         Order("System", "Camera and screen", "Sound", "Buttons");

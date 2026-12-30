@@ -22,6 +22,8 @@ public partial class ClassEnemy : CombatDummy
     private static readonly System.Collections.Generic.Dictionary<string, float> Paces = new();
     private Vector3 _push, _facing;
     private readonly StepCycle _boxSteps = new();   // grounded steps while boxing
+    private const float BackAfter = 20f;
+    private bool _away;
     private float _stuckInMove, _jammed;
     public bool Human { get; set; } = true;         // someone who can go down on their knees
 
@@ -48,16 +50,21 @@ public partial class ClassEnemy : CombatDummy
         Striker.Thrown += strike => { if (strike.Lands > 0f && Current == strike.Clip) OneShot(strike.Clip, strike.Lands, 0.99f, strike.Recover, 0f); };
         Motor.Refuses = (way, far) => Brain?.Crosses(way, far) == true;
         Motor.Dashed += StepAside;
+        Motor.Rolled += Combatant.Smother;
         Motor.Rolled += () => OneShot(Motor.Roll == RollKind.Back ? "back_roll" : "forward_roll", 0f, 0.99f, Motor.RollDuration);
         Motor.CartwheelKicked += () => { var (clip, _, to, blend) = FlipPose.Of(Motor); OneShot(clip, Motor.FlipProgress, to, Motor.FlipDuration * (1f - Motor.FlipProgress), blend); };
         Motor.FlipStarted += _ => { var (clip, from, to, blend) = FlipPose.Of(Motor); OneShot(clip, from, to, Motor.FlipDuration, blend); };
         Combatant.WentDown += () => { Classes.StandDown(); Motor.CancelAll(); Striker.Cancel(); };
         Combatant.Died += () => { Classes.StandDown(); Motor.CancelAll(); };
 
+        // Out of sight. Practice ones come back to where they stood once they have calmed down
+        Combatant.GotAway += () => { Classes.StandDown(); Motor.CancelAll(); (Visible, CollisionLayer, _down, _away) = (false, 0, BackAfter, true); };
+        Combatant.Raised += () => { if (_away) (Visible, _away, _floored, GlobalPosition, Velocity) = (true, false, false, _home, Vector3.Zero); };
+
         var arms = new HandIK();
         _skeleton.AddChild(_bend = new SlipBody { Classes = Classes });
         _skeleton.AddChild(arms);
-        _skeleton.AddChild(new HandSway { Amount = () => !(Classes.InCombat || Classes.KeepsWeaponOut) || !Combatant.IsAlive || Striker.IsBusy || Classes.Sword.IsBusy || Classes.LimbsOut ? 0f : Classes.Sword.Drawn ? 1f : Classes.Kit.Prop != KitProp.None ? 0.8f : 0f, Tired = () => 1f - Combatant.Stamina / Combatant.FullStamina });
+        _skeleton.AddChild(new HandSway { Grip = () => Combatant.Trembles, Amount = () => !(Classes.InCombat || Classes.KeepsWeaponOut) || !Combatant.IsAlive || Striker.IsBusy || Classes.Sword.IsBusy || Classes.LimbsOut ? 0f : Classes.Sword.Drawn ? 1f : Classes.Kit.Prop != KitProp.None ? 0.8f : 0f, Tired = () => 1f - Combatant.Stamina / Combatant.FullStamina });
         AddChild(new StrikeArms { Classes = Classes, Ik = arms, Skeleton = _skeleton, Slip = _bend });
         AddChild(new SwordArms { Sword = Classes.Sword, Ik = arms, Skeleton = _skeleton, Offset = () => Vector3.Down * Sunk });
         AddChild(new GloveArms { Classes = Classes, Ik = arms, Offset = () => Vector3.Down * Sunk });
@@ -92,12 +99,14 @@ public partial class ClassEnemy : CombatDummy
         Combatant.Tough = Squad.Tuning.Tough && (Leader || Type is { Tough: true });
         if (!Mathf.IsEqualApprox(most, Combatant.MaxHealth)) (Combatant.Health, Combatant.MaxHealth) = (Combatant.Health * most / Combatant.MaxHealth, most);
         Combatant.Might = Squad.Tuning.Damage;
+        (Combatant.Fearless, Combatant.Dread) = (Leader || !Human, Leader ? 0.4f : 0f);
     }
 
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
         Rise(dt);
+        if (_away) { if (Squad.Brains[0] == Brain) Squad.Tick(dt); return; }      // the first of them keeps time for the rest
         KeepLow(dt);
         Tune();
         if (Squad.Brains[0] == Brain) Squad.Tick(dt);

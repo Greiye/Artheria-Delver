@@ -12,7 +12,7 @@ public partial class KeptFoe : Node3D, ICellState
     public ClassEnemy Foe { get; private set; }
     public bool Beaten { get; private set; }
     public bool Fighting => IsInstanceValid(Foe) && Foe.Combatant is { IsAlive: true, Downed: false } && (Foe.Brain?.Fighting ?? false);
-    public Variant Save() => Beaten |= IsInstanceValid(Foe) && Foe.Combatant is not { IsAlive: true, Downed: false };
+    public Variant Save() => Beaten |= IsInstanceValid(Foe) && Foe.Combatant is not { IsAlive: true, Downed: false, Routed: false };
     public void Load(Variant was) => Beaten = was.AsBool();
 
     public override void _Ready()

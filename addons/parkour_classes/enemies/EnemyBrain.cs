@@ -76,6 +76,8 @@ public sealed partial class EnemyBrain
         if (IsBoxer) Self.LeadLeft = StanceRules.LeadLeft(_southpaw);
         _tree = Behavior.Select(
             Behavior.When(() => !Able, Behavior.Do(_ => { Doing = Self.IsAlive ? "reeling" : ""; _hands.Stop(); })),
+            Behavior.When(() => Panics, Behavior.Do(Flail)),
+            Behavior.When(() => Routs, Behavior.Do(Flee)),
             Behavior.When(() => Fighting && Lame, Behavior.Do(FightLow)),
             Behavior.When(() => _guard > 0f && !_host.LimbsBusy, Behavior.Do(Defend)),
             Behavior.When(() => GetsWeapon, Behavior.Do(FetchWeapon)),
@@ -166,6 +168,7 @@ public sealed partial class EnemyBrain
     // Whoever it hears of from now on, wherever they are
     public void Notice(Combatant foe)
     {
+        if (Self.Routed) return;
         if (Foe == foe) { (_unseen, _lastSeen) = (0f, foe.Body.GlobalPosition); return; }
         bool first = Foe == null;
         (Foe, _unseen, _lastSeen, _next) = (foe, 0f, foe.Body.GlobalPosition, null);
@@ -208,7 +211,7 @@ public sealed partial class EnemyBrain
 
     private void Perceive(float dt)
     {
-        if (!Self.IsAlive) { if (Foe != null) Forget(); return; }
+        if (!Self.IsAlive || Self.Routed) { if (Foe != null) Forget(); return; }
         if (Foe != null && (!GodotObject.IsInstanceValid(Foe) || Foe.IsQueuedForDeletion() || !Foe.IsAlive)) Forget();
         if (Foe != null && !_squad.Minds(Foe)) { Forget(); return; }
         bool alone = _squad.Leader == null;
@@ -721,6 +724,7 @@ public sealed class EnemySquad(EnemyTuning tuning)
     public bool Minds(Combatant foe)
     {
         if (Spares?.Invoke(foe) == true) return false;
+        if (foe.Routed) return false;
         if (Leader == null) return true;
         return foe.Yielded <= 0f && (foe.HeldBy == null || foe.HeldBy != Leader) && (Orders.StartFights || foe.Health < foe.MaxHealth || foe.BlowIn > 0f || Met.Contains(foe));
     }
@@ -748,7 +752,7 @@ public sealed class EnemySquad(EnemyTuning tuning)
         _wait = 0.25f;
         // Whoever has lost sight of it has no turn either, or theirs is given out twice
         foreach (var brain in Brains) if (!brain.Self.IsAlive || !brain.Fighting) brain.HasTurn = false;
-        foreach (var group in Brains.Where(b => b.Self.IsAlive && b.Fighting && !b.Withdraws).GroupBy(b => b.Foe))
+        foreach (var group in Brains.Where(b => b.Self.IsAlive && b.Fighting && !b.Withdraws && !b.Self.Routed).GroupBy(b => b.Foe))
         {
             // Who is in front or has got behind goes first, who is still on the way round last
             float Score(EnemyBrain b) => (b.Post == null ? 0f : b.GoingRound ? 3f : b.Post.Role == "side" ? 0f : -0.8f) + b.Self.GlobalPosition.DistanceTo(group.Key.GlobalPosition) + (b.HasTurn ? _since[b] > Longest ? 4f : -Holding : 0f) + (b.Self.Stunned > 0f ? 3f : 0f);
@@ -766,7 +770,7 @@ public sealed class EnemySquad(EnemyTuning tuning)
 
     private void HoldDoor(Combatant foe, List<EnemyBrain> all)
     {
-        var hands = Brains.Where(b => b.Foe == foe && b.Self.IsAlive && !b.KeepsOff).ToList();       // also who can't see them for the wall
+        var hands = Brains.Where(b => b.Foe == foe && b.Self.IsAlive && !b.Self.Routed && !b.KeepsOff).ToList();       // also who can't see them for the wall
         EnemyBrain holder = null;
         _doorway.Left -= 0.25f;
         if (Leader == null && Tuning is { Cover: true, Chase: true } && all.Count > 1)

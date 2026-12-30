@@ -88,6 +88,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         foreach (var name in new[] { "idle", "guard", "walk", "crawl", "prone_aim" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
         _pace = PoseClips.GaitSpeed(_anim, skeleton, "walk") * _model.Scale.X;
         WoundMarks.On(Combatant, skeleton);
+        StatusLook.On(Combatant);
         skeleton.AddChild(_reel = new Reel());
         skeleton.AddChild(_legs = StepFeet.LegIk());
         _knife = WeaponModels.InHand(skeleton, WeaponModels.Knife());
@@ -101,7 +102,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             AddChild(new SwordArms { Sword = Sword, Ik = hands, Skeleton = skeleton, Offset = () => Vector3.Down * Sunk, Owns = true });
         }
         if (Armable)
-            skeleton.AddChild(new HandSway { Amount = () => !Combatant.Armed || !Combatant.IsAlive || _floored || Striker.IsBusy || Sword is { IsBusy: true } ? 0f : Mode == DummyMode.Knife ? 0.7f : Mode == DummyMode.Hammer ? 1.3f : 1f, Tired = () => 1f - Combatant.Stamina / Combatant.FullStamina });
+            skeleton.AddChild(new HandSway { Grip = () => Combatant.Trembles, Amount = () => !Combatant.Armed || !Combatant.IsAlive || _floored || Striker.IsBusy || Sword is { IsBusy: true } ? 0f : Mode == DummyMode.Knife ? 0.7f : Mode == DummyMode.Hammer ? 1.3f : 1f, Tired = () => 1f - Combatant.Stamina / Combatant.FullStamina });
         Arm();
         // Status floats through the de-overlap manager: one short label
         // per NPC (never stacked duplicates), signs carry the detail.
@@ -473,7 +474,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (held > 0f) own = own.InterpolateWith(Combatant.HeldPose.Orthonormalized(), Mathf.SmoothStep(0f, 1f, held));
         _model.GlobalTransform = new Transform3D(own.Basis.Orthonormalized().Scaled(Vector3.One * (1.8f / 2.79f * Size)), own.Origin + Combatant.Shiver);
 
-        _markText = Combatant.Downed ? "" : Thought + (Combatant.Ailment != "" ? Combatant.Ailment.ToLower() : !Combatant.IsAlive ? "" : Combatant.Asleep > 0f ? "asleep" : Combatant.Staggered > 0f ? "staggered" : Combatant.Fooled > 0f ? "fooled" : Combatant.Stamina <= 0f ? "winded" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Summary() : "");
+        _markText = Combatant.Downed ? "" : Thought + (Combatant.Ailment != "" ? Combatant.Ailment.ToLower() : !Combatant.IsAlive ? "" : Combatant.Asleep > 0f ? "asleep" : Combatant.Frozen > 0f ? "frozen" : Combatant.Shocked > 0f ? "shocked" : Combatant.Staggered > 0f ? "staggered" : Combatant.Fooled > 0f ? "fooled" : Combatant.Stamina <= 0f ? "winded" : Combatant.Rooted > 0f ? "rooted" : Combatant.Burning > 0f ? "burning" : Combatant.Stunned > 0.3f ? "stunned" : Combatant.Slowed > 0f ? "slowed" : Striker is { IsBusy: true, HasLanded: false } ? "!" : Wounds.Enabled ? Combatant.Summary() : "");
     }
 
     // Covers up against a feint, and forgets what it was about to do

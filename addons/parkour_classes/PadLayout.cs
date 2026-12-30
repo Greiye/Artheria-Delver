@@ -25,10 +25,12 @@ public static class PadLayout
         _ => (JoyButton.LeftStick, JoyAxis.Invalid, Key.Z, MouseButton.None),
     };
 
+    private static readonly string[] Names = System.Array.ConvertAll(System.Enum.GetValues<PadSlot>(), s => "class_" + s.ToString().ToLowerInvariant());
+
     // The slot's own action, which every class's follow
     public static string ActionOf(PadSlot slot)
     {
-        string action = "class_" + slot.ToString().ToLowerInvariant();
+        string action = Names[(int)slot];
         if (InputMap.HasAction(action)) return action;
         var (button, axis, key, mouse) = For(slot);
         // The triggers are the class's in the middle of a parkour move too

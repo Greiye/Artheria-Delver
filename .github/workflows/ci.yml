@@ -79,6 +79,7 @@ jobs:
           - capture_test
           - chapter1_soak_test
           - chapter1_test
+          - giant_test
           - class_select_test
           - clipping_test
           - class_test
@@ -126,6 +127,7 @@ jobs:
           - skill_tree_test
           - smoke_test
           - sound_test
+          - spell_orb_test
           - stick_fighter_test
           - strategy_test
           - stretch_bench_test

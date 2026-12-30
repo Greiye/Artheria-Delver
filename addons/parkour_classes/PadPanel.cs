@@ -4,20 +4,19 @@ using ParkourMovement;
 
 namespace ParkourClasses;
 
-// Draws a gamepad in the corner with what each button does at this moment, the player's health and stamina above it,
-// and a marker on whoever is locked on. Fills the screen; put it in a CanvasLayer.
+// Draws the player's health and stamina in the corner with a line on what the class is up to,
+// and a marker on whoever is locked on. It also knows what each button does at this moment, for a PadOverlay to show. Fills the screen; put it in a CanvasLayer.
 public partial class PadPanel : Control
 {
     public ClassController Classes { get; set; }
     public Camera3D Camera { get; set; }
     public bool UsingPad { get; set; } = true;                              // false names keys instead
     public System.Func<PadSlot, string> ActionNow { get; set; }             // the action the slot's row stands for outside combat, to name its button
-    public string CameraAction { get; set; } = "camera_view";
     public Dictionary<PadSlot, string> ParkourText { get; set; } = new();   // what the slots do outside combat
 
-    private static readonly Color Faint = new(1f, 1f, 1f, 0.3f), Back = new(0.05f, 0.07f, 0.1f, 0.72f), Lit = new(0.56f, 0.82f, 0.86f);
-    public const float BarsHigh = 64f;                                      // with the list off
-    private const float Wide = 500f, High = 236f;
+    private static readonly Color Back = new(0.05f, 0.07f, 0.1f, 0.72f), Lit = new(0.56f, 0.82f, 0.86f);
+    public const float High = 64f;
+    private const float Wide = 500f;
     private Font _font;
     private Control _overlay;                                               // the class's own
 
@@ -30,7 +29,6 @@ public partial class PadPanel : Control
     public bool HideBars { get; set; }                                      // health and stamina, there otherwise whatever else is shown
     public bool Minimal { get; set; }                                       // clip UI: small bars only, no control list
     public bool UiHidden { get; set; }
-    public bool ListShown { get; set; } = true;                             // off where a PadOverlay tells the buttons
     public bool FigureShown { get; set; } = true;                           // off where a BodyOverlay shows the wounds
     public float Raised { get; set; }                                       // how far up the figure goes, out of an overlay's way
     public bool HudLayerHidden { get; set; }
@@ -79,18 +77,16 @@ public partial class PadPanel : Control
             if (IsInstanceValid(Classes.Target) && Classes.Target.IsInsideTree() && Camera != null) Marker(Classes.Target);
             return;
         }
-        float high = _bare ? 40f : ListShown ? High : BarsHigh;
+        float high = _bare ? 40f : High;
         Vector2 o = Size - new Vector2(Wide + 16f, high + 16f);
-        DrawRect(new Rect2(o, Wide, high), Back);
         var self = Classes.Self;
         if (!HideBars) Bars(o, self);
         if (_bare) return;
-        if (Wounds.Enabled && FigureShown)
+        if (Wounds.Enabled && FigureShown && self.Summary() is { Length: > 0 } wrong)       // a whole body has nothing to tell
         {
             Vector2 box = o + new Vector2(Wide - 78f, -152f - Raised);      // over the panel's right end, out of the player's way
-            DrawRect(new Rect2(box, 78f, 146f), Back);
             Figure(box + new Vector2(39f, 8f), 0.7f, self.Wounds, false);
-            string[] lines = self.Summary().Split(", ", System.StringSplitOptions.RemoveEmptyEntries);
+            string[] lines = wrong.Split(", ", System.StringSplitOptions.RemoveEmptyEntries);
             for (int i = 0; i < lines.Length; i++)
             {
                 Vector2 at = box + new Vector2(-196f, 138f - 18f * (lines.Length - 1 - i));
@@ -100,9 +96,7 @@ public partial class PadPanel : Control
         }
         Write(o + new Vector2(12f, 54f), Classes.Kit == null ? ShowStatus ? $"No class   {Note?.Invoke()}" : Classes.Notice : $"{Classes.Kit.Title}: {(Classes.Notice != "" ? Classes.Notice : !ShowStatus ? "" : Classes.InCombat || Classes.Kit.NonCombat ? Classes.SwordStatus ?? Classes.Kit.Status : "weapons away")}", 13, Classes.Notice != "" ? Colors.White : Lit);
 
-        if (Extra?.Invoke() is { Length: > 0 } extra) DrawString(_font, o + new Vector2(258f, 54f), extra, HorizontalAlignment.Right, 230f, 13, Colors.White);
-
-        if (ListShown) List(o);
+        if (Extra?.Invoke() is { Length: > 0 } extra) Write(o + new Vector2(258f, 54f), extra, 13, Colors.White, HorizontalAlignment.Right, 230f);
 
         if (Classes.Broken is { } broken && IsInstanceValid(broken) && Camera != null && !Camera.IsPositionBehind(broken.GlobalPosition))
         {
@@ -147,67 +141,21 @@ public partial class PadPanel : Control
         }
     }
 
-    // Left column reads left to right, right column mirrors it, as on the pad
-    private void List(Vector2 o)
-    {
-        Row(o, 0, false, PadSlot.LT); Row(o, 0, true, PadSlot.RT);
-        Row(o, 1, false, PadSlot.LB); Row(o, 1, true, PadSlot.RB);
-        Row(o, 2, false, PadSlot.L3); Row(o, 2, true, PadSlot.Y);
-        Row(o, 3, true, PadSlot.X);
-        Row(o, 4, true, PadSlot.B);
-        string left = Classes.Kit == null ? CameraAction : ClassController.LockAction;
-        Row(o, 3, false, left, Classes.Kit == null ? "Camera" : Classes.LockPutsAway ? "Weapons away" : "Lock on");
-        Row(o, 4, false, PadSlot.A);
-    }
-
-    private void Row(Vector2 o, int row, bool right, PadSlot slot) => Row(o, row, right, ActionFor(slot), TextFor(slot));
-
     // The action TextFor speaks of
     public string ActionFor(PadSlot slot) => (slot == ClassController.ContextSlot && Classes.Context != null) || Classes.SwordLabel(slot) != null || (Classes.KitHasButtons ? slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle : TriggerActs(slot)) ? PadLayout.ActionOf(slot) : ActionNow?.Invoke(slot) ?? PadLayout.ActionOf(slot);
-
-    private void Row(Vector2 o, int row, bool right, string action, string text)
-    {
-        string name = MoveList.ButtonFor(action, UsingPad);
-        // Short enough for the badge
-        if (UsingPad) name = name == "(not bound)" ? "-" : name.Replace("D-pad ", "D").Replace(" stick ", "").Replace("up", "↑").Replace("down", "↓").Replace("left", "←").Replace("right", "→");
-        else if (name == "(not bound)") name = "-";
-        Row(o, row, right, name, text, InputMap.HasAction(ButtonMap.Id(action)) && Input.IsActionPressed(ButtonMap.Id(action)));
-    }
-
-    private void Row(Vector2 o, int row, bool right, string name, string text, bool down)
-    {
-        float wide = UsingPad ? 34f : 86f;
-        Vector2 at = o + new Vector2(right ? 258f : 12f, 70f + row * 32f);
-        Color color = UsingPad ? PadSheet.ColorOf(name) : PadSheet.ColorOf("");
-        if (text == "") color.A = 0.35f;
-        if (UsingPad && name is "A" or "B" or "X" or "Y")
-        {
-            // A face button, as it looks on the pad
-            Vector2 centre = at + new Vector2(wide * 0.5f, 13f);
-            DrawCircle(centre, 13f, down ? color : color with { A = color.A * 0.25f });
-            DrawArc(centre, 12.5f, 0f, Mathf.Tau, 32, color, 2f, true);
-        }
-        else
-        {
-            DrawRect(new Rect2(at, wide, 26f), down ? color : color with { A = color.A * 0.25f });
-            DrawRect(new Rect2(at, wide, 26f), color, false, 1.5f);
-        }
-        DrawString(_font, at + new Vector2(0f, 18f), name, HorizontalAlignment.Center, wide, 13, down ? Colors.Black : Colors.White);
-        Write(at + new Vector2(wide + 8f, 18f), text == "" ? "-" : text, 14, text == "" ? Faint : Colors.White);
-    }
 
     private void Bars(Vector2 o, Combatant self)
     {
         Bar(o + new Vector2(12f, 26f), 230f, self.Health / self.MaxHealth, new Color(0.85f, 0.35f, 0.3f), $"Health {self.Health:0}");
         Bar(o + new Vector2(258f, 26f), 230f, self.Stamina / self.MostStamina, new Color(0.45f, 0.75f, 0.4f), $"Stamina {self.Stamina:0}");
         // Balance: thin, along the top edge. At nothing it is a stagger
-        DrawRect(new Rect2(o.X + 12f, o.Y + 3f, 476f, 5f), new Color(1f, 1f, 1f, 0.12f));
+        DrawRect(new Rect2(o.X + 12f, o.Y + 3f, 476f, 5f), new Color(0f, 0f, 0f, 0.35f));
         DrawRect(new Rect2(o.X + 12f, o.Y + 3f, 476f * Mathf.Clamp(self.Poise / self.MostPoise, 0f, 1f), 5f), new Color(0.95f, 0.8f, 0.3f, 0.85f));
     }
 
     private void Bar(Vector2 at, float wide, float full, Color color, string text)
     {
-        DrawRect(new Rect2(at.X, at.Y - 16f, wide, 18f), new Color(1f, 1f, 1f, 0.12f));
+        DrawRect(new Rect2(at.X, at.Y - 16f, wide, 18f), new Color(0f, 0f, 0f, 0.35f));
         DrawRect(new Rect2(at.X, at.Y - 16f, wide * Mathf.Clamp(full, 0f, 1f), 18f), color with { A = 0.75f });
         Write(at + new Vector2(6f, -2f), text, 13, Colors.White);
     }
@@ -250,5 +198,10 @@ public partial class PadPanel : Control
         }
     }
 
-    private void Write(Vector2 at, string text, int size, Color color) => DrawString(_font, at, text, HorizontalAlignment.Left, -1f, size, color);
+    // Outlined, as there is nothing behind it but the game
+    private void Write(Vector2 at, string text, int size, Color color, HorizontalAlignment side = HorizontalAlignment.Left, float wide = -1f)
+    {
+        DrawStringOutline(_font, at, text, side, wide, size, 4, Colors.Black);
+        DrawString(_font, at, text, side, wide, size, color);
+    }
 }

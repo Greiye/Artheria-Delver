@@ -36,6 +36,12 @@ comes in to 80 m. Brazier embers and the flare ignore the fog. Floor 1 is sunlit
 back to daylight. Live switch and range on the Systems screen. Enemies' own senses are unchanged.
 Pictures: tests/sight_capture.tscn.
 
+Traps (`Chapter1.Traps.cs`): Architect's machine parts, laid out in code with `MachineTable`; only the floor one is on runs.
+Floor 1: a dart plate at the landing. Floor 2: two blades and a run of spikes on the safe way, a dart wall on the right of the gallery;
+the quick way over the blocks is clear. Floor 3: flame jets, two presses and a step of spikes, each with a gap or a moment to pass.
+A hit takes stamina first and blood only when that is gone (`Chapter1Rules.TrapHit`). Enemies take the full harm, the companion and allies none.
+Test: `tests/chapter_traps_test.tscn`.
+
 ## Project Delve intro (2026-12-29, rough version in plain blocks)
 Entry: start menu -> "Project Delve: from the start" (`Chapter1.Open(player, 5)`). The old Chapter 1 entry still starts at its tavern.
 Flow (`DelveIntro.cs`, `Beat`): night market, no class -> stall, five weapons, buying one sets the class -> ask at the bar ->

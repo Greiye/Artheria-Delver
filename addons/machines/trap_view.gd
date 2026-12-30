@@ -18,6 +18,7 @@ var _zones: Dictionary[int, AABB] = {}
 var _wires: Dictionary[int, AABB] = {}
 var _phases: Dictionary[int, int] = {}  # as last shown
 var _movers: Dictionary[int, Node3D] = {}  # spikes, dart or fire
+var _heard: Dictionary[int, Vector2] = {}  # by mechanical trap: strikes and place, when last heard
 var _struck: Dictionary[int, Dictionary] = {}  # by trap: the last strike that hit each body
 var _heads := TrapHeads.new()
 var _boxes := MultiMeshInstance3D.new()
@@ -47,7 +48,7 @@ func _init(p_works: MachineWorks) -> void:
 
 # ---------- building ----------
 func clear() -> void:
-	for known: Dictionary in [_types, _zones, _wires, _phases, _movers]:
+	for known: Dictionary in [_types, _zones, _wires, _phases, _movers, _heard]:
 		known.clear()
 	_ids.clear()
 
@@ -217,11 +218,32 @@ func refresh(delta: float) -> void:
 			_phases[id] = phase
 			_boxes.multimesh.set_instance_color(i, ACTIVE if phase == Phase.STRIKING else QUIET)
 			_strike(id, phase == Phase.STRIKING)
+			if phase == Phase.WARNING:
+				works.say(id, "warn")
+			elif phase == Phase.STRIKING:
+				works.say(id, _types[id].trim_prefix("trap_"))
 		if phase == Phase.STRIKING:
 			hurt_in(_zones[id], id, sim.strikes_of(id), delta)
 	_heads.refresh()
-	for t in works.mech.traps:
+	for i in works.mech.traps.size():
+		var t := works.mech.traps[i]
 		hurt_in(t.danger, t.id, t.strikes, delta)
+		_hear(t, _heads.head(i))
+
+
+func _hear(t: MechTraps.Trap, head: Node3D) -> void:
+	const Kind := RotationParts.Kind
+	var was: Vector2 = _heard.get(t.id, Vector2(t.strikes, t.pos))
+	_heard[t.id] = Vector2(t.strikes, t.pos)
+	match t.shape.kind:
+		Kind.SAW: works.drone(t.id, "saw", t.danger != PartShape.NONE, works._nodes[t.id])
+		Kind.RAM: works.drone(t.id, "wall", not is_equal_approx(t.pos, was.y), head)
+		Kind.BLADE when t.strikes != int(was.x): works.say(t.id, "blade", MechTraps.head_of(t))
+		Kind.CRUSHER when t.pos == 1 and was.y < 1: works.say(t.id, "crush", MechTraps.head_of(t))
+		Kind.BOULDER:
+			works.drone(t.id, "boulder", t.rolling, head)
+			if t.blocked and t.pos == t.reach and was.y < t.reach:
+				works.say(t.id, "boulder", MechTraps.head_of(t))
 
 
 func _touched(box: AABB) -> bool:

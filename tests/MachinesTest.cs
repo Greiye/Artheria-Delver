@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using BuildingModule;
@@ -23,6 +24,7 @@ public partial class MachinesTest : Node
         AddChild(scene);
         _player = scene.GetNode<DemoPlayer>("Player");
         _yard = scene.GetNode<BuildingYard>("BuildingYard");
+        if (_player.HitSounds != null) _player.HitSounds.Played += (name, _) => _heard.Add(name);
         await Frames(2);
         try
         {
@@ -52,6 +54,13 @@ public partial class MachinesTest : Node
         await Frames(30);
         Check("A stand leads to its building", _yard.Visitor.Data.Name == "Vault" && _player.IsOnFloor(), _yard.Visitor.Data.Name);
     }
+
+    private readonly HashSet<string> _heard = new();
+
+    private void Heard(string what, params string[] names) => Check(what, names.All(_heard.Contains), string.Join(' ', _heard));
+    private IEnumerable<AudioStreamPlayer3D> Noises() => Machines.FindChildren("*", "AudioStreamPlayer3D", true, false).Cast<AudioStreamPlayer3D>().Where(n => !n.IsQueuedForDeletion());
+    private bool Humming(string loop) => Noises().Any(n => n.Stream == TrapSounds.Loop(loop));
+    private string Loops() => string.Join(' ', Noises().Select(n => n.Stream.ResourcePath.GetFile()).Distinct());
 
     private async Task TrapHall()
     {
@@ -106,6 +115,7 @@ public partial class MachinesTest : Node
         foe.GlobalPosition = World(plates[2].At);       // holds it down
         await Stand(All("trap_trapdoor")[0].At);
         float top = _player.GlobalPosition.Y;
+        Heard("The hall is heard", "trap_click", "trap_spikes", "trap_flame", "lever", "gate_chain", "gate_shut");
         Check("The trapdoor drops you", await Until(() => _player.GlobalPosition.Y < top - 1.2f, 120), $"{_player.GlobalPosition.Y - top:0.0} m");
         foe.QueueFree();
     }
@@ -128,7 +138,9 @@ public partial class MachinesTest : Node
         await Stand(ram.At with { Y = 0f, X = ram.At.X - 0.8f });
         Self.Endless = true;
         float x = Local().X;
-        await Frames(300);
+        await Frames(60);
+        Check("Saws and the closing wall make a noise for as long as they move", Humming("saw_loop") && Humming("grind_loop"), Loops());
+        await Frames(240);
         Check("The closing wall pushes", Local().X < x - 0.2f, $"{Local().X - x:0.0} m");
         Self.Endless = false;
     }
@@ -144,11 +156,14 @@ public partial class MachinesTest : Node
         var gun = All("trap_turret")[0];
         await Stand(gun.At with { X = gun.At.X - 3f, Y = 0f });
         Check("A turret shoots", await Until(() => Self.Health <= 90f, 240), $"{Self.Health}");
+        Check("Shock floors buzz", Humming("shock_loop"), Loops());
+        Heard("The turret is heard", "shot");
         var lever = One("logic_lever");
         Machines.Use(lever.Id);
         await Frames(60);
         await Heal();
         Check("Without power nothing hurts", await Same(200), $"{Self.Health}");
+        Check("Nor buzzes", !Humming("shock_loop"), Loops());
     }
 
     private async Task Castle()

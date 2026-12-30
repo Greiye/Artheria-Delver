@@ -219,6 +219,28 @@ public partial class SteeredWeaponsTest : Node
         float light = await Trailed(45);
         Check("A dagger hardly trails at all", light < heavy * 0.5f && light < 0.05f, $"{light:0.000} m, the halberd {heavy:0.00}");
         Check("Its other hand is out for balance", LeftHand().X < -0.2f && LeftHand().Y > 0.85f, $"{LeftHand():0.00}");
+        // A thumb is never still on the stick. The blade is, unless the hand that holds it shakes
+        var rng = new RandomNumberGenerator { Seed = 7 };
+        async Task<float> Shaking(float tremor)
+        {
+            Mine.Tremor = tremor;
+            Vector3 was = default, before = default;
+            float sum = 0f;
+            for (int i = 0; i < 150; i++)
+            {
+                Lean(0.6f + rng.RandfRange(-0.03f, 0.03f), 0.3f + rng.RandfRange(-0.03f, 0.03f));
+                await Frames(1);
+                Vector3 tip = _player.GlobalTransform.Orthonormalized().AffineInverse() * arms.Tip;
+                if (i >= 32) sum += (tip - 2f * was + before).Length();
+                (before, was) = (was, tip);
+            }
+            Mine.Tremor = 0f;
+            return sum / 118f * 1000f;
+        }
+        await Ready(SteeredWeapon.Sword);
+        float steady = await Shaking(0f), old = await Shaking(1f);
+        Check("A thumb's small movements on the stick don't shake the blade", steady < 1f, $"{steady:0.00} mm a frame");
+        Check("An old hand's does shake", old > 8f, $"{old:0.0} mm a frame");
         Free();
     }
 

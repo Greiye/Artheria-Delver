@@ -37,6 +37,9 @@ public partial class IdleTest : Node
         AddChild(map);
         var player = map.GetNode<DemoPlayer>("Player");
         var bowl = map.GetNode<Node3D>("WaterBowl");
+        Check("The player is shown as KORI", player.Dog == null && player.Visual.Visible);
+        player.PlayAsDog = true;
+        player.Dress();
         player.Idling.After = 1f;
         await Frames(600, () => player.Idling.Doing == IdleBrain.State.Acting);
         Check("The player walks to the bowl", player.Idling.Doing == IdleBrain.State.Acting && player.GlobalPosition.DistanceTo(bowl.GlobalPosition) < 1f);

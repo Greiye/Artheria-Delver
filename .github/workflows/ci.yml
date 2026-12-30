@@ -84,6 +84,7 @@ jobs:
           - chapter_traps_test
           - class_select_test
           - clipping_test
+          - closet_test
           - class_test
           - climbs_test
           - combat_controls_test

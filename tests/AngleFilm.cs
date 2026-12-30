@@ -8,7 +8,7 @@ using ParkourClasses;
 // Films a move from eight sides at once (AngleRig). Run it with tools/film.sh:
 //   tools/film.sh angle_film sword /tmp/out            clip, one clip per view, stills
 // To film something new, add a case here, or call AngleRig.On(node) in a scene of your own and print the same FILM line.
-// dog = KORI's dog body. turn = the views turn with the body. world = the level stays in view.
+// KORI wears the fitted outfit, which hides nothing. coat = the lab coat. dog = the dog body. turn = the views turn with the body. world = the level stays in view.
 public partial class AngleFilm : Node
 {
     private static readonly Vector3 Open = new(20f, 60.05f, 20f);
@@ -48,8 +48,9 @@ public partial class AngleFilm : Node
         _p = map.GetNode<DemoPlayer>("Player");
         await Frames(5);
         _p.Enemies = false;
-        if (_p.Dog != null && !OS.GetCmdlineUserArgs().Contains("dog"))     // the human body is the one that moves like this
-            (_p.Dog.Visible, _p.Visual.Visible, _p.Dog.ProcessMode) = (false, true, ProcessModeEnum.Disabled);
+        // The fitted outfit hides nothing the body does
+        (_p.PlayAsDog, _p.Outfit) = (OS.GetCmdlineUserArgs().Contains("dog"), OS.GetCmdlineUserArgs().Contains("coat") ? Outfit.LabCoat : Outfit.Fitted);
+        _p.Dress();
         var m = _p.Motor;
         m.ClumsyMovement = m.FallDamage = m.UseStamina = m.LimitedGrip = false;
         m.Agility.Rating = 8;

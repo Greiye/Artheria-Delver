@@ -35,6 +35,7 @@ forbidden. `demo/` may reference every addon; addons must never reference
 | `addons/world_stream` | `WorldStream` | — (engine only) | hand-made cells that load and unload by distance |
 | `addons/rideables` | `Rideables` | — (engine only) | horse, rowboat, benches, ferries and lifts |
 | `addons/paper_journal` | `PaperJournal` | — (engine only) | a blank book to draw in |
+| `addons/swimming` | `Swimming` | — (engine only) | where there is water, breath, moving in three directions, the look and sound under water, tail and fish motion |
 | `addons/steam_motorcycle` | `SteamMotorcycles` | rideables, steam_power | steam motorcycle: two-wheel driving, falling, its model |
 | `addons/steam_power` | `SteamPower` | — (engine only) | boiler, steam engine, smoke, steam and their sounds, for any vehicle |
 | `addons/steam_wagon` | `SteamWagon` | steam_power, rideables (`IRideable`, `StandingRoom`) | the steam wagon: springs, tyres, drive and model |

@@ -239,6 +239,9 @@ public partial class ParkourMotor
 
     private bool _pressUp;
 
+    // For a host that doesn't wait for a press: a swimmer who got hold of the edge goes on up
+    public bool PullUp() => _ledge == LedgeState.Hanging && TryClimbLedge();
+
     private bool TryClimbLedge()
     {
         _pressUp = false;

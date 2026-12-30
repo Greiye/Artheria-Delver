@@ -144,7 +144,9 @@ jobs:
           - strategy_test
           - stretch_bench_test
           - stretch_test
+          - sunken_temple_test
           - surface_lock_test
+          - swimming_test
           - steered_boxing_test
           - steered_weapons_test
           - sword_test

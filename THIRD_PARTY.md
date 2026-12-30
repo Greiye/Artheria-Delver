@@ -206,5 +206,7 @@ SOFTWARE.
 ## Open World Test: models
 
 - Buildings, trees, rocks and props in `demo/open_world/meshes`: [KayKit Medieval Hexagon Pack 1.0](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0) by Kay Lousberg, CC0 1.0. Scaled, each made into one mesh.
+- `demo/underwater/models/shark.glb`: the shark of [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app), CC0 1.0, cut down to 968 triangles. `mermaid.glb`: see `demo/underwater/CREDITS.md`.
+- `addons/swimming`: `underwater.gdshader` after [godot-water](https://github.com/jalexiscv/godot-water) (MIT, © 2021 Jose Alexis Correa Valencia), `caustics.gdshader` after [godot-realtimecaustics](https://github.com/paddy-exe/godot-realtimecaustics) (MIT, paddy-exe); both licences are in `addons/swimming/LICENSE.txt`. Sounds from [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) by rubberduck, CC0 1.0.
 - `demo/open_world/models/horse.glb`: the horse of [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) with its idle, walk, trot, run and eating clips in one file, CC0 1.0.
 - The textures in `demo/open_world/textures` were made for this project.

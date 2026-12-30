@@ -14,7 +14,7 @@ const RESTART := 0.1  ## a drained network starts again at this much charge
 
 ## power: what a part draws while it is switched on.
 const PARTS := {
-	"mech_dynamo": {}, "elec_battery": {}, "elec_relay": {}, "elec_insulator": {},
+	"mech_dynamo": {}, "elec_battery": {}, "elec_relay": {}, "elec_insulator": {}, "elec_wire": {},
 	"trap_shock": {power = 4.0}, "trap_turret": {power = 4.0},
 }
 
@@ -229,7 +229,7 @@ func describe(id: int) -> String:
 		return ""
 	var i: int = _index[id]
 	if _wires[i].is_empty():
-		return "%s: no cable. Link it to another electrical part." % MachineCatalog.parts[types[i]].name
+		return "%s: not connected. Run wire up to it, or link it to another electrical part." % MachineCatalog.parts[types[i]].name
 	var text := "%s: its network makes %d power and uses %d." % [MachineCatalog.parts[types[i]].name,
 			roundi(net.supply), roundi(net.demand)]
 	if net.room > 0:

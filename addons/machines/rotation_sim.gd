@@ -3,7 +3,7 @@ extends RefCounted
 ## Turns machine parts into networks and works out who spins how fast.
 ##
 ## Speeds are signed rpm about the positive world axis. Each part is one rotor,
-## or two for a clutch or gearshift. The strongest speed any running source asks
+## or two for a clutch, gearshift or crane. The strongest speed any running source asks
 ## for drives its network; slower sources that push the same way add power.
 ## A network stops when its load is more than its power (overloaded), or when it
 ## can't turn at all (jammed): a loop with two speeds, sources that fight, or a
@@ -44,6 +44,7 @@ var _edges: Array[Array] = []       # rotor -> [[to, ratio, gate part or -1, cog
 var _group := PackedInt32Array()    # rotor -> group: everything that could ever be connected
 var _groups: Array[PackedInt32Array] = []
 var _dirty := {}                    # groups to solve
+var _drive := PackedFloat64Array()  # share of its speed and power that wind or water gives a source
 var _reverse := PackedByteArray()   # source turns the other way
 var _on := PackedByteArray()        # source is running, or clutch/gearshift has a signal
 var _due := {}                      # crank part -> time it stops
@@ -51,13 +52,19 @@ var _turns := PackedFloat64Array()  # millstone turns up to _since
 var _since := PackedFloat64Array()
 var _signal := PackedByteArray()    # what each sensor last said
 var _least := PackedFloat64Array()  # sensor threshold
+var _speed := PackedFloat64Array()  # of a source
+var _power := PackedFloat64Array()  # of a source
 var _controls := PackedInt32Array()
+var _linked := {}                   # workers who wait for a signal
+var _walked := {}                   # treadwheel part -> the part of the worker in it
+var _stepped := {}                  # treadwheels someone else walks in
 var _sensors := PackedInt32Array()
 var _logic_seen := -1
 
 
 ## world.decor and world.links. previous: the sim before an edit, so nothing jumps.
-func _init(decor: Array, links: Array = [], previous: RotationSim = null) -> void:
+## site: where wind and water are felt; without one they have their normal strength.
+func _init(decor: Array, links: Array = [], previous: RotationSim = null, site: MachineSite = null) -> void:
 	if previous: time = previous.time
 	for d: Variant in decor:
 		if not (d is Dictionary and d.has("id") and RotationParts.is_part(d.get("type"))): continue
@@ -69,21 +76,31 @@ func _init(decor: Array, links: Array = [], previous: RotationSim = null) -> voi
 		shapes.append(s)
 		first.append(part_of.size())
 		part_of.append(part)
-		if RotationParts.takes_signal(s.kind): part_of.append(part)
+		if RotationParts.has_two_shafts(s.kind): part_of.append(part)
 		_reverse.append(1 if d.get("inv", false) else 0)
-		_least.append(float(d.get("rpm", 0.0)))
-		var on := s.kind == RotationParts.Kind.WINDMILL
+		_least.append(JsonText.num(d.get("rpm")))
+		_speed.append(RotationParts.drive_of(d, "rpm"))
+		_power.append(RotationParts.drive_of(d, "power"))
+		_drive.append(NaturalPower.drive(site, id, s, _reverse[part] == 1))
+		var hand := s.kind == RotationParts.Kind.WORKER or s.kind == RotationParts.Kind.WALKER
+		if hand and links.any(func(l: MachineSite.LogicLink) -> bool: return l.to == id and l.port == ""): _linked[part] = true
+		var on := NaturalPower.is_natural(s.kind) or hand and not _linked.has(part)
 		var was: int = previous._index.get(id, -1) if previous else -1
 		if was >= 0 and previous.shapes[was].kind != s.kind: was = -1
 		if was >= 0:
-			on = previous._on[was]
+			if not hand or _linked.has(part): on = previous._on[was]
 			if previous._due.has(was): _due[part] = previous._due[was]
 		_on.append(1 if on else 0)
 		_turns.append(previous.turns(id) if was >= 0 else 0.0)
 		_since.append(time)
 		_signal.append(previous._signal[was] if was >= 0 else 0)
-		if RotationParts.takes_signal(s.kind): _controls.append(part)
+		if RotationParts.takes_signal(s.kind) and s.kind != RotationParts.Kind.CRANE: _controls.append(part)
 		if s.kind == RotationParts.Kind.SENSOR: _sensors.append(part)
+	for d: Variant in decor:
+		if PartShape.type_of(d) == "mech_walker":
+			var wheel: int = _index.get(RotationParts.wheel_of(d, decor), -1)
+			if wheel >= 0: _walked[wheel] = _index[PartShape.id_of(d)]
+	_walk()
 	var rotors := part_of.size()
 	rpm.resize(rotors)
 	phase.resize(rotors)
@@ -122,8 +139,11 @@ func _connect(links: Array) -> void:
 			var other: Variant = open.get(key)
 			if other == null: open[key] = [rotor, e[3]]
 			else: _join(other[0], rotor, other[1] * e[3])
-		if RotationParts.takes_signal(s.kind): _join(first[part], first[part] + 1, 1.0, part)
+		if s.kind == RotationParts.Kind.CLUTCH or s.kind == RotationParts.Kind.GEARSHIFT: _join(first[part], first[part] + 1, 1.0, part)
 		if RotationParts.is_cog(s.kind): cogs[_key(s.centre, s.axis)] = part
+	for row in Conveyors.rows_of(shapes):
+		for i in row.size() - 1:
+			_join(first[row[i]], first[row[i + 1]], 1.0)
 	for key: Vector4i in cogs:
 		var a: int = cogs[key]
 		var axis := key.w
@@ -240,7 +260,7 @@ func _solve(group: PackedInt32Array) -> void:
 			want /= ratio[r]
 			if drive != 0.0 and signf(want) != signf(drive): _jam(net, "fight", r)
 			if absf(want) > absf(drive): drive = want
-			net.power += RotationParts.PARTS[shapes[part_of[r]].type].power
+			net.power += _given(part_of[r])
 		var fastest := members[0]
 		for r in members:
 			net.load += RotationParts.PARTS[shapes[part_of[r]].type].get("load", 0.0) * absf(drive * ratio[r])
@@ -263,8 +283,27 @@ func _asked(rotor: int) -> float:
 	var part := part_of[rotor]
 	var s := shapes[part]
 	if not (_on[part] and RotationParts.is_source(s.kind)): return 0.0
-	var speed: float = RotationParts.PARTS[s.type].rpm
-	return speed * s.dir[s.axis] * (-1.0 if _reverse[part] else 1.0)
+	if s.kind == RotationParts.Kind.HUB and s.sails.is_empty(): return 0.0
+	return _speed[part] * _drive[part] * s.dir[s.axis] * (-1.0 if _reverse[part] else 1.0)
+
+
+## Power grows with the speed, so stronger wind never overloads what turned before.
+func _given(part: int) -> float:
+	var s := shapes[part]
+	var power := _power[part] * absf(_drive[part])
+	if s.kind != RotationParts.Kind.HUB: return power
+	return power * s.sails.reduce(func(sum: int, n: int) -> int: return sum + n, 0)
+
+
+## Blocks, ground or liquid changed around the machines.
+func feel(site: MachineSite) -> void:
+	for part in ids.size():
+		if not NaturalPower.is_natural(shapes[part].kind): continue
+		var now := NaturalPower.drive(site, ids[part], shapes[part], _reverse[part] == 1)
+		if now == _drive[part]: continue
+		_drive[part] = now
+		_dirty[_group[first[part]]] = true
+	_solve_dirty()
 
 
 func _set_speed(rotor: int, speed: float, net: Net) -> void:
@@ -292,7 +331,11 @@ func update(dt: float, logic: Object = null) -> void:
 			_run(part, false)
 	if logic and logic.version != _logic_seen:
 		_logic_seen = logic.version
-		for part in _controls: _run(part, logic.signal_of(ids[part]))
+		for part in _controls:
+			var kind := shapes[part].kind
+			var hand := kind == RotationParts.Kind.WORKER or kind == RotationParts.Kind.WALKER
+			_run(part, hand and not _linked.has(part) or logic.signal_of(ids[part]))
+		_walk()
 	_solve_dirty()
 	if logic:
 		for part in _sensors:
@@ -317,7 +360,7 @@ func _rebase() -> void:
 func _run(part: int, on: bool) -> void:
 	if (_on[part] == 1) == on: return
 	_on[part] = 1 if on else 0
-	_dirty[_group[first[part]]] = true
+	if not _groups.is_empty(): _dirty[_group[first[part]]] = true
 
 
 ## Turn a crank. False for anything else.
@@ -332,7 +375,15 @@ func use(id: int) -> bool:
 ## Someone is, or is no longer, walking in a treadwheel.
 func set_worked(id: int, on: bool) -> void:
 	var part: int = _index.get(id, -1)
-	if part >= 0 and shapes[part].kind == RotationParts.Kind.TREADWHEEL: _run(part, on)
+	if part < 0 or shapes[part].kind != RotationParts.Kind.TREADWHEEL: return
+	if on: _stepped[part] = true
+	else: _stepped.erase(part)
+	_run(part, on or _walked.has(part) and _on[_walked[part]] == 1)
+
+
+## Treadwheels with a worker in them turn while that worker walks.
+func _walk() -> void:
+	for wheel: int in _walked: _run(wheel, _stepped.has(wheel) or _on[_walked[wheel]] == 1)
 
 
 # ---------- questions ----------
@@ -343,6 +394,11 @@ func kind_of(id: int) -> int:
 
 func angle(rotor: int) -> float:
 	return phase[rotor] + rpm[rotor] * RATE * time
+
+
+## Share of its normal speed that wind or water gives a source; below 0 turns it round.
+func drive_of(id: int) -> float:
+	return _drive[_index[id]] if _index.has(id) else 0.0
 
 
 ## side 1 is the + end of a clutch or gearshift.
@@ -365,7 +421,13 @@ func turns(id: int) -> float:
 func describe(id: int) -> String:
 	if not _index.has(id): return ""
 	var net := net_of(id)
-	var title: String = RotationParts.PARTS[shapes[_index[id]].type].name
+	var part: int = _index[id]
+	var title: String = RotationParts.PARTS[shapes[part].type].name
+	if shapes[part].kind == RotationParts.Kind.WALKER:
+		return "%s: %s." % [title, "walking" if _on[part] else "resting until the signal comes"]
+	if shapes[part].kind == RotationParts.Kind.WORKER and not _on[part]:
+		return "%s: resting until the signal comes." % title
+	var note := " " + NaturalPower.note(shapes[part], _drive[part]) if NaturalPower.is_natural(shapes[part].kind) else ""
 	match net.state:
 		State.OVERLOADED: return "%s: overloaded, needs %d power and has %d." % [title, ceili(net.load), int(net.power)]
 		State.JAMMED:
@@ -373,5 +435,5 @@ func describe(id: int) -> String:
 				"loop": "Parts in this loop need two different speeds.",
 				"fight": "Two sources turn against each other. Reverse one with Adjust.",
 				"fast": "A part would pass %d rpm." % int(MAX_RPM)}[net.why]]
-	if net.power == 0.0: return "%s: still. Nothing is driving it." % title
-	return "%s: %s rpm, using %d of %d power." % [title, String.num(absf(speed_of(id)), 1), ceili(net.load), int(net.power)]
+	if net.power == 0.0: return "%s: still.%s" % [title, note if note != "" else " Nothing is driving it."]
+	return "%s: %s rpm, using %d of %d power.%s" % [title, String.num(absf(speed_of(id)), 1), ceili(net.load), int(net.power), note]

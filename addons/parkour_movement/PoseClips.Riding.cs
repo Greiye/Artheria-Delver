@@ -25,6 +25,14 @@ public static partial class PoseClips
     private static readonly (string Name, Pose[] Poses, bool Loop)[] Riding =
         [("ride_horse", RideHorse, true), ("row_boat", RowBoat, true), ("sit_bench", SitBench, true), ("read_book", ReadBook, false)];
 
-    // Only one of them, for somebody who needs no more: bystanders share it
-    public static Animation Seated(Skeleton3D skeleton, string path) => Build(skeleton, path, SitBench, true);
+    // For bystanders: talking with the hands, and looking over a counter. Slow: a fifth of the speed or so
+    private static Pose Chat(float at, Arm left, Arm right, float nod, float side) => new(at, new(3, 5, 5), new(-2, 6, 4), left, right) { Nod = nod, Side = side };
+    private static readonly Arm Says = A(0.25f, -0.85f, 0.35f, 0.1f, 0.25f, 0.95f), Opens = A(0.35f, -0.8f, 0.3f, 0.55f, 0.1f, 0.8f);
+    private static readonly Pose[] Chats = [Chat(0f, Down, Down, 2f, 0f), Chat(0.2f, Down, Says, -3f, 2f), Chat(0.35f, Says, Opens, 5f, 0f), Chat(0.5f, Down, Says, 0f, -2f), Chat(0.7f, Down, Down, 8f, 0f), Chat(0.85f, Says, Down, -2f, 1f), Chat(1f, Down, Down, 2f, 0f)];
+
+    private static Pose Look(float at, Arm right, float turn, float bend) => new(at, new(6, 5, 8), new(-4, 5, 4), A(0.2f, -0.8f, 0.55f, 0f, -0.35f, 1f), right) { Bend = bend, Nod = 18f, Turn = turn };
+    private static readonly Pose[] Looks = [Look(0f, Down, 14f, 8f), Look(0.3f, Fore, -6f, 14f), Look(0.55f, Reach, -12f, 16f), Look(0.8f, Fore, 4f, 10f), Look(1f, Down, 14f, 8f)];
+
+    // One of them by itself, for somebody who needs no more
+    public static Animation AboutTown(string name, Skeleton3D skeleton, string path) => Build(skeleton, path, name switch { "chat" => Chats, "browse" => Looks, _ => SitBench }, true);
 }

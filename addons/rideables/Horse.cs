@@ -17,6 +17,7 @@ public partial class Horse : Mount
     [Export] public float MaxDrop { get; set; } = 1.2f;         // metres
     [Export] public float SeatHeight { get; set; } = 1.45f;
 
+    public Func<Vector3, bool> Shuns { get; init; }             // ground it won't set foot on, global: deep water
     public Node3D Model { get; init; }                          // with an AnimationPlayer: idle, walk, trot, run
     public (float Walk, float Trot, float Run) Paces { get; init; } = (1.5f, 3.4f, 8f);     // m/s each clip was made for
     public string Gait { get; private set; } = "idle";
@@ -27,6 +28,7 @@ public partial class Horse : Mount
     protected override Vector3[] Sides => StandingRoom.Round(1.05f, 1.75f);
 
     private AnimationPlayer _anim;
+    private bool _carried;
     private float _fall, _pitch, _lean, _hoof;
 
     public override void _Ready()
@@ -62,10 +64,10 @@ public partial class Horse : Mount
         Move(want, delta);
     }
 
-    // Left alone it comes to a stand
+    // Left alone it comes to a stand. On something that moves it goes along
     public override void _PhysicsProcess(double delta)
     {
-        if (!Occupied && (Speed > 0f || _fall < 0f)) Move(0f, (float)delta);
+        if (!Occupied && (Speed > 0f || _fall < 0f || _carried)) Move(0f, (float)delta);
     }
 
     private void Move(float want, float delta)
@@ -85,6 +87,8 @@ public partial class Horse : Mount
             float went = (GlobalPosition - from).Dot(Nose.Normalized()) / delta;
             Speed = Mathf.Clamp(went, 0f, Speed);
         }
+        _carried = false;
+        for (int i = 0; i < GetSlideCollisionCount(); i++) _carried |= GetSlideCollision(i).GetCollider() is AnimatableBody3D;
         if (IsOnFloor() && Speed == 0f && want == 0f) _fall = 0f;
         Animate(delta);
     }
@@ -97,7 +101,8 @@ public partial class Horse : Mount
         {
             Vector3 over = GlobalPosition + nose * Mathf.Min(at, far) + Vector3.Up * 1.2f;
             // Ground may slope: so much more is allowed the further away it is
-            if (Ray(over, over + Vector3.Down * (1.2f + MaxDrop + Mathf.Max(0f, at - 1.2f) * 0.5f)).Count == 0) return true;
+            var under = Ray(over, over + Vector3.Down * (1.2f + MaxDrop + Mathf.Max(0f, at - 1.2f) * 0.5f));
+            if (under.Count == 0 || (Shuns?.Invoke((Vector3)under["position"]) ?? false)) return true;
         }
         return false;
     }

@@ -31,6 +31,7 @@ public partial class Townsfolk : Node3D
         _anim = (AnimationPlayer)model.FindChildren("*", "AnimationPlayer", true, false)[0];
         foreach (var name in new[] { "idle", "walk" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
         _pace = PoseClips.GaitSpeed(_anim, (Skeleton3D)model.FindChildren("*", "Skeleton3D", true, false)[0], "walk") * model.Scale.X;
+        if (Town) ReadyForTown((Skeleton3D)model.FindChildren("*", "Skeleton3D", true, false)[0]);
         _from = Position;
         _anim.Play("idle");
         _anim.Advance(GD.Randf() * 2f);
@@ -44,6 +45,7 @@ public partial class Townsfolk : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
+        if (Town) { LiveInTown(dt); return; }
         bool walks = false;
         if (To is { } to && !(Arrived && Stays) && (_pause -= dt) <= 0f)
         {

@@ -1,0 +1,333 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://demo/open_world/TownWay.cs" id="1_lt5mo"]
+[ext_resource type="Script" path="res://demo/open_world/TownSpot.cs" id="2_0ksui"]
+
+[node name="Town" type="Node3D" unique_id=1981279980]
+
+[node name="North" type="Marker3D" parent="." unique_id=818777391]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 16)
+script = ExtResource("1_lt5mo")
+To = "Church"
+
+[node name="Church" type="Marker3D" parent="." unique_id=1470474723]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 30)
+script = ExtResource("1_lt5mo")
+To = "Homes"
+
+[node name="Homes" type="Marker3D" parent="." unique_id=974765827]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 48)
+script = ExtResource("1_lt5mo")
+To = "Gate"
+
+[node name="Gate" type="Marker3D" parent="." unique_id=398438411]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 66)
+script = ExtResource("1_lt5mo")
+To = "SquareN"
+
+[node name="SquareN" type="Marker3D" parent="." unique_id=252525420]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 86)
+script = ExtResource("1_lt5mo")
+To = "Middle StallsW StallsE"
+
+[node name="StallsW" type="Marker3D" parent="." unique_id=107817849]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 85, 0, 86)
+script = ExtResource("1_lt5mo")
+To = "WestSide"
+
+[node name="StallsE" type="Marker3D" parent="." unique_id=1661053154]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 107, 0, 86)
+script = ExtResource("1_lt5mo")
+To = "EastSide"
+
+[node name="Middle" type="Marker3D" parent="." unique_id=399046234]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 96)
+script = ExtResource("1_lt5mo")
+To = "WestSide EastSide SquareS"
+
+[node name="WestSide" type="Marker3D" parent="." unique_id=357584308]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 83, 0, 96)
+script = ExtResource("1_lt5mo")
+To = "Farm Well"
+
+[node name="EastSide" type="Marker3D" parent="." unique_id=1842998547]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 110, 0, 96)
+script = ExtResource("1_lt5mo")
+To = "Dock StallsS"
+
+[node name="Well" type="Marker3D" parent="." unique_id=1430297478]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 84, 0, 109.8)
+script = ExtResource("1_lt5mo")
+To = "SquareS"
+
+[node name="StallsS" type="Marker3D" parent="." unique_id=879371434]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 107, 0, 106)
+script = ExtResource("1_lt5mo")
+To = "SquareS"
+
+[node name="SquareS" type="Marker3D" parent="." unique_id=1342473439]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 110)
+script = ExtResource("1_lt5mo")
+To = "Road"
+
+[node name="Dock" type="Marker3D" parent="." unique_id=1162247045]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 122, 0, 96)
+script = ExtResource("1_lt5mo")
+
+[node name="Farm" type="Marker3D" parent="." unique_id=574073655]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 66, 0, 96)
+script = ExtResource("1_lt5mo")
+To = "FarmRoad"
+
+[node name="FarmRoad" type="Marker3D" parent="." unique_id=965242902]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40, 0, 96)
+script = ExtResource("1_lt5mo")
+
+[node name="Road" type="Marker3D" parent="." unique_id=725102328]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 126)
+script = ExtResource("1_lt5mo")
+To = "Tavern"
+
+[node name="Tavern" type="Marker3D" parent="." unique_id=1854514737]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 140)
+script = ExtResource("1_lt5mo")
+To = "South"
+
+[node name="South" type="Marker3D" parent="." unique_id=2031028511]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 158)
+script = ExtResource("1_lt5mo")
+To = "Far"
+
+[node name="Far" type="Marker3D" parent="." unique_id=59423047]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 180)
+script = ExtResource("1_lt5mo")
+To = "Meadow"
+
+[node name="Meadow" type="Marker3D" parent="." unique_id=1710629567]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 200)
+script = ExtResource("1_lt5mo")
+
+[node name="Spot_01_stand" type="Marker3D" parent="." unique_id=1438028365]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 83, 0, 81.1)
+script = ExtResource("2_0ksui")
+When = "Morning Market"
+
+[node name="Spot_02_stand" type="Marker3D" parent="." unique_id=849047340]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 88.5, 0, 81.1)
+script = ExtResource("2_0ksui")
+When = "Morning Market"
+
+[node name="Spot_03_stand" type="Marker3D" parent="." unique_id=1632983789]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 103.5, 0, 81.1)
+script = ExtResource("2_0ksui")
+When = "Morning Market"
+
+[node name="Spot_04_stand" type="Marker3D" parent="." unique_id=881961333]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 109, 0, 81.1)
+script = ExtResource("2_0ksui")
+When = "Morning Market"
+
+[node name="Spot_05_stand" type="Marker3D" parent="." unique_id=51204214]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 104, 0, 111.2)
+script = ExtResource("2_0ksui")
+
+[node name="Spot_06_stand" type="Marker3D" parent="." unique_id=289790706]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 109.5, 0, 111.2)
+script = ExtResource("2_0ksui")
+
+[node name="Spot_07_browse" type="Marker3D" parent="." unique_id=613297329]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 82.4, 0, 84)
+script = ExtResource("2_0ksui")
+Does = "browse"
+
+[node name="Spot_08_browse" type="Marker3D" parent="." unique_id=1423441791]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 89, 0, 84)
+script = ExtResource("2_0ksui")
+Does = "browse"
+
+[node name="Spot_09_browse" type="Marker3D" parent="." unique_id=741508123]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 103, 0, 84)
+script = ExtResource("2_0ksui")
+Does = "browse"
+
+[node name="Spot_10_browse" type="Marker3D" parent="." unique_id=1788676262]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 109.4, 0, 84)
+script = ExtResource("2_0ksui")
+Does = "browse"
+
+[node name="Spot_11_browse" type="Marker3D" parent="." unique_id=1017691339]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 103.6, 0, 108.3)
+script = ExtResource("2_0ksui")
+Does = "browse"
+
+[node name="Spot_12_browse" type="Marker3D" parent="." unique_id=222896773]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 109.9, 0, 108.3)
+script = ExtResource("2_0ksui")
+Does = "browse"
+
+[node name="Spot_13_talk" type="Marker3D" parent="." unique_id=826344748]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 92.2, 0, 90.4)
+script = ExtResource("2_0ksui")
+Does = "talk"
+When = "Market Dusk"
+
+[node name="Spot_14_talk" type="Marker3D" parent="." unique_id=1421337814]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 93.5, 0, 90.4)
+script = ExtResource("2_0ksui")
+Does = "talk"
+When = "Market Dusk"
+
+[node name="Spot_15_talk" type="Marker3D" parent="." unique_id=1958094367]
+transform = Transform3D(0.64278764, 0, -0.76604444, 0, 1, 0, 0.76604444, 0, 0.64278764, 100.4, 0, 104)
+script = ExtResource("2_0ksui")
+Does = "talk"
+
+[node name="Spot_16_talk" type="Marker3D" parent="." unique_id=190622116]
+transform = Transform3D(-0.64278764, 0, 0.76604444, 0, 1, 0, -0.76604444, 0, -0.64278764, 101.4, 0, 103.2)
+script = ExtResource("2_0ksui")
+Does = "talk"
+
+[node name="Spot_17_sit" type="Marker3D" parent="." unique_id=964780432]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 84.3, 0, 104.4)
+script = ExtResource("2_0ksui")
+Does = "sit"
+When = "Morning Market Dusk"
+
+[node name="Spot_18_sit" type="Marker3D" parent="." unique_id=1744477305]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 88, 0, 108.4)
+script = ExtResource("2_0ksui")
+Does = "sit"
+
+[node name="Spot_19_sit" type="Marker3D" parent="." unique_id=133455729]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 81, 0, 100.8)
+script = ExtResource("2_0ksui")
+Does = "sit"
+When = "Market Dusk"
+
+[node name="Spot_20_sit" type="Marker3D" parent="." unique_id=1481985386]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 111.6, 0, 90.5)
+script = ExtResource("2_0ksui")
+Does = "sit"
+When = "Morning Market"
+
+[node name="Spot_21_walk" type="Marker3D" parent="." unique_id=2045139510]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 96)
+script = ExtResource("2_0ksui")
+Does = "walk"
+When = "Morning Market Dusk"
+
+[node name="Spot_22_walk" type="Marker3D" parent="." unique_id=841618496]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 86)
+script = ExtResource("2_0ksui")
+Does = "walk"
+
+[node name="Spot_23_walk" type="Marker3D" parent="." unique_id=334979834]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 110, 0, 96)
+script = ExtResource("2_0ksui")
+Does = "walk"
+When = "Morning Market"
+
+[node name="Spot_24_walk" type="Marker3D" parent="." unique_id=1548259111]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 83, 0, 96)
+script = ExtResource("2_0ksui")
+Does = "walk"
+
+[node name="Spot_25_walk" type="Marker3D" parent="." unique_id=1902958470]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 96, 0, 126)
+script = ExtResource("2_0ksui")
+Does = "walk"
+When = "Morning Market Dusk"
+
+[node name="Spot_26_walk" type="Marker3D" parent="." unique_id=1773753961]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 96, 0, 66)
+script = ExtResource("2_0ksui")
+Does = "walk"
+When = "Morning Market Dusk Night"
+
+[node name="Spot_27_talk" type="Marker3D" parent="." unique_id=1338461763]
+transform = Transform3D(0.9396926, 0, -0.34202012, 0, 1, 0, 0.34202012, 0, 0.9396926, 90.2, 0, 137.2)
+script = ExtResource("2_0ksui")
+Does = "talk"
+When = "Dusk Night"
+
+[node name="Spot_28_talk" type="Marker3D" parent="." unique_id=566575295]
+transform = Transform3D(-0.9396926, 0, 0.3420202, 0, 1, 0, -0.3420202, 0, -0.9396926, 90.6, 0, 136)
+script = ExtResource("2_0ksui")
+Does = "talk"
+When = "Dusk Night"
+
+[node name="Spot_29_stand" type="Marker3D" parent="." unique_id=1149804282]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 91, 0, 141.4)
+script = ExtResource("2_0ksui")
+When = "Dusk"
+
+[node name="Spot_30_talk" type="Marker3D" parent="." unique_id=1635662856]
+transform = Transform3D(-0.1736482, 0, -0.9848077, 0, 1, 0, 0.9848077, 0, -0.1736482, 92, 0, 131.4)
+script = ExtResource("2_0ksui")
+Does = "talk"
+When = "Dusk"
+
+[node name="Spot_31_talk" type="Marker3D" parent="." unique_id=1169282003]
+transform = Transform3D(0.17364822, 0, 0.9848077, 0, 1, 0, -0.9848077, 0, 0.17364822, 93.3, 0, 131.2)
+script = ExtResource("2_0ksui")
+Does = "talk"
+When = "Dusk"
+
+[node name="Spot_32_walk" type="Marker3D" parent="." unique_id=1534819889]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 140)
+script = ExtResource("2_0ksui")
+Does = "walk"
+When = "Dusk Night"
+
+[node name="Spot_33_walk" type="Marker3D" parent="." unique_id=1157412979]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 158)
+script = ExtResource("2_0ksui")
+Does = "walk"
+When = "Dusk"
+
+[node name="Spot_34_stand" type="Marker3D" parent="." unique_id=1601534100]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 105.2, 0, 137.6)
+script = ExtResource("2_0ksui")
+When = "Morning Market"
+
+[node name="Spot_35_stand" type="Marker3D" parent="." unique_id=286682573]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 104.4, 0, 34)
+script = ExtResource("2_0ksui")
+When = "Morning"
+
+[node name="Spot_36_stand" type="Marker3D" parent="." unique_id=1771311561]
+transform = Transform3D(0.34202015, 0, 0.9396926, 0, 1, 0, -0.9396926, 0, 0.34202015, 97.6, 0, 20.5)
+script = ExtResource("2_0ksui")
+When = "Dusk"
+
+[node name="Spot_37_walk" type="Marker3D" parent="." unique_id=1748594639]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 48)
+script = ExtResource("2_0ksui")
+Does = "walk"
+When = "Morning Market"
+
+[node name="Spot_38_stand" type="Marker3D" parent="." unique_id=1558761296]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 121, 0, 99.6)
+script = ExtResource("2_0ksui")
+When = "Morning Market"
+
+[node name="LampN" type="Marker3D" parent="." unique_id=702564392]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 91.2, 0, 78.4)
+
+[node name="LampS" type="Marker3D" parent="." unique_id=765955122]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 100.9, 0, 113.6)
+
+[node name="LampW" type="Marker3D" parent="." unique_id=717283217]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 79.6, 0, 98)
+
+[node name="LampE" type="Marker3D" parent="." unique_id=384386489]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 113.6, 0, 94.6)
+
+[node name="LampTavern" type="Marker3D" parent="." unique_id=768082800]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 91.4, 0, 145)
+
+[node name="LampDock" type="Marker3D" parent="." unique_id=799684587]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 124.4, 0, 101.6)
+
+[node name="Bell" type="Marker3D" parent="." unique_id=1133803272]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 92.45, 0, 102)

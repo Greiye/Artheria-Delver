@@ -1,0 +1,242 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://demo/open_world/textures/grass.tres" id="1_i72gv"]
+[ext_resource type="BoxMesh" path="res://demo/open_world/meshes/cube.res" id="2_po8bs"]
+[ext_resource type="Material" path="res://demo/open_world/textures/water.tres" id="3_rflxq"]
+[ext_resource type="Material" path="res://demo/open_world/textures/earth.tres" id="4_h7x58"]
+[ext_resource type="ArrayMesh" path="res://demo/open_world/meshes/mountain_a.res" id="5_ibrgn"]
+[ext_resource type="ArrayMesh" path="res://demo/open_world/meshes/mountain_b.res" id="6_wqw6q"]
+[ext_resource type="ArrayMesh" path="res://demo/open_world/meshes/mountain_c.res" id="7_xr1m5"]
+[ext_resource type="ArrayMesh" path="res://demo/open_world/meshes/tree_b.res" id="8_6xi4m"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_uw36b"]
+size = Vector3(1, 60, 258)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_irq8u"]
+size = Vector3(1, 60, 258)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_gxrsv"]
+size = Vector3(258, 60, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bwx61"]
+size = Vector3(258, 60, 1)
+
+[node name="Surround" type="Node3D" unique_id=101617735]
+
+[node name="Beyond_1" type="MeshInstance3D" parent="." unique_id=1593334238]
+transform = Transform3D(160, 0, 0, 0, 0.98, 0, 0, 0, 576, -80, -0.51, 128)
+material_override = ExtResource("1_i72gv")
+cast_shadow = 0
+mesh = ExtResource("2_po8bs")
+
+[node name="Beyond_2" type="MeshInstance3D" parent="." unique_id=1847444258]
+transform = Transform3D(160, 0, 0, 0, 0.98, 0, 0, 0, 576, 336, -0.51, 128)
+material_override = ExtResource("1_i72gv")
+cast_shadow = 0
+mesh = ExtResource("2_po8bs")
+
+[node name="Beyond_3" type="MeshInstance3D" parent="." unique_id=1040789583]
+transform = Transform3D(128, 0, 0, 0, 0.98, 0, 0, 0, 160, 64, -0.51, -80)
+material_override = ExtResource("1_i72gv")
+cast_shadow = 0
+mesh = ExtResource("2_po8bs")
+
+[node name="Beyond_4" type="MeshInstance3D" parent="." unique_id=1697808649]
+transform = Transform3D(104, 0, 0, 0, 0.98, 0, 0, 0, 160, 204, -0.51, -80)
+material_override = ExtResource("1_i72gv")
+cast_shadow = 0
+mesh = ExtResource("2_po8bs")
+
+[node name="Beyond_5" type="MeshInstance3D" parent="." unique_id=1655861817]
+transform = Transform3D(24, 0, 0, 0, 0.03, 0, 0, 0, 160, 140, -0.625, -80)
+material_override = ExtResource("3_rflxq")
+cast_shadow = 0
+mesh = ExtResource("2_po8bs")
+
+[node name="Beyond_6" type="MeshInstance3D" parent="." unique_id=374327603]
+transform = Transform3D(28, 0, 0, 0, 0.2, 0, 0, 0, 160, 140, -3.1, -80)
+material_override = ExtResource("4_h7x58")
+cast_shadow = 0
+mesh = ExtResource("2_po8bs")
+
+[node name="Beyond_7" type="MeshInstance3D" parent="." unique_id=677328870]
+transform = Transform3D(128, 0, 0, 0, 0.98, 0, 0, 0, 160, 64, -0.51, 336)
+material_override = ExtResource("1_i72gv")
+cast_shadow = 0
+mesh = ExtResource("2_po8bs")
+
+[node name="Beyond_8" type="MeshInstance3D" parent="." unique_id=226120655]
+transform = Transform3D(104, 0, 0, 0, 0.98, 0, 0, 0, 160, 204, -0.51, 336)
+material_override = ExtResource("1_i72gv")
+cast_shadow = 0
+mesh = ExtResource("2_po8bs")
+
+[node name="Beyond_9" type="MeshInstance3D" parent="." unique_id=620863705]
+transform = Transform3D(24, 0, 0, 0, 0.03, 0, 0, 0, 160, 140, -0.625, 336)
+material_override = ExtResource("3_rflxq")
+cast_shadow = 0
+mesh = ExtResource("2_po8bs")
+
+[node name="Beyond_10" type="MeshInstance3D" parent="." unique_id=1615287508]
+transform = Transform3D(28, 0, 0, 0, 0.2, 0, 0, 0, 160, 140, -3.1, 336)
+material_override = ExtResource("4_h7x58")
+cast_shadow = 0
+mesh = ExtResource("2_po8bs")
+
+[node name="MountainA_1" type="MeshInstance3D" parent="." unique_id=618171431]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, -30, -2, 20)
+mesh = ExtResource("5_ibrgn")
+
+[node name="MountainB_1" type="MeshInstance3D" parent="." unique_id=196996402]
+transform = Transform3D(0.51423013, 0, 0.6128356, 0, 0.8, 0, -0.6128356, 0, 0.51423013, -34, -2, 72)
+mesh = ExtResource("6_wqw6q")
+
+[node name="MountainC_1" type="MeshInstance3D" parent="." unique_id=4320012]
+transform = Transform3D(-0.2736161, 0, 0.7517541, 0, 0.8, 0, -0.7517541, 0, -0.2736161, -28, -2, 122)
+mesh = ExtResource("7_xr1m5")
+
+[node name="MountainA_2" type="MeshInstance3D" parent="." unique_id=899295456]
+transform = Transform3D(-0.7517541, 0, -0.27361614, 0, 0.8, 0, 0.27361614, 0, -0.7517541, -32, -2, 172)
+mesh = ExtResource("5_ibrgn")
+
+[node name="MountainB_2" type="MeshInstance3D" parent="." unique_id=1305100428]
+transform = Transform3D(0.39999995, 0, -0.69282037, 0, 0.8, 0, 0.69282037, 0, 0.39999995, -30, -2, 226)
+mesh = ExtResource("6_wqw6q")
+
+[node name="MountainC_2" type="MeshInstance3D" parent="." unique_id=2067048649]
+transform = Transform3D(0.7517541, 0, 0.2736161, 0, 0.8, 0, -0.2736161, 0, 0.7517541, 18, -2, -32)
+mesh = ExtResource("7_xr1m5")
+
+[node name="MountainA_3" type="MeshInstance3D" parent="." unique_id=1941006175]
+transform = Transform3D(0.13891858, 0, 0.7878462, 0, 0.8, 0, -0.7878462, 0, 0.13891858, 66, -2, -30)
+mesh = ExtResource("5_ibrgn")
+
+[node name="MountainB_3" type="MeshInstance3D" parent="." unique_id=449062236]
+transform = Transform3D(-0.6128356, 0, 0.51423013, 0, 0.8, 0, -0.51423013, 0, -0.6128356, 108, -2, -44)
+mesh = ExtResource("6_wqw6q")
+
+[node name="MountainC_3" type="MeshInstance3D" parent="." unique_id=1681535861]
+transform = Transform3D(0.7878462, 0, 0.13891855, 0, 0.8, 0, -0.13891855, 0, 0.7878462, 174, -2, -42)
+mesh = ExtResource("7_xr1m5")
+
+[node name="MountainA_4" type="MeshInstance3D" parent="." unique_id=695754881]
+transform = Transform3D(0.27361614, 0, 0.7517541, 0, 0.8, 0, -0.7517541, 0, 0.27361614, 218, -2, -32)
+mesh = ExtResource("5_ibrgn")
+
+[node name="MountainB_4" type="MeshInstance3D" parent="." unique_id=896734240]
+transform = Transform3D(0.6928203, 0, 0.4, 0, 0.8, 0, -0.4, 0, 0.6928203, 284, -2, -10)
+mesh = ExtResource("6_wqw6q")
+
+[node name="MountainC_4" type="MeshInstance3D" parent="." unique_id=1949216853]
+transform = Transform3D(-3.4969112e-08, 0, 0.8, 0, 0.8, 0, -0.8, 0, -3.4969112e-08, 288, -2, 36)
+mesh = ExtResource("7_xr1m5")
+
+[node name="MountainA_5" type="MeshInstance3D" parent="." unique_id=942559165]
+transform = Transform3D(-0.7517541, 0, 0.27361616, 0, 0.8, 0, -0.27361616, 0, -0.7517541, 286, -2, 86)
+mesh = ExtResource("5_ibrgn")
+
+[node name="MountainB_5" type="MeshInstance3D" parent="." unique_id=1965654763]
+transform = Transform3D(-0.6128356, 0, -0.5142301, 0, 0.8, 0, 0.5142301, 0, -0.6128356, 290, -2, 138)
+mesh = ExtResource("6_wqw6q")
+
+[node name="MountainC_5" type="MeshInstance3D" parent="." unique_id=815069648]
+transform = Transform3D(0.7517541, 0, 0.2736161, 0, 0.8, 0, -0.2736161, 0, 0.7517541, 284, -2, 190)
+mesh = ExtResource("7_xr1m5")
+
+[node name="MountainA_6" type="MeshInstance3D" parent="." unique_id=1709665162]
+transform = Transform3D(0.27361614, 0, 0.7517541, 0, 0.8, 0, -0.7517541, 0, 0.27361614, 288, -2, 240)
+mesh = ExtResource("5_ibrgn")
+
+[node name="MountainB_6" type="MeshInstance3D" parent="." unique_id=533222836]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 22, -2, 288)
+mesh = ExtResource("6_wqw6q")
+
+[node name="MountainC_6" type="MeshInstance3D" parent="." unique_id=157162276]
+transform = Transform3D(0.39999998, 0, 0.69282037, 0, 0.8, 0, -0.69282037, 0, 0.39999998, 70, -2, 286)
+mesh = ExtResource("7_xr1m5")
+
+[node name="MountainA_7" type="MeshInstance3D" parent="." unique_id=1590979312]
+transform = Transform3D(-0.13891856, 0, 0.7878462, 0, 0.8, 0, -0.7878462, 0, -0.13891856, 106, -2, 298)
+mesh = ExtResource("5_ibrgn")
+
+[node name="MountainB_7" type="MeshInstance3D" parent="." unique_id=1243529221]
+transform = Transform3D(-0.6928203, 0, -0.39999998, 0, 0.8, 0, 0.39999998, 0, -0.6928203, 176, -2, 298)
+mesh = ExtResource("6_wqw6q")
+
+[node name="MountainC_7" type="MeshInstance3D" parent="." unique_id=2136807496]
+transform = Transform3D(0.61283547, 0, -0.5142302, 0, 0.8, 0, 0.5142302, 0, 0.61283547, 222, -2, 288)
+mesh = ExtResource("7_xr1m5")
+
+[node name="TreeB_59" type="MeshInstance3D" parent="." unique_id=1276160360]
+transform = Transform3D(0.45399052, 0, -0.8910065, 0, 1, 0, 0.8910065, 0, 0.45399052, -9, 0.6, 40)
+mesh = ExtResource("8_6xi4m")
+
+[node name="TreeB_60" type="MeshInstance3D" parent="." unique_id=1765806061]
+transform = Transform3D(0.10452842, 0, -0.9945219, 0, 1, 0, 0.9945219, 0, 0.10452842, -12, 0.6, 96)
+mesh = ExtResource("8_6xi4m")
+
+[node name="TreeB_61" type="MeshInstance3D" parent="." unique_id=385911623]
+transform = Transform3D(0.5591929, 0, -0.82903755, 0, 1, 0, 0.82903755, 0, 0.5591929, -8, 0.6, 150)
+mesh = ExtResource("8_6xi4m")
+
+[node name="TreeB_62" type="MeshInstance3D" parent="." unique_id=892574445]
+transform = Transform3D(0.22495104, 0, -0.97437006, 0, 1, 0, 0.97437006, 0, 0.22495104, -11, 0.6, 206)
+mesh = ExtResource("8_6xi4m")
+
+[node name="TreeB_63" type="MeshInstance3D" parent="." unique_id=278180173]
+transform = Transform3D(0.6156615, 0, -0.7880107, 0, 1, 0, 0.7880107, 0, 0.6156615, 44, 0.6, -10)
+mesh = ExtResource("8_6xi4m")
+
+[node name="TreeB_64" type="MeshInstance3D" parent="." unique_id=1197123191]
+transform = Transform3D(0.24192213, 0, -0.97029567, 0, 1, 0, 0.97029567, 0, 0.24192213, 92, 0.6, -8)
+mesh = ExtResource("8_6xi4m")
+
+[node name="TreeB_65" type="MeshInstance3D" parent="." unique_id=591499183]
+transform = Transform3D(0.37460747, 0, 0.9271835, 0, 1, 0, -0.9271835, 0, 0.37460747, 164, 0.6, -11)
+mesh = ExtResource("8_6xi4m")
+
+[node name="TreeB_66" type="MeshInstance3D" parent="." unique_id=127077394]
+transform = Transform3D(0.766045, 0, -0.642787, 0, 1, 0, 0.642787, 0, 0.766045, 200, 0.6, -9)
+mesh = ExtResource("8_6xi4m")
+
+[node name="TreeB_67" type="MeshInstance3D" parent="." unique_id=2119944213]
+transform = Transform3D(0.46947074, 0, 0.88294804, 0, 1, 0, -0.88294804, 0, 0.46947074, 266, 0.6, 12)
+mesh = ExtResource("8_6xi4m")
+
+[node name="TreeB_68" type="MeshInstance3D" parent="." unique_id=2065510167]
+transform = Transform3D(0.35836682, 0, 0.9335809, 0, 1, 0, -0.9335809, 0, 0.35836682, 267, 0.6, 220)
+mesh = ExtResource("8_6xi4m")
+
+[node name="TreeB_69" type="MeshInstance3D" parent="." unique_id=2123392824]
+transform = Transform3D(0.78801084, 0, -0.6156614, 0, 1, 0, 0.6156614, 0, 0.78801084, 46, 0.6, 266)
+mesh = ExtResource("8_6xi4m")
+
+[node name="TreeB_70" type="MeshInstance3D" parent="." unique_id=1086451117]
+transform = Transform3D(-0.24192177, 0, -0.9702958, 0, 1, 0, 0.9702958, 0, -0.24192177, 88, 0.6, 268)
+mesh = ExtResource("8_6xi4m")
+
+[node name="TreeB_71" type="MeshInstance3D" parent="." unique_id=1138780599]
+transform = Transform3D(-0.34202072, 0, 0.93969244, 0, 1, 0, -0.93969244, 0, -0.34202072, 170, 0.6, 267)
+mesh = ExtResource("8_6xi4m")
+
+[node name="TreeB_72" type="MeshInstance3D" parent="." unique_id=1676196531]
+transform = Transform3D(0.9993908, 0, 0.0349, 0, 1, 0, -0.0349, 0, 0.9993908, 206, 0.6, 266)
+mesh = ExtResource("8_6xi4m")
+
+[node name="Edge" type="StaticBody3D" parent="." unique_id=866120252]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Edge" unique_id=1330163336]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 20, 128)
+shape = SubResource("BoxShape3D_uw36b")
+
+[node name="CollisionShape3D2" type="CollisionShape3D" parent="Edge" unique_id=1824459790]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 256.5, 20, 128)
+shape = SubResource("BoxShape3D_irq8u")
+
+[node name="CollisionShape3D3" type="CollisionShape3D" parent="Edge" unique_id=1615807369]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128, 20, -0.5)
+shape = SubResource("BoxShape3D_gxrsv")
+
+[node name="CollisionShape3D4" type="CollisionShape3D" parent="Edge" unique_id=2112548369]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128, 20, 256.5)
+shape = SubResource("BoxShape3D_bwx61")

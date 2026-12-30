@@ -135,10 +135,12 @@ public partial class DemoPlayer
             if (to.LengthSquared() > 0.01f)
                 Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-to.X, -to.Z), 10f * dt), 0f);
         }
-        if (!fullSpectrumBoxer && !shared) ReadDirectional(r2);
+        bool legs = Classes.Kit is TaekwondoKit { Steers: true };       // the stick and RT are its knee and its kick
+        if (!fullSpectrumBoxer && !shared && !legs) ReadDirectional(r2);
         _clinchedThisFrame = false;
         ReadBoxing(dt);
-        if (!fullSpectrumBoxer && !shared) ReadGesture(dt, r2);
+        if (legs) _gesturePath.Clear();
+        else if (!fullSpectrumBoxer && !shared) ReadGesture(dt, r2);
         ReadSlideQte(dt);
         ReadParkourQte(dt);
         ReadGrapple();

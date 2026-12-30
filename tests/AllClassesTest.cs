@@ -378,6 +378,7 @@ public partial class AllClassesTest : Node
 
     private async Task Taekwondo()
     {
+        TaekwondoKit.SteeredKicks = false;      // the fixed ones: taekwondo_steered_test has the others
         var kit = Kit<TaekwondoKit>();
         await Face(Vector3.Forward * 1.9f);
         await Press("monk_right", 40);

@@ -64,7 +64,7 @@ public partial class DemoPlayer
         bool music = Classes.Kit is BardKit { Playing: true }, boxes = Classes.InCombat && Classes.Kit is BoxerKit { FullSpectrumHost: true };
         bool zooms = (Classes.Kit == null || Classes.Kit is ParkourKit) && !music;
         yield return ("forward", Motor.IsRagdolling || Motor.IsLimbClimbing ? "Reach, steer" : Motor.IsOnLedge || Motor.IsHolding ? "Shimmy, climb, swing" : Classes.InCombat ? "Move, aim dodges" : "Move");
-        yield return ("look_up", Wheel.IsOpen ? "Pick a weapon" : Classes.Steering ? "Steer the blade" : boxes ? "Punches, head" : zooms && Input.IsActionPressed(ButtonMap.Id("camera_mod")) ? "Zoom" : !IsOnFloor() && Motor.SpinModifierHeld ? "Turn in the air" : Classes.FacesTarget ? "Body part, flick: target" : "Look");
+        yield return ("look_up", Wheel.IsOpen ? "Pick a weapon" : Classes.Steering ? "Steer the blade" : Classes.Kit is TaekwondoKit { Steers: true } ? "Raise a knee" : boxes ? "Punches, head" : zooms && Input.IsActionPressed(ButtonMap.Id("camera_mod")) ? "Zoom" : !IsOnFloor() && Motor.SpinModifierHeld ? "Turn in the air" : Classes.FacesTarget ? "Body part, flick: target" : "Look");
         bool fights = Classes.Kit is { NonCombat: false };
         if (InTown) { if (Classes.Kit is not { NonCombat: true }) yield return (ClassController.LockAction, "Draw (hold)"); }
         else if (fights) yield return (ClassController.LockAction, Classes.LockPutsAway ? "Weapons away" : "Lock on");

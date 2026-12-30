@@ -39,5 +39,6 @@ public sealed record SteeredLimb
     public float StrikesFrom { get; init; } = 0.8f;             // the share of the line, from its end, that hurts: the fist and not the elbow
     public float At(float along) => along >= StrikesFrom ? Thick : Thin;
     public bool StopsWeapons { get; init; }                     // blunt ones. An edge always goes through to whoever it is part of
+    public bool Leg { get; init; }                              // only stops kicks, and an edge it kicks into cuts it
     public bool AnswersBlows { get; init; }                     // in the way of blows that nobody steers, too
 }

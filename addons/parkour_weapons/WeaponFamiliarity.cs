@@ -24,7 +24,8 @@ public sealed class WeaponFamiliarity
     public const float WeightXp = 100f;                                 // XP that closes about two thirds of a gap in weight, or of a changed part's
     public const float PartLoss = 0.05f;                                // for each part changed, on top of its weight
     public const float NewSpread = 3f, MasteredSpread = 0.4f;           // degrees from the middle of the aim to the edge of the shot circle
-    public const float PinpointLevel = 0.75f;                           // lying still, the circle closes to a dot
+    public const float PinpointLevel = 0.75f, CrouchPinpointLevel = 0.9f;   // lying or crouching still, the circle closes to a dot
+    public const float SegmentFade = 0.0025f / 4f;                      // lost in each segment of the day a weapon isn't used: a quarter of a point a day, 91 a year
 
     // Which kinds of weapon are alike, and which are heavy. Add your own.
     public static readonly Dictionary<string, WeaponFamily> Families = new()
@@ -52,6 +53,8 @@ public sealed class WeaponFamiliarity
 
     private readonly Dictionary<string, float> _weight = new();
     private readonly Dictionary<(string Weapon, string Slot), (string Part, float New)> _parts = new();   // New goes from 1 to 0 as the hands adjust
+
+    private readonly HashSet<string> _used = new();     // in this segment of the day
 
     private float Speed => Rate switch { GainRate.Normal => 1f, GainRate.X10 => 10f, GainRate.X100 => 100f, _ => 0f };
 
@@ -96,17 +99,26 @@ public sealed class WeaponFamiliarity
         if (start > Xp.GetValueOrDefault(weapon)) Xp[weapon] = start;
     }
 
-    // Call when a weapon is taken from an enemy: strange to the hands, even if it was theirs once
+    // Call when a weapon is taken from an enemy: strange to the hands, unless it was learned before and is only won back
     public void TakenFromEnemy(string weapon)
     {
+        if (Xp.GetValueOrDefault(weapon) > 0f) return;
         Taken.Add(weapon);
         Xp[weapon] = 0f;
+    }
+
+    // Call as each segment of the day ends. What wasn't used in it fades a little
+    public void PassSegment()
+    {
+        if (Speed > 0f) foreach (string weapon in Xp.Keys.ToArray()) if (!_used.Contains(weapon)) Xp[weapon] = XpFor(Learned(weapon) - SegmentFade);
+        _used.Clear();
     }
 
     // Call once per attack, whether or not it dealt damage
     public void Earn(string weapon, float xp, bool hit)
     {
         if (weapon == null || Speed <= 0f || xp <= 0f) return;
+        _used.Add(weapon);
         xp *= Speed;
         if (_weight.TryGetValue(weapon, out float real) && UsedToWeight.TryGetValue(weapon, out float used))
             UsedToWeight[weapon] = real + (used - real) * MathF.Exp(-xp / WeightXp);

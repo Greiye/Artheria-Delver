@@ -10,7 +10,7 @@ Start menu, Works In Progress. 256 x 256 m in 16 cells, nothing generated: every
 | Beyond the edge | `surround.tscn` |
 | What brings it together | `OpenWorld.cs`: rides (the steam wagon's coal, water and post are `WagonYard.cs`), light by segment, water, journal |
 
-`OpenWorld.Now.Segment` is the part of the day the story has reached: Morning, Market, Dusk or Night. Nothing counts time. The bell in the market sets it here until the story does.
+`OpenWorld.Now.Segment` is the part of the day the story has reached: Morning, Market, Dusk or Night. Nothing counts time. The bell in the market sets it here until the story does. Each segment that passes fades the weapons not used in it (`WeaponFamiliarity.PassSegment`).
 
 Things that stay as they were left are nodes with `ICellState`: `KeptDoor`, `KeptItem`, `KeptFoe`. They last until the area is closed; `CellStreamer.Export` is there for the save file the game doesn't have yet. Journal pages are saved on disk.
 

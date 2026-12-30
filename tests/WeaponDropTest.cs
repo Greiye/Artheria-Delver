@@ -154,6 +154,27 @@ public partial class WeaponDropTest : Node
         await Frames(10);
         Check("and can be had again", !Classes.IsUnarmed && _player.Weapons.Item == found, $"{_player.Weapons.Item?.Name}");
         _player.Weapons.DropTaken();
+
+        // One's own made knife, knocked away and picked up by an enemy
+        await Ready("Fighter");
+        _player.UseFamiliarity = true;
+        var mine = new WeaponItem { Id = "knife#mine", Name = "Mine", Slot = Weapon.Knife, Made = new MadeWeapon { Mesh = LooseWeapon.OneMesh(WeaponModels.Knife()), Swing = 10f, Stab = 15f, Throw = 20f, Reach = 1f } };
+        _player.Weapons.Items.Add(mine);
+        _player.Weapons.Draw(mine);
+        _player.Familiarity.SetLevel(mine.Id, 0.8f);
+        await Frames(5);
+        ClassController.KnockLoose(Self);
+        await Frames(60);
+        var thief = new CombatDummy { Mode = DummyMode.Knife, Fights = false, Position = _player.GlobalPosition + Vector3.Forward * 1.2f };
+        _scene.AddChild(thief);
+        await Frames(5);
+        (thief.Combatant.Armed, thief.Combatant.Holding) = (false, null);
+        bool stolen = Loose[0].ArmWith(thief.Combatant) && thief.Combatant.Holding == mine;
+        var back = Classes.TakeWeapon(thief.Combatant);
+        Check("One's own, won back from an enemy, is as well known as before", stolen && back == mine && Mathf.Abs(_player.Familiarity.Level(mine.Id) - 0.8f) < 0.001f, $"stolen {stolen}, {_player.Familiarity.Level(mine.Id):0.00}");
+        thief.QueueFree();
+        _player.UseFamiliarity = false;
+        _player.Weapons.Items.Remove(mine);
     }
 
     // Training partners walk over to theirs, and back

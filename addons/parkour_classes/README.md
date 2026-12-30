@@ -187,7 +187,7 @@ The Fighter fights with a knife, and carries two to throw.
 
 - **Strings:** X X Y is a temple shot (stuns), X Y X Y a four count (breaks poise), Y Y X a knee breaker (slows). The button that would finish one is named for it on the pad panel.
 - **Tempo:** every blow within 0.8 s of the last makes the next 6% faster, five times over.
-- **Disarm:** `ClassController.Disarm(foe)`, for any class. A knife or sword is taken with `TakeWeapon`, so it starts at no familiarity, and put by. A class's own weapon (bow, staff, hatchet, instrument, sticks, a drawn sword) is knocked away for `PickUpTime` (3 s): it can move and dodge until then, but not attack. Fists are nothing to take. After a parry it is quicker and leaves them reeling.
+- **Disarm:** `ClassController.Disarm(foe)`, for any class. A knife or sword is taken with `TakeWeapon`, so it starts at no familiarity unless it was learned before, and put by. A class's own weapon (bow, staff, hatchet, instrument, sticks, a drawn sword) is knocked away for `PickUpTime` (3 s): it can move and dodge until then, but not attack. Fists are nothing to take. After a parry it is quicker and leaves them reeling.
 - **In motion:** RT is a flying double in the air, a shin rap from a slide, and an ankle rap from a ledge.
 
 `tests/stick_fighter_test.tscn` covers it.
@@ -442,7 +442,7 @@ Each move stands alone, for a skill tree to hand out. A lock or choke is a `Subm
 
 ## Gunslinger
 
-The pistol is `ParkourWeapons`' own, so the shot circle, getting used to it, reloading and the dot when lying still all hold.
+The pistol is `ParkourWeapons`' own, so the shot circle, getting used to it, reloading and the dot when lying or crouching still all hold.
 
 | Button | Move | |
 |---|---|---|

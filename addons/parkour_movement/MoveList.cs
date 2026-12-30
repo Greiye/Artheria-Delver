@@ -117,7 +117,7 @@ public static class MoveList
         bool None() => InputMap.HasAction(action) && ButtonMap.Of(action, gamepad).Length == 0;
         if (gamepad && action == "sprint" && None() && InputMap.HasAction("sprint_toggle")) action = "sprint_toggle";
         // A gamepad steps through the weapons with one button
-        if (gamepad && action is ("pistol" or "knife" or "hammer") && None() && InputMap.HasAction("weapon_next")) action = "weapon_next";
+        if (gamepad && action is ("pistol" or "knife" or "hammer" or "bow") && None() && InputMap.HasAction("weapon_next")) action = "weapon_next";
         var events = ButtonMap.Of(action, gamepad);
         name = events.Length > 0 ? ButtonMap.Name(events[0]) : "(not bound)";
         if (_buttons.Count > 256) _buttons.Clear();

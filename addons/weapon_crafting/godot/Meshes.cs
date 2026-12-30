@@ -50,9 +50,9 @@ public static class Meshes
     public static ArrayMesh Bake(Weapon w) => Bake(GameMesh.Build(w));
 
     // As a hand in a game holds it: the grip at the origin, -Z along the handle, +Y away from the striking side
-    public static ArrayMesh InHand(Weapon w)
+    public static ArrayMesh InHand(Weapon w, double? grip = null)
     {
-        V3 Turn(V3 p) => new(p.X, p.Z, w.GripY - p.Y);
+        double at = grip ?? w.GripY; V3 Turn(V3 p) => new(p.X, p.Z, at - p.Y);
         return Bake(GameMesh.Build(w).Select(t => new Tri(Turn(t.A), Turn(t.B), Turn(t.C), t.Rgb)));
     }
 

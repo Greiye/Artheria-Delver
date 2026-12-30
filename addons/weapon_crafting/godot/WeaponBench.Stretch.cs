@@ -194,7 +194,8 @@ public partial class WeaponBench
         Message = $"{(slot == "string" ? Bow.String.Name : Bow.Grip.Name)} fitted." + (Math.Abs(had - left) > 0.005 ? $" Familiarity {had * 100:F0}% to {left * 100:F0}%." : ""); _dirty = true;
     }
 
-    private void Know(Bow b) => Practice.Fit(b.Id, b.Kind, "Bows", b.Measure().Mass, new Dictionary<string, string> { ["limbs"] = b.Material, ["string"] = b.StringId, ["grip"] = b.GripId });
+    private void Know(Bow b) => Tell(Practice, b);
+    public static void Tell(IPractice to, Bow b) => to.Fit(b.Id, b.Kind, "Bows", b.Measure().Mass, new Dictionary<string, string> { ["limbs"] = b.Material, ["string"] = b.StringId, ["grip"] = b.GripId });
     private void Changed(Bow b) { Know(b); Own(b); EmitSignal(SignalName.BowFinished, b.Write()); }
     private void Own(Bow b) { if (!Bows.Contains(b)) { Bows.RemoveAll(o => o.Id == b.Id); Bows.Add(b); } }
 

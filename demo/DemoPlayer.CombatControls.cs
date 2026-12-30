@@ -186,6 +186,7 @@ public partial class DemoPlayer
         }
         if (!flick) return;
         Weapon w = Weapons.Current;
+        if (Weapons.Long != null || w == Weapon.Bow) return;        // a staff, long club or bow has its own moves
         if (Classes.Striker.IsBusy) return;
         Classes.Striker.Begin(CombatControls.DirectionalStrike(w, dir));
         LastCombatMove = $"{w} {dir}";

@@ -41,7 +41,14 @@ public partial class Workshop : Node3D
     // To the weapons range, with the one in hand here
     public void Fight()
     {
-        if (Bench.At is Station.Bow or Station.Range) { Bench.Message = "Bows only shoot on the range here for now."; return; }
+        if (Bench.At is Station.Bow or Station.Range && Bench.Bow is { } bow)
+        {
+            if (bow.Broken) { Bench.Message = "The string has worn through. Fit a new one first."; return; }
+            Keep(bow.Write(), WeaponBench.BowEnding);
+            StartMenu.InHand = bow.Id;
+            StartMenu.Go(GetTree(), "weapons");
+            return;
+        }
         if (Bench.Held == null) { Bench.Message = "Bind a weapon first."; return; }
         StartMenu.InHand = Bench.Held.Id;
         StartMenu.Go(GetTree(), "weapons");

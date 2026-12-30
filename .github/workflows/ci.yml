@@ -132,6 +132,7 @@ jobs:
           - skill_tree_test
           - smoke_test
           - sound_test
+          - staff_bow_test
           - spell_orb_test
           - stick_fighter_test
           - strategy_test

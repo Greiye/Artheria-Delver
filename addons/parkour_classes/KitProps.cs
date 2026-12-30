@@ -10,6 +10,7 @@ public partial class KitProps : Node
 
     private KitProp _shown;
     private Node3D _held, _left;
+    private ParkourWeapons.MadeBow _own;
     private ParkourWeapons.AimCircle _circle;
 
     public override void _Ready()
@@ -24,12 +25,17 @@ public partial class KitProps : Node
         _circle.Visible = Classes.Pad == null && Classes.InCombat && Classes.Kit is { Aims: true } && GetViewport().GetCamera3D() is { } camera && !camera.IsPositionBehind(Classes.AimPoint(Classes.Chest));
         if (_circle.Visible) _circle.Set(GetViewport().GetCamera3D().UnprojectPosition(Classes.AimPoint(Classes.Chest)), 0f);
         var want = (Classes.InCombat || Classes.KeepsWeaponOut) && Classes.Kit != null && Classes.Self.IsAlive && !Classes.Sword.Drawn && Classes.Disarmed <= 0f ? Classes.Kit.Prop : KitProp.None;
-        if (want == _shown) return;
+        // A Ranger's own bow bends as it is drawn
+        var ranger = want == KitProp.Bow ? Classes.Kit.As<RangerKit>() : null;
+        var own = ranger?.Bow?.Made?.Bow;
+        if (own != null && own == _own) ((MeshInstance3D)_held).Mesh = own.Shape(ranger.Drawn);
+        if (want == _shown && own == _own) return;
+        _own = own;
         _shown = want;
         _held?.GetParent().QueueFree();
         _left?.GetParent().QueueFree();
         _held = want == KitProp.None ? null : want == KitProp.Shield ? ParkourWeapons.WeaponModels.InHand(Skeleton, new ShieldOnArm { Classes = Classes }, "Left")
-            : ParkourWeapons.WeaponModels.InHand(Skeleton, Make(want));
+            : ParkourWeapons.WeaponModels.InHand(Skeleton, own != null ? new MeshInstance3D { Mesh = own.Shape(0f) } : Make(want));
         _left = want == KitProp.Sticks ? ParkourWeapons.WeaponModels.InHand(Skeleton, Make(want), "Left") : null;
     }
 

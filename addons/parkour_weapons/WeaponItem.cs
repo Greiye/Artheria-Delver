@@ -13,6 +13,8 @@ public sealed class MadeWeapon
     public float Reach { get; set; }            // from the shoulder, metres
     public float Pace { get; set; } = 1f;       // times the usual length of a swing
     public Action<GodotObject> Struck { get; init; }    // each blow that lands, and on what
+    public LongWeapon Long { get; set; }        // null unless it takes both hands. Reach then comes from its length
+    public MadeBow Bow { get; init; }           // null unless it is one
 }
 
 // One particular weapon. Familiarity belongs to it by its Id, not to every weapon like it.
@@ -27,7 +29,7 @@ public sealed class WeaponItem
     public bool IsOwn => !Id.Contains('#');         // the one its character started with, or one just like it
     public MadeWeapon Made { get; init; }           // null for a usual one
 
-    private static string KindOf(Weapon slot) => slot switch { Weapon.Pistol => WeaponFamiliarity.Pistol, Weapon.Hammer => WeaponFamiliarity.Hammer, Weapon.Sword => WeaponFamiliarity.Sword, _ => WeaponFamiliarity.Knife };
+    private static string KindOf(Weapon slot) => slot switch { Weapon.Pistol => WeaponFamiliarity.Pistol, Weapon.Hammer => WeaponFamiliarity.Hammer, Weapon.Sword => WeaponFamiliarity.Sword, Weapon.Bow => WeaponFamiliarity.Bow, _ => WeaponFamiliarity.Knife };
 
     // What a character starts with
     public static WeaponItem Own(Weapon slot) => new() { Id = KindOf(slot), Name = slot.ToString(), Slot = slot };

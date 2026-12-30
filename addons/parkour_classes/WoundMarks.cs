@@ -170,6 +170,15 @@ public partial class WoundMarks : Node
         return best;
     }
 
+    // Where something that flew in this way ends up: the bone, and the point in the flesh
+    public (Node3D On, Vector3 At) Into(Vector3 at, Vector3 way)
+    {
+        var (bone, from, to) = Nearest(Fighter.ZoneAt(at) ?? BodyZone.Torso, at);
+        var near = Geometry3D.GetClosestPointsBetweenSegments(at, at + way.Normalized() * 0.8f, from, to);
+        float off = near[0].DistanceTo(near[1]);
+        return (Holder(bone), near[0].Lerp(near[1], off > 0.08f ? 1f - 0.08f / off : 0f));
+    }
+
     private int Find(string name)
     {
         for (int i = 0; i < Skeleton.GetBoneCount(); i++)

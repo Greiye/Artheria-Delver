@@ -28,6 +28,7 @@ public partial class DemoPlayer
         if (_wheelHeld < 0f)
         {
             _wheelByShoulder = Input.IsActionJustPressed(shoulder);
+            if (!_wheelByShoulder && Input.IsActionJustPressed(Weapons.NextAction) && Weapons.OtherArrow()) return;     // a drawn bow takes the other arrow
             if (_wheelByShoulder || Input.IsActionJustPressed(Weapons.NextAction)) _wheelHeld = 0f;
             if (_wheelHeld < 0f) return;
         }

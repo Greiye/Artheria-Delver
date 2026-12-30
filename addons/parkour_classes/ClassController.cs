@@ -48,7 +48,7 @@ public partial class ClassController : Node
 
 
     private readonly record struct ButtonNames(StringName Jump, StringName Dash, StringName Slide, StringName Flip, StringName Freerun, StringName Prone, StringName Ragdoll,
-        StringName Attack, StringName Aim, StringName Pistol, StringName Knife, StringName Hammer, StringName Next);
+        StringName Attack, StringName Aim, StringName Pistol, StringName Knife, StringName Hammer, StringName Next, StringName Bow);
     private ButtonNames _names;
     public StringName JumpAction => _names.Jump;                    // the player's own, whoever has it just now
     private MoveSet _moves;
@@ -142,7 +142,7 @@ public partial class ClassController : Node
         else
         {
             _names = new(Motor.JumpAction, Motor.DashAction, Motor.SlideAction, Motor.FlipAction, Motor.FreerunAction, Motor.ProneAction, Motor.RagdollAction,
-                Weapons?.AttackAction, Weapons?.AimAction, Weapons?.PistolAction, Weapons?.KnifeAction, Weapons?.HammerAction, Weapons?.NextAction);
+                Weapons?.AttackAction, Weapons?.AimAction, Weapons?.PistolAction, Weapons?.KnifeAction, Weapons?.HammerAction, Weapons?.NextAction, Weapons?.BowAction);
             (_moves, _alsoAllow, _rating) = (Motor.Moves, Motor.AlsoAllow, Motor.Agility.Rating);
             _feet = (Motor.SkidBaseDuration, Motor.SkidPerSpeed, Motor.StartBaseDuration);
         }
@@ -174,7 +174,7 @@ public partial class ClassController : Node
         if (Weapons != null)
         {
             Weapons.Draw(ParkourWeapons.Weapon.None);
-            Weapons.AttackAction = Weapons.AimAction = Weapons.PistolAction = Weapons.KnifeAction = Weapons.HammerAction = Weapons.NextAction = ButtonMap.Id(Unused);
+            Weapons.AttackAction = Weapons.AimAction = Weapons.PistolAction = Weapons.KnifeAction = Weapons.HammerAction = Weapons.NextAction = Weapons.BowAction = ButtonMap.Id(Unused);
         }
         kit.Equip();
     }
@@ -196,7 +196,7 @@ public partial class ClassController : Node
     private void GiveBack()
     {
         ParkourButtons();
-        if (Weapons != null) (Weapons.AttackAction, Weapons.AimAction, Weapons.PistolAction, Weapons.KnifeAction, Weapons.HammerAction, Weapons.NextAction) = (_names.Attack, _names.Aim, _names.Pistol, _names.Knife, _names.Hammer, _names.Next);
+        if (Weapons != null) (Weapons.AttackAction, Weapons.AimAction, Weapons.PistolAction, Weapons.KnifeAction, Weapons.HammerAction, Weapons.NextAction, Weapons.BowAction) = (_names.Attack, _names.Aim, _names.Pistol, _names.Knife, _names.Hammer, _names.Next, _names.Bow);
     }
 
     private void ParkourButtons()

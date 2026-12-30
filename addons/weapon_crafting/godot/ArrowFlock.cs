@@ -10,13 +10,17 @@ namespace WeaponCrafting;
 public partial class ArrowFlock : Node3D
 {
     public const int Most = 20;
-    public sealed class Arrow { public ArrowKind Kind; public MeshInstance3D Node; public Vector3 At, Speed; public double Damage; public bool Flying = true, Struck; public float Age; }
+    public sealed class Arrow { public ArrowKind Kind; public MeshInstance3D Node; public Vector3 At, Speed; public double Damage; public bool Flying = true, Struck, Turned; public float Age, Draw; }     // Turned: set it on a hit, and the arrow glances off
 
     public event Action<Arrow, Node3D, string, Vector3> Hit;     // the first thing it strikes: the arrow, the collider, the surface, where
     public event Action<Arrow> Broke;
     public readonly List<Arrow> All = new();                     // oldest first
     public Random Rng = new(3);
     public float Gravity = 9.8f;
+    public Rid Shooter;                                          // whose arrows pass them by
+    public uint Mask = uint.MaxValue;
+    public Func<Node3D, string> SurfaceOf = on => on != null && on.HasMeta("surface") ? (string)on.GetMeta("surface") : "ground";
+    public Func<Arrow, Node3D, Vector3, (Node3D On, Vector3 At)?> Holder;     // for a body that moves its limbs: which of them, and where in it
     private static readonly Dictionary<string, ArrayMesh> _mesh = new();
     public static ArrayMesh Mesh(ArrowKind k) => _mesh.TryGetValue(k.Id, out var m) ? m : _mesh[k.Id] = Meshes.Bake(BowMesh.Arrow(k));
 
@@ -34,10 +38,10 @@ public partial class ArrowFlock : Node3D
     public void Clear() { foreach (var a in All.ToArray()) Remove(a); }
 
     // Takes back what lies or sticks within reach
-    public List<ArrowKind> PickNear(Vector3 at, float reach)
+    public List<ArrowKind> PickNear(Vector3 at, float reach, Func<Arrow, bool> free = null)
     {
         All.RemoveAll(o => !IsInstanceValid(o.Node));
-        var got = All.Where(a => !a.Flying && Middle(a).DistanceTo(at) < reach).ToList();
+        var got = All.Where(a => !a.Flying && Middle(a).DistanceTo(at) < reach && (free == null || free(a))).ToList();
         foreach (var a in got) Remove(a);
         return got.Select(a => a.Kind).ToList();
     }
@@ -60,7 +64,7 @@ public partial class ArrowFlock : Node3D
             if (!a.Flying) continue;
             if ((a.Age += dt) > 8) { Remove(a); continue; }
             Vector3 from = a.At, to = from + a.Speed * dt + Vector3.Down * (Gravity * dt * dt / 2); a.Speed += Vector3.Down * Gravity * dt;
-            var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to));
+            var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to, Mask, Shooter.IsValid ? [Shooter] : null));
             if (hit.Count == 0) { a.At = to; Place(a); continue; }
             Strike(a, (Vector3)hit["position"], (Vector3)hit["normal"], hit["collider"].As<Node3D>());
         }
@@ -68,18 +72,19 @@ public partial class ArrowFlock : Node3D
 
     private void Strike(Arrow a, Vector3 at, Vector3 up, Node3D on)
     {
-        string s = on != null && on.HasMeta("surface") ? (string)on.GetMeta("surface") : "ground"; bool first = !a.Struck; a.Struck = true;
+        string s = SurfaceOf(on); bool first = !a.Struck; a.Struck = true;
         if (first)
         {
             Hit?.Invoke(a, on, s, at);
             double odds = s switch { "body" => a.Kind.InBody, "wood" => a.Kind.InWood, "stone" => a.Kind.OnStone, _ => 0 };
             if (Rng.NextDouble() < odds) { Remove(a); Broke?.Invoke(a); return; }
         }
-        if (first && a.Kind.Sticks && s != "stone")
+        if (first && a.Kind.Sticks && !a.Turned && s != "stone")
         {
             // It goes in, and moves with what it is in
             a.At = at + a.Speed.Normalized() * (s == "wood" ? 0.05f : 0.11f); Place(a); a.Flying = false; a.Speed = Vector3.Zero;
             if (on == null) return;
+            if (Holder?.Invoke(a, on, at) is { } held) { (on, a.At) = held; a.Node.GlobalPosition = a.At + a.Node.GlobalBasis.Z * (float)BowMesh.ArrowLength; }
             var was = a.Node.GlobalTransform; a.Node.TopLevel = false; a.Node.Reparent(on); a.Node.GlobalTransform = was;
             return;
         }

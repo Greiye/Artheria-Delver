@@ -17,6 +17,16 @@ a specific weapon handle better). Graph rules:
 - `WeaponFamiliarity`: per-weapon practice score and gain rates. This is
   the one type `weapon_crafting` may reference.
 - `ThrownKnife`, `HitSounds`, `AimCircle`, `IDamageable`.
+- `LongWeapon` / `LongMove` (`ParkourWeapons.Long.cs`): a staff, spear or long
+  club held in both hands. Attack goes through its moves, aim and attack
+  thrusts or swings the hardest, crouched it sweeps the legs. Its length is its
+  reach; its weight sets the damage and the pace.
+- `MadeBow` (`ParkourWeapons.Bow.cs`): a bow that owns its draw, damage, speed,
+  sway and string. Aim draws and attack looses; attack alone is a quick shot.
+  Aim and next weapon picks the other arrow (`OtherArrow`; a host with
+  `HostStepsThrough` calls it itself).
+- Both go on the back (`OnBack`) for climbing, hanging, vaults, rolls and lying
+  down, and come back to hand after.
 
 ## Dependencies
 
@@ -31,6 +41,7 @@ a specific weapon handle better). Graph rules:
 ```sh
 godot --headless --fixed-fps 60 --path . res://tests/familiarity_test.tscn
 godot --headless --fixed-fps 60 --path . res://tests/familiarity_play_test.tscn
+godot --headless --fixed-fps 60 --path . res://tests/staff_bow_test.tscn
 godot --headless --fixed-fps 60 --path . res://tests/smoke_test.tscn
 ```
 

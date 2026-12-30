@@ -121,6 +121,7 @@ public partial class ClassController : Node
         Striker.Aim = strike => ZoneFor(false, strike.Left);
         Striker.Mark = (strike, foe) => (MarkOn(foe, ZoneFor(false, strike.Left), Self.Body.GlobalPosition), Spot);
         ReadySword();
+        ReadyLimbs();
         ReadyContext();
         PadLayout.ActionOf(PadSlot.A);
         Striker.Landed += (_, _, _) => _leapLeft = 0f;
@@ -267,6 +268,7 @@ public partial class ClassController : Node
         TickOwnMoves(dt);
         Self.HeadShift = (Kit.Lean + AvoidLean + HostLean).Head(Self.Facing);
         TickSword(dt);
+        TickLimbs(dt);
         Striker.Tick(dt);
 
         // Last, so the motor's step this frame sees the right buttons
@@ -374,7 +376,7 @@ public partial class ClassController : Node
     {
         // Boxer: R3 only toggles the lock. Deselect keeps the stance;
         // clicking again acquires. It never stands down or retargets.
-        if (BoxesByStick)
+        if (SteersByStick)
         {
             if (BoxerLock.OnR3(InCombat, Target != null) == BoxerLock.Press.Deselect)
             { (Target, _hadTarget) = (null, false); return; }
@@ -418,6 +420,7 @@ public partial class ClassController : Node
         _recover = 0f;
         Striker.Cancel();
         Sword.Drawn = Sword.Steering = Off.Drawn = Off.Steering = false;
+        DropLimbs();
         Self.Guarding = false;
         Kit.Exit();
         Kit.ForgetPresses();
@@ -430,7 +433,7 @@ public partial class ClassController : Node
         if (Pad != null) { if (!IsInstanceValid(Target) || Target.IsQueuedForDeletion() || !Target.IsAlive) Target = null; return; }     // it has a mind of its own
         bool good = IsInstanceValid(Target) && !Target.IsQueuedForDeletion() && Target.IsAlive && Distance(Target) < LockRange * 1.3f;
         // Boxer: a dead/lost target clears the lock; R3 picks the next.
-        if (!good) Target = BoxesByStick ? null : Nearest(NextTargetRange);
+        if (!good) Target = SteersByStick ? null : Nearest(NextTargetRange);
         _hadTarget = Target != null;
     }
 

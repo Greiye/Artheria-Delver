@@ -16,6 +16,7 @@ public class BoxerKit : MonkKit
 
     // The right stick is the punch clock and head control, never target
     // switching or limb called-shots. R3 alone toggles the lock.
+    public override bool SteersLimbs => true;
     public override bool ClaimsFlick => FullSpectrumHost;     // not for a skill lent to a mix, nor an enemy
 
     private static readonly Strike

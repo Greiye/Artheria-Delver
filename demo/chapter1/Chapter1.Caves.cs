@@ -345,7 +345,7 @@ public partial class Chapter1
         kit.Block(new(0, -8f, 2.6f), new(19f, 10f, 1.4f), kit.Rock, solid: true, wear: 0.3f);
 
         // Floor 2 hall: paving, and temple walling broken down to the rock.
-        Paving(kit, -7.8f, 7.8f, 3f, 75f, -12f, 2.2f, 0.95f);
+        BuildAreas(kit);
         kit.Solid(new(-8, -9, 39), new(1, 7, 72));
         kit.Solid(new(8, -9, 31.5f), new(1, 7, 57)); kit.Solid(new(8, -9, 71.5f), new(1, 7, 7));
         foreach (int s in new[] { -1, 1 })
@@ -374,13 +374,13 @@ public partial class Chapter1
         foreach (var at in new Vector3[] { new(6.4f, -12, 7), new(-6.4f, -12, 17), new(6.5f, -12, 22.5f), new(-6.5f, -12, 34.5f), new(6.5f, -12, 40.5f), new(-6.5f, -12, 52), new(6.4f, -12, 55), new(-6.3f, -12, 71) }) Rubble(kit, at, 7, 0.9f, 0.85f);
         for (float z = 8f; z < 72f; z += 2.3f) kit.Stalactite(new(kit.Rand(-5.5f, 5.5f), Mathf.Lerp(-4.6f, 1f, Mathf.SmoothStep(18f, 52f, z)), z), kit.Rand(0.8f, 2.4f), kit.Rand(0.25f, 0.6f));
 
-        // Traps, monsters and torches as before.
-        Prop("floor2-spike-pit.glb", new(0, -11.9f, 16));
+        // Traps, monsters and torches.
+        Prop("floor2-spike-pit.glb", new(0, -16.9f, 16));
         Prop("floor2-scythe.glb", new(-3, -12, 24));
         Prop("floor2-dart-wall.glb", new(6.5f, -12, 32), -Mathf.Pi / 2);
         if (!SystemRegistry.IsOn("monsters"))
         {
-            Prop("monster-sentinel.glb", new(-4, -12, 20)); Prop("monster-mushnub.glb", new(4, -12, 28)); Prop("monster-bat.glb", new(0, -9.5f, 38));
+            Prop("monster-sentinel.glb", new(-5, -12, 34)); Prop("monster-mushnub.glb", new(4, -12, 28)); Prop("monster-bat.glb", new(0, -9.5f, 38));
         }
         Prop("floor2-torch-lit.glb", new(-7, -11, 12)); Prop("floor2-torch-lit.glb", new(7, -11, 44));
         kit.Glow(new(0, -8, 38), new(0.9f, 0.66f, 0.42f), 1.1f, 15f, 0.2f);

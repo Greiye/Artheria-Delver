@@ -42,6 +42,8 @@ public partial class ParkourMotor : Node
 
     // Scale a controller's base speed by agility. Pass the unscaled value every time.
     public float ScaleGroundSpeed(float baseSpeed) => baseSpeed * Row.MoveSpeed * PaceScale * (1f + MomentumBonus * Momentum);
+    // The same without momentum, for how fast is fast enough: having momentum must not make a slide or a skid harder to get
+    private float PlainSpeed(float baseSpeed) => baseSpeed * Row.MoveSpeed * PaceScale;
     public float ScaleSprintSpeed(float baseSpeed) => ScaleGroundSpeed(baseSpeed) * SprintBoost;
     public float ScaleAirControl(float baseLerp) => baseLerp * Row.AirControl;
     public float ScaleDuration(float baseSeconds) => baseSeconds * Row.ManeuverTime * CadenceScale;

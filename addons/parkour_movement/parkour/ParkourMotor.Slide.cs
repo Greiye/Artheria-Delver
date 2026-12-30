@@ -37,7 +37,7 @@ public partial class ParkourMotor
     {
         if (!row.Has(Maneuver.Slide) || !(SlidePressed || (_hopSpeed > 0f && _slideBuffer > 0f))) return false;
         Vector3 flat = new Vector3(result.Velocity.X, 0f, result.Velocity.Z);
-        if (_hopSpeed <= 0f && (_runUp < SlideRunUp || flat.Length() < ScaleGroundSpeed(SlideMinSpeed))) return false;
+        if (_hopSpeed <= 0f && (_runUp < SlideRunUp || flat.Length() < PlainSpeed(SlideMinSpeed))) return false;
 
         IsSliding = true;
         _dashTimer = 0f;
@@ -124,7 +124,7 @@ public partial class ParkourMotor
     // Seconds at a proper run; a jump doesn't interrupt it
     private void TrackRunUp(float dt, bool onFloor, Vector3 velocity)
     {
-        if (onFloor) _runUp = Flat(velocity).Length() >= ScaleGroundSpeed(SlideMinSpeed) ? _runUp + dt : 0f;
+        if (onFloor) _runUp = Flat(velocity).Length() >= PlainSpeed(SlideMinSpeed) ? _runUp + dt : 0f;
     }
 
     // After a slide-hop the air steers but doesn't slow; the speed is lost soon after touching down.

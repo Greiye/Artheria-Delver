@@ -47,6 +47,9 @@ public partial class DemoPlayer
         return ally;
     }
 
+    // A squad of the player's own side, for someone the story brings along
+    public EnemySquad MakeBand(AllyTuning tuning) => new(tuning) { Leader = Classes.Self, Focus = Fighting };
+
     // For the squads of enemies: allies, while the switch has enemies leave them be
     public bool OffLimits(Combatant c) => !AllyTuning.DrawFire && c.Body is ClassAlly;
 

@@ -136,6 +136,7 @@ public sealed partial class EnemyBrain
     public void Tick(float dt)
     {
         (Wish, Run, Hop) = (Vector3.Zero, false, false);
+        if (Foe != null && !GodotObject.IsInstanceValid(Foe.Body)) (Foe, _look) = (null, 0f);      // taken out of the level
         _clock += dt;
         _rest -= dt;
         if ((_look -= dt) <= 0f) { _look = 0.1f; Perceive(0.1f); }

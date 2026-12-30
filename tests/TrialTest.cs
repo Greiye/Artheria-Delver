@@ -154,7 +154,7 @@ public partial class TrialTest : Node
         await Until(() => Standing, 200);
         await Go(new(28.7f, 0f, -25f), Gate(2), () => true);
         await Go(new(28.7f, 0f, -25f), () => At.Z < -23.3f);
-        await Go(new(24f, 0f, -24f), () => At.X < 26f);
+        await Go(new(18f, 0f, -24.6f), () => At.X < 21f);
         await Go(new(11.75f, 0f, -17f), () => At.X < 12.2f);
         await Kick(3);
         await Until(() => Standing, 200);
@@ -188,7 +188,7 @@ public partial class TrialTest : Node
         await Go(new(0f, 0f, 24f), () => At.X > -1f);
         await Go(new(0f, 0f, 19f), () => Standing && At.Y > 1.9f, () => At.Z < 22.6f, false);
         await Go(new(0f, 0f, 9f), Gate(1), () => At.Z < 17.4f);
-        await Go(new(4f, 0f, -3f), () => At.Z < -2.5f);
+        await Go(new(4f, 0f, -3f), () => At.Z < -2.5f, null, false);      // a landing roll at full speed would end in the box
         await Go(new(4f, 0f, -8f), () => Standing && At.Y > 2.4f, () => At.Z < -5.8f, false);
         await Go(new(8f, 0f, -8f), Gate(2), () => At.X > 4.9f, false);
         await Go(new(4f, 0f, -20f), () => At.Z < -19f);
@@ -199,7 +199,7 @@ public partial class TrialTest : Node
         _player.Rotation = new Vector3(0f, -Mathf.Pi / 2f, 0f);
         await Bars(4);
         await Pole(5);
-        await Go(new(38f, 0f, -34f), () => At.X > 37f);
+        await Go(new(38f, 0f, -34f), () => At.X > 37f, null, false);
         await Go(new(42f, 0f, -34f), () => Standing && At.Y > 0.9f, () => At.X > 40.4f, false);
         await Go(new(44.5f, 0f, -34f), () => Standing && At.Y > 1.9f, () => true, false);
         await Roofs(6);

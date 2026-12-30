@@ -101,6 +101,7 @@ jobs:
           - gymnastics_test
           - hit_impact_test
           - jiu_jitsu_test
+          - level_test
           - lines_test
           - locomotion_input_test
           - machines_test

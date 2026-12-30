@@ -62,6 +62,12 @@ public partial class DelveIntro : Node3D
     private CampaignDoor _front, _back;
     private ColorRect _black;
     private Camera3D _film;
+    public CameraShot Shot { get; private set; }
+    public bool Collapsed => _terrace == null;          // the ledge on the second wall
+    private ClimbingWall _terrace;
+    private Route _route;
+    private float _crack = -1f;
+    private readonly List<(Vector3 At, Node3D Bag)> _purses = new();
     private Tween _cut;
     private Townsfolk _dealmaker;
     private Prop _axe;
@@ -99,6 +105,7 @@ public partial class DelveIntro : Node3D
         TempleRuins();
         SceneTuner.Occlude(this);
         SceneTuner.HideSmall(this);
+        Terrace();              // after the tuning, as it comes down
         Night(true);
         Player.UseClass("None");
         Player.GoTo(GlobalPosition + new Vector3(0f, 0.1f, 2f), Mathf.Pi, Player.Motor.Row.Rating);
@@ -268,12 +275,12 @@ public partial class DelveIntro : Node3D
     private void TempleRuins()
     {
         Block(-40f, 40f, -1f, 0f, 195f, 300f, new(0.27f, 0.33f, 0.2f), "grass");
-        AddChild(new ClimbingWall { Name = "FirstWall", Position = new(0f, 0f, 214f), Rotation = new(0f, Mathf.Pi, 0f), Seed = 7 });
+        AddChild(new ClimbingWall { Name = "FirstWall", Position = new(0f, 0f, 214f), Rotation = new(0f, Mathf.Pi, 0f), Map = FirstWall });
         foreach (float side in new[] { -1f, 1f }) Box(new(side * 7f, 2.9f, 214.8f), new(4f, 5.8f, 1.6f), Old);
         Block(-9f, 9f, 0f, 5.5f, 215.6f, 223f, Old);
         Block(-9f, 9f, 0f, 5.5f, 226.5f, 234.6f, Old);
         Block(5.6f, 6.6f, 5.2f, 5.5f, 223f, 226.5f, Plank, "wood");       // round the gap
-        AddChild(new ClimbingWall { Name = "SecondWall", Position = new(-2f, 5.5f, 233f), Rotation = new(0f, Mathf.Pi, 0f), Seed = 11 });
+        AddChild(new ClimbingWall { Name = "SecondWall", Position = new(-2f, 5.5f, TerraceBack), Rotation = new(0f, Mathf.Pi, 0f), Thickness = 0.5f, Map = SecondWall });
         Block(3f, 9f, 5.5f, 8.9f, 230f, 234.6f, Stone);                    // for whoever can run up it
         Block(-9f, 9f, 5.5f, 11f, 234.6f, 241f, Old);
         Block(-2f, 2f, 10.6f, 11f, 241f, 242.3f, Stone);
@@ -290,10 +297,143 @@ public partial class DelveIntro : Node3D
         AddChild(new MeshInstance3D { Position = new(0f, 15f, 265.4f), Mesh = new BoxMesh { Size = new(3f, 4.8f, 0.1f), Material = CombatFx.Matt(Colors.Black) } });
         AddChild(new OmniLight3D { Position = new(0f, 14.5f, 262.5f), OmniRange = 9f, LightColor = new(0.45f, 0.85f, 0.8f), LightEnergy = 2.5f });
 
+        // The dog's own way up beside each wall
+        foreach (var (foot, top) in Burrows)
+        {
+            foreach (var hole in new[] { foot + Vector3.Back * 0.75f, top + Vector3.Back * 0.35f })
+                AddChild(new MeshInstance3D { Position = hole + Vector3.Up * 0.4f, Mesh = new BoxMesh { Size = new(0.75f, 0.8f, 0.3f), Material = CombatFx.Matt(Colors.Black) } });
+            Box(top + new Vector3(0f, 0.45f, 0.75f), new(1.2f, 0.95f, 0.5f), Old);
+        }
+        foreach (var at in new Vector3[] { new(-8.3f, 5.5f, 216.4f), new(8.2f, 11f, 251f) })
+        {
+            var bag = GD.Load<PackedScene>("res://demo/chapter1/props/floor2-gold-small.glb").Instantiate<Node3D>();
+            (bag.Position, bag.Scale) = (at, Vector3.One * 0.5f);
+            AddChild(bag);
+            _purses.Add((at, bag));
+        }
+        _route = ClimbRoute();
+
         Shortcut("rope", new(-7.8f, 5.5f, 231.6f), "Climb the rope", new(-7.8f, 11.05f, 236f), "Rope climb");
         Shortcut("grapple", new(4f, 11f, 240f), "Swing across on the grapple", new(4f, 11.05f, 248.5f), "Grapple swing");
         AddChild(new MeshInstance3D { Position = new(-7.8f, 8.2f, 234.5f), Mesh = new CylinderMesh { TopRadius = 0.04f, BottomRadius = 0.04f, Height = 5.4f, Material = CombatFx.Matt(new(0.7f, 0.58f, 0.35f)) } });
     }
+
+    // ---------- the climb: holds, the ledge that goes, and the way through for whoever comes along ----------
+    // Easy on the left, thin ledges in the middle, poor holds on the right
+    private static readonly string[] FirstWall =
+    [
+        "OOOOOOO-------...oo.oo",
+        "OOOOOOO--------.o.oo.o",
+        "=======--.------oo.oo.",
+        "OOOOOOO-------...oo..o",
+        "OOOOOOO-------..======",
+        "=======--..----.o.oo.o",
+        "OOOOOOO-------...oo.oo",
+        "OOOOOOO--------.oo.oo.",
+        "=======---.-----.oo..o",
+        "OOOOOOO-------..o.oo.o",
+        "OOOOOOO-------..oo.oo.",
+        "=======--------.oo.ooo",
+    ];
+    private static readonly string[] SecondWall =
+    [
+        "OOOOOOO-------..oo.ooo",
+        "OOOOOOO--------.oo.oo.",
+        "=======--.-----..oo.oo",
+        "OOOOOOO-------..======",
+        "OOOOOOO-------..oo.oo.",
+        "=======--..----.o.oo.o",
+        "OOOOOOO-------..oo.oo.",
+        "OOOOOOO--------..oo.oo",
+        "=======---.-----======",
+        "OOOOOOO-------..oo.ooo",
+        "OOOOOOO-------..o.oo.o",
+        "=======--------.oo.oo.",
+    ];
+    // The wall in front of it, up to the ledge
+    private static readonly string[] LowWall =
+    [
+        "======================",
+        "OOOOOOO-------..oo.ooo",
+        "OOOOOOO--------.oo.oo.",
+        "=======--------.oo.ooo",
+        "OOOOOOO-------..oo.ooo",
+    ];
+    private const float TerraceFront = 233f, TerraceBack = 234.1f, TerraceTop = 8.2f, Holds = 1.3f;     // seconds the ledge lasts
+    private static readonly (Vector3 Foot, Vector3 Top)[] Burrows = [(new(6.6f, 0f, 213.2f), new(6.6f, 5.5f, 216.8f)), (new(-8.4f, 5.5f, 233.7f), new(-8.4f, 11f, 235.8f))];
+
+    private void Terrace() => AddChild(_terrace = new ClimbingWall
+        { Name = "Terrace", Position = new(-2f, 5.5f, TerraceFront), Rotation = new(0f, Mathf.Pi, 0f), Size = new(10f, TerraceTop - 5.5f), Thickness = TerraceBack - TerraceFront, Map = LowWall });
+
+    private Route ClimbRoute()
+    {
+        var route = new Route();
+        int At(float x, float y, float z) => route.Stop(GlobalPosition + new Vector3(x, y, z));
+        int start = At(0f, 0f, 206f), foot = At(-1.5f, 0f, 213f), top = At(-1.5f, 5.5f, 216f), gap = At(-1f, 5.5f, 222.5f), over = At(-1f, 5.5f, 227.4f),
+            wall = At(-2.5f, 5.5f, 231.9f), bare = At(-2.5f, 5.5f, 233.1f), high = At(-2.5f, 11f, 235.6f), bridge = At(0f, 11f, 241.6f), far = At(0f, 11f, 246.6f), steps = At(0f, 11f, 250.5f), door = At(0f, 12.6f, 257.5f), way = At(0f, 12.6f, 261.6f);
+        route.Join(start, foot);
+        route.Join(foot, top, RouteMove.Climb, false);
+        route.Join(top, gap);
+        route.Join(gap, over, RouteMove.Jump);
+        route.Join(over, wall);
+        route.Join(wall, bare, open: () => Collapsed);
+        route.Join(bare, high, RouteMove.Climb, false);
+        route.Join(high, bridge);
+        route.Join(bridge, far, RouteMove.Jump);
+        foreach (var (a, b) in new[] { (far, steps), (steps, door), (door, way) }) route.Join(a, b);
+        int[] low = [start, wall], up = [top, high];
+        for (int i = 0; i < 2; i++)
+        {
+            int hole = route.Stop(GlobalPosition + Burrows[i].Foot), out_ = route.Stop(GlobalPosition + Burrows[i].Top);
+            route.Join(low[i], hole);
+            route.Join(hole, out_, RouteMove.Burrow);
+            route.Join(out_, up[i]);
+        }
+        return route;
+    }
+
+    // Stand on it or hang from it and it cracks, then falls, and the wall behind it is the way up
+    private void Crumble(float dt)
+    {
+        if (_terrace == null) return;
+        bool on = At.Y > TerraceTop - (Player.Motor.IsOnLedge ? 2.2f : 0.3f) && At.Y < TerraceTop + 0.5f && At.Z > TerraceFront - 0.6f && At.Z < TerraceBack && At.X is > -7.2f and < 3.2f && (Player.IsOnFloor() || Player.Motor.IsOnLedge || Player.Motor.IsMantling);
+        if (_crack < 0f)
+        {
+            if (!on) return;
+            _crack = 0f;
+            Chapter.Company?.Shout("collapse", "It's going! Climb! Climb!");
+            Player.HitSounds.Play("slam", GlobalPosition + new Vector3(-2f, TerraceTop, TerraceFront), 4f, 0.6f);
+        }
+        float was = _crack;
+        _crack += dt;
+        for (float t = 0f; t < Holds; t += 0.3f) if (was <= t && _crack > t)
+        {
+            Player.Camera.Knock(0.5f + t * 0.3f);
+            CombatFx.Burst(this, GlobalPosition + new Vector3(-2f + (t * 10f % 7f) - 3f, TerraceTop - 0.1f, TerraceFront), CombatFx.Stone, 26, 2.5f, 0.1f);
+        }
+        if (_crack < Holds) return;
+        _terrace.QueueFree();
+        _terrace = null;
+        Player.Camera.Knock(1.2f);
+        Player.HitSounds.Play("body_fall", GlobalPosition + new Vector3(-2f, 5.5f, TerraceFront), 6f, 0.5f);
+        for (int i = 0; i < 12; i++)
+        {
+            float x = -6.4f + i % 6 * 1.75f, y = i < 6 ? 7.6f : 6.3f, side = 0.8f + i % 3 * 0.25f;
+            var chunk = new MeshInstance3D { Position = new(x, y, TerraceFront + 0.5f), Mesh = new BoxMesh { Size = new(1.5f, side, 0.9f), Material = TavernCampaign.Paint(Stone) } };
+            AddChild(chunk);
+            var fall = CreateTween().SetParallel();
+            fall.TweenProperty(chunk, "position", new Vector3(x, 5.1f, TerraceFront - 0.6f - i % 4 * 0.5f), 0.55f + i % 3 * 0.1f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+            fall.TweenProperty(chunk, "rotation", new Vector3(-1.2f - i % 3 * 0.5f, i * 0.7f, 0.4f), 0.6f);
+            fall.Chain().TweenProperty(chunk, "scale", Vector3.One * 0.01f, 0.5f).SetDelay(1.6f);
+            fall.Chain().TweenCallback(Callable.From(chunk.QueueFree));
+        }
+    }
+
+    // From the top of the ruin down to whoever is about to climb it
+    private void Arrive() => Shot = CameraShot.Play(Player, this, 6f, Hint,
+        (GlobalPosition + new Vector3(9f, 17.5f, 238f), GlobalPosition + new Vector3(0f, 14.5f, 264f)),
+        (GlobalPosition + new Vector3(17f, 12f, 216f), GlobalPosition + new Vector3(0f, 9f, 240f)),
+        (GlobalPosition + new Vector3(4f, 2.4f, 199f), GlobalPosition + new Vector3(0f, 3f, 214f)));
 
     // What the haggle got you pays off on the same button as everything else
     private void Shortcut(string item, Vector3 at, string prompt, Vector3 to, string done) => AddChild(new Interactable
@@ -344,7 +484,7 @@ public partial class DelveIntro : Node3D
                 Say("offer", () => { Now = Beat.Haggle; Task("Agree what he lends you"); Chapter.BeginHaggle(); });
                 break;
             case Beat.Climb:
-                Climb();
+                Climb(dt);
                 break;
         }
     }
@@ -594,7 +734,11 @@ public partial class DelveIntro : Node3D
             Player.GoTo(GlobalPosition + Temple + Vector3.Up * 0.1f, Mathf.Pi, Player.Motor.Row.Rating);
             (Now, Rest) = (Beat.Climb, 0);
             _screen.Say("Temple Ruins", "The way in is at the top");
-            Hint();
+            var company = Chapter.Gather();
+            company.Take(_route, () => GlobalPosition + Entrance, () => _purses.Select(p => GlobalPosition + p.At));
+            company.Bring();
+            company.Say("hello", "The Dealmaker sent me along. Says you can climb. Show me.");
+            Arrive();
         });
     }
 
@@ -607,11 +751,20 @@ public partial class DelveIntro : Node3D
         tween.TweenProperty(_black, "modulate", Colors.Transparent, Dark);
     }
 
-    private void Climb()
+    private void Climb(float dt)
     {
+        Crumble(dt);
+        for (int i = _purses.Count - 1; i >= 0; i--)
+        {
+            if (At.DistanceTo(_purses[i].At) > 1.5f) continue;
+            _purses[i].Bag.QueueFree();
+            _purses.RemoveAt(i);
+            Chapter.Find(25);
+            _screen.Say("25 gold", "Somebody else's, once");
+        }
         if (Player.IsOnFloor())
             for (int i = Ledges.Length - 1; i > Rest; i--)
-                if (Mathf.Abs(At.Y - Ledges[i].Y) < 0.4f && At.Z > Ledges[i].Z - 3.4f) { Rest = i; Player.Checkpoint(GlobalPosition + Ledges[i] + Vector3.Up * 0.1f, Mathf.Pi); Hint(); break; }
+                if (Mathf.Abs(At.Y - Ledges[i].Y) < 0.4f && At.Z > Ledges[i].Z - 3.4f) { Rest = i; Player.Checkpoint(GlobalPosition + Ledges[i] + Vector3.Up * 0.1f, Mathf.Pi); Hint(); Remark(); break; }
         // Off a ledge it is back to the last one, with everything still in the bag
         if (Rest > 0 && At.Y < Ledges[Rest].Y - Drop) { Falls++; Player.Respawn(); _screen.Say("", "Back on the last ledge"); }
         if (At.Z < Entrance.Z - 0.5f || At.Y < Entrance.Y - 0.5f) return;
@@ -621,11 +774,19 @@ public partial class DelveIntro : Node3D
         GetTree().CreateTimer(Dark * 2f + 1f).Timeout += () => { if (IsInstanceValid(this)) QueueFree(); };
     }
 
+    private void Remark()
+    {
+        if (Rest == 1) Chapter.Company?.Say("ledge1", "Long way down. Take a run at that gap.");
+        else if (Rest == 2) Chapter.Company?.Say("ledge2", "I don't like the look of that ledge.");
+        else if (Rest == 3) Chapter.Company?.Say("ledge3", "Remind me never to follow you anywhere. Bridge is out, too.");
+        else if (Rest == 4) Chapter.Company?.Say("ledge4", "There's the door. After you.");
+    }
+
     private void Hint() => Task(Rest switch
     {
         0 => "Climb. {jump} at the wall, then push where you want to go. Hold {limb_left_hand} or {limb_right_hand} to place a hand yourself. Green holds are good, red ones tire you",
         1 => "Jump the gap at a run, or take the plank on the left",
-        2 => "Climb the second wall. If you can run up walls, the block on the left is quicker" + (_loan.Contains("rope") ? ". Your rope reaches on the right" : ""),
+        2 => "Climb the second wall, and don't rest on the ledge. If you can run up walls, the block on the left is quicker" + (_loan.Contains("rope") ? ". Your rope reaches on the right" : ""),
         3 => "Jump the broken bridge, or climb down on the right and up again" + (_loan.Contains("grapple") ? ". The grapple reaches from the left" : ""),
         _ => "Up the stairs and in",
     });

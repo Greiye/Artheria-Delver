@@ -48,3 +48,16 @@ The loan pays off in the climb on the interact button: the rope at the second wa
 Stand-ins: the longsword is the Fighter's blade with a sword's shape and the same reach; the spear is the staff with a point and has no
 thrust; the axe is a hatchet the Brawler swings as a prop; the Dealbreaker is a large Staff Fighter with a hammer head on the staff.
 Tests: `tests/delve_intro_test.tscn` (`-- --class=Rogue` for one class). Stills: `tests/delve_shots.tscn -- out=/tmp/delve`.
+
+## Set route, companion, dog and the one that climbs (2026-12-29)
+Nothing here is random: every area, hold and enemy is placed by hand. The temple climb and Floor 2 are built this way so far, in plain blocks.
+Floor 2 (`Chapter1.Belly.cs`): broken causeway -> scythe gallery -> the leap -> gate -> guardian. Amber paint is the quick way, pale paint the safe one.
+Vault, slide, vault through the gallery builds the momentum to land the 8.6 m leap on your feet; without it a jump only catches the edge.
+The shelf on the left goes round at a walk. Clumsy classes such as the Wizard stumble on the gallery blocks and are better off on the safe way.
+A pit puts you back at the last safe spot; an enemy that falls in is gone.
+The runner (one red Rogue) drops through the roof behind you in the gallery and follows by climbing and jumping. The gate shuts it out, or stop and fight it.
+Temple climb (`DelveIntro.cs`): both walls are laid out by hand (`FirstWall`, `SecondWall`). The ledge before the second wall holds for 1.3 s, then falls; the wall behind it stays climbable.
+`CameraShot.Play(...)`: a camera move between marks with the player held still and the readouts hidden. Jump, interact or accept skips it.
+`Company.cs`: the companion (a Ranger as a stand-in; who they are is not decided, lines are text only) and the dog (`Pet.cs`: follows, points at pickups, shows the way when you dawdle).
+`addons/parkour_classes/enemies/Route.cs`: stops and the moves between them (walk, jump, climb, burrow), and `RouteRunner`, which carries a body over them. Give a `ClassEnemy` a `Runner` and it can follow you anywhere the route goes; without one it stays on foot.
+Tests: `tests/level_test.tscn` (`-- --part=1..6`). Stills: `tests/level_shots.tscn -- out=/tmp/level only=leap`, clip: `film=belly` or `film=climb` with `--write-movie`.

@@ -120,6 +120,10 @@ public partial class DelveIntroTest : Node
     private async Task Up(string who)
     {
         Check($"{who}: fades to the foot of the temple", await Until(() => _intro.Now == DelveIntro.Beat.Climb, 200) && At.DistanceTo(DelveIntro.Temple) < 1f, $"{At}");
+        Check($"{who}: the camera move can be skipped", _intro.Shot is { Over: false } && _player.ProcessMode == ProcessModeEnum.Disabled);
+        _intro.Shot._Input(new InputEventAction { Action = "jump", Pressed = true });
+        await Frames(2);
+        Check($"{who}: and gives the view back", _intro.Shot.Over && _player.Camera.Camera.Current && _player.ProcessMode == ProcessModeEnum.Inherit);
         await Frames(30);
         int start = _intro.Falls;
         float seconds = await Wall(3.2f, 5.5f);
@@ -129,6 +133,7 @@ public partial class DelveIntroTest : Node
         Check($"{who}: round the gap by the plank", _intro.Rest == 2, $"ledge {_intro.Rest}, {At}, falls {_intro.Falls - start}");
         seconds = await Wall(1.2f, 11f);
         Check($"{who}: up the second wall by hand", _intro.Rest == 3, $"{seconds:0.0} s at agility {_player.Motor.Agility.Rating}, grip {_player.Motor.Grip:0.00}, ledge {_intro.Rest}, {At}, falls {_intro.Falls - start}");
+        Check($"{who}: the ledge has come down", _intro.Collapsed);
         if (_intro.Rest != 3) return;
         await Walk(new(-6.2f, 11f, 239f)); await Walk(new(-6.2f, 9.4f, 245f));
         Input.ActionPress("forward");
@@ -243,6 +248,7 @@ public partial class DelveIntroTest : Node
         Check("Agreed, it fades to the temple", await Until(() => _intro.Now == DelveIntro.Beat.Climb, 200) && _map.GetNode<DirectionalLight3D>("Sun").LightEnergy > 0.5f);
 
         // Off a ledge
+        _intro.Shot.End();
         _player.GlobalPosition = DelveIntro.Site + new Vector3(0f, 5.6f, 218f);
         await Until(() => _intro.Rest == 1, 60);
         int falls = _intro.Falls;

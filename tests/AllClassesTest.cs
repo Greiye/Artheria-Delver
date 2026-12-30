@@ -1330,6 +1330,9 @@ public partial class AllClassesTest : Node
         // Out of a slide
         await SlideAt("gunslinger_shoot", 3f);
         Check("Shoots from a slide", _wasRunning && Dealt >= 30f, $"{_wasRunning} {Dealt}");
+        // The aim wanders with the time since the start, so how long earlier tests took decided which organ the first round met. One in
+        // the spine puts the foe on the floor, and the second then hits a limb or nothing. OrganTest covers that; this is about the dive
+        (_player.Camera.AimSway, Organs.Rules.Enemies) = (false, false);
         foreach (var (name, stick, back) in new[] { ("ahead", "forward", false), ("aside", "right", false), ("back", "backward", true) })
         {
             await Face(Vector3.Forward * 8f);
@@ -1359,6 +1362,8 @@ public partial class AllClassesTest : Node
             Free();
             await Until(() => Engine.TimeScale > 0.99, 100);
         }
+
+        (_player.Camera.AimSway, Organs.Rules.Enemies) = (true, true);
 
         // It runs out, and gives way to the player's own button
         await Face(Vector3.Forward * 8f);

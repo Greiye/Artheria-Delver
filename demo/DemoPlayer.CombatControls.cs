@@ -117,7 +117,8 @@ public partial class DemoPlayer
         bool shared = Classes.Fighting && Classes.InCombat, fullSpectrumBoxer = Classes.Kit is BoxerKit && Classes.InCombat && !shared;     // in the fighting layout the right stick only looks
         if (!fullSpectrumBoxer) ReadModeRadial(dt);
         if (Classes.Kit is ParkourSports.BasketballKit) { ReadBoxing(dt); return; }     // the triggers and the stick are for the ball
-        if (Classes.Kit is { NonCombat: true } || LineHasRight || (LineHasLeft && Input.IsActionPressed(ButtonMap.Id(RopePullAction))))       // no foe is ever picked out, faced or struck
+        if (InTown) ReadBoxing(dt);       // puts its own signs away
+        if (InTown || Classes.Kit is { NonCombat: true } || LineHasRight || (LineHasLeft && Input.IsActionPressed(ButtonMap.Id(RopePullAction))))       // no foe is ever picked out, faced or struck
         {
             SoftTarget = null;
             ReadSlideQte(dt);

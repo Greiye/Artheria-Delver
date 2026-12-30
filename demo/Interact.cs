@@ -18,14 +18,17 @@ public partial class Interactable : Node3D
     public float Range = 2.4f;
     public float AnchorHeight = 1.35f;
     public FloatPriority Priority = FloatPriority.Interactable;
+    public string Called = "";                  // what it is, for the close look and the senses in town
     public Func<string> StateText;              // short floating state, e.g. "2/8"; signs carry the rules
 
     public Vector3 Anchor => GlobalPosition + Vector3.Up * AnchorHeight;
+    public string CalledOrParent => Called == "" && GetParent() is Townsfolk who ? who.Called : Called;
     public bool Live => IsInsideTree() && Enabled();
 
     public override void _Ready()
     {
         All.Add(this);
+        if (GetParent() is Townsfolk who) who.Talk = this;
         FloatingLabels.Ensure(this);
         if (StateText != null)
             _state = FloatingLabels.Register(() => Anchor + Vector3.Up * 0.35f, () => StateText(), () => Priority,

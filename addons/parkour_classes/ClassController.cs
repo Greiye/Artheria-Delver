@@ -74,7 +74,8 @@ public partial class ClassController : Node
     public void UnmuteAll() => _muted.Clear();
     public bool Muted(PadSlot slot) => _muted.Contains(slot) || (Fallen != null && slot is KillSlot or KnockOutSlot);
     public bool PowerOnTrigger { get; set; }                // on foot, weapons away, RT is the player's jump power and draws nothing
-    public bool DrawsAndActs(PadSlot slot) => !InCombat && Kit != null && Taken?.Invoke(slot) != true && !Muted(slot) && slot is PadSlot.LT or PadSlot.RT or PadSlot.X && !Kit.NonCombat && !(PowerOnTrigger && slot == PadSlot.RT && Upright) && Able && !Limp && (Upright || (Kit.TriggersInMotion && slot != PadSlot.X));
+    public bool AtPeace { get; set; }                       // among townspeople: no press draws anything. The host calls TakeUp
+    public bool DrawsAndActs(PadSlot slot) => !InCombat && !AtPeace && Kit != null && Taken?.Invoke(slot) != true && !Muted(slot) && slot is PadSlot.LT or PadSlot.RT or PadSlot.X && !Kit.NonCombat && !(PowerOnTrigger && slot == PadSlot.RT && Upright) && Able && !Limp && (Upright || (Kit.TriggersInMotion && slot != PadSlot.X));
     private bool Upright => Motor.FreeToAct || Motor.IsRolling || Motor.IsDashing;
     private bool Limp => Motor.IsLimbClimbing || Motor.IsRagdolling || Motor.IsFallen;
     // R3 finds nobody to lock on to, so it puts weapons away
@@ -238,6 +239,7 @@ public partial class ClassController : Node
         TickFallen(dt);
 
         if (Kit.NonCombat) { if (InCombat) StandDown(); }
+        else if (AtPeace && !InCombat) { }
         else if (Pad == null && Input.IsActionJustPressed(ButtonMap.Id(LockAction))) ToggleLock();
         else if (Pad == null && Array.Exists(Kit.Actions, a => DrawsAndActs(a.Slot) && Input.IsActionJustPressed(a.Name)) && !ParkourPressed()) Draw();
         if (InCombat)
@@ -371,6 +373,12 @@ public partial class ClassController : Node
 
     public void StayInCombat() => _quiet = 0f;
     public bool KeepsWeaponOut { get; set; }        // in hand even with nobody to fight, as a training dummy's is
+
+    // Weapons out, and whoever is nearest locked on, as the lock button does it
+    public void TakeUp()
+    {
+        if (Kit is { NonCombat: false } && !InCombat && Able) ToggleLock();
+    }
 
     private void ToggleLock()
     {

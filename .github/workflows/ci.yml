@@ -82,6 +82,7 @@ jobs:
           - class_select_test
           - clipping_test
           - class_test
+          - climbs_test
           - combat_controls_test
           - context_test
           - crafting_bench_test
@@ -121,6 +122,7 @@ jobs:
           - power_jump_test
           - prop_test
           - ragdoll_joint_test
+          - rope_swing_test
           - scene_tuning_test
           - sim_spike_test
           - skill_tree_test

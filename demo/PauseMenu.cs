@@ -179,6 +179,7 @@ public partial class PauseMenu : CanvasLayer
         foreach (var (name, set) in new[] { ("Climbing moves", MoveSet.Climbing), ("Parkour moves", MoveSet.Parkour), ("Free-running moves", MoveSet.Freerunning) })
             Toggle(movement, name, () => motor.Allows(set), on => motor.Moves = on ? motor.Moves | set : motor.Moves & ~set);
         Toggle(movement, "Limb climbing", () => motor.LimbClimbing, on => motor.LimbClimbing = on);
+        Toggle(movement, DragOption, () => Player.Drag.Enabled, on => Player.Drag.Enabled = on);
         Toggle(movement, "Vault by itself (Default mode)", () => motor.AutoVault, on => motor.AutoVault = on);
         Toggle(movement, "Strict landings (Parkour class)", () => motor.StrictLandings, on => motor.StrictLandings = on);
         Toggle(movement, "Take cover by itself", () => motor.AutoCover, on => motor.AutoCover = on);
@@ -192,6 +193,8 @@ public partial class PauseMenu : CanvasLayer
         Toggle(movement, "Hand on nearby walls", () => animator.Hands.TouchWalls, on => animator.Hands.TouchWalls = on);
         Toggle(movement, "Move limbs in ragdoll", () => motor.Ragdoll.LimbControl, on => motor.Ragdoll.LimbControl = on);
         Toggle(movement, "Grab things in ragdoll", () => motor.Ragdoll.CanGrab, on => motor.Ragdoll.CanGrab = on);
+        Toggle(movement, "Grapple Line (swing, pull)", () => Player.WearsLine, on => Player.WearsLine = on);
+        Toggle(movement, "Climbing Gloves (climb any wall)", () => Player.WearsGloves, on => Player.WearsGloves = on);
 
         AddSkills(left);
 
@@ -406,6 +409,7 @@ public partial class PauseMenu : CanvasLayer
         Press(duelist, "Back to the usual numbers", () => { DuelistKit.Rules = new(); Refresh(); });
         AddCampaign(Group(left, "Campaign"));
         var trials = Group(left, "Timed trials");
+        Press(trials, "Landmark climbs", () => { Close(); ClimbPicker.Open(Player); });
         for (int i = 0; i < Trial.All.Length; i++)
         {
             int n = i;
@@ -698,6 +702,11 @@ public partial class PauseMenu : CanvasLayer
     private float MusicShare() => Mathf.Round(Mathf.DbToLinear(Player.Music.VolumeDb - MusicFull) * 10f) * 10f;
 
     private const float PageWidth = 520f, LabelWidth = 250f;
+
+    private const string DragOption = "Drag limbs with the mouse";
+
+    // The same option on the list of climbs
+    public void SaveDrag() { OptionsStore.Save("movement.drag-limbs-with-the-mouse"); Refresh(); }
 
     private void Toggle(Container group, string text, System.Func<bool> now, System.Action<bool> set, bool persist = true)
     {

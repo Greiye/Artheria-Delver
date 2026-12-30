@@ -108,6 +108,8 @@ public partial class BodyOverlay : Control
         return all == "" ? "" : char.ToUpper(all[0]) + all[1..];
     }
 
+    public BodyOverlay() => Visible = false;
+
     // The words beside the body, for the host and for tests
     public IEnumerable<(string Name, string Said)> Told()
     {
@@ -119,8 +121,7 @@ public partial class BodyOverlay : Control
         CustomMinimumSize = Size = new Vector2(Wide, High);
         MouseFilter = MouseFilterEnum.Ignore;
         _font = ThemeDB.FallbackFont;
-        Visible = false;
-        SetProcess(false);
+        SetProcess(Visible);        // it can have been shown before it was ready
     }
 
     // Hidden it costs nothing

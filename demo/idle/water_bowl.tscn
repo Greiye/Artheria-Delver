@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="stone"]
+albedo_color = Color(0.42, 0.4, 0.37, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="rim"]
+material = SubResource("stone")
+top_radius = 0.34
+bottom_radius = 0.28
+height = 0.14
+
+[sub_resource type="StandardMaterial3D" id="water"]
+albedo_color = Color(0.16, 0.45, 0.62, 1)
+roughness = 0.05
+metallic = 0.4
+
+[sub_resource type="CylinderMesh" id="top"]
+material = SubResource("water")
+top_radius = 0.28
+bottom_radius = 0.28
+height = 0.01
+
+[node name="WaterBowl" type="Marker3D" groups=["idle_poi"]]
+
+[node name="Rim" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.07, 0)
+mesh = SubResource("rim")
+
+[node name="Water" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.142, 0)
+mesh = SubResource("top")

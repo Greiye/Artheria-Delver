@@ -92,6 +92,7 @@ public partial class TestStations : Node3D
         .. BuildingYard.Stations(),
         .. TestYard.Stations(),
         .. BasketballCourt.Stations(),
+        .. RopeCourse.Stations(),
         .. WipBay.Stations(),       // last: these put a class on, which then has the say over agility
     ];
 
@@ -110,6 +111,7 @@ public partial class TestStations : Node3D
         foreach (var (name, at, _) in SheetPage.Hall) AddChild(new SheetPage { Player = Player, Teaches = name, Position = at });
         if (SystemRegistry.IsOn("basketball"))
             AddChild(new BasketballCourt { Player = Player, Name = "BasketballCourt" });
+        AddChild(new RopeCourse { Name = "RopeCourse" });
         if (SystemRegistry.IsOn("wip-professions"))
             AddChild(Wip = new WipBay { Player = Player });   // fenced WIP bay, south of the stat yard
         else SystemRegistry.Log("wip-professions", "off: WIP bay not built");
@@ -127,7 +129,7 @@ public partial class TestStations : Node3D
             if (seen.Add(s.Position with { Y = 0f }))
             {
                 int here = All.Count(o => (o.Position with { Y = 0f }) == (s.Position with { Y = 0f }));
-                Sign(s.Position, s.Yaw, s.Title + (here > 1 ? $" (+{here - 1} more here)" : ""), $"Agility {s.Rating}");
+                Sign(s.Position + (RopeCourse.Has(s.Position) ? Vector3.Right.Rotated(Vector3.Up, s.Yaw) * 2f : Vector3.Zero), s.Yaw, s.Title + (here > 1 ? $" (+{here - 1} more here)" : ""), $"Agility {s.Rating}");
             }
             AddChild(new MeshInstance3D
             {
@@ -192,6 +194,8 @@ public partial class TestStations : Node3D
         }
     }
 
+    private bool _lent;
+
     public void Go(int index)
     {
         Current = index;
@@ -199,6 +203,9 @@ public partial class TestStations : Node3D
         if (All[index].Position == DemoPlayer.FoeArena) Player.FoesOn = true;
         if (All[index].Position == DemoPlayer.AllyArena) Player.FoesOn = Player.AlliesOn = true;
         if (All[index].Position == TavernCampaign.Start) TavernCampaign.Open(Player);
+        // The rope course lends its gear, and takes it back on the way to another station
+        if (RopeCourse.Has(All[index].Position)) (_lent, Player.WearsLine, Player.WearsGloves) = (_lent || !Player.WearsLine || !Player.WearsGloves, true, true);
+        else if (_lent) _lent = Player.WearsLine = Player.WearsGloves = false;
         // WIP profession stations equip their profession, so the feature is
         // perceptible on first arrival instead of a sign about a menu.
         if (All[index].Position == WipBay.SwordStation) Player.UseClass("Sword-rider");

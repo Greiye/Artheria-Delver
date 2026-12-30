@@ -193,6 +193,8 @@ public partial class PauseMenu : CanvasLayer
         Toggle(movement, "Hand on nearby walls", () => animator.Hands.TouchWalls, on => animator.Hands.TouchWalls = on);
         Toggle(movement, "Move limbs in ragdoll", () => motor.Ragdoll.LimbControl, on => motor.Ragdoll.LimbControl = on);
         Toggle(movement, "Grab things in ragdoll", () => motor.Ragdoll.CanGrab, on => motor.Ragdoll.CanGrab = on);
+        Toggle(movement, "Grapple Line (swing, pull)", () => Player.WearsLine, on => Player.WearsLine = on);
+        Toggle(movement, "Climbing Gloves (climb any wall)", () => Player.WearsGloves, on => Player.WearsGloves = on);
 
         AddSkills(left);
 

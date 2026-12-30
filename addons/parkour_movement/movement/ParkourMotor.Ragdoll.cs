@@ -64,7 +64,7 @@ public partial class ParkourMotor
     {
         if (Ragdoll == null || IsRagdolling || IsFallen) return false;
         bool asked = RagdollInputEnabled && InputMap.HasAction(RagdollAction) && Input.IsActionJustPressed(RagdollAction);
-        bool tooFast = !onFloor && FallsTooFast(velocity);
+        bool tooFast = !onFloor && FallsTooFast(velocity) && !RopeCanSave;
         if (!asked && !tooFast) return false;
         Vector3 heading = Flat(velocity).Length() > 1f ? Flat(velocity).Normalized() : Flat(-Body.GlobalBasis.Z).Normalized();
         Body.Velocity = velocity;

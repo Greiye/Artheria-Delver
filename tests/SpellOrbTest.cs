@@ -72,18 +72,18 @@ public partial class SpellOrbTest : Node
         Check("Dots are gone after their life", Orbs.Lidar.Alive == 0, $"{Orbs.Lidar.Alive}");
     }
 
-    // The orb page's slots sit at thirds of the circle: 1 is down-right, 2 down-left
+    // The orb page's slots sit at fifths of the circle: 1 is right and a little up, 2 down-right
     private async Task Pick(int slot)
     {
         Input.ActionPress("grapple_throw");
         await Frames(25);
-        if (!_player.Wheel.Items[^1]?.Id.StartsWith("orb") ?? true) await Tap(DemoPlayer.WheelPageAction);
-        string side = slot == 1 ? "look_right" : "look_left";
-        Input.ActionPress(side);
-        Input.ActionPress("look_down", 0.6f);
+        if (!_player.Wheel.Items[1]?.Id.StartsWith("orb") ?? true) await Tap(DemoPlayer.WheelPageAction);
+        string way = slot == 1 ? "look_up" : "look_down";
+        Input.ActionPress("look_right", slot == 1 ? 1f : 0.6f);
+        Input.ActionPress(way, slot == 1 ? 0.33f : 0.8f);
         await Frames(5);
-        Input.ActionRelease(side);
-        Input.ActionRelease("look_down");
+        Input.ActionRelease("look_right");
+        Input.ActionRelease(way);
         Input.ActionRelease("grapple_throw");
         await Frames(5);
     }

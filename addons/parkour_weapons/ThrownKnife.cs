@@ -22,10 +22,12 @@ public partial class ThrownKnife : Node3D
 
     public override void _Ready()
     {
-        AddChild(Item?.Made is { } made ? new MeshInstance3D { Mesh = made.Mesh } : WeaponModels.Knife());
+        AddChild(Look(Item));
         Face(Velocity);
         AddToGroup(Group);
     }
+
+    internal static Node3D Look(WeaponItem item) => item?.Made is { } made ? new MeshInstance3D { Mesh = made.Mesh } : WeaponModels.Knife();
 
     public override void _PhysicsProcess(double delta)
     {

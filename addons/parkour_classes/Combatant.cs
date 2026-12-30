@@ -127,6 +127,7 @@ public partial class Combatant : Node3D
     public float Parrying { get; set; }             // turns aside one attack from the front
     public float Wading { get; set; } = 1f;         // the share of its speed left in water and the like. The host sets it
     public bool Swims { get; set; }                 // in too deep to stand. For the body's owner, who keeps it up
+    public bool Submerged { get; set; }             // and with the head under. Blows from there or to there: see CombatRules.UnderWater
     public int SongLevel { get; set; } = 1;         // 1 to 3: how strong the song is that hastes, emboldens or slows it
     public float MoveCost => LightFooted <= 0f ? 1f : SongLevel switch { 1 => 0.5f, 2 => 0.25f, _ => 0f };
     public void EndSong() => Hasted = Buffed = Slowed = Rallied = LightFooted = Firm = 0f;
@@ -208,6 +209,11 @@ public partial class Combatant : Node3D
     public HitResult Take(HitInfo hit)
     {
         if (!IsAlive || (hit.Source != null && (Downed || (hit.Source != this && hit.Source.Team == Team)))) return HitResult.None;
+        if (Submerged || hit.Source is { Submerged: true })
+        {
+            if (hit.Burn > 0f) return HitResult.None;       // fire goes out
+            hit = hit with { Damage = hit.Damage * CombatRules.UnderWater(hit) };
+        }
         bool atHead = hit.On is [BodyZone.Head] || (hit.On == null && hit.At is { } aimed && ZoneAt(aimed) == BodyZone.Head);
         if (Invulnerable > 0f || (HeadOffLine && atHead && !hit.Touched) || Avoids(hit) || (Ducking && hit is { Ranged: false, Swept: false, OnBlade: false } && hit.On is not [BodyZone.LeftLeg or BodyZone.RightLeg, ..])) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
 

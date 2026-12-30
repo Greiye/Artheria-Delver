@@ -31,6 +31,8 @@ public partial class PropHands : Node
     public bool IsThrowing => _throw > 0f;
     public bool IsCharging => _held >= 0f;
     public float Charge => Mathf.Clamp((_held - Tap) / ChargeTime, 0f, 1f);     // 0 to 1, a tap is 0
+    public bool ChargeShown => _meter is { Visible: true };
+    public float ChargeFill => _meter?.Fill ?? 0f;
     public bool Listens { get; set; } = true;               // to the buttons. Off when something else decides
     public bool Listening => Listens && !Ordered;
     private bool Ordered => Classes is { InCombat: true, Kit.UsesProps: true };     // by a class that fights with props
@@ -45,6 +47,7 @@ public partial class PropHands : Node
     private Transform3D _from;          // where the skin was when it was picked up, to its place in the hand
     private float _arm, _taking, _weight, _aimFor, _throw, _raise, _follow, _screen;
     private Prop _lit;
+    private AimCircle _meter;           // how far the throw is charged, round what is aimed at
     private Strike _swing;
 
     private Combatant Self => Classes.Self;
@@ -339,6 +342,7 @@ public partial class PropHands : Node
     {
         float dt = (float)delta;
         if (_arm == 0f) Attach();
+        ShowCharge();
         _follow = Mathf.MoveToward(_follow, 0f, dt * 4f);
         _weight = Mathf.MoveToward(_weight, Held != null ? 1f : 0f, dt * 7f);
         Vector3 ahead = Self.Facing, right = ahead.Cross(Vector3.Up);
@@ -380,6 +384,22 @@ public partial class PropHands : Node
         }
         if (_screen > 0f) (at, way) = Between((at, way), (ahead * 0.62f - right * 0.1f - Vector3.Up * 0.1f, (Vector3.Up * 0.8f - right * 0.6f + ahead * 0.25f).Normalized()), Mathf.SmoothStep(0f, 1f, _screen));
         Ik.Right = new HandIK.Hand { Target = Shoulder(1) + at.LimitLength(0.96f) * _arm, Weight = _weight, Aim = way, Up = (Vector3.Up * 0.3f - ahead).Normalized(), AimWeight = _weight };
+    }
+
+    // Only once it is more than a tap, so a quick throw doesn't flash it
+    private void ShowCharge()
+    {
+        bool show = Listening && Classes.Pad == null && Held != null && Charge > 0f;
+        if (_meter == null)
+        {
+            if (!show) return;
+            var layer = new CanvasLayer();
+            AddChild(layer);
+            layer.AddChild(_meter = new AimCircle());
+        }
+        _meter.Visible = show;
+        Vector2 screen = _meter.GetViewportRect().Size;
+        if (show) _meter.Set(screen * 0.5f, screen.Y * 0.03f, Charge);
     }
 
     private static (Vector3, Vector3) Between((Vector3 At, Vector3 Way) a, (Vector3 At, Vector3 Way) b, float t) => (a.At.Lerp(b.At, t), a.Way.Slerp(b.Way, t).Normalized());

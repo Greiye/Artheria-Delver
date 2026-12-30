@@ -135,7 +135,8 @@ public sealed class Stillness
         var body = (AnimationPlayer)player.Visual.FindChildren("*", "AnimationPlayer", true, false)[0];
         _alive = [body, player.Visual.FindChildren("*", "Skeleton3D", true, false)[0]];
         foreach (var node in _alive) node.ProcessMode = Node.ProcessModeEnum.Always;
-        body.Play("idle", 0.25f);
+        body.GetAnimation("swim_idle").LoopMode = Animation.LoopModeEnum.Linear;
+        body.Play(player.Classes.Self.Swims ? "swim_idle" : "idle", 0.25f);
     }
 
     public void Release()

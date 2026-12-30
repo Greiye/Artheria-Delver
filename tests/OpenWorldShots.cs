@@ -5,7 +5,7 @@ using Godot;
 using ParkourMovement;
 
 // Stills of the open-world area, and with --write-movie a clip of it. Needs a window (xvfb-run and Vulkan).
-//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|boat|ferry|lift|town|journal]
+//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|wagon|boat|ferry|lift|town|journal]
 public partial class OpenWorldShots : OpenWorldProbe
 {
     private string _dir, _only;
@@ -71,6 +71,26 @@ public partial class OpenWorldShots : OpenWorldProbe
             await Shot("3_horse_behind"); await Shot("3_horse_side", h + new Vector3(4.2f, 1.6f, -1f), h + new Vector3(0f, 1.2f, 0f));
             Player.ThrowOff();
         }
+        if (Wants("w_wagon"))
+        {
+            var wagon = World.Wagon;
+            Vector3 w = WagonYard.Stand;
+            await Put(98f, 160f, 0f);
+            await Shot("w_wagon_yard", w + new Vector3(-5.5f, 2.6f, -5.5f), w + new Vector3(0f, 1.2f, -0.2f));
+            await Shot("w_wagon_back", w + new Vector3(5f, 3.4f, 6.5f), w + new Vector3(0f, 1.1f, 0f));
+            Player.GetOn(wagon);
+            Player.Rotation = Vector3.Zero;
+            await Frames(20);
+            await Shot("w_wagon_cab", w + new Vector3(-1.9f, 2.5f, 1.3f), w + new Vector3(0.2f, 1.4f, -0.3f));
+            await Shot("w_wagon_wheel", w + new Vector3(2.2f, 2.1f, 0.2f), w + new Vector3(0.2f, 1.6f, 0.1f));
+            Input.ActionPress(ButtonMap.Id("forward")); Input.ActionPress(ButtonMap.Id("sprint"));
+            await Frames(200);
+            w = Local(wagon.GlobalPosition);
+            await Shot("w_wagon_side", w + new Vector3(-7f, 2f, -2.5f), w + new Vector3(0f, 1.3f, 0f));
+            await Shot("w_wagon_view");
+            Loose();
+            Player.ThrowOff();
+        }
         if (Wants("4_boat")) { await Put(153f, 157f, 1.5f); Player.GetOn(World.Boat); for (int i = 0; i < 150; i++) { Steer(new(140f, 0f, 120f), false); await Frames(1); } Loose(); Vector3 b = Local(World.Boat.GlobalPosition); await Shot("4_boat", b + new Vector3(-3.4f, 2.2f, -2.6f), b + new Vector3(0f, 0.5f, 0f)); Player.ThrowOff(); }
         if (Wants("5_ferry")) { await Put(121f, 96f, -1.5f); await Until(() => World.Ferry.At == null, 30f); await Frames(150); Vector3 f = Local(World.Ferry.GlobalPosition); Player.GlobalPosition = World.At(f.X + 0.5f, 0.1f, f.Z - 1f); await Frames(20); await Shot("5_ferry", new(134f, 4.5f, 108f), Local(World.Ferry.GlobalPosition) + Vector3.Up * 0.5f); }
         if (Wants("6_lift")) { await Put(200f, 150f, -1.5f); await Until(() => World.Lift.Along is > 5f and < 7f, 60f); await Shot("6_lift", new(190f, 4f, 162f), new(207f, 7f, 150f)); }
@@ -122,12 +142,26 @@ public partial class OpenWorldShots : OpenWorldProbe
 
     private async Task Roll(float seconds, Action each = null) { for (int i = 0; i < seconds * 60f; i++) { each?.Invoke(); await Frames(1); } }
 
-    // One part to a run: horse, boat, ferry, lift, town, journal
+    // One part to a run: horse, wagon, boat, ferry, lift, town, journal
     private async Task Film(string which)
     {
         World.Journal.Visible = false;
         switch (which)
         {
+            case "wagon":
+                var wagon = World.Wagon;
+                await Put(97.8f, 160f, -0.6f, 0.1f, 20);
+                await Roll(1.2f, () => See(WagonYard.Stand + new Vector3(-5f, 2.2f, -5f), WagonYard.Stand + Vector3.Up * 1.2f));
+                Player.GetOn(wagon);
+                Player.Rotation = Vector3.Zero;
+                Input.ActionPress(ButtonMap.Id("jump")); await Roll(0.8f); Input.ActionRelease(ButtonMap.Id("jump"));
+                Input.ActionPress(ButtonMap.Id("forward")); Input.ActionPress(ButtonMap.Id("sprint"));
+                await Roll(3.5f, () => { Vector3 w = Local(wagon.GlobalPosition); See(w + new Vector3(-6f, 1.6f, -4f), w + new Vector3(0f, 1.2f, -0.3f)); });
+                See(null, default);
+                await Roll(3.5f);
+                Loose();
+                await Roll(1f);
+                break;
             case "horse":
                 World.Horse.GlobalPosition = World.At(96f, 0.05f, 176f);
                 World.Horse.Rotation = Vector3.Zero;

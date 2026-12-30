@@ -28,6 +28,8 @@ NAMESPACES = {
     "world_stream": "WorldStream",
     "rideables": "Rideables",
     "paper_journal": "PaperJournal",
+    "steam_power": "SteamPower",
+    "steam_wagon": "SteamWagon",
 }
 
 # Module folder -> other module folders it may reference.
@@ -42,6 +44,8 @@ ALLOWED = {
     "world_stream": set(),
     "rideables": set(),
     "paper_journal": set(),
+    "steam_power": set(),
+    "steam_wagon": {"steam_power", "rideables"},
     "parkour_weapons": {"parkour_movement"},
     "weapon_crafting": {"parkour_weapons"},  # WeaponFamiliarity only
     "parkour_classes": {"parkour_movement", "parkour_weapons", "agent_ai"},

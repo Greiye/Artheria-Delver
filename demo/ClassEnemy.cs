@@ -57,9 +57,10 @@ public partial class ClassEnemy : CombatDummy
         var arms = new HandIK();
         _skeleton.AddChild(_bend = new SlipBody { Classes = Classes });
         _skeleton.AddChild(arms);
-        _skeleton.AddChild(new HandSway { Amount = () => !(Classes.InCombat || Classes.KeepsWeaponOut) || !Combatant.IsAlive || Striker.IsBusy || Classes.Sword.IsBusy ? 0f : Classes.Sword.Drawn ? 1f : Classes.Kit.Prop != KitProp.None ? 0.8f : 0f, Tired = () => 1f - Combatant.Stamina / Combatant.FullStamina });
+        _skeleton.AddChild(new HandSway { Amount = () => !(Classes.InCombat || Classes.KeepsWeaponOut) || !Combatant.IsAlive || Striker.IsBusy || Classes.Sword.IsBusy || Classes.LimbsOut ? 0f : Classes.Sword.Drawn ? 1f : Classes.Kit.Prop != KitProp.None ? 0.8f : 0f, Tired = () => 1f - Combatant.Stamina / Combatant.FullStamina });
         AddChild(new StrikeArms { Classes = Classes, Ik = arms, Skeleton = _skeleton, Slip = _bend });
         AddChild(new SwordArms { Sword = Classes.Sword, Ik = arms, Skeleton = _skeleton, Offset = () => Vector3.Down * Sunk });
+        AddChild(new GloveArms { Classes = Classes, Ik = arms, Offset = () => Vector3.Down * Sunk });
         AddChild(new KitProps { Classes = Classes, Skeleton = _skeleton });
         AddChild(new StaffArms { Classes = Classes, Ik = arms, Skeleton = _skeleton, Owns = true });
         LimpLimbs.On(Combatant, _skeleton);
@@ -117,14 +118,14 @@ public partial class ClassEnemy : CombatDummy
         if (Combatant.Carried) { (Velocity, _push) = (Vector3.Zero, Vector3.Zero); return; }
 
         if (Brain.Face.LengthSquared() > 0.01f && Combatant.IsAlive && Combatant.Stunned <= 0f && Motor.FreeToAct)
-            Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-Brain.Face.X, -Brain.Face.Z), Mathf.Min((Striker.IsBusy || IsCrawling ? 0.4f : 1f) * Turn, Striker.TurnRate) * dt), 0f);
+            Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-Brain.Face.X, -Brain.Face.Z), Mathf.Min((Striker.IsBusy || Classes.LimbsBusy || IsCrawling ? 0.4f : 1f) * Turn, Striker.TurnRate) * dt), 0f);
         Vector3 target = wish * (Brain.Run ? RunSpeed : WalkSpeed) * Squad.Tuning.Speed * Classes.MoveScale * Kits.MoveScale;
         // Boxer enemies take the same grounded discrete steps as the player.
         bool boxSteps = Classes.Kit is BoxerKit && Brain.Fighting && IsOnFloor() && !Brain.Run && !IsCrawling;
         if (boxSteps)
         {
             Vector3 right = (GlobalBasis.X with { Y = 0f }).Normalized(), fwd = (-GlobalBasis.Z with { Y = 0f }).Normalized();
-            Vector2 local = _boxSteps.Tick(dt, new Vector2(wish.Dot(right), wish.Dot(fwd)), attacking: Striker.IsBusy);
+            Vector2 local = _boxSteps.Tick(dt, new Vector2(wish.Dot(right), wish.Dot(fwd)), attacking: Striker.IsBusy || Classes.LimbsBusy);
             target = (right * local.X + fwd * local.Y) * Classes.MoveScale;
         }
         else _boxSteps.Plant();

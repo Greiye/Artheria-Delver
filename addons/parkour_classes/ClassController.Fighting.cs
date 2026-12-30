@@ -26,7 +26,7 @@ public partial class ClassController
 
     // Who presses the class's buttons, when it isn't the player directly
     private VirtualPad Buttons => Pad ?? (Fighting ? _turned : null);
-    private bool BoxesByStick => Kit is BoxerKit && !Fighting;
+    public bool SteersByStick => Kit is { SteersLimbs: true } && !Fighting;    // the right stick is this class's limbs, never the camera or the target
 
     public void UseFighting(bool on)
     {

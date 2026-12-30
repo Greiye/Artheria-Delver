@@ -77,9 +77,9 @@ public sealed partial class EnemyBrain
         _tree = Behavior.Select(
             Behavior.When(() => !Able, Behavior.Do(_ => { Doing = Self.IsAlive ? "reeling" : ""; _hands.Stop(); })),
             Behavior.When(() => Fighting && Lame, Behavior.Do(FightLow)),
-            Behavior.When(() => _guard > 0f, Behavior.Do(Defend)),
+            Behavior.When(() => _guard > 0f && !_host.LimbsBusy, Behavior.Do(Defend)),
             Behavior.When(() => GetsWeapon, Behavior.Do(FetchWeapon)),
-            Behavior.When(() => _hands.Playing, Behavior.Do(Attack)),
+            Behavior.When(() => _hands.Playing || _host.LimbsBusy, Behavior.Do(Attack)),
             Behavior.When(() => Heals, Behavior.Do(PatchUp)),
             Behavior.When(() => Lagging, Behavior.Do(GoHome)),
             Behavior.When(() => Fighting && HasTurn && Tuning.Attack && _rest <= 0f && !GoingRound, Behavior.Do(Approach)),
@@ -155,6 +155,7 @@ public sealed partial class EnemyBrain
             (Wish, Face, Doing, _boxClinch) = (-ToFoe.Normalized() * 0.9f, ToFoe, "breaking the clinch", 0f);
         }
         if (_host.Sword.Drawn) Fence(dt);
+        else if (_host.LimbsOut) Glove(dt);
         _hands.Tick(dt);
         if (Wish == Vector3.Zero && Able && !_hands.Playing && OutOfTheWay() is var aside && aside != Vector3.Zero) { Wish = aside; if (Foe == null) Doing = "making way"; }
         if (Wish != Vector3.Zero) Go(dt); else if (!_led) _stuck = 0f;
@@ -353,6 +354,7 @@ public sealed partial class EnemyBrain
         Face = ToFoe;
         // Keeps up with someone backing off, and closes the last of the gap
         if (_next != null && !_book.KeepsAway && ToFoe.Length() > Mathf.Max(1f, _next.To * 0.75f)) Wish = ToFoe.Normalized();
+        else if (_host.LimbsBusy && ToFoe.Length() > 1f) Wish = ToFoe.Normalized();     // a glove has to get there
         if (_hands.Playing) return;
     }
 
@@ -403,6 +405,8 @@ public sealed partial class EnemyBrain
         Face = ToFoe;
         var move = EnemyBoxing.Decide2(far, Self.Stamina, Self.Health / Mathf.Max(1f, Self.MaxHealth),
             _boxHead, _boxBody, GD.Randf(), _boxClinch, _boxCounter > 0f, Self.Wounds.Crippled(BodyZone.Head));
+        // It thinks again every frame until it is there, so on the way in it would nearly always end up slipping or covering up instead
+        if (_host.LimbsOut && far > GloveRange && move is EnemyBoxing.Move.LeanSlip or EnemyBoxing.Move.GuardHigh or EnemyBoxing.Move.GuardBody) move = EnemyBoxing.Move.Jab;
         Doing = "boxing: " + move;
         switch (move)
         {
@@ -428,7 +432,7 @@ public sealed partial class EnemyBrain
                 _rest = Tuning.Rest;
                 return;
         }
-        if (far > 1.55f) { Doing = "stepping in"; Wish = ToFoe.Normalized(); Run = far > 3.5f; return; }
+        if (far > (_host.LimbsOut ? GloveRange : 1.55f)) { Doing = "stepping in"; Wish = ToFoe.Normalized(); Run = far > 3.5f; return; }
         if (!_host.CanAct || Self.Facing.AngleTo(ToFoe) > 0.3f) return;
         if (move == EnemyBoxing.Move.BodyShot) Wish = -ToFoe.Normalized() * 0.8f;   // stick back: body punch
         _boxCounter = 0f;

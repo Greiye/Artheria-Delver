@@ -60,7 +60,7 @@ public partial class ClassController
     public bool Calling => CalledShots && FacesTarget && KitHasButtons && !Steering && Pad == null && !Kit.ClaimsFlick;
     // Shooting on in a slide, a dive or a wall run, the lock and the part last too, while the look is the camera's again
     private bool Locked => FacesTarget || (!KitHasButtons && TriggersLive && Kit is { TriggersInMotion: true } && IsInstanceValid(Target) && Target.HeldBy != Self);
-    public BodyZone? Called => BoxesByStick ? null : CalledShots && Locked && Target == _calledOn ? _called : null;   // boxer: no limb targeting      // null until one is picked
+    public BodyZone? Called => SteersByStick ? null : CalledShots && Locked && Target == _calledOn ? _called : null;   // boxer: no limb targeting      // null until one is picked
 
     // Which part an attack goes for just now. A right hand reaches their left side
     public BodyZone ZoneFor(bool shot, bool left = false)
@@ -89,7 +89,7 @@ public partial class ClassController
     {
         get
         {
-            if (BoxesByStick || !CalledShots || Kit == null || !(FacesView || Locked) || Steering || (IsInstanceValid(Target) && !Locked)) return null;
+            if (SteersByStick || !CalledShots || Kit == null || !(FacesView || Locked) || Steering || (IsInstanceValid(Target) && !Locked)) return null;
             var foe = IsInstanceValid(Target) ? Target : Kit.Aims ? UnderCrosshair() : Near(1.6f);
             return foe is { IsAlive: true } ? (foe, ZoneFor(Kit.Aims, Striker.Current?.Left ?? false)) : null;
         }
@@ -196,7 +196,7 @@ public partial class ClassController
     {
         get
         {
-            var own = (Kit?.Lean ?? default) + AvoidLean + HostLean + new BodyLean(0f, 0.4f, 0f, 0.05f) * Self.Doubled;
+            var own = (Kit?.Lean ?? default) + AvoidLean + HostLean + LimbLean + new BodyLean(0f, 0.4f, 0f, 0.05f) * Self.Doubled;
             if (Striker.Current is not { Whole: false, Both: false, On: null } strike || strike is not ({ Clip: null } or { Aimed: true, Lands: > 0f })) return own;
             bool low = ZoneFor(false, strike.Left) is BodyZone.LeftLeg or BodyZone.RightLeg;
             if (!low && (Called == null || BlowPoint(strike) == null)) return own;

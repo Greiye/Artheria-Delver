@@ -184,6 +184,7 @@ The Boxer and Taekwondo, past what the Monk has:
 | Taekwondo: stick back + Y | Spinning hook kick, to the head |
 | Taekwondo: stick forward + Y | Tornado kick, with room to jump. Up close it stays a round kick |
 | Taekwondo: B at a run, RT in a wall run | 540 kick |
+| Taekwondo: right stick, locked on | Raises a knee, the left half the left one (`taekwondo/`). RT kicks from there: front, roundhouse or axe. LB held: the turning kick. X, Y and B rest meanwhile. `TaekwondoKit.SteeredKicks` turns it off |
 
 The Fighter fights with a knife, and carries two to throw.
 

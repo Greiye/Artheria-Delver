@@ -288,7 +288,7 @@ public partial class DemoPlayer : CharacterBody3D
         foreach (var weapon in WeaponNames.Keys) Familiarity.SetWeight(weapon, 1f);
         UseFamiliarity = true;
         WoundMarks.On(Classes.Self, Weapons.Skeleton);
-        Animator.Slip.Classes = Classes;
+        Animator.Slip.Classes = Animator.Kicks.Classes = Classes;
         AddChild(new PartGlow { Classes = Classes });
         Classes.PartCalled += _ => Flash($"Aim: {Classes.AimName}");
         AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Slip = Animator.Slip });
@@ -298,6 +298,7 @@ public partial class DemoPlayer : CharacterBody3D
         SetUpWalls();
         AddChild(SwordArms = new SwordArms { Sword = Classes.Sword, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(OffArms = new SwordArms { Sword = Classes.Off, Left = true, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
+        AddChild(new GloveArms { Classes = Classes, Ik = Weapons.Ik, Offset = () => Smoother.Offset });
         AddChild(new KitProps { Classes = Classes, Skeleton = Weapons.Skeleton });
         AddChild(new StaffArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         Hud.GetParent().AddChild(Pad = new PadPanel
@@ -825,7 +826,7 @@ public partial class DemoPlayer : CharacterBody3D
             Vector3 to = (Classes.Target.PointOn(part, Classes.Spot, GlobalPosition) + Classes.Target.PointOn(BodyZone.Torso)) * 0.5f - Camera.Camera.GlobalPosition;
             Camera.AddPitch((Mathf.Atan2(to.Y, (to with { Y = 0f }).Length()) - Camera.Pitch) * (1f - Mathf.Exp(-5f * dt)));
         }
-        else if (Classes.Kit is ParkourClasses.BoxerKit && Classes.FacesTarget && Classes.Target != null)
+        else if (Classes.Kit is ParkourClasses.BoxerKit or ParkourClasses.TaekwondoKit { Steers: true } && Classes.FacesTarget && Classes.Target != null)
         {
             // Locked: pitch eases to keep the enemy framed, stick or not.
             Vector3 to = Classes.Target.Body.GlobalPosition + Vector3.Up * 1.1f - Camera.Camera.GlobalPosition;

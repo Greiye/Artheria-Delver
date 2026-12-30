@@ -22,7 +22,8 @@ public static class BladePose
 
     // The blade across this spot: (1, 0) is the holder's right, (0, 1) overhead. It stands up at the sides and lies flat across the top.
     // The far side of the point can lie either way there, so it stays as it was (flipped) until well past.
-    public static Transform3D At(Vector2 spot, ref bool flipped)
+    // middle: metres from the hand to the part that is put across it
+    public static Transform3D At(Vector2 spot, ref bool flipped, float middle_ = Middle)
     {
         float far = Mathf.Min(1f, spot.Length());
         if (far < 0.05f) return Neutral;
@@ -31,7 +32,7 @@ public static class BladePose
         if (flipped ? angle is > -55f and < 104f : angle is > 120f or < -80f) flipped = !flipped;
         float lie = Mathf.DegToRad(flipped ? angle - 90f : angle + 90f);
         Vector3 way = new Vector3(Mathf.Cos(lie), Mathf.Sin(lie), -0.35f).Normalized(), middle = new(spot.X * 0.42f, 1.3f + spot.Y * (spot.Y > 0f ? 0.46f : 0.5f), -0.52f);
-        Vector3 grip = InReach(middle - way * Middle);
+        Vector3 grip = InReach(middle - way * middle_);
         var there = Held(grip, middle - grip, Vector3.Back);        // still across the same spot when the arm is too short
         return Neutral.InterpolateWith(there, Mathf.SmoothStep(0.1f, 0.75f, far));
     }

@@ -14,13 +14,16 @@ public partial class SwordArms : Node
     public Skeleton3D Skeleton { get; init; }
     public Func<Vector3> Offset { get; init; } = () => Vector3.Zero;    // of the model from the body
     public bool Owns { get; init; }                                     // nobody else sets this HandIK
+    public bool Left { get; init; }                                     // for the left one of a pair (Sword.Left)
 
     public Node3D Mesh { get; private set; }
-    public Vector3 Tip => Mesh.GlobalTransform * (Vector3.Forward * BladePose.Tip);
+    public Vector3 Tip => Mesh.GlobalTransform * (Vector3.Forward * Sword.Kind.Tip);
 
     private readonly int[] _shoulder = new int[2];
     private Transform3D _inHand;
     private float _up;
+    private SteeredWeapon _shown;
+    private Node _holder;
 
     public override void _Ready()
     {
@@ -33,7 +36,10 @@ public partial class SwordArms : Node
     {
         int Bone(string ending) { for (int i = 0; i < Skeleton.GetBoneCount(); i++) if (Skeleton.GetBoneName(i).EndsWith(ending)) return i; return 0; }
         (_shoulder[0], _shoulder[1]) = (Bone("LeftArm"), Bone("RightArm"));
-        Mesh = WeaponModels.InHand(Skeleton, WeaponModels.Sword());
+        _holder?.QueueFree();
+        _shown = Sword.Kind;
+        Mesh = WeaponModels.InHand(Skeleton, _shown.Model(), Left ? "Left" : "Right");
+        _holder = Mesh.GetParent();
         _inHand = Mesh.Transform;
     }
 
@@ -41,7 +47,7 @@ public partial class SwordArms : Node
 
     public override void _Process(double delta)
     {
-        if (Mesh == null) Attach();
+        if (Mesh == null || _shown != Sword.Kind) Attach();
         Mesh.Visible = Sword.Drawn;
         _up = Mathf.MoveToward(_up, Sword.Drawn && Sword.Able && Sword.Fighter.HeldBy == null && Sword.Fighter.Floored <= 0f && Sword.Fighter.IsAlive ? 1f : 0f, (float)delta * 7f);
         if (_up <= 0f)
@@ -54,17 +60,28 @@ public partial class SwordArms : Node
         var blade = new Transform3D(body.GlobalBasis.Orthonormalized(), body.GlobalPosition + Offset())
             * Sword.WasPose.InterpolateWith(Sword.Pose, (float)Engine.GetPhysicsInterpolationFraction());
         float weight = Mathf.SmoothStep(0f, 1f, _up);
+        int side = Left ? 0 : 1;
+        if (Left)
+        {
+            // Its pose is the right hand's. Mirrored through the body, and made a turn again
+            var pose = Sword.WasPose.InterpolateWith(Sword.Pose, (float)Engine.GetPhysicsInterpolationFraction());
+            var frame = new Transform3D(body.GlobalBasis.Orthonormalized(), body.GlobalPosition + Offset());
+            Vector3 z = frame.Basis * (pose.Basis.Z * new Vector3(-1f, 1f, 1f)), y = frame.Basis * (pose.Basis.Y * new Vector3(-1f, 1f, 1f));
+            blade = new Transform3D(new Basis(y.Cross(z), y, z), frame * (pose.Origin * new Vector3(-1f, 1f, 1f)));
+        }
 
         // The wrist gives part of the way toward the blade, and the blade turns in the hand for the rest
-        Vector3 way = -blade.Basis.Z, thumb = blade.Basis.Y, forearm = (blade.Origin - Shoulder(1)).Normalized();
+        Vector3 way = -blade.Basis.Z, thumb = blade.Basis.Y, forearm = (blade.Origin - Shoulder(side)).Normalized();
         Vector3 aim = forearm.Slerp(way, forearm.Dot(way) < -0.98f ? 0f : 0.45f).Normalized();
         Vector3 up = thumb - aim * thumb.Dot(aim);
         up = up.LengthSquared() > 0.01f ? up.Normalized() : aim.Cross(blade.Basis.X).Normalized();
         var hand = new Basis(aim.Cross(up), up, -aim);
-        Ik.Right = new HandIK.Hand { Target = blade.Origin - aim * 0.09f, Weight = weight, Aim = aim, Up = up, AimWeight = weight, Reach = 0.17f, Joint = Vector3.Down + body.GlobalBasis.X * 0.7f };
+        var held = new HandIK.Hand { Target = blade.Origin - aim * 0.09f, Weight = weight, Aim = aim, Up = up, AimWeight = weight, Reach = 0.17f, Joint = Vector3.Down + body.GlobalBasis.X * (Left ? -0.7f : 0.7f) };
+        if (Left) Ik.Left = held; else Ik.Right = held;
         Mesh.Transform = _inHand * new Transform3D(Basis.Identity.Slerp(hand.Transposed() * blade.Basis, weight), Vector3.Zero);
 
-        // The left on the end of the grip, when it can get there
+        // The left on the end of the grip, when it can get there and has nothing of its own
+        if (Left || Sword.Pair is { Drawn: true }) return;
         Vector3 pommel = blade.Origin - way * 0.12f;
         float near = weight * (1f - Mathf.SmoothStep(0.52f, 0.66f, pommel.DistanceTo(Shoulder(0))));
         if (near > 0.01f || Owns) Ik.Left = new HandIK.Hand { Target = pommel - aim * 0.09f, Weight = near, Aim = aim, Up = up, AimWeight = near, Joint = Vector3.Down - body.GlobalBasis.X * 0.7f };
@@ -74,7 +91,7 @@ public partial class SwordArms : Node
     private void Fling()
     {
         if (Mesh == null) return;
-        var loose = WeaponModels.Sword();
+        var loose = Sword.Kind.Model();
         loose.TopLevel = true;
         var body = Sword.Fighter.Body;
         body.GetParent().AddChild(loose);

@@ -16,6 +16,7 @@ public enum GainRate { Off, Normal, X10, X100, Max }
 public sealed class WeaponFamiliarity
 {
     public const string Pistol = "pistol", Knife = "knife", Daggers = "daggers", Unarmed = "unarmed", Hammer = "hammer", Sword = "sword", Sticks = "sticks", Staff = "staff";
+    public const string Axe = "axe", Mace = "mace", Spear = "spear", Warhammer = "warhammer", Halberd = "halberd";
 
     public const float MaxXp = 3000f, Curve = 0.6f;
     public const float CarryOver = 0.5f;                                // of the best weapon in the same family
@@ -31,8 +32,9 @@ public sealed class WeaponFamiliarity
     {
         [Pistol] = WeaponFamily.Handguns, [Knife] = WeaponFamily.Blades, [Daggers] = WeaponFamily.Blades, [Unarmed] = WeaponFamily.Unarmed,
         [Hammer] = WeaponFamily.Bludgeons, [Sword] = WeaponFamily.Blades, [Sticks] = WeaponFamily.Bludgeons, [Staff] = WeaponFamily.Staffs,
+        [Axe] = WeaponFamily.Blades, [Mace] = WeaponFamily.Bludgeons, [Warhammer] = WeaponFamily.Bludgeons, [Spear] = WeaponFamily.Staffs, [Halberd] = WeaponFamily.Staffs,
     };
-    public static readonly HashSet<string> Heavy = [Hammer, Sword];
+    public static readonly HashSet<string> Heavy = [Hammer, Sword, Axe, Mace, Warhammer, Halberd];
 
     public static string KindOf(string weapon) => weapon.Split('#')[0];
     public static WeaponFamily? FamilyOf(string weapon) => Families.TryGetValue(KindOf(weapon), out var family) ? family : null;

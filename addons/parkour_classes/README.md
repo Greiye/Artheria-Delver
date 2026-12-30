@@ -310,6 +310,8 @@ It is learned like any weapon, fastest by the Duelist. Taken from someone's hand
 
 In your own game: `Sword` is a node with `Steering`, `Steer`, `Swing`, `Break` and `Tick`, for players and enemies alike. `SwordArms` draws it in a humanoid's hands and `SwordDrill` fences for an enemy. Times, damage and how forgiving blocks and parries are, are its exports.
 
+Every melee weapon is held and steered the same way (`SteeredWeapon.All`: sword, dagger, twin daggers, axe, mace, hammer, stick, staff, spear, warhammer, halberd). A kind is only its model and where along it, in metres from the hand, the striking part begins and ends; damage and timing are the sword's for all of them. `ClassController.Carried` is what a character owns, `Hold(item)` takes one in hand; a tap of the draw button draws the last one and holding it sets `Choosing` for the host to show them. With twin daggers (`SteeredWeapon.Twin`) a second `Sword`, `ClassController.Off`, is in the left hand: the stick's left half steers it and the right half the other, and whichever isn't steered waits at `TwinGuard`.
+
 A move of a class can go through the same blade: `Sword.Do(from, work)` is a cut from any side with its own damage, pace and stamina (`SwordWork`), one with `Beats` knocks a blade aside or disarms, and `Feint` calls a cut off. A kit that says `Fences` draws the sword as its own weapon.
 
 ### The Duelist

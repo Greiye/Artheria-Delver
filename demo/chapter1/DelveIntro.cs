@@ -581,6 +581,8 @@ public partial class DelveIntro : Node3D
         // The longsword goes by the same name as the usual blade, so the hand knows it. A sword is all it looks like so far
         player.Carry(ware.Cue == "longsword" ? new WeaponItem { Id = WeaponFamiliarity.Knife, Name = "Longsword", Slot = Weapon.Knife, Made = new MadeWeapon { Mesh = LooseWeapon.OneMesh(WeaponModels.Sword()), Swing = 34f, Stab = 40f, Throw = 30f, Reach = 1.5f } }
             : ware.Cue == "daggers" ? WeaponItem.Own(Weapon.Knife) : null);
+        // And the same weapon to steer, on the draw button
+        player.CarrySteered(ware.Cue switch { "daggers" => WeaponFamiliarity.Daggers, "staff" => WeaponFamiliarity.Staff, "spear" => WeaponFamiliarity.Spear, "axe" => WeaponFamiliarity.Axe, _ => WeaponFamiliarity.Sword });
         if (ware.Cue == "spear") Tip(player.Classes.Kit, StaffTip.Spear);
         player.SetMeta("ware", ware.Cue);
         TakeUp(player);

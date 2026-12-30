@@ -15,6 +15,7 @@ public partial class Chapter1
 
     private void Sink(Vector3 top, float reach)
     {
+        LoseTraps(top, reach);
         Vector3 at = ToLocal(top);
         foreach (var child in GetChildren())
         {
@@ -30,5 +31,6 @@ public partial class Chapter1
     {
         foreach (var (node, y) in _sunk) if (IsInstanceValid(node)) node.CreateTween().TweenProperty(node, "position:y", y, 0.1f);
         _sunk.Clear();
+        MendTraps();
     }
 }

@@ -43,6 +43,7 @@ Traps (`Chapter1.Traps.cs`): Architect's machine parts, laid out in code with `M
 Floor 1: a dart plate at the landing. Floor 2: two blades and a run of spikes on the safe way, a dart wall on the right of the gallery;
 the quick way over the blocks is clear. Floor 3: flame jets, two presses and a step of spikes, each with a gap or a moment to pass.
 A hit takes stamina first and blood only when that is gone (`Chapter1Rules.TrapHit`). Enemies take the full harm, the companion and allies none.
+A plate or spikes go down with their flagstone when it breaks, and are back when the floor is mended.
 Test: `tests/chapter_traps_test.tscn`.
 
 ## Project Delve intro (2026-12-29, rough version in plain blocks)

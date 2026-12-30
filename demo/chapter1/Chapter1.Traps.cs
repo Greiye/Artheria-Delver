@@ -1,3 +1,4 @@
+using System.Linq;
 using BuildingModule;
 using Godot;
 using ParkourClasses;
@@ -9,9 +10,12 @@ using ParkourClasses;
 //   Floor 3   flames out of the second step, presses on the fourth, spikes on the sixth
 public partial class Chapter1
 {
-    public BuildingMachines CavernTraps { get; private set; }
-    public BuildingMachines GalleryTraps { get; private set; }
-    public BuildingMachines AscentTraps { get; private set; }
+    private sealed record TrapSet(MachineTable Table, Material Stone, Node3D Floor, string Name) { public BuildingMachines Machines; public bool Short; }
+
+    private TrapSet _cavern, _gallery, _ascent;
+    public BuildingMachines CavernTraps => _cavern.Machines;
+    public BuildingMachines GalleryTraps => _gallery.Machines;
+    public BuildingMachines AscentTraps => _ascent.Machines;
 
     private const float South = Mathf.Pi, East = Mathf.Pi / 2f, West = -Mathf.Pi / 2f;      // ways a front can face: towards -Z, +X and -X
     private const float Shafts = Ground + 4f;                                               // height of the axles in the gallery
@@ -19,16 +23,40 @@ public partial class Chapter1
     private static float StepAt(int i) => Ground + i * 1.5f;
     private static float StepZ(int i) => 76f + i * 4.5f;
 
-    private BuildingMachines Run(MachineTable table, CaveKit kit, Node3D floor, string name)
+    private TrapSet Run(MachineTable table, CaveKit kit, Node3D floor, string name)
     {
-        var machines = BuildingMachines.Of(table, 1, _ => kit.Masonry);
-        machines.Name = name;
+        var set = new TrapSet(table, kit.Masonry, floor, name);
+        Start(set);
+        return set;
+    }
+
+    private void Start(TrapSet set)
+    {
+        if (set.Machines != null) { set.Floor.RemoveChild(set.Machines); set.Machines.QueueFree(); }
+        var machines = BuildingMachines.Of(set.Table, 1, _ => set.Stone);
+        machines.Name = set.Name;
         machines.ProcessMode = ProcessModeEnum.Disabled;
-        floor.AddChild(machines);
+        set.Floor.AddChild(machines);
+        (set.Machines, set.Short) = (machines, false);
         // The companion and the soldiers of the band know their way about
         TrapHarm.Serve(machines, Player, who => who == Self || who.Body is ClassEnemy and not ClassAlly, Deal);
-        return machines;
     }
+
+    // Plates and spikes go with the flagstone they are in, and work again once the floor is whole
+    private void LoseTraps(Vector3 top, float reach)
+    {
+        foreach (var set in new[] { _cavern, _gallery, _ascent })
+        {
+            Vector3 at = set.Machines.ToLocal(top);
+            var gone = set.Machines.Parts.Values.Where(part => part.Type is "logic_plate" or "trap_spikes" && Mathf.Abs(part.Box.Position.Y - at.Y) < 0.3f
+                && Mathf.Max(Mathf.Abs(part.At.X - at.X), Mathf.Abs(part.At.Z - at.Z)) <= reach).Select(part => part.Id).ToArray();
+            if (gone.Length == 0) continue;
+            set.Short = true;
+            set.Machines.Drop(gone);
+        }
+    }
+
+    private void MendTraps() { foreach (var set in new[] { _cavern, _gallery, _ascent }) if (set.Short) Start(set); }
 
     private void CavernTrap(CaveKit kit)
     {
@@ -36,7 +64,7 @@ public partial class Chapter1
         var table = new MachineTable();
         int plate = table.Add("logic_plate", new(0f, 0.01f, -25.5f));
         foreach (float y in new[] { 0.75f, 1.25f }) table.Link(plate, table.Add("trap_darts", new(-5.65f, y, -25.5f), East, 11.5f, 2f));
-        CavernTraps = Run(table, kit, _upper, "CavernTraps");
+        _cavern = Run(table, kit, _upper, "CavernTraps");
     }
 
     private void GalleryTrap(CaveKit kit)
@@ -64,7 +92,7 @@ public partial class Chapter1
         // Spikes across the safe way, up and down for as long as anyone is here
         int clock = table.Add("logic_not", new(-8.4f, Ground + 2f, 36.5f));
         foreach (float z in new[] { 36f, 37f }) for (float at = -6.5f; at < -2f; at++) table.Link(clock, table.Add("trap_spikes", new(at, Ground, z), time: 2f));
-        GalleryTraps = Run(table, kit, _lower, "GalleryTraps");
+        _gallery = Run(table, kit, _lower, "GalleryTraps");
     }
 
     private void AscentTrap(CaveKit kit)
@@ -90,7 +118,7 @@ public partial class Chapter1
         // Spikes over the whole width, every other one on the other beat
         for (int row = 0; row < 2; row++)
             for (int i = 0; i < 10; i++) table.Link(clock, table.Add("trap_spikes", new(i - 4.5f, StepAt(5), StepZ(5) - 0.5f + row), time: (i / 2 + row) % 2 == 0 ? 2.6f : 1.8f));
-        AscentTraps = Run(table, kit, _lower, "AscentTraps");
+        _ascent = Run(table, kit, _lower, "AscentTraps");
     }
 
     private void Traps()

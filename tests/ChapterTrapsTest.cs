@@ -76,6 +76,16 @@ public partial class ChapterTrapsTest : Node
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }
 
+    private int Spikes() => _chapter.GalleryTraps.Parts.Values.Count(p => p.Type == "trap_spikes");
+
+    private void Break(float x, float y, float z)
+    {
+        Vector3 at = Chapter1.Site + new Vector3(x, y, z);
+        foreach (var floor in GetTree().GetNodesInGroup("stone_floors").OfType<StoneFloor>().Where(f => _chapter.IsAncestorOf(f)))
+            if (_player.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 0.3f, at + Vector3.Down * 0.3f)) is { Count: > 0 } hit && hit["collider"].AsGodotObject() == floor)
+                for (int i = 0; i < 40 && floor.HealthAt(at) > 0f; i++) floor.TakeBlow(200f, at, Vector3.Down);
+    }
+
     private static bool Awake(BuildingMachines machines) => machines.CanProcess();
 
     private async Task Cavern()
@@ -89,6 +99,14 @@ public partial class ChapterTrapsTest : Node
         Put(3f, 0.1f, -28f);
         await Walk(3f, -23.8f); await Walk(0f, -22.6f);
         Check("Round the plate, nothing happens", _struck == 0, $"{_struck}");
+        int parts = _chapter.CavernTraps.Parts.Count;
+        Put(3f, 0.1f, -28f);
+        Break(0f, 0f, -25.5f);
+        await Frames(5);
+        Check("The plate goes with its flagstone, the darts stay", _chapter.CavernTraps.Parts.Values.All(p => p.Type == "trap_darts") && _chapter.CavernTraps.Parts.Count == parts - 1, string.Join(' ', _chapter.CavernTraps.Parts.Values.Select(p => p.Type)));
+        StoneFloor.Mend(_chapter);
+        await Frames(5);
+        Check("A mended floor has its plate again", _chapter.CavernTraps.Parts.Count == parts && Awake(_chapter.CavernTraps));
         Self.Stamina = 0f;
         float before = Self.Health;
         Put(0f, 0.1f, -26.8f); Self.Stamina = 0f;
@@ -127,6 +145,13 @@ public partial class ChapterTrapsTest : Node
         Check("On a plate the dart wall shoots", _struck > 0 && _heard.Contains("trap_dart"), $"{_struck}");
         Put(-4.5f, -11.9f, 36f); _heard.Clear();
         Check("Spikes come up on the left", await Until(() => _struck > 0 && _heard.Contains("trap_spikes"), 400), $"stamina {Self.Stamina:0}");
+        int spikes = Spikes();
+        Break(-4.5f, -12f, 36f);
+        await Frames(5);
+        Check("Broken flagstones take their spikes along, the rest go on", Spikes() < spikes && Spikes() > 0, $"{Spikes()} of {spikes}");
+        StoneFloor.Mend(_chapter);
+        await Frames(5);
+        Check("They are back with the floor", Spikes() == spikes, $"{Spikes()}");
         Put(0.6f, -11.9f, 24.5f);
         await Frames(420);
         Check("The quick way is clear of all of them", _struck == 0 && Self.Health == Self.MaxHealth, $"{_struck}, health {Self.Health} of {Self.MaxHealth} at {At}, last {_last}");

@@ -236,6 +236,7 @@ public partial class LevelTest : Node
         await Open(3);
         var dog = _chapter.Company.Dog;
         int secrets = 0, ways = 0;
+        Check("The dog's tail swings", dog.FindChild("TailChain", true, false) is SpringBoneSimulator3D { SettingCount: 3 });
         dog.Barked += mind => { if (mind == Pet.Mind.Secret) secrets++; else ways++; };
         Put(4f, 30f);
         Check("The dog goes to a secret nearby and barks", await Until(() => secrets > 0, 600), $"{dog.Doing} {Local(dog)}");

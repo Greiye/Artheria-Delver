@@ -16,6 +16,7 @@ public partial class DogBody : Node3D
         var model = GD.Load<PackedScene>("res://demo/chapter1/company/dog.glb").Instantiate<Node3D>();
         (model.RotationDegrees, model.Scale) = (new(0f, 180f, 0f), Vector3.One * 0.5f);
         _lean.AddChild(model);
+        Pet.SwingTail(model);
         _anim = (AnimationPlayer)model.FindChildren("*", "AnimationPlayer", true, false)[0];
         foreach (var name in new[] { "idle", "walk", "trot", "run", "sit" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
         _anim.Play("idle");

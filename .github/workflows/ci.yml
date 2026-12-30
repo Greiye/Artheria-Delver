@@ -132,6 +132,7 @@ jobs:
           - ragdoll_joint_test
           - rideables_test
           - rope_swing_test
+          - rope_test
           - scene_tuning_test
           - sim_spike_test
           - skill_tree_test

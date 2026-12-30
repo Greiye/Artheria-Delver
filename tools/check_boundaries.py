@@ -3,7 +3,8 @@
 
 Scans addons/**/*.cs for cross-module namespace references and fails
 (exit 1, file:line list) on any reference not in ALLOWED below.
-Addons must also never reference demo code (Demo* types).
+Addons must also never reference demo code (Demo* types). GDScript modules
+may name no res:// path outside their own folder.
 
 Stdlib only. Run from anywhere:  python3 tools/check_boundaries.py
 CI wiring lands in the CI PR; until then run it before pushing a PR
@@ -49,6 +50,9 @@ ALLOWED = {
     "parkour_dialogue": set(),  # DialogueManagerRuntime (vendored) only
 }
 
+# Modules in GDScript have no namespace: they may name no res:// path outside their own folder.
+GDSCRIPT_MODULES = ["machines", "verlet_ropes"]
+
 ROOT = Path(__file__).resolve().parent.parent
 ADDONS = ROOT / "addons"
 
@@ -87,6 +91,17 @@ def main() -> int:
                     violations.append(
                         f"{rel}:{lineno}: {module} references demo code — "
                         f"addons must never depend on demo/")
+    for module in GDSCRIPT_MODULES:
+        module_dir = ADDONS / module
+        if not module_dir.is_dir():
+            violations.append(f"addons/{module}: folder missing (stale GDSCRIPT_MODULES entry?)")
+            continue
+        for path in sorted(module_dir.rglob("*.gd")):
+            checked += 1
+            for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                for target in re.findall(r'res://[^"\')\s]+', raw.split("#", 1)[0]):
+                    if not target.startswith(f"res://addons/{module}/"):
+                        violations.append(f"{path.relative_to(ROOT)}:{lineno}: {module} names {target}")
     if violations:
         print(f"BOUNDARY CHECK FAILED: {len(violations)} violation(s)")
         for v in violations:
@@ -95,7 +110,7 @@ def main() -> int:
               "tools/check_boundaries.py + the module contract together.")
         return 1
     print(f"Boundary check passed: {checked} files in "
-          f"{len(NAMESPACES)} modules, no forbidden references.")
+          f"{len(NAMESPACES) + len(GDSCRIPT_MODULES)} modules, no forbidden references.")
     return 0
 
 

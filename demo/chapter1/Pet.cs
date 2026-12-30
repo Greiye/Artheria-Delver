@@ -28,12 +28,19 @@ public partial class Pet : Node3D
         var model = GD.Load<PackedScene>("res://demo/chapter1/company/dog.glb").Instantiate<Node3D>();
         (model.RotationDegrees, model.Scale) = (new(0f, 180f, 0f), Vector3.One * 0.36f);
         AddChild(model);
+        SwingTail(model);
         _anim = (AnimationPlayer)model.FindChildren("*", "AnimationPlayer", true, false)[0];
         foreach (var name in new[] { "idle", "walk", "trot", "run", "sit" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
         _anim.Play("idle");
         AddChild(_voice = new AudioStreamPlayer3D { Stream = GD.Load<AudioStream>("res://demo/chapter1/company/bark.wav"), Position = Vector3.Up * 0.5f, UnitSize = 6f, MaxDistance = 40f });
         Runner = null;
     }
+
+    // Tail and ears lag behind the body. Stiffness, drag and gravity of each; stiffer ears only flick
+    public static GodotObject SwingTail(Node3D model) => GD.Load<GDScript>("res://addons/verlet_ropes/tail_chain.gd").Call("grow", model, new Godot.Collections.Dictionary
+    {
+        ["tail_1"] = new Vector3(6f, 0.35f, 0f), ["ear_1_l"] = new Vector3(16f, 0.4f, 0f), ["ear_1_r"] = new Vector3(16f, 0.4f, 0f),
+    }).AsGodotObject();
 
     public void Take(Route route)
     {

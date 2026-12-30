@@ -25,6 +25,7 @@ The project began as a parkour module and has grown into a game. Its main moveme
 | `addons/agent_ai/` | Game-agnostic AI core used by the enemy adapter |
 | `addons/building_module/` | Loader for `.building.json` building data |
 | `addons/machines/` | Machines and traps in buildings, copied from Artheria-Architect |
+| `addons/verlet_ropes/` | Ropes and chains that can be cut, swinging tails (GDScript) |
 | `addons/parkour_dialogue/` | Dialogue service and game integration |
 | `addons/capture_tool/` | Reusable screenshot and clip capture |
 | `addons/parkour_sim/` | Early simulation-core spike |

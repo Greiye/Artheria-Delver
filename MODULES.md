@@ -35,9 +35,11 @@ forbidden. `demo/` may reference every addon; addons must never reference
 | `addons/world_stream` | `WorldStream` | — (engine only) | hand-made cells that load and unload by distance |
 | `addons/rideables` | `Rideables` | — (engine only) | horse, rowboat, benches, ferries and lifts |
 | `addons/paper_journal` | `PaperJournal` | — (engine only) | a blank book to draw in |
+| `addons/verlet_ropes` | — (GDScript) | — (engine only) | ropes and chains that can be cut, swinging tails |
 
 Enforced by `tools/check_boundaries.py` (stdlib Python, scans
-`addons/**/*.cs` for cross-module namespace and demo references):
+`addons/**/*.cs` for cross-module namespace and demo references, and the
+GDScript modules for paths outside their own folder):
 
 ```sh
 python3 tools/check_boundaries.py   # exit 1 + file:line list on violation

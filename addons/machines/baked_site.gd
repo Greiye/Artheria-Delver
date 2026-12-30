@@ -28,6 +28,11 @@ static func read(table: Variant) -> BakedSite:
 			site.reaches[id] = d.reach
 		if JsonText.is_num(d.get("swing")):
 			site.swings[id] = d.swing
+		var carried := MovingLoad.from_rows(d.get("carry"))
+		if carried != null:
+			site.loads[id] = carried
+		if RotationParts.is_part(d.type) and NaturalPower.is_natural(RotationParts.PARTS[d.type].kind):
+			site.drives[id] = JsonText.num(d.get("drive", 1.0))  # older files don't say
 		if d.get("floor") is String:
 			site.floors[id] = Color.from_string(d.floor, Color.GRAY)
 	for e: Variant in JsonText.list(table.get("links")):
@@ -35,6 +40,13 @@ static func read(table: Variant) -> BakedSite:
 				and known.has(int(e[0])) and known.has(int(e[1])):
 			site.links.append(LogicLink.new(int(e[0]), int(e[1]), JsonText.text(e[2]) if e.size() > 2 else ""))
 	return site if not site.decor.is_empty() else null
+
+
+## A crate that hangs or stands starts inside its own body, which the ray ignores.
+func fall(from: Vector3, reach: float) -> float:
+	if works == null or not works.is_inside_tree():
+		return super(from, reach)
+	return clear_way(from, Vector3.DOWN, reach)
 
 
 ## What a turret sees past, at this moment: shut doors block it too, bodies don't.

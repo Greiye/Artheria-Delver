@@ -5,7 +5,7 @@ using ParkourClasses;
 using ParkourWeapons;
 using SpellOrbs;
 
-// The spell orbs, carried on the items page of the weapon wheel
+// The spell orbs, carried on the items page of the weapon wheel. What is worn is on it too: DemoPlayer.Rope.cs
 public partial class DemoPlayer
 {
     public const string UseOrbAction = "orb_use", WheelPageAction = "wheel_page";
@@ -17,7 +17,7 @@ public partial class DemoPlayer
     private void SetUpOrbs()
     {
         AddChild(Orbs = new SpellOrbRig());
-        _orbItems = [null, new WeaponItem { Id = "orb_sonar", Name = "Sonar Orb", Slot = Weapon.None }, new WeaponItem { Id = "orb_lidar", Name = "Lidar Orb", Slot = Weapon.None }];
+        _orbItems = [null, new WeaponItem { Id = "orb_sonar", Name = "Sonar Orb", Slot = Weapon.None }, new WeaponItem { Id = "orb_lidar", Name = "Lidar Orb", Slot = Weapon.None }, null, null];      // the last two are worn: SetUpRope
         Orbs.Lidar.Mask = Motor.WorldMask | Combatant.FighterLayer;
         Orbs.Lidar.Exclude = [GetRid()];
         Orbs.Lidar.IsFoe = what => what is CombatDummy { Combatant: { IsAlive: true, Team: not 0 } };

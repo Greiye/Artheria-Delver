@@ -29,7 +29,7 @@ public partial class ParkourMotor
 
     public bool IsOnBar { get; private set; }
     public bool IsOnPole { get; private set; }
-    public bool IsHolding => IsOnBar || IsOnPole || IsOnZip || IsOnPipe;
+    public bool IsHolding => IsOnBar || IsOnPole || IsOnZip || IsOnPipe || IsRoping;
     public Vector3 BarPoint { get; private set; }       // where the hands hold the bar, or the pole's axis at the feet
     public Vector3 BarAxis { get; private set; }
     public Vector3 SwingForward { get; private set; }   // the way the character faces

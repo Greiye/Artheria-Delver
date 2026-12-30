@@ -126,6 +126,7 @@ public partial class DemoPlayer : CharacterBody3D
         Hud.GetParent().AddChild(Wheel = new WeaponWheel());
         SetUpCombatControls();
         SetUpOrbs();
+        SetUpRope();
         SetUpUiInteract();
         SetUpOverlays();
         AddChild(Carried = new CarrySlots { Weapons = Weapons });
@@ -345,6 +346,8 @@ public partial class DemoPlayer : CharacterBody3D
     // The action each of the panel's rows is outside combat
     private string ActionNow(PadSlot slot) => slot switch
     {
+        PadSlot.RT when LineHasRight => RopeSwingAction,
+        PadSlot.LT when LineHasLeft && !MovesLimbs => RopePullAction,
         PadSlot.LT => MovesLimbs ? "limb_left_hand" : "aim",
         PadSlot.RT => MovesLimbs ? "limb_right_hand" : Motor.PrimeStanceEnabled && Weapons.Current == Weapon.None ? "prime_stance" : "attack",
         PadSlot.X => MovesLimbs ? "limb_left_leg" : "dash", PadSlot.Y => "jump",
@@ -363,6 +366,7 @@ public partial class DemoPlayer : CharacterBody3D
         PadSlot.Y when Motor.IsRagdolling => "Spread out",
         PadSlot.Y when MovesLimbs => "Spring up",
         _ when Motor.IsRagdolling => "",
+        _ when RopeText(slot) is { } says => says,
         _ when Classes.Kit is { NonCombat: true } moves && moves.Label(slot) is { Length: > 0 } says => says,
         PadSlot.LT when Classes.Kit is { NonCombat: true } => "",
         PadSlot.X => Motor.IsProne ? (Motor.IsSupine ? "Roll onto front" : "Roll onto back") : Motor.IsCrouching ? "" : "Dash, lunge (hold)",
@@ -633,6 +637,7 @@ public partial class DemoPlayer : CharacterBody3D
         bool ownClass = Classes.Kit is ParkourKit;
         bool parkourControls = ownClass || (Classes.Kit is not (null or ParkourSports.BasketballKit or BardKit { Playing: true }) && !Classes.InCombat);
         Motor.PrimeStanceEnabled = parkourControls && Weapons.Current == Weapon.None && !Classes.InCombat && PropHands.AttackText == "";
+        ReadRope();
         Motor.SpinModifierEnabled = parkourControls && !Classes.InCombat;
         Motor.PrecisionModeEnabled = parkourControls;
         Motor.ManualPower = parkourControls;
@@ -643,7 +648,9 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.RagdollInputEnabled = Classes.Kit is not ParkourClasses.BardKit { Playing: true };
         float yaw = Rotation.Y;
         Look(dt / (float)Engine.TimeScale); // looking round stays quick in slow motion
-        Smoother.Turned(Classes.FacesTarget ? Mathf.AngleDifference(yaw, Rotation.Y) : 0f);
+        bool rounds = Mathf.Abs(Motor.ViewTurn) > 0.0001f;
+        if (rounds) RotateY(Motor.ViewTurn);
+        Smoother.Turned(Classes.FacesTarget || rounds ? Mathf.AngleDifference(yaw, Rotation.Y) : 0f);
         Vector2 input = Input.GetVector(ButtonMap.Id("left"), ButtonMap.Id("right"), ButtonMap.Id("forward"), ButtonMap.Id("backward"));
         Vector3 wishDir = Motor.Stagger((GlobalBasis * new Vector3(input.X, 0f, input.Y)).Normalized());
 
@@ -933,6 +940,8 @@ public partial class DemoPlayer : CharacterBody3D
         { hud.Append("Grip "); AppendNum(hud, Motor.Grip * 100f, "0"); hud.Append("%, "); AppendNum(hud, Motor.Grip * row.GripTime, "0"); hud.Append(" s left\n"); }
         if (Motor.IsHanging) hud.Append(Say("On ledge: sideways to shimmy, {jump} up / to the side / away, {slide} drop"));
         if (Motor.IsLimbClimbing) hud.Append(Say("Climbing: push to move. Hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} to place one limb. {jump} springs up, {slide} lets go")).Append(Drag.Enabled ? "Drag a hand or foot onto a hold with the mouse. Hold the right button to look\n" : "");
+        if (Motor.IsRopeSwinging) hud.Append(Say("On the line: push to swing, let go of {rope_swing} on the way up, early to go far, late to go high. Push hard to one side at a wall's end to go round it"));
+        if (Motor.IsRopePulling) hud.Append(Say("{jump} just as you land to launch off, {slide} lets go"));
         if (Motor.IsOnBar) hud.Append(Say("On bar: push with the swing, {jump} lets go, {slide} drops"));
         if (Motor.IsOnPole) hud.Append(Say("On pole: forward climbs, back climbs down, sideways to go round, {jump} leaps, {slide} slides down"));
         if (Motor.IsOnZip) hud.Append(Say(Motor.IsZipping ? "Sliding: {slide} lets go, {jump} leaps off" : "On a line: push to climb along it, {slide} slides down, {jump} leaps off"));

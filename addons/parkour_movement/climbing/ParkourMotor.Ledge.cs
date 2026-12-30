@@ -172,6 +172,8 @@ public partial class ParkourMotor
 
         if (Input.IsActionJustPressed(SlideAction)) { ReleaseLedge(); Drop(-LedgeNormal); return; }
         if (Input.IsActionJustPressed(FlipAction) && AttemptRow().Has(Maneuver.Handstand) && TryClimbLedge()) { _pressUp = true; return; } // up onto the edge and into a handstand
+        if (_overTop && away < -0.5f && TryClimbLedge()) { _overTop = false; return; }
+        if (away > -0.5f) _overTop = false;
         if (JumpPressed)
         {
             if (away > 0.5f)

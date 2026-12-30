@@ -81,6 +81,7 @@ public partial class ParkourMotor : Node
         RefreshAllowed();
         bool wasBracing = IsBracing, wasSkidding = IsSkidding;
         IsBracing = IsSkidding = IsStarting = false;
+        ViewTurn = 0f;
         var row = AttemptRow();
         UpdateFreerun();
 
@@ -135,6 +136,7 @@ public partial class ParkourMotor : Node
             return result;
         }
 
+        if (!(IsOnBar || IsOnPole || IsOnZip || IsOnPipe) && StepRope(dt, wishDir, ref result)) return result;
         if (IsHolding)
         {
             if (IsOnZip) StepZip(dt, wishDir, ref result);
@@ -285,6 +287,7 @@ public partial class ParkourMotor : Node
     // What they were holding or balancing on has gone
     public void LetGo()
     {
+        EndRope();
         ReleaseZip();
         ReleasePipe();
         EndBalance();
@@ -296,6 +299,8 @@ public partial class ParkourMotor : Node
     public void CancelAll()
     {
         ResetLocomotionInputs();
+        EndRope();
+        RopeFlow = 0f;
         IsPowerJumping = false;
         (_spin, _landedSpin) = (Vector2.Zero, Vector2.Zero);
         StopRagdoll();

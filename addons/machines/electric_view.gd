@@ -158,6 +158,7 @@ func refresh(delta: float) -> void:
 			_lamps[id].material_override = works._lamp_on if sim.live(id) else works._lamp_off
 		for id in _sparks:
 			_sparks[id].visible = sim.live(id)
+			works.drone(id, "shock", sim.live(id), _sparks[id])
 	for id in _gauges:
 		var full := maxf(0.01, sim.fullness(id))
 		if absf(_gauges[id].scale.y - full) > 0.005:
@@ -192,6 +193,7 @@ func _aim(id: int, delta: float, awake: bool) -> void:
 	_heads[id].basis = Basis.from_euler(Vector3(-gun.pitch, gun.yaw - _heads[id].get_parent().rotation.y, 0))
 	if not fired:
 		return
+	works.say(id, "shot", gun.at)
 	works.traps.hurt(id, works.bodies[victim], gun.shots, delta)
 	var bolt := MeshInstance3D.new()
 	bolt.mesh = BoxMesh.new()

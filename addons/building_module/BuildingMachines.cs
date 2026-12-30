@@ -30,6 +30,11 @@ public partial class BuildingMachines : Node3D
     public event Action<Node3D> Dropped;        // a trapdoor starts to open under them
     public event Action<MachinePart> Fell;      // what held it has gone, and so has the part
     public event Action<MachinePart, Vector3> Rammed;       // a boulder ran into something solid: where, in the world
+    // A noise, and where in the world: click, lever, chest, warn, spikes, darts, flame, blade, crush, boulder, shot, door, door_shut,
+    // gate, gate_shut or lid. See MachineWorks.heard
+    public event Action<MachinePart, string, Vector3> Heard;
+    public event Action<MachinePart, string, Node3D> Droned;        // one that runs on begins, or with "" ends: saw, wall, boulder or shock. The node is what makes it
+    public Func<Color, Material> Flooring { get; init; } = DeltaTextures.Paint;     // for hidden plates, spikes and trapdoors
     public IReadOnlyDictionary<int, MachinePart> Parts { get; private set; }
 
     private Node3D _works;
@@ -42,17 +47,28 @@ public partial class BuildingMachines : Node3D
     internal static BuildingMachines Of(BuildingFile data, uint layer)
     {
         if (data.Machines == "") return null;
+        if (Of(data.Machines, layer) is { } machines) { machines.Transform = data.Settled; return machines; }
+        GD.PushWarning($"Building {data.Name}: its machines can't be read by this version");
+        return null;
+    }
+
+    // Machines with no building round them
+    public static BuildingMachines Of(MachineTable table, uint layer, Func<Color, Material> flooring = null) => Of(table.Rows, layer, flooring);
+
+    private static BuildingMachines Of(Variant table, uint layer, Func<Color, Material> flooring = null)
+    {
         var works = (Node3D)GD.Load<GDScript>(Works).New();
-        if (!(bool)works.Call("load_table", data.Machines, false, layer))
+        if (!(bool)works.Call("load_table", table, false, layer))
         {
-            GD.PushWarning($"Building {data.Name}: its machines can't be read by this version");
             works.Free();
             return null;
         }
-        var machines = new BuildingMachines { Name = "Machines", Transform = data.Settled, _works = works };
+        var machines = new BuildingMachines { Name = "Machines", _works = works, Flooring = flooring ?? DeltaTextures.Paint };
         machines.AddChild(works);
         works.Connect("harmed", Callable.From<long, long, string, float, bool>(machines.OnHarmed));
         works.Connect("dropped", Callable.From<long, long>((_, id) => { if (InstanceFromId((ulong)id) is Node3D body) machines.Dropped?.Invoke(body); }));
+        works.Connect("heard", Callable.From<long, string, Vector3>((id, what, at) => { if (machines.Parts.TryGetValue((int)id, out var part)) machines.Heard?.Invoke(part, what, machines.GlobalTransform * at); }));
+        works.Connect("droned", Callable.From<long, string, Node3D>((id, what, from) => { if (machines.Parts.TryGetValue((int)id, out var part)) machines.Droned?.Invoke(part, what, from); }));
         machines.Dress(layer);
         return machines;
     }
@@ -72,7 +88,7 @@ public partial class BuildingMachines : Node3D
         }
         // Hidden plates, spikes and trapdoors look like the floor they lie in
         foreach (var node in _works.FindChildren("*", "MeshInstance3D", true, false))
-            if (node.HasMeta("floor")) ((MeshInstance3D)node).MaterialOverride = DeltaTextures.Paint((Color)node.GetMeta("floor"));
+            if (node.HasMeta("floor")) ((MeshInstance3D)node).MaterialOverride = Flooring((Color)node.GetMeta("floor"));
         _boulders.Clear();
         foreach (var item in (Godot.Collections.Array)_works.Get("mech").AsGodotObject().Get("traps"))
         {

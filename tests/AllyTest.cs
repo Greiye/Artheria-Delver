@@ -257,7 +257,7 @@ public partial class AllyTest : Node
         Check("The station has both", _player.AlliesOn && _player.FoesOn && _player.Allies.All(a => Far(a) < 3f));
     }
 
-    // Every class finds its way to an enemy and hurts them
+    // Every class finds its way to an enemy and hurts them. A Bard sings between blows, which counts too: how many of each it gets to differs from run to run
     private async Task Fights(string name)
     {
         var foe = await Enemy("Generalist", 7f, still: true);
@@ -265,10 +265,16 @@ public partial class AllyTest : Node
         await With(name, 1, clear: false);
         Tuning.Damage = 1f;
         float lost = 0f;
-        int blows = 0;
+        int blows = 0, songs = 0;
+        Song? sung = null;
         foe.Combatant.Struck += (_, _, damage) => { if (damage > 0f) { blows++; lost += damage; } };
-        for (int i = 0; i < 1500; i++) { await Frames(1); foe.Combatant.Health = foe.Combatant.MaxHealth; }
-        Check($"{name} fights", blows >= 4, $"{blows} blows, {lost:0} damage in 25 s, {Far(First):0.0} m from the player");
+        for (int i = 0; i < 1500; i++)
+        {
+            await Frames(1);
+            foe.Combatant.Health = foe.Combatant.MaxHealth;
+            if (First.Classes.Kit is BardKit bard && bard.Singing != sung && (sung = bard.Singing) != null) songs++;
+        }
+        Check($"{name} fights", blows > 0 && blows + songs >= 4, $"{blows} blows, {(songs > 0 ? $"{songs} songs, " : "")}{lost:0} damage in 25 s, {Far(First):0.0} m from the player");
         Tuning.Damage = 0.5f;
     }
 

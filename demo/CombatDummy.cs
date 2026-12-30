@@ -114,6 +114,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Play("idle");
         _anim.Advance(GD.Randf() * 2f);
 
+        Combatant.Raised += () => { _down = 0f; Arm(); CollisionLayer = Combatant.FighterLayer; };
         Combatant.Died += () => { _down = DownTime; Striker.Cancel(); CollisionLayer = 0; if (IsCrawling) { StopCrawling(); _onFront = true; OneShot("fall_front", 3.84f, 3.85f, 0.05f, 0.3f); } else if (Combatant.HeldPoseWeight > 0.5f) LieAsHeld(); else if (!_floored) OneShot("fall_back", 0.06f, 0.56f, 0.6f); _floored = true; };
         Combatant.Struck += Feel;
         Striker.Started += Swing;
@@ -283,9 +284,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     protected void Rise(float dt)
     {
         if (_down <= 0f || !GetsUp || (_down -= dt) > 0f) return;
-        Combatant.Restore();
-        Arm();
-        CollisionLayer = Combatant.FighterLayer;
+        Combatant.Raise();
     }
     protected virtual bool GetsUp => true;
 

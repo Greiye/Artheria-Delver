@@ -31,7 +31,8 @@ public partial class Sword : Node
     [Export] public float LockTime { get; set; } = 2.5f;
     [Export] public float CatchTime { get; set; } = 1.4f;
     [Export] public float ShoveCost { get; set; } = 20f;            // stamina, to break a lock
-    [Export] public float Steadiness { get; set; } = 0.035f;        // of the stick's travel: a thumb's small movements this size don't reach the blade. 0 passes them all on
+    public const float Thumb = 0.035f;                              // the Steadiness for a player's
+    [Export] public float Steadiness { get; set; }                  // of the stick's travel: movements this small don't reach the blade. 0 passes them all on, for whoever has no thumb
     [Export] public float Tremor { get; set; }                      // 0..1: an old or failing hand. The blade shakes about where it is steered, a player's and anyone else's
     [Export] public bool Parries { get; set; } = true;              // false: its holder only ever blocks
     [Export] public bool Catches { get; set; } = true;
@@ -240,7 +241,8 @@ public partial class Sword : Node
     {
         float tremor = Mathf.Clamp(Tremor, 0f, 1f), slack = Steadiness * (1f - tremor);
         Vector2 held = _held ?? stick, away = stick - held;
-        if (away.Length() > slack) held = held.Lerp(stick - away.Normalized() * slack, slack <= 0f ? 1f : 1f - Mathf.Exp(-dt / 0.04f));
+        if (away.Length() > 0.15f) held = stick;        // meant, and followed at once: a feint is over in a few frames
+        else if (away.Length() > slack) held = held.Lerp(stick - away.Normalized() * slack, slack <= 0f ? 1f : 1f - Mathf.Exp(-dt / 0.04f));
         _held = held;
         if (tremor <= 0f) return held;
         _shake += dt;

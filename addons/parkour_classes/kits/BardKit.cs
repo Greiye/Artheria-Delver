@@ -103,6 +103,9 @@ public partial class BardKit : ClassKit
 
     protected override string WhyNot(string action) => !Playing && action == "bard_finale" && Crescendo < 10f ? "Needs 10 crescendo" : "";
 
+    internal protected override bool QuickPick(int which) { _picked = which; Host.Say($"{InSet(which).Name} picked"); return true; }
+    public override string QuickText(int which) => $"Pick {InSet(which).Name}";
+
     public override void Tick(float dt, Vector3 wishDir)
     {
         TakeSet();

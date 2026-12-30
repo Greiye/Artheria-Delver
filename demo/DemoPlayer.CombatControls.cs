@@ -62,7 +62,11 @@ public partial class DemoPlayer
             InputMap.AddAction("boxing_block", 0.5f);
             InputMap.ActionAddEvent("boxing_block", new InputEventKey { PhysicalKeycode = Key.B, Device = -1 });
         }
-        EnsureAction("boxing_stance", Key.T, JoyButton.DpadUp);
+        if (!InputMap.HasAction(ButtonMap.Id("boxing_stance")))      // on the pad it is LB held; D-pad up changes the layout
+        {
+            InputMap.AddAction("boxing_stance", 0.5f);
+            InputMap.ActionAddEvent("boxing_stance", new InputEventKey { PhysicalKeycode = Key.T, Device = -1 });
+        }
         // Power is RT / V. R3 is the lock toggle alone; body shots come
         // from head control, not a modifier button.
         if (!InputMap.HasAction(ButtonMap.Id("boxing_power")))
@@ -108,7 +112,7 @@ public partial class DemoPlayer
 
     private void ReadCombatControls(float dt)
     {
-        bool fullSpectrumBoxer = Classes.Kit is BoxerKit && Classes.InCombat;
+        bool shared = Classes.Fighting && Classes.InCombat, fullSpectrumBoxer = Classes.Kit is BoxerKit && Classes.InCombat && !shared;     // in the fighting layout the right stick only looks
         if (!fullSpectrumBoxer) ReadModeRadial(dt);
         if (Classes.Kit is ParkourSports.BasketballKit) { ReadBoxing(dt); return; }     // the triggers and the stick are for the ball
         if (Classes.Kit is { NonCombat: true } || LineHasRight || (LineHasLeft && Input.IsActionPressed(ButtonMap.Id(RopePullAction))))       // no foe is ever picked out, faced or struck
@@ -119,19 +123,19 @@ public partial class DemoPlayer
             _prevStick = RightStick;
             return;
         }
-        SoftTarget = Classes.Kit is BoxerKit ? Classes.Target : SoftLock.Pick(Classes.Self);
+        SoftTarget = Classes.Kit is BoxerKit && !shared ? Classes.Target : SoftLock.Pick(Classes.Self);
         bool r2 = Input.IsActionPressed(ButtonMap.Id("attack")) && !(Motor.PrimeStanceEnabled && Input.IsActionPressed(Motor.PrimeStanceAction));
         // Soft lock: face nearest foe in cone while R2 held / attacking.
-        if (Classes.Kit is not BoxerKit && (r2 || Classes.Striker.IsBusy) && SoftTarget != null)
+        if ((Classes.Kit is not BoxerKit || shared) && (r2 || Classes.Striker.IsBusy) && SoftTarget != null)
         {
             Vector3 to = (SoftTarget.Body.GlobalPosition - GlobalPosition) with { Y = 0f };
             if (to.LengthSquared() > 0.01f)
                 Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-to.X, -to.Z), 10f * dt), 0f);
         }
-        if (!fullSpectrumBoxer) ReadDirectional(r2);
+        if (!fullSpectrumBoxer && !shared) ReadDirectional(r2);
         _clinchedThisFrame = false;
         ReadBoxing(dt);
-        if (!fullSpectrumBoxer) ReadGesture(dt, r2);
+        if (!fullSpectrumBoxer && !shared) ReadGesture(dt, r2);
         ReadSlideQte(dt);
         ReadParkourQte(dt);
         ReadGrapple();
@@ -194,7 +198,7 @@ public partial class DemoPlayer
 
     private void OnBoxingStruck(HitInfo hit, HitResult result, float damage)
     {
-        if (Classes.Kit is not BoxerKit) return;
+        if (Classes.Kit is not BoxerKit || Classes.Fighting) return;
         if (result == HitResult.Evaded) { _counter.OpenNow(); Flash("Counter!"); return; }
         // Leaning into it hurts more.
         if (result == HitResult.Hit && damage > 0f && !_leanBonusGuard
@@ -220,7 +224,7 @@ public partial class DemoPlayer
     private void ReadBoxing(float dt)
     {
         TickFlashes(dt);
-        bool boxer = Classes.Kit is BoxerKit;
+        bool boxer = Classes.Kit is BoxerKit && !Classes.Fighting;
         bool lean = Input.IsActionPressed(ButtonMap.Id("lean_dodge"));
         _leanHeld = lean ? _leanHeld + dt : 0f;
         Vector2 move = Input.GetVector(ButtonMap.Id("left"), ButtonMap.Id("right"), ButtonMap.Id("forward"), ButtonMap.Id("backward"));
@@ -240,7 +244,7 @@ public partial class DemoPlayer
         Classes.HostLean = _head.Lean;   // coil adds to this below
         _leanStick = new Vector2(_head.Slip, _head.HeadLow ? -0.6f : 0f);
 
-        if (_healTapped || !_healShared && Input.IsActionJustPressed(ButtonMap.Id("boxing_stance"))) ToggleStance();
+        if (Input.IsActionJustPressed(ButtonMap.Id("boxing_stance"))) ToggleStance();
         Classes.Self.LeadLeft = StanceRules.LeadLeft(_southpaw);
         _stanceLabel.Visible = Classes.InCombat && Ui.Effective != UiMode.Hidden;
         _stanceLabel.Text = (_southpaw ? "SOUTHPAW" : "ORTHODOX")

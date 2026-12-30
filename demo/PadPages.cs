@@ -9,7 +9,7 @@ public static class PadPages
 {
     public const string PrintedAt = "res://docs/gamepad-sheet.html";
 
-    public static PadPage[] All() => [OnFoot(), Climbing(), Swordplay(), Delve(), Described(new ParkourSports.BasketballKit()), .. DemoPlayer.ClassNames.Select(DemoPlayer.KitNamed).Where(k => k != null).Select(Described)];
+    public static PadPage[] All() => [OnFoot(), Climbing(), FightingButtons(), Swordplay(), Delve(), Described(new ParkourSports.BasketballKit()), .. DemoPlayer.ClassNames.Select(DemoPlayer.KitNamed).Where(k => k != null).Select(Described)];
 
     public static string Printed()
     {
@@ -32,7 +32,7 @@ public static class PadPages
             ("camera_mod", "Hold D-pad down and move the right stick vertically to zoom"),
             ("hud_controller", "F1: show or hide the gamepad overlay"),
             ("hud_all", "T: show or hide HUD layers"),
-            ("dash", "Dash when nothing to use is near. Hold: lunge"), (DemoPlayer.InteractAction, "Context, every class: pick up items, pull levers, press buttons (dojo summons)"), ("freerun", "Tap: next mode, default, parkour or free-running"), ("flip", "Flip: back, round-off, cartwheel or aerial. Crouched: handstand"),
+            ("dash", "Dash when nothing to use is near. Hold: lunge"), (DemoPlayer.InteractAction, "Context, every class: pick up items, pull levers, press buttons (dojo summons)"), ("freerun", "Tap: next mode, default, parkour or free-running. With weapons out: fighting or specialized buttons"), ("flip", "Flip: back, round-off, cartwheel or aerial. Crouched: handstand"),
             ("ragdoll", "D-pad left: hold to go limp"),
             ("sprint_toggle", "Sprint"), ("camera_view", "Camera view"), ("aim", "Aim. Tap: put a prop down"), ("attack", "RT: shoot, slash, throw. Empty-handed near a prop: pick it up, then swing it"),
             ("weapon_next", "Pistol, knives, hammer, none. Hold: weapon wheel, the right stick picks"), ("slowmo", "Slow motion (keyboard X)"), ("reset", ButtonMap.Of("reset", true).Any(e => e.IsAction("camera_view")) ? "Hold: start over" : "Start over"), ("pause", "Pause menu"),
@@ -43,6 +43,17 @@ public static class PadPages
             PadLayer.Bound("Class", "with a class, weapons away", ("prime_stance", "Hold into an obstacle: vault. Hold longer for jump power, aim with the left stick, let go to jump"), ("roll", "Recovery roll. With {prime_stance} at a drop: dive roll"), ("spin_modifier", "Hold in the air: the right stick turns the body")),
             PadLayer.Bound("Prone", "lying down", ("jump", "Stand up"), ("slide", "Rise to a crouch"), ("dash", "Roll over, face up or down")),
             PadLayer.Bound("Free", "free-running on", ("jump", "Front flip, webster, wallspin"), ("flip", "Handspring at a run")),
+        ]);
+    }
+
+    private static PadPage FightingButtons()
+    {
+        string rt = PadLayout.Name(PadSlot.RT, true);
+        return new("Fighting layout", $"The same buttons for every fighting class, once weapons are out. {MoveList.ButtonFor("freerun", true)} tapped changes to the class's own specialized buttons and back, and each class remembers. A class's page says what they do in it.",
+        [
+            PadLayer.Of("", "Weapons out", (PadSlot.X, "Light attack"), (PadSlot.Y, "Heavy attack"), (PadSlot.B, "Shove or kick: makes space"), (PadSlot.A, "Duck"), (PadSlot.LT, "Guard (hold). Aim or draw, for whoever shoots"),
+                (PadSlot.RT, "Skills (hold). While aiming: shoot"), (PadSlot.LB, "The class's own tool or stance"), (PadSlot.RB, FightingLayout.StepText)).With(PadPart.LeftStick, "Move, aim dodges and throws").With(PadPart.RightStick, "Look. Nudge: body part, flick: target").With(PadSheet.PartOf("freerun") ?? PadSheet.Nowhere, "Tap: specialized buttons. Hold: health kit"),
+            PadLayer.Of($"+{rt}", $"while {rt} is held", (PadSlot.X, "Skill 1"), (PadSlot.Y, "Skill 2"), (PadSlot.B, "Skill 3"), (PadSlot.LB, "Skill 4")),
         ]);
     }
 

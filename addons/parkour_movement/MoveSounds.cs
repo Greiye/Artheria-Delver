@@ -311,7 +311,7 @@ public partial class MoveSounds : Node3D
         (_ray.From, _ray.To, _ray.CollisionMask) = (at + Vector3.Up * 0.3f, at + Vector3.Down * 0.4f, Motor.WorldMask);
         using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         if (hit.Count == 0) return;
-        for (var node = hit["collider"].AsGodotObject() as Node; node != null; node = node.GetParent())
+        for (var node = hit[RayHit.Collider].AsGodotObject() as Node; node != null; node = node.GetParent())
             if (node.HasMeta("surface")) { Surface = node.GetMeta("surface").AsString(); return; }
     }
 

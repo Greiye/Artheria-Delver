@@ -42,6 +42,7 @@ public partial class RideablesTest : OpenWorldProbe
         var boat = World.Boat;
         Player.UseClass("Fighter");
         await Frames(5);
+        Check("the human body is shown here, not the dog", Player.Dog != null && !Player.Dog.Visible && Player.Visual.Visible);
         var mode = Player.Motor.Mode;
 
         // By the button

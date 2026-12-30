@@ -3,7 +3,7 @@ using Godot;
 
 namespace ParkourWeapons;
 
-// Simple built-in models and sounds; the sword and the knife are imported. -Z is forward, +Y is up.
+// The weapons' models (made in Marmor, see Part) and simple built-in sounds. -Z is forward, +Y is up.
 public static class WeaponModels
 {
     private static StandardMaterial3D Paint(float grey, float metal) => new() { AlbedoColor = new Color(grey, grey, grey * 1.05f), Metallic = metal, Roughness = 0.45f };
@@ -11,33 +11,20 @@ public static class WeaponModels
     private static void Box(Node3D parent, Vector3 size, Vector3 at, Material paint, float pitch = 0f) =>
         parent.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size, Material = paint }, Position = at, Rotation = new Vector3(pitch, 0f, 0f) });
 
+    // A flintlock: the barrel along -Z, the lock on the left
     public static Node3D Pistol()
     {
-        var gun = new Node3D { Name = "Pistol" };
-        var dark = Paint(0.1f, 0.6f);
-        Box(gun, new(0.028f, 0.034f, 0.19f), new(0f, 0.05f, -0.055f), dark);
-        Box(gun, new(0.024f, 0.022f, 0.15f), new(0f, 0.024f, -0.045f), Paint(0.16f, 0.2f));
-        Box(gun, new(0.026f, 0.11f, 0.045f), new(0f, -0.03f, 0.02f), Paint(0.07f, 0f), 0.25f);
-        Box(gun, new(0.008f, 0.006f, 0.05f), new(0f, -0.012f, -0.035f), dark);
-        Box(gun, new(0.004f, 0.01f, 0.006f), new(0f, 0.071f, -0.14f), dark);
-        return gun;
+        var gun = Part("pistol", new Basis(Vector3.Up, Vector3.Forward, Vector3.Left).Scaled(Vector3.One * 0.85f));
+        gun.Position = new(0f, 0.026f, -0.026f);
+        return Named("Pistol", gun);
     }
 
-    public static readonly Vector3 Muzzle = new(0f, 0.05f, -0.16f);
+    public static readonly Vector3 Muzzle = new(0f, 0.035f, -0.3f);
 
     public static Node3D Knife() => Named("Knife", Part("dagger", Forward.Scaled(Vector3.One * 0.85f)));
 
-    // A short sledgehammer, held near the end
-    public static Node3D Hammer()
-    {
-        var hammer = new Node3D { Name = "Hammer" };
-        var iron = Paint(0.3f, 0.8f);
-        Box(hammer, new(0.03f, 0.036f, 0.62f), new(0f, 0f, -0.22f), new StandardMaterial3D { AlbedoColor = new Color(0.4f, 0.26f, 0.14f), Roughness = 0.8f });
-        Box(hammer, new(0.09f, 0.21f, 0.09f), new(0f, 0f, -0.52f), iron);
-        Box(hammer, new(0.1f, 0.03f, 0.1f), new(0f, 0.1f, -0.52f), iron);
-        Box(hammer, new(0.1f, 0.03f, 0.1f), new(0f, -0.1f, -0.52f), iron);
-        return hammer;
-    }
+    // A short sledgehammer, held near the end: the smith's hammer, twice the size
+    public static Node3D Hammer() => Named("Hammer", Part("hammer", Forward.Scaled(Vector3.One * 2.1f)));
 
     // Four separate parts. Long enough in the grip for a second hand, and the point where the fighting counts on it (BladePose.Tip)
     public static Node3D Sword() => Named("Sword", Part("longsword", Forward, "blade"), Part("longsword", Forward, "guard"), Part("longsword", Forward, "grip"), Part("longsword", Forward, "pommel"));

@@ -211,7 +211,7 @@ public partial class LooseLegs : SkeletonModifier3D
         (_ray.From, _ray.To, _ray.CollisionMask) = (joint + Motor.LedgeNormal * 0.5f, joint - Motor.LedgeNormal * 0.4f, Motor.WorldMask);
         using var hit = Motor.Body.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         if (hit.Count == 0) return false;
-        (point, normal) = (hit["position"].AsVector3(), hit["normal"].AsVector3());
+        (point, normal) = (hit[RayHit.Position].AsVector3(), hit[RayHit.Normal].AsVector3());
         return true;
     }
 

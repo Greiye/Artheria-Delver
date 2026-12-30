@@ -103,7 +103,7 @@ public partial class ClassController
 
         Sword.Able = KitHasButtons && (Motor.FreeToAct || (Kit.Fences && Motor.IsDashing)) && !Striker.IsBusy && _recover <= 0f && !Kit.HandsFull && Shover is not { IsShoving: true };
         bool was = Sword.Steering;
-        Sword.Steering = Sword.Able && (Pad?.IsHeld(PadSlot.LT) ?? Input.IsActionPressed(ListensTo(PadSlot.LT, SteerAction)));
+        Sword.Steering = Sword.Able && (Buttons?.IsHeld(PadSlot.LT) ?? Input.IsActionPressed(ListensTo(PadSlot.LT, SteerAction)));
         if (Sword.Steering)
         {
             StayInCombat();
@@ -112,8 +112,8 @@ public partial class ClassController
             if (Pad != null || stick.Length() > 0.15f) _byMouse = false;
             Sword.Steer = _byMouse ? _mouseSpot : stick;
         }
-        if (Sword.Able && Claims(PadSlot.X) && (Pad?.IsPressed(PadSlot.X) ?? Input.IsActionJustPressed(ListensTo(PadSlot.X, SwingAction)))) { StayInCombat(); Sword.Swing(); }
-        if (Sword.Able && Claims(PadSlot.B) && (Pad?.IsPressed(PadSlot.B) ?? Input.IsActionJustPressed(ListensTo(PadSlot.B, BreakAction)))) Sword.Break();
+        if (Sword.Able && Claims(PadSlot.X) && (Buttons?.IsPressed(PadSlot.X) ?? Input.IsActionJustPressed(ListensTo(PadSlot.X, SwingAction)))) { StayInCombat(); Sword.Swing(); }
+        if (Sword.Able && Claims(PadSlot.B) && (Buttons?.IsPressed(PadSlot.B) ?? Input.IsActionJustPressed(ListensTo(PadSlot.B, BreakAction)))) Sword.Break();
         if (Sword.Other != null) StayInCombat();
         Self.Guarding = false;
         Sword.Tick(dt);

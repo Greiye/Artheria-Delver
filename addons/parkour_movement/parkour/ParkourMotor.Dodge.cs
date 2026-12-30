@@ -35,15 +35,25 @@ public partial class ParkourMotor
         return true;
     }
 
-    private bool CanDodge(Vector3 dir) => Body.IsOnFloor() && FreeToAct && Flat(dir).LengthSquared() > 0.01f && TryStand();
+    // A host's say on where a step, roll or charge may not go, by its way and distance. Null: anywhere
+    public System.Func<Vector3, float, bool> Refuses { get; set; }
+
+    private bool CanDodge(Vector3 dir, float distance) => Body.IsOnFloor() && FreeToAct && Flat(dir).LengthSquared() > 0.01f && Refuses?.Invoke(Flat(dir).Normalized(), distance) != true && TryStand();
 
     // A roll covering this distance in this time, whatever the agility. Refused when a wall is in the way.
     public bool TryDodgeRoll(Vector3 dir, float distance, float seconds = 0.75f)
     {
-        if (!CanDodge(dir)) return false;
+        if (!CanDodge(dir, distance)) return false;
         dir = Flat(dir).Normalized();
         StartRoll(dir, FaceView ? Flat(-Body.GlobalBasis.Z).Normalized() : dir, distance / seconds, Row, seconds);
         return IsRolling;
+    }
+
+    // The same, cutting short a dodge step under way
+    public bool TryRollOutOfStep(Vector3 dir, float distance, float seconds)
+    {
+        if (IsDashing && _easedStep) _dashTimer = 0f;
+        return TryDodgeRoll(dir, distance, seconds);
     }
 
     public float StepDuration => _dashLength;       // of that dodge step
@@ -51,7 +61,7 @@ public partial class ParkourMotor
     // A quick step on the feet, or a charge. Eased, it is quickest at first and has all but stopped by the end
     public bool TryDodgeStep(Vector3 dir, float distance, float duration, bool eased = false)
     {
-        if (!CanDodge(dir)) return false;
+        if (!CanDodge(dir, distance)) return false;
         _dashDir = Flat(dir).Normalized();
         _dashTimer = _dashLength = duration;
         _dashKeep = Flat(Body.Velocity).Length();

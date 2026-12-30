@@ -16,14 +16,18 @@ public partial class DelveIntro : Node3D
     public enum Beat { Opening, Street, Tavern, WaveOne, Call, WaveTwo, BossEntry, Boss, Offer, Haggle, Leaving, Climb, Done }
 
     // One weapon on the stall and the class it makes
-    public sealed record Ware(string Cue, string Name, string Class, string Buttons);
+    public sealed record Ware(string Cue, string Name, string Class, string Buttons, string Shared = null)
+    {
+        // What its class does on the buttons the player has now
+        public string Tip(ClassController classes) => classes.Fighting ? Shared ?? Buttons : Buttons;
+    }
 
     public static readonly Ware[] Wares =
     [
         new("longsword", "longsword", "Fighter", "{fighter_light} cuts, {fighter_heavy} hits hard, {fighter_grab} shoves"),
         new("daggers", "twin daggers", "Rogue", "{rogue_offhand} and {rogue_mainhand} stab, {rogue_dash} dashes"),
-        new("staff", "carved staff", "Wizard", "{wizard_fire}, {wizard_air} or {wizard_water} picks elements, {wizard_cast} casts"),
-        new("spear", "spear", "Staff Fighter", "{staff_sweep} sweeps, {staff_smash} smashes, {staff_vault} vaults"),
+        new("staff", "carved staff", "Wizard", "{wizard_fire}, {wizard_air} or {wizard_water} picks elements, {wizard_cast} casts", "{class_x}, {class_y} and {class_b} cast spells, {class_lt} wards"),
+        new("spear", "spear", "Staff Fighter", "{staff_sweep} sweeps, {staff_smash} smashes, {staff_vault} vaults", "{class_x} sweeps, {class_y} smashes, {class_rt} with {class_y} vaults"),
         new("axe", "axe", "Brawler", "{brawl_swing} swings, {brawl_haymaker} hits hard, {brawl_grab} picks things up"),
     ];
 
@@ -499,7 +503,7 @@ public partial class DelveIntro : Node3D
                 break;
             case Beat.WaveOne:
                 Hunt(dt);
-                Task($"First wave, {Left} left. {{shared_lock}} locks on. {Bought.Buttons}");
+                Task($"First wave, {Left} left. {{shared_lock}} locks on. {Bought.Tip(Player.Classes)}");
                 if (Left <= 1) CallForHelp();
                 break;
             case Beat.Call:
@@ -566,7 +570,7 @@ public partial class DelveIntro : Node3D
         _screen.Say(ClassDefinition.LabelOf(ware.Class), char.ToUpper(ware.Name[0]) + ware.Name[1..]);
         Now = Beat.Tavern;
         Gather();
-        Task($"Go into The Last Coin at the end of the street and ask at the bar. {ware.Buttons}");
+        Task($"Go into The Last Coin at the end of the street and ask at the bar. {ware.Tip(Player.Classes)}");
     }
 
     // What the shop's weapon makes of whoever has it, and nothing else to carry
@@ -660,7 +664,7 @@ public partial class DelveIntro : Node3D
         _front.Open = true;
         var squad = new EnemySquad(_thugs) { Spares = Player.OffLimits };
         string[] kinds = ["Brawler", "Stick Fighter", "Boxer", "Rogue", "Brawler"];
-        for (int i = 0; i < kinds.Length; i++) Add(kinds[i], new(i % 2 == 0 ? -0.5f : 0.5f, 0.05f, Doorway - 2f - i * 1.1f), squad, Mathf.Pi);
+        for (int i = 0; i < kinds.Length; i++) PlateArmor.WearLeather((Skeleton3D)Add(kinds[i], new(i % 2 == 0 ? -0.5f : 0.5f, 0.05f, Doorway - 2f - i * 1.1f), squad, Mathf.Pi).FindChildren("*", "Skeleton3D", true, false)[0]);
     }
 
     private ClassEnemy Add(string kind, Vector3 at, EnemySquad squad, float yaw, float size = 1f, bool leader = false)

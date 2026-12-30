@@ -73,7 +73,7 @@ public partial class DemoPlayer
     }
 
     private const float HoldToHeal = 0.35f;
-    private bool _healShared, _healTapped;      // on one button with the mode or the boxer's stance, as the pad's D-pad up comes; let go early this frame
+    private bool _healShared, _healTapped;      // on one button with the mode and the button layout, as the pad's D-pad up comes; let go early this frame
     private bool _healWas, _otherWas;           // down last frame
     private float _healHeld;
 
@@ -81,7 +81,7 @@ public partial class DemoPlayer
     private void ReadHeal(float dt)
     {
         _healTapped = false;
-        bool heal = Input.IsActionPressed(ButtonMap.Id(HealAction)), other = Input.IsActionPressed(ButtonMap.Id("freerun")) || Input.IsActionPressed(ButtonMap.Id("boxing_stance"));
+        bool heal = Input.IsActionPressed(ButtonMap.Id(HealAction)), other = Input.IsActionPressed(ButtonMap.Id("freerun"));
         bool pressed = heal && !_healWas, together = other && !_otherWas;
         (_healWas, _otherWas) = (heal, other);
         if (pressed)

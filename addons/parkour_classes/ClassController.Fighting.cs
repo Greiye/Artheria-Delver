@@ -1,0 +1,140 @@
+using System;
+using Godot;
+using ParkourMovement;
+
+namespace ParkourClasses;
+
+// The player's fighting layout: the same buttons for every class, turned into the class's own before its kit hears them. Enemies and allies, who have
+// a Pad, never use it, nor does a mix of classes
+public partial class ClassController
+{
+    public bool Fighting { get; private set; }                      // off: the class's own buttons, the specialized layout
+    public bool HasFightingLayout => Pad == null && Kit is not (null or MixKit) && FightingLayout.Of(Kit.Definition.Name) != null;
+    public event Action LayoutChanged;
+
+    public const float HoldToRoll = 0.15f;                          // RB held this long goes on from the step into a roll
+    private const float OnFrom = 1.6f, OnFor = 0.63f, RollSafe = 0.12f;       // that roll: metres, seconds, seconds untouchable on top of the step's
+
+    private static readonly PadSlot[] Slots = Enum.GetValues<PadSlot>();
+    private static StringName[] _slotIds;                           // a string for each query would be garbage every frame
+    private readonly VirtualPad _turned = new();
+    private readonly FightMove[] _sent = new FightMove[Slots.Length];       // what each button went down as. It stays that until it is let go
+    private FightingLayout _layout;
+    private bool _powered;                                          // the class's RT is down for its skills, for as long as the player's is
+    private float _shoveWaits, _stepHeld = -1f;
+    private Vector3 _stepWay;
+
+    // Who presses the class's buttons, when it isn't the player directly
+    private VirtualPad Buttons => Pad ?? (Fighting ? _turned : null);
+    private bool BoxesByStick => Kit is BoxerKit && !Fighting;
+
+    public void UseFighting(bool on)
+    {
+        on &= HasFightingLayout;
+        if (Fighting == on) return;
+        LetGo();
+        Fighting = on;
+        _layout = on ? FightingLayout.Of(Kit.Definition.Name) : null;
+        Kit?.ForgetPresses();
+        if (Pad == null) Self.Guarding = false;
+        LayoutChanged?.Invoke();
+    }
+
+    private void LetGo()
+    {
+        _turned.UpAll();
+        _turned.EndFrame();
+        Array.Clear(_sent);
+        (_powered, _shoveWaits, _stepHeld) = (false, 0f, -1f);
+    }
+
+    private static StringName IdOf(PadSlot slot) => (_slotIds ??= Array.ConvertAll(Slots, s => new StringName(PadLayout.ActionOf(s))))[(int)slot];
+    private static bool Down(PadSlot slot) => Input.IsActionPressed(IdOf(slot));
+    // RT with LT held is a shooter's trigger
+    private bool Triggered => _layout.Shoots && Down(PadSlot.LT);
+    private bool SkillsHeld => Fighting && KitHasButtons && Down(PadSlot.RT) && !Triggered && Sword.Other == null && !Kit.TakesOver(PadSlot.RT);
+
+    private void ReadFighting()
+    {
+        if (!Fighting) return;
+        if (!InCombat) { LetGo(); return; }
+        _turned.EndFrame();
+        // Skills that are the class's own with its RT held build up from the moment the player's goes down
+        bool power = _layout.Powers && SkillsHeld;
+        if (power && !_powered) _turned.Down(PadSlot.RT); else if (_powered && !power) _turned.Up(PadSlot.RT);
+        _powered = power;
+        foreach (var slot in Slots)
+        {
+            bool pressed = Input.IsActionJustPressed(IdOf(slot)), closed = Muted(slot) || (slot == ContextSlot && ContextTakes);
+            if (_sent[(int)slot] is { } was && (pressed || closed || !Down(slot))) { _sent[(int)slot] = null; LetGoOf(was); }
+            if (pressed && !closed) Send(slot);
+        }
+    }
+
+    private void LetGoOf(FightMove move)
+    {
+        if (move.Home is not { } home || (home == PadSlot.RT && _powered)) return;
+        foreach (var other in _sent) if (other?.Home == home) return;
+        _turned.Up(home);
+    }
+
+    private void Send(PadSlot slot)
+    {
+        if (On(slot, SkillsHeld) is not { } move) return;
+        if (move.Pick >= 0 && !Kit.QuickPick(move.Pick)) return;
+        _sent[(int)slot] = move;
+        if (move.Own == OwnMove.Shove) _shoveWaits = ClassKit.PressMemory;
+        if (move.Home is not { } home) return;
+        _turned.Up(home);
+        _turned.Down(home);
+    }
+
+    private static readonly FightMove[] Same = Array.ConvertAll(Slots, s => new FightMove(s));
+
+    // What a button is just now. Its own self in the middle of a parkour move, in a hold or a list to pick from, with the blades bound, and for a drawn sword
+    private FightMove On(PadSlot slot, bool skills)
+    {
+        var same = Same[(int)slot];
+        if (!KitHasButtons || Sword.Other != null || Kit.TakesOver(slot)) return same;
+        if (skills && Array.IndexOf(FightingLayout.SkillSlots, slot) >= 0) return _layout.Skills.TryGetValue(slot, out var skill) ? skill : null;
+        if (slot == PadSlot.RB || SwordTakes(slot)) return same;
+        if (slot == PadSlot.RT) return Triggered ? same : null;
+        return _layout.Plain.TryGetValue(slot, out var plain) ? plain : null;
+    }
+
+    // What the class calls the button the player's stands for, for forgetting a press of it
+    private void ForgetButton(PadSlot slot) => Kit.Forget(Fighting && _sent[(int)slot]?.Home is { } home ? home : slot);
+
+    // What a button does at this moment, for the screen
+    public string FightText(PadSlot slot)
+    {
+        if (On(slot, SkillsHeld) is { } move)
+        {
+            if (move == Same[(int)slot] && SwordLabel(slot) is { } blade) return blade;
+            if (slot == PadSlot.RB && !Kit.TakesOver(slot) && Kit is not BoxerKit) return FightingLayout.StepText;
+            return (move.Pick >= 0 ? Kit.QuickText(move.Pick) : null) ?? move.Text ?? Kit.TextFor(move.Home.Value);
+        }
+        return slot switch { PadSlot.A => "Duck", PadSlot.RT when _layout.Skills.Count > 0 => "Skills (hold)", _ => "" };
+    }
+
+    // The moves some classes have none of their own for, after the class has had its turn
+    private void TickOwnMoves(float dt)
+    {
+        if (!Fighting || !InCombat) return;
+        if (_layout.Plain[PadSlot.LT].Own == OwnMove.Guard) Self.Guarding = _sent[(int)PadSlot.LT]?.Own == OwnMove.Guard && CanAct;
+        if (_shoveWaits > 0f)
+        {
+            _shoveWaits -= dt;
+            if (CanAct) { _shoveWaits = 0f; StayInCombat(); Self.Guarding = false; Striker.Begin(FighterKit.Shove); }
+        }
+        if (_stepHeld < 0f) return;
+        if (!Down(PadSlot.RB) || !Motor.IsDashing || Self.Stunned > 0f) { _stepHeld = -1f; return; }
+        if ((_stepHeld += dt) < HoldToRoll) return;
+        _stepHeld = -1f;
+        if (!Motor.TryRollOutOfStep(_stepWay, OnFrom * (Self.Tired ? DodgeRules.TiredReach : 1f), OnFor)) return;
+        Self.Invulnerable = Mathf.Max(Self.Invulnerable, 0f) + RollSafe;
+    }
+
+    // A step has begun, which goes on into a roll if the button stays down
+    internal void Stepped(Vector3 way) { if (Fighting) (_stepHeld, _stepWay) = (0f, way); }
+}

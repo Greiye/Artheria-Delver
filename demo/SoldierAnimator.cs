@@ -326,6 +326,13 @@ public partial class SoldierAnimator : Node
         if (Player.WipClip is { } wipClip) { _moveTime = 0f; _wasAirborne |= !onFloor; Hold(wipClip, Player.WipClipAt); return; }
         if (motor.IsFallen || motor.IsFlipping || motor.IsRagdolling) { _moveTime = 0f; return; }
         if ((_moveTime -= dt) > 0f) { _wasAirborne |= !onFloor; return; }
+        if (Player.Idling.Doing == IdleBrain.State.Acting)
+        {
+            Vector3 to = Player.GlobalBasis.Inverse() * (Player.Idling.Spot - Player.GlobalPosition);
+            if (new Vector2(to.X, to.Z).LengthSquared() > 0.01f) _yaw = Mathf.Atan2(to.X, to.Z);
+            Play("drink", 0.5f, 0.35f);
+            return;
+        }
         if (Wrestled is { Victim: not null } hold && (hold.Ground != ParkourClasses.GroundPosition.None || hold.Locked != null || hold.Move == ParkourClasses.HoldMove.Swing))
         {
             if (hold.Locked is { } locked) { _lock = 0f; Play(locked.Clip, 1f / hold.LockTime, 0.22f); return; }

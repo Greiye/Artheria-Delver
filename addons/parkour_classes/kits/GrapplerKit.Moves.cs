@@ -41,6 +41,10 @@ public partial class GrapplerKit
         return null;
     }
 
+    // The fighting layout has the running attacks on buttons of their own
+    private float _asRunning;
+    internal protected override bool QuickPick(int which) { _asRunning = Memory; return true; }
+
     // True when a button did something out of the ordinary
     private bool Special()
     {
@@ -57,7 +61,7 @@ public partial class GrapplerKit
             Striker.Begin(RockBottom with { OnHit = v => { if (Seize(v)) Start(HoldMove.RockBottom, "grap_grab", 15f); } });
             return true;
         }
-        if (Host.Running && Self.Body.IsOnFloor())
+        if ((Host.Running || _asRunning > 0f) && Self.Body.IsOnFloor())
         {
             if (Pressed("grap_palm")) { if (Self.Spend(10f)) Do(Clothesline with { OnHit = v => Fell(v, 1.5f) }, "clothesline"); return true; }
             if (Pressed("grap_grab")) { if (Self.Spend(TackleCost)) Do(RunningTackle with { OnHit = v => { if (Seize(v)) Hold.Begin(HoldMove.Tackle); } }, "tackle"); return true; }

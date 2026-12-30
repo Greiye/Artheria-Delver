@@ -1,4 +1,4 @@
-// Weapons and plate armor from addons/parkour_weapons/models/*.marmor, modelled in Marmor
+// Weapons and armor from addons/parkour_weapons/models/*.marmor, modelled in Marmor
 // (https://github.com/AndreaDev3D/Marmor, GPL-3.0; a tool run here, none of it is in the game).
 // Writes a .glb beside each: a node per group below, a surface per material (wood, metal, leather), vertex colours,
 // and texture coordinates with the grain along the weapon. WeaponModels.Part puts the textures on.
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const MARMOR = process.env.MARMOR?.split(' ') ?? ['npx', '-y', 'marmor-3d@0.8.0'];
 const WEAPONS = '../addons/parkour_weapons/models/', DIRS = { motorcycle: '../addons/steam_motorcycle/models/' }, work = mkdtempSync(tmpdir() + '/marmor-');
-const MADE_OF = { steel: 'metal', iron: 'metal', plate: 'metal', dark: 'metal', brass: 'metal', wood: 'wood', leather: 'leather', string: 'leather',
+const MADE_OF = { steel: 'metal', iron: 'metal', plate: 'metal', dark: 'metal', brass: 'metal', wood: 'wood', leather: 'leather', string: 'leather', oak: 'wood', hide: 'leather', paint: 'leather', linen: 'leather',
   rubber: 'leather', coal: 'leather', ember: 'ember', lamp: 'lamp', lamp_back: 'lamp_back' };
 const BRIGHTER = 1 / 0.8;  // the textures average 0.8 of white
 const TILES = 4;           // a metre, 64 texels each
@@ -21,12 +21,18 @@ const TILES = 4;           // a metre, 64 texels each
 const GROUPS = {
   longsword: { grip: /grip|band/, blade: /blade/, guard: /guard/, pommel: /pommel/ },
   dagger: { all: /./ }, spear: { all: /./ }, axe: { all: /./ }, staff: { all: /./ }, bow: { all: /./ }, warhammer: { all: /./ },
+  mace: { all: /./ }, halberd: { all: /./ }, crossbow: { all: /./ }, pistol: { all: /./ }, hammer: { all: /./ }, 'round-shield': { all: /./ }, 'kite-shield': { all: /./ },
   // A group a bone. Those of the left side are used for the right one too, mirrored by the game.
   'plate-armor': {
     chest: /cuirass|gorget|ridge|rivet$|rivet_\d/, hips: /belt|buckle/, tasset: /tasset/, head: /helmet|crest|visor|slit|hole/,
     arm: /pauldron|lame|guardplate|^spike|rivet_l|rerebrace/, forearm: /elbow|vambrace|cuff|armspike/, hand: /fist/,
     thigh: /cuisse/, shin: /knee|wing|greave/, foot: /sabaton/,
   },
+  'leather-armor': {
+    chest: /jerkin|collar|chestplate|stud/, hips: /belt|buckle|pouch/, tasset: /skirt/, arm: /shoulder/, forearm: /bracer|wrist/,
+    thigh: /pad/, shin: /knee|boot/, foot: /shoe/,
+  },
+  helmet: { head: /./ },
   motorcycle: {
     steering: /steering|grips|gauge|dial|lantern|light_F|guard_F/, wheel_F: /(tyre|rim)_F/, wheel_R: /(tyre|rim)_R|crank/,
     piston_L: /piston_L/, piston_R: /piston_R/, conrod_L: /conrod_L/, conrod_R: /conrod_R/, body: /./,

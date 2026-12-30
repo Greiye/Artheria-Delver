@@ -23,8 +23,9 @@ public partial class FeelSmokeTest : Node
     public override async void _Ready()
     {
         _scene = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
-        AddChild(_scene);
         _player = _scene.GetNode<DemoPlayer>("Player");
+        _player.PlayAsDog = false; // the poses checked here are the human body's; idle_test covers the dog
+        AddChild(_scene);
         await Frames(5);
         _player.UseFamiliarity = false; // tested on its own
         try

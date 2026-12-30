@@ -253,7 +253,7 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         _down ??= new PhysicsRayQueryParameters3D { Exclude = new Godot.Collections.Array<Rid> { Motor.Body.GetRid() } };
         (_down.From, _down.To, _down.CollisionMask) = (from + Vector3.Up * 0.1f, from + Vector3.Down * 3f, Motor.WorldMask);
         using var hit = Motor.Body.GetWorld3D().DirectSpaceState.IntersectRay(_down);
-        floor = hit.Count > 0 ? hit["position"].AsVector3() : from;
+        floor = hit.Count > 0 ? hit[RayHit.Position].AsVector3() : from;
         return hit.Count > 0;
     }
 
@@ -352,7 +352,7 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         _touch ??= new PhysicsShapeQueryParameters3D { Shape = new SphereShape3D { Radius = 0.13f }, Exclude = new Godot.Collections.Array<Rid> { Motor.Body.GetRid() } };
         (_touch.Transform, _touch.CollisionMask) = (new Transform3D(Basis.Identity, at), GrabMask);
         var hits = Motor.Body.GetWorld3D().DirectSpaceState.IntersectShape(_touch, 4);
-        if (hits.Count == 0 || hits[0]["collider"].AsGodotObject() is not Node3D what) return;
+        if (hits.Count == 0 || hits[0][RayHit.Collider].AsGodotObject() is not Node3D what) return;
         var grip = new HandGrip { What = what, Joint = new PinJoint3D { Position = at } };
         PhysicsBody3D to = what as RigidBody3D;
         if (to == null) { to = grip.Anchor = new StaticBody3D { Position = at, CollisionLayer = 0, CollisionMask = 0 }; _root.AddChild(grip.Anchor); }

@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using ParkourMovement;
 
 namespace ParkourClasses;
 
@@ -158,7 +159,7 @@ public partial class LimpLimbs : SkeletonModifier3D
         _ray ??= new PhysicsRayQueryParameters3D { CollisionMask = 1, Exclude = [Whose.Body.GetRid()] };
         (_ray.From, _ray.To) = (at + Vector3.Up * 0.3f, at + Vector3.Down * 2.5f);
         using var hit = Whose.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
-        return hit.Count == 0 ? float.MinValue / 4f : hit["position"].AsVector3().Y;
+        return hit.Count == 0 ? float.MinValue / 4f : hit[RayHit.Position].AsVector3().Y;
     }
 
     private static void Pose(Skeleton3D sk, Limb limb, Vector3 joint, Vector3 tip)

@@ -13,6 +13,8 @@ public partial class DemoPlayer : CharacterBody3D
     [Export] public ParkourMotor Motor { get; set; }
     [Export] public ParkourCamera Camera { get; set; }
     [Export] public Node3D Visual { get; set; }
+    [Export] public bool PlayAsDog { get; set; }
+    public DogBody Dog { get; private set; }
     [Export] public Label Hud { get; set; }
     [Export] public CaptureTool.CaptureTool Capture { get; set; }
 
@@ -133,6 +135,7 @@ public partial class DemoPlayer : CharacterBody3D
         Input.MouseMode = Input.MouseModeEnum.Captured;
         // Skinned mesh AABBs ignore the skeleton's scale, so size from the known model height
         Visual.Scale = Vector3.One * (VisualHeight / ModelHeight);
+        if (PlayAsDog) AddChild(Dog = new DogBody { Name = "DogBody", Player = this });
 
         if (Capture != null)
             Capture.Tag = () => $"agility{Motor.Row.Rating}" + (_eventTimer > 0f ? "-" + _lastEvent.ToLower().Replace(' ', '-') : "");
@@ -524,6 +527,7 @@ public partial class DemoPlayer : CharacterBody3D
     {
         Loadout = loadout;
         Classes.Use(loadout?.Kit(KitNamed));
+        RecallLayout();
         if (GameMode.Debug) ApplyMode();
         Motor.Mode = Classes.Kit is ParkourKit || Classes.Kit?.Definition.Agility >= 12 ? LocomotionMode.Parkour : LocomotionMode.Default;
         CombatDummy.Dress(Visual, Classes.Kit?.Definition.Shirt);
@@ -612,7 +616,7 @@ public partial class DemoPlayer : CharacterBody3D
         }
         else if (ButtonMap.Hit(e, "camera_view")) NextView();
         else if (ButtonMap.Hit(e, "reset")) Respawn();
-        if (ButtonMap.Hit(e, "sprint_toggle") && !(Classes.KitHasButtons && Classes.Kit.ClaimsSprintToggle)) _sprintToggled = !_sprintToggled;
+        if (ButtonMap.Hit(e, "sprint_toggle") && !Classes.ClaimsSprint) _sprintToggled = !_sprintToggled;
     }
 
     private void NextView()
@@ -628,6 +632,7 @@ public partial class DemoPlayer : CharacterBody3D
         if (_backHeld >= 0f && (_backHeld += (float)delta) >= HoldToReset) { _backHeld = -1f; Respawn(); }
         float dt = (float)delta;
         ReadHeal(dt);
+        ReadLayout();
         ReadOverlayKeys();
         if (Input.IsActionJustPressed(ButtonMap.Id("hud_all")))
         {
@@ -700,6 +705,7 @@ public partial class DemoPlayer : CharacterBody3D
         }
         Classes.Shover.Tick(dt, v, wishDir);
         float speed = GaitSpeed(input) * Classes.MoveScale * PropHands.MoveScale * Kits.MoveScale;
+        if (IdleWish(dt, input) is var idle && idle != Vector3.Zero) (wishDir, speed) = (idle, WalkSpeed);
         Camera.Aiming = Weapons.IsAiming;
         Camera.Steady = Weapons.IsRaised;
         Camera.Leaned = Classes.LeanedOut;

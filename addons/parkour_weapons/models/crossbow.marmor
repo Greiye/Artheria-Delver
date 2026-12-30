@@ -1,0 +1,11 @@
+# Grip at the origin, bolt up, top toward -Y.
+tiller = box(0.045,0.05,0.72) | bevel(all,0.008) | move(0,0,0.1) | mat("wood",color=(0.5,0.35,0.2))
+butt = box(0.05,0.075,0.15) | bevel(all,0.012) | move(0,0.012,-0.3) | mat("oak",color=(0.36,0.25,0.15))
+prod = tube([(-0.36,0,0.3),(-0.25,0,0.37),(-0.1,0,0.405),(0,0,0.41),(0.1,0,0.405),(0.25,0,0.37),(0.36,0,0.3)],r=0.012,segs=6) | mat("steel",color=(0.68,0.71,0.76))
+string = cyl(0.003,0.72,segs=4,axis=x) | move(0,-0.004,0.3) | mat("string",color=(0.9,0.84,0.7))
+bind = box(0.075,0.062,0.05) | move(0,0,0.41) | mat("leather",color=(0.36,0.16,0.09))
+stirrup = pipe(0.055,0.043,0.012,segs=8) | rot(90,0,0) | move(0,0,0.5) | mat("iron",color=(0.29,0.305,0.335))
+nut = cyl(0.014,0.052,segs=8,axis=x) | move(0,-0.026,0.1) | mat("brass",color=(0.75,0.57,0.25))
+trigger = box(0.012,0.012,0.2) | rot(-7,0,0) | move(0,0.042,-0.02) | mat("iron",color=(0.29,0.305,0.335))
+bolt = cyl(0.005,0.3,segs=5) | move(0,-0.031,0.27) | mat("oak",color=(0.36,0.25,0.15))
+head = cone(0.011,0.001,0.045,segs=4) | move(0,-0.031,0.44) | mat("steel",color=(0.68,0.71,0.76))

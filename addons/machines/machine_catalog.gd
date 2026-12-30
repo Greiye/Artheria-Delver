@@ -1,6 +1,6 @@
 ## Machine parts: levers, gates, timers and the doors they drive. Placed parts are
 ## ordinary decor entries, so ids, undo and export already work; the "logic_",
-## "mech_", "elec_", "flow_" and "trap_" prefixes keep them clear of the web version's electrical decor ids.
+## "mech_", "elec_", "flow_", "steam_" and "trap_" prefixes keep them clear of the web version's electrical decor ids.
 class_name MachineCatalog
 
 enum Kind {
@@ -138,9 +138,13 @@ static func _parts() -> Dictionary[String, MachineDef]:
 			"Open until a link shuts it: then it is open only while its signal is on. Also caps a pipe.")
 	all["flow_cask"] = _m("Cask", Kind.FLOW, 1, 1, 1, 30,
 			"Holds 1,000 litres of a liquid or goods. Adjust picks what it starts with. Sends a signal while full.")
-	for type: String in ["elec_battery", "elec_insulator", "elec_wire", "flow_pipe", "flow_cask"]:
+	all["steam_boiler"] = _m("Boiler", Kind.FLOW, 1, 1, 1, 120,
+			"Makes steam for engines on its sides. Put it on a firebox or over lava, and pipe water in. Stack up to 3: each runs one more engine. If it boils dry in Play, it bursts 10 seconds later.")
+	all["steam_firebox"] = _m("Firebox", Kind.FLOW, 1, 0.5, 1, 60,
+			"Heats the boiler on top of it. Burns timber, which a carrying belt or pipe can bring.")
+	for type: String in ["elec_battery", "elec_insulator", "elec_wire", "flow_pipe", "flow_cask", "steam_boiler", "steam_firebox"]:
 		all[type].has_input = false
-	for type: String in ["flow_pipe", "flow_valve"]:
+	for type: String in ["flow_pipe", "flow_valve", "steam_boiler", "steam_firebox"]:
 		all[type].has_output = false
 	for type: String in RotationParts.PARTS:
 		all[type] = _rotating(type)

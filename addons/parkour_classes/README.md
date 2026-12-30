@@ -12,6 +12,16 @@ Weapons stay out until R3 puts them away: one press with nobody near, two with s
 A press that can't do anything says why on the pad panel: a cooldown, no arrows, too little mana. A kit of your own does it with `WhyNot` and `Host.Say`.
 While hanging, vaulting, wall-running or climbing, the buttons are always parkour's, so B still drops from a ledge.
 
+## The fighting layout
+
+Every fighting class has two sets of buttons for combat. **D-pad up** (keyboard: the free-running key), tapped with weapons out, changes between them; held it is still the health kit. Each class remembers its own.
+
+- **Fighting** is the same for all of them, and what the game starts with: X light, Y heavy, B makes space, A duck, LT guard (or aim), LB the class's own tool, RT held with X, Y, B or LB its skills, RB a step that goes on into a roll when held for `HoldToRoll`.
+- **Specialized** is the class's own layout, the tables below.
+
+`FightingLayout` holds one row for each class, saying which of the class's own buttons each shared one presses. `ClassController.Fighting` turns the player's buttons into those before the kit hears them, so a kit needs no second set of moves. What a class picks from a list goes through `ClassKit.QuickPick`. In a hold, a list, a blade bind or a parkour move the buttons are the class's own in both. Enemies, allies and mixes of classes always use the specialized one.
+A new class without a row has only its own layout. `tests/fighting_layout_test` presses every shared button of every class and compares it with the class's own. Tests start classes in the specialized layout (`DemoPlayer.FightingFirst`).
+
 ## Gamepad layout
 
 Buttons below have their Xbox names. On a Nintendo-style pad, read them by position: A is the bottom one (`PadButtons.NintendoStyle` relabels the panel).
@@ -321,7 +331,7 @@ A move of a class can go through the same blade: `Sword.Do(from, work)` is a cut
 RT plants the staff and goes up `StaffFighterKit.VaultHeight` metres (3), toward the stick: from a stand, a run, a slide, an obstacle, a bar, a pole, a zip line or a wall climb. From a wall run it goes off the wall, from a ledge straight up and over. In the air it needs ground close under the feet, so vaults chain one into the next.
 It leaves the body flying as after any jump, so ledges, walls and bars catch it. `VaultDistance` scales the speed forward, and `VaultFromMoves` turned off leaves only vaults from the ground; all three are in the demo's pause menu under Combat.
 `StaffArms` draws a staff in the hands of anyone whose kit is an `IStaffUser`. With a `StaffTip` it is a spear or a warhammer.
-`PlateArmor.Wear(skeleton)` puts a suit of plate on a Mixamo-style body, a rigid piece a bone. It is for looks only.
+`PlateArmor.Wear(skeleton)` puts a suit of plate on a Mixamo-style body, a rigid piece a bone. `PlateArmor.WearLeather(skeleton)` is the lighter suit: leather and an open helmet. Both are for looks only.
 
 ## Music
 

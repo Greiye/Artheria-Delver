@@ -1,20 +1,22 @@
 using System;
 using Godot;
 using Rideables;
+using SteamPower;
 
 namespace SteamMotorcycles;
 
 // Goes where the stick points, seen from the camera, and leans to get there: it turns as hard as it leans, so a fast one turns wide and late.
 // It keeps its own balance. What throws the rider: a hard knock, a hard landing, and a slide nobody catches. Its wheels stand at its origin and it faces -Z.
-public partial class SteamMotorcycle : Mount
+public partial class SteamMotorcycle : Mount, ISteamDriven
 {
     private const float G = 9.8f;
 
     [ExportGroup("Engine")]
     [Export] public float Cruise { get; set; } = 10f;           // m/s with the stick pushed; half pushed is half of it
-    [Export] public float Top { get; set; } = 19.5f;            // with sprint, 70 km/h
-    [Export] public float Shove { get; set; } = 5.5f;           // m/s² from a stand. Steam pulls hardest there
-    [Export] public float Power { get; set; } = 62f;            // m²/s³: the pull at speed is this over the speed
+    [Export] public float Top { get; set; } = 19.8f;            // with sprint, 70 km/h
+    [Export] public float Weighs { get; set; } = 330f;          // kg, with somebody on it
+    [Export] public float Air { get; set; } = 0.0025f;          // m/s² held back for each (m/s)²
+    [Export] public float Scale { get; set; } = 0.2f;           // of the wagon's boiler and cylinders. Set before it is in the scene
     [Export] public float Brakes { get; set; } = 8f;            // m/s²
     [Export] public float Backs { get; set; } = 1.2f;           // m/s, pushed back with the feet
 
@@ -33,10 +35,12 @@ public partial class SteamMotorcycle : Mount
     [Export] public float SeatHeight { get; set; } = 0.79f;
     [Export] public float Wheelbase { get; set; } = 1.5f;
 
-    public Func<float, float, float> Pull { get; set; }         // throttle 0..1 and speed: m/s². An engine of its own instead of Shove and Power
     public Func<Vector3, float> Grip { get; set; }              // of the ground there, global: 1 is a dry road, 0.7 grass
     public Func<Vector3, bool> Sinks { get; set; }              // ground it is lost on, global: deep water. It comes back to where it was last dry
 
+    public SteamEngine Engine { get; private set; }             // on the back wheel itself: no gears
+    public SteamEffects Effects { get; private set; }
+    public float RoadSpeed => Speed;
     public float Throttle { get; private set; }                 // 0..1
     public bool Braking { get; private set; }
     public float Lean { get; private set; }                     // radians, left is positive
@@ -69,6 +73,8 @@ public partial class SteamMotorcycle : Mount
         AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.26f, Height = 2f }, Position = new(0f, 0.62f, 0f), RotationDegrees = new(90f, 0f, 0f) });
         AddChild(Body = new Node3D { Name = "Body" });
         Body.AddChild(Seat = new Node3D { Name = "Seat", Position = new(0f, SeatHeight, 0.23f) });
+        Engine = new(new Boiler(new BoilerTuning().Scaled(Scale)), new EngineTuning().Scaled(Scale));
+        Body.AddChild(Effects = new SteamEffects { Name = "Effects", Engine = Engine, Size = 0.45f, Chimney = MotorcycleModel.ChimneyAt, Safety = MotorcycleModel.SafetyAt, Whistle = MotorcycleModel.WhistleAt, Going = () => Velocity });
         (FloorSnapLength, FloorMaxAngle, FloorStopOnSlope) = (0.25f, Mathf.DegToRad(46f), true);
         Lean = Stand;
         _dry = _drier = GlobalTransform;
@@ -82,7 +88,7 @@ public partial class SteamMotorcycle : Mount
     public override void Leave()
     {
         _alone = Mathf.Abs(Speed) > 2.5f;
-        (Throttle, Braking) = (0f, false);
+        (Throttle, Braking, Engine.Regulator, Engine.Whistling) = (0f, false, 0f, false);
         base.Leave();
     }
 
@@ -120,6 +126,7 @@ public partial class SteamMotorcycle : Mount
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
+        Engine.Settle(dt);
         if (_lift > 0f)
         {
             _lift = Mathf.Max(_lift - dt, 0f);
@@ -145,20 +152,20 @@ public partial class SteamMotorcycle : Mount
 
         if (floor)
         {
-            float before = Speed, drag = 0.0084f * Speed * speed;
+            float pull = Steam(delta), before = Speed, drag = Air * Speed * speed;
             if (Down) Speed = Mathf.MoveToward(Speed, 0f, 6.5f * delta);
             else
             {
                 Braking = brake || (want == 0f && speed < 0.3f);
-                float most = Mathf.Max(Pull?.Invoke(1f, speed) ?? Mathf.Min(Shove, Power / Mathf.Max(speed, 0.1f)), 0.01f);
-                Throttle = want > 0f && !Braking ? Mathf.Clamp(((want - Speed) * 1.5f + (want < Top ? drag + grade : drag + Mathf.Max(grade, 0f) + 1f)) / most, 0f, 1f) : 0f;
+                // Opened by as much as what it should gain, the air and the hill come to, at about 5 m/s² wide open
+                float opens = want > 0f && !Braking ? Mathf.Clamp(((want - Speed) * 4f + drag + grade) / 5f, 0f, 1f) : 0f;
+                Throttle = Mathf.MoveToward(Throttle, opens, (opens < Throttle ? 5f : 2f) * delta);
                 if (want < 0f) Speed = Mathf.MoveToward(Speed, want, 2f * delta);
                 else if (Braking) Speed = Mathf.MoveToward(Speed, 0f, Brakes * delta);
                 else
                 {
-                    float gives = Throttle <= 0f ? 0f : Pull?.Invoke(Throttle, speed) ?? most * Throttle;
-                    float rolls = Throttle <= 0f ? 1.8f : 0f;       // the engine holds it back with the steam shut
-                    Speed += (gives - drag - grade) * delta;
+                    float rolls = opens <= 0f ? 1.8f : 0f;       // the engine holds it back with the steam shut
+                    Speed += (pull - drag - grade) * delta;
                     Speed = Mathf.MoveToward(Speed, 0f, rolls * delta);
                 }
                 Grips((Speed - before) / delta, delta);
@@ -168,6 +175,7 @@ public partial class SteamMotorcycle : Mount
         }
         else
         {
+            Steam(delta);
             _flight += Vector3.Down * G * delta;
             Velocity = _flight;
         }
@@ -188,6 +196,13 @@ public partial class SteamMotorcycle : Mount
     private bool _carried;              // on a ferry or a lift
 
     private float Rest => Down ? _fell : Occupied || Mathf.Abs(Speed) > 0.3f ? 0f : Stand;
+
+    // m/s² from the engine as it is set. Notched up as it gathers speed: less steam for each turn
+    private float Steam(float delta)
+    {
+        (Engine.Regulator, Engine.Reverser) = (Throttle, Mathf.Lerp(1f, 0.45f, Mathf.Clamp(Speed / Cruise, 0f, 1f)));
+        return Engine.Turn(delta, Speed / Radius) / (Radius * Weighs);
+    }
 
     // How far it wants to lean for the turn asked, and how fast it turns for the lean it has
     private void Steer(float turn, bool holds, float delta)

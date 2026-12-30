@@ -14,15 +14,17 @@ It then lies on its side until `PickUp`. Left at speed it runs on and falls. In 
 
 | Value | |
 | --- | --- |
-| Speed | 10 m/s cruising, 19.5 m/s (70 km/h) with sprint; brakes 8 m/s² |
+| Speed | 10 m/s cruising, 19.8 m/s (70 km/h) with sprint; brakes 8 m/s² |
 | Lean | 42° at most, 2.2 rad/s |
 | `Grip` | of the ground at a place: 1 is a dry road |
 | `Sinks` | where it is lost: deep water |
-| `Pull` | throttle and speed to m/s², for an engine from elsewhere. Without it `Shove` and `Power` |
+| `Engine` | of `steam_power`, a fifth of the wagon's, straight on the back wheel. Cruising the fire keeps up; flat out the pressure falls |
 
 The host handles `Threw(velocity)`: take the rider off and let the body fly. `MotorcycleModel.Dress` gives the materials for metal, wood and leather.
 
 The model is `models/motorcycle.marmor`, made into the `.glb` by `node tools/gen_weapon_models.mjs motorcycle`.
 
-Depends on: `rideables`. Must not reference another addon or `demo/`.
+It is `ISteamDriven`: the host shows its gauges and pulls its whistle.
+
+Depends on: `rideables`, `steam_power`. Must not reference another addon or `demo/`.
 Tests: `tests/motorcycle_test.tscn`; with the player, `tests/rideables_test.tscn`.

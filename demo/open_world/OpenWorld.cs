@@ -11,7 +11,7 @@ using SceneTuning;
 using WorldStream;
 
 // The open-world test area: 256 m each way in 16 streamed cells, all of them placed by hand. A town by a river, a farm, a cliff with a
-// rope lift and a camp. A horse, a rowboat, a ferry, people by the segment of the story, and a journal to draw in. Not part of the campaign.
+// rope lift and a camp. A horse, a steam wagon, a rowboat, a ferry, people by the segment of the story, and a journal to draw in. Not part of the campaign.
 public partial class OpenWorld : Node3D
 {
     public static readonly Vector3 Site = new(1400f, 0f, 0f);
@@ -30,6 +30,7 @@ public partial class OpenWorld : Node3D
     public Horse Horse { get; private set; }
     public Rowboat Boat { get; private set; }
     public SteamMotorcycle Motorcycle { get; private set; }
+    public SteamWagon.Wagon Wagon { get; private set; }
     public PathTransit Ferry { get; private set; }
     public PathTransit Lift { get; private set; }
     public Bench FerryBench { get; private set; }
@@ -105,7 +106,7 @@ public partial class OpenWorld : Node3D
         Town.Set(_segment, true);
         Light(true);
         GC.Collect();           // what loading left, while the screen is still black
-        Player.Task = "Open World Test: ride the horse by the smithy or the steam motorcycle by the road, take the ferry east and the rope lift up the cliff. Ring the market bell for the next part of the day";
+        Player.Task = "Open World Test: ride the horse or drive the steam wagon by the smithy, or the steam motorcycle by the road, take the ferry east and the rope lift up the cliff. Ring the market bell for the next part of the day";
     }
 
     private void Tune(Vector2I at, Node3D cell)
@@ -130,7 +131,9 @@ public partial class OpenWorld : Node3D
 
     private IEnumerable<(Vector3, Vector3, float)> Movers()
     {
-        if (Player.Ride is Mount) yield return (Player.GlobalPosition, Player.Ride.Going, 0.75f);
+        if (Player.Ride == Wagon) yield return (Wagon.GlobalPosition, Wagon.Going, Wagon.Engine.Sounding ? 4f : 2.2f);      // the whistle clears the road
+        else if (Player.Ride == Motorcycle) yield return (Motorcycle.GlobalPosition, Motorcycle.Going, Motorcycle.Engine.Sounding ? 3f : 0.9f);
+        else if (Player.Ride is Mount) yield return (Player.GlobalPosition, Player.Ride.Going, 0.75f);
         else if (Player.Ride == null) yield return (Player.GlobalPosition, Player.Velocity, 0.45f);
         if (!Horse.Occupied && Horse.Speed > 0.5f) yield return (Horse.GlobalPosition, Horse.Going, 0.75f);
         if (!Motorcycle.Occupied && Motorcycle.Speed > 0.5f) yield return (Motorcycle.GlobalPosition, Motorcycle.Going, 0.75f);
@@ -157,6 +160,10 @@ public partial class OpenWorld : Node3D
         Player.Dismounted += ride => steel.Lit &= ride != Motorcycle;
         Offer(Motorcycle, "Ride", 1f, 2.4f);
         Motorcycle.AddChild(new Interactable { Prompt = () => "Pick up", Act = () => Motorcycle.PickUp(), Enabled = () => Player.Ride == null && Motorcycle.Down && Motorcycle.Speed == 0f, AnchorHeight = 0.7f, Range = 2.6f });
+        AddChild(Wagon = new SteamWagon.Wagon { Name = "SteamWagon", Shuns = Horse.Shuns, Position = WagonYard.Stand, Rotation = Vector3.Zero });
+        Wagon.People = Combatant.FighterLayer;
+        AddChild(new WagonYard { Name = "WagonYard", Wagon = Wagon, Motorcycle = Motorcycle, Player = Player });
+        Offer(Wagon, "Drive", 1f, 3f);
         Offer(Horse, "Ride", 1.6f, 2.6f);
         Offer(Boat, "Row", 0.7f, 3.2f);
         var takes = new AudioStreamRandomizer { RandomPitch = 1.1f };
@@ -185,7 +192,7 @@ public partial class OpenWorld : Node3D
         return 0.75f;
     }
 
-    private void Took(IRideable ride) { if (ride is Mount) _last = ride; }
+    private void Took(IRideable ride) { if (ride is Mount or SteamWagon.Wagon) _last = ride; }
 
     private void Offer(IRideable ride, string says, float height, float range)
         => ((Node3D)ride).AddChild(new Interactable { Prompt = () => says, Act = () => Player.GetOn(ride), Enabled = () => Player.Ride == null && ride.CanEnter(Player), AnchorHeight = height, Range = range });
@@ -268,6 +275,7 @@ public partial class OpenWorld : Node3D
         };
         _turning?.Kill();
         float takes = atOnce ? 0.001f : Turns;
+        if (Wagon != null) Wagon.Model.Lamps = lamps;
         _turning = CreateTween().SetParallel();
         _turning.TweenProperty(_air, "background_color", sky, takes);
         _turning.TweenProperty(_air, "fog_light_color", sky, takes);

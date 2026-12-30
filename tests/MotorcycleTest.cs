@@ -194,8 +194,22 @@ public partial class MotorcycleTest : Node3D
 
         // An engine of its own
         await Fresh(new(0f, 0.05f, 0f));
-        _bike.Pull = (throttle, _) => 0f;
+        var boiler = _bike.Engine.Boiler;
+        await Ride(20f, () => To(0f));
+        Check("cruising, the fire keeps up with it", boiler.Pressure > 9f, $"{boiler.Pressure:0.0} bar, tank {boiler.TankLevel * 100f:0}%, coal {boiler.BunkerLevel * 100f:0}%");
+        float bar = boiler.Pressure;
+        int beats = 0;
+        _bike.Engine.Chuffed += _ => beats++;
+        await Ride(30f, () => To(0f, true));
+        Check("flat out it chuffs away steam, and still goes", beats > 100 && boiler.Pressure < bar + 0.5f && _bike.Speed * 3.6f > 55f, $"{boiler.Pressure:0.0} bar, {_bike.Speed * 3.6f:0} km/h, tank {boiler.TankLevel * 100f:0}%");
+        await Fresh(new(0f, 0.05f, 0f));
+        boiler = _bike.Engine.Boiler;
+        boiler.Load(boiler.Save() with { Fire = 0f, Heat = 15f });
         await Ride(3f, () => To(0f));
         Check("without steam it goes nowhere", _bike.Speed < 0.1f && _bike.Throttle > 0.9f, $"{_bike.Speed:0.0} m/s");
+        Check("the fire is lit again and it makes steam", boiler.Light());
+        await Ride(120f, () => Hands, () => boiler.Pressure > 6f);
+        await Ride(4f, () => To(0f));
+        Check("and then goes", _bike.Speed > 5f, $"{boiler.Pressure:0.0} bar, {_bike.Speed:0.0} m/s");
     }
 }

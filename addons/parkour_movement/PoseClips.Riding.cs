@@ -2,7 +2,7 @@ using Godot;
 
 namespace ParkourMovement;
 
-// Sitting on a horse, in a boat and on a bench, and standing with a book open. Hips stay where the seat is; the host puts them there.
+// Sitting on a horse, in a boat, on a bench and at a steering wheel, and standing with a book open. Hips stay where the seat is; the host puts them there.
 public static partial class PoseClips
 {
     private static readonly Arm Reins = A(0.22f, -0.8f, 0.42f, -0.3f, 0.08f, 0.95f), Lap = A(0.22f, -0.85f, 0.35f, -0.25f, -0.25f, 0.9f), Holds = A(0.2f, -0.85f, 0.4f, -0.35f, 0.45f, 0.8f);
@@ -25,11 +25,16 @@ public static partial class PoseClips
 
     private static readonly Pose[] SitBench = [new(0f, new(84, 7, 86), new(84, 7, 86), Lap, Lap) { Bend = 4 }, new(1f, new(84, 7, 86), new(84, 7, 86), Lap, Lap) { Bend = 4 }];
 
+    // At a steering wheel, from full left to full right: the hands go round with it
+    private static Pose AtWheel(float at, float turn) => new(at, new(80, 7, 74), new(80, 7, 74), Holding(turn), Holding(-turn)) { Bend = 9, Nod = -4f, Side = turn * 5f };
+    private static Arm Holding(float up) => A(0.16f, -0.62f + up * 0.22f, 0.72f, -0.2f, 0.04f + up * 0.45f, 1f);
+    private static readonly Pose[] DriveWagon = [AtWheel(0f, -1f), AtWheel(0.5f, 0f), AtWheel(1f, 1f)];
+
     private static Pose Book(float at, float nod) => new(at, new(4, 6, 6), new(-3, 6, 6), Holds, Holds) { Nod = nod, Bend = 3 };
     private static readonly Pose[] ReadBook = [Book(0f, 20f), Book(1f, 26f)];
 
     private static readonly (string Name, Pose[] Poses, bool Loop)[] Riding =
-        [("ride_horse", RideHorse, true), ("ride_motorcycle", RideMotorcycle, false), ("row_boat", RowBoat, true), ("sit_bench", SitBench, true), ("read_book", ReadBook, false)];
+        [("ride_horse", RideHorse, true), ("ride_motorcycle", RideMotorcycle, false), ("row_boat", RowBoat, true), ("sit_bench", SitBench, true), ("read_book", ReadBook, false), ("drive_wagon", DriveWagon, false)];
 
     // For bystanders: talking with the hands, and looking over a counter. Slow: a fifth of the speed or so
     private static Pose Chat(float at, Arm left, Arm right, float nod, float side) => new(at, new(3, 5, 5), new(-2, 6, 4), left, right) { Nod = nod, Side = side };

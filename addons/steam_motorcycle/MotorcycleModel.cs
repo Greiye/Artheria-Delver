@@ -10,11 +10,10 @@ public partial class MotorcycleModel : Node3D
 
     public SteamMotorcycle Bike { get; init; }
     public Func<string, Material> Dress { get; init; }      // by what a part is made of: metal, wood, leather. Null: plain vertex colours
-    public float Glow { get; set; } = 1f;                   // of the fire, 0..1
     public bool Lit { get; set; }                           // the lantern
     public Func<bool> Trails { get; init; }                 // drawn between two physics steps, as the rider is. Null: always
-    public Node3D Chimney { get; private set; }             // where smoke comes out, and steam from the whistle
-    public Node3D Whistle { get; private set; }
+    // Where smoke and steam come out, in the space of the motorcycle's Body
+    public static readonly Vector3 ChimneyAt = new(-0.132f, 0.64f, 1f), SafetyAt = new(0f, 0.92f, -0.115f), WhistleAt = new(-0.062f, 0.97f, -0.19f);
 
     // glTF metres, the front toward +Z
     private const float Axle = -0.75f, Crank = 0.07f, Rod = 0.3f, Rake = 27f;
@@ -48,8 +47,6 @@ public partial class MotorcycleModel : Node3D
                 part.SetSurfaceOverrideMaterial(i, of switch { "ember" => _ember, "lamp" => lamp, "lamp_back" => tail, _ => Dress?.Invoke(of) ?? Plain(of) });
             }
         }
-        parts.AddChild(Chimney = new Node3D { Name = "Chimney", Position = new(0.132f, 0.63f, -1f) });
-        parts.AddChild(Whistle = new Node3D { Name = "Whistle", Position = new(0.062f, 0.97f, 0.19f) });
         parts.AddChild(_fire = new OmniLight3D { Name = "Fire", Position = new(0f, 0.28f, 0.42f), OmniRange = 1.1f, LightColor = new(1f, 0.5f, 0.2f), ShadowEnabled = false, DistanceFadeEnabled = true, DistanceFadeBegin = 25f });
         // Spots shine along -Z. The lantern is on the steering
         _steering.AddChild(_beam = new SpotLight3D { Name = "Beam", Position = new(0f, 0f, 0.2f), RotationDegrees = new(-7f, 180f, 0f), SpotRange = 28f, SpotAngle = 32f, LightColor = new(1f, 0.85f, 0.6f), LightEnergy = 4f, ShadowEnabled = false, Visible = false });
@@ -79,8 +76,9 @@ public partial class MotorcycleModel : Node3D
             _rods[i].Position = _rods[i].Position with { Z = head };
             _rods[i].Rotation = new(Mathf.Asin(up / Rod), 0f, 0f);
         }
-        _ember.EmissionEnergyMultiplier = 2.5f * Glow;
-        _fire.LightEnergy = 0.25f * Glow;
+        float glow = Bike.Engine.Boiler.Glow;
+        _ember.EmissionEnergyMultiplier = 2.5f * glow;
+        _fire.LightEnergy = 0.25f * glow;
         _beam.Visible = Lit;
     }
 }

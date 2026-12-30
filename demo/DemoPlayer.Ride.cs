@@ -2,6 +2,7 @@ using System;
 using Godot;
 using ParkourMovement;
 using Rideables;
+using SteamPower;
 
 // On a horse, in a boat, on a bench, or with a book open: the usual controls stand aside. The class, the weapons and the way of moving
 // stay as they were, so there is nothing to put back afterwards.
@@ -27,6 +28,7 @@ public partial class DemoPlayer
     public string RideNote { get; private set; } = "";          // why getting off didn't work
     private const float SitsAbove = 0.87f;                      // the hips over the feet, less what is under them
     private bool _reading, _justOn;
+    private float? _cabYaw;
     private uint _layer, _mask;
     private Vector3 _still;
 
@@ -83,7 +85,7 @@ public partial class DemoPlayer
     private void Off(Vector3 spot)
     {
         var was = Ride;
-        Ride = null;
+        (Ride, _cabYaw) = (null, null);
         (CollisionLayer, CollisionMask) = (_layer, _mask);
         GlobalPosition = spot;
         Velocity = Vector3.Zero;
@@ -133,12 +135,21 @@ public partial class DemoPlayer
         InteractPrompt = $"[{MoveList.ButtonFor(InteractAction, _usingPad)}] {(RideNote == "" ? "Get off" : RideNote)}";
         if (!_justOn && Input.IsActionJustPressed(ButtonMap.Id(InteractAction)) && GetOff()) return;
         _justOn = false;
+        // In a cab one looks round with it, whatever the mouse does; a mount goes where one looks. The whistle is on the jump button
+        var steam = Ride as ISteamDriven;
+        if (steam != null)
+        {
+            steam.Engine.Whistling = Input.IsActionPressed(ButtonMap.Id("jump"));
+            float yaw = ((Node3D)Ride).GlobalRotation.Y;
+            if (_cabYaw is { } was && Ride is not Mount) RotateY(Mathf.AngleDifference(was, yaw));
+            _cabYaw = yaw;
+        }
         Ride.Drive(new(stick, fast, Rotation.Y), dt);
         if (Ride == null) return;       // thrown
         if (Ride.Going.Length() > 0.5f) RideNote = "";
         Sit();
         // Where one looks from comes round with the animal, unless one looks elsewhere
-        if (Ride is Mount { Speed: > 1f } && Classes.LookStick.Length() < 0.15f && _usingPad)
+        if ((Ride is Mount { Speed: > 1f } || steam?.RoadSpeed > 1f) && Classes.LookStick.Length() < 0.15f && _usingPad)
             RotateY(Mathf.AngleDifference(Rotation.Y, Ride.Seat.GlobalRotation.Y) * (1f - Mathf.Exp(-1.2f * dt)));
         Camera.Sprinting = Ride.Going.Length() > 8f;
     }
@@ -153,11 +164,24 @@ public partial class DemoPlayer
         WipClipAt = Mathf.Clamp(Ride.PoseAt, 0f, 0.99f);
     }
 
+    // The gauges, in words
+    private static void SteamHud(System.Text.StringBuilder hud, ISteamDriven steam)
+    {
+        var boiler = steam.Engine.Boiler;
+        void Say(string name, float value, string format, string unit) { hud.Append(name); AppendNum(hud, value, format); hud.Append(unit); }
+        Say("Steam ", boiler.Pressure, "0.0", " bar   ");
+        Say("Water ", boiler.TankLevel * 100f, "0", "%   ");
+        Say("Coal ", boiler.BunkerLevel * 100f, "0", "%   ");
+        Say("", Mathf.Abs(steam.RoadSpeed) * 3.6f, "0", " km/h\n");
+        hud.Append(boiler.PlugMelted ? "Boiler ran dry: fill the tank and light the fire again\n" : !boiler.Lit ? "The fire is out\n" : boiler.Level < Boiler.LowWater ? "Boiler nearly dry: fill the tank\n" : boiler.Pressure < 4f ? "Low steam: let it build up\n" : "");
+    }
+
     private string RideButton(ParkourClasses.PadSlot slot) => (slot, Ride) switch
     {
         (ParkourClasses.PadSlot.X, not null) => "Get off",
         (ParkourClasses.PadSlot.L3, Horse) => "Gallop",
-        (ParkourClasses.PadSlot.L3, SteamMotorcycles.SteamMotorcycle) => "Full steam",
+        (ParkourClasses.PadSlot.L3, ISteamDriven) => "Full steam",
+        (ParkourClasses.PadSlot.Y, ISteamDriven) => "Whistle",
         _ => "",
     };
 }

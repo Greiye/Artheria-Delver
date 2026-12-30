@@ -100,6 +100,7 @@ public partial class Chapter1 : Node3D
     public override void _Ready()
     {
         BuildDungeon();
+        WatchFloors();
         BuildUi();
         SystemsReady();
         if (Part == 5)
@@ -260,6 +261,7 @@ public partial class Chapter1 : Node3D
         else if (Self.IsAlive && _dead)
         {
             _dead = false;
+            StoneFloor.Mend(this);          // whatever was broken, the way on is there again
             Self.StaminaCap = Chapter1Rules.StaminaCap(Now == Phase.Floor1 ? 1 : Now == Phase.Floor3 ? 3 : 2);
         }
     }

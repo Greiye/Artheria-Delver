@@ -64,10 +64,10 @@ public partial class Building : Node3D
             if (!bodies.TryGetValue(key, out var body)) bodies[key] = body = AddBody(box.Surface);
             _solids.Add(new(box, AddBox(body, box)));
         }
-        if (Furniture && data.FittingSolids.Count > 0)
+        if (Furniture && data.Fittings.Count + data.FittingSolids.Count > 0)
         {
-            var body = AddBody("wood");
-            foreach (var box in data.FittingSolids) AddBox(body, box);
+            var body = data.FittingSolids.Count > 0 ? AddBody("wood") : null;
+            GatherSets(data.FittingSolids.ConvertAll(box => AddBox(body, box)));
         }
         if (Furniture && data.Props.Count > 0) DrawProps(data);
         Draw(data);
@@ -144,55 +144,56 @@ public partial class Building : Node3D
     {
         var meshes = new Dictionary<(Color, bool), BuildingMesh>();
         bool Wanted(Color color, bool glows = false) => only == null || only.Contains((color, glows));
-        BuildingMesh Of(Color color, bool glows = false)
-        {
-            if (!meshes.TryGetValue((color, glows), out var mesh)) meshes[(color, glows)] = mesh = new();
-            return mesh;
-        }
-        void Box(Vector3 size, Transform3D at, Color color) { if (Wanted(color)) Of(color).Box(size, at); }
-
-        foreach (var (box, _) in _looks)
-        {
-            if (!Wanted(box.Color) && !Wanted(box.Back)) continue;
-            int axis = BuildingFile.RoundAxis(box.Part);
-            if (box.Part == "stairs") Treads(box, Box);
-            else if (axis >= 0)
-                Of(box.Color).Add(new CylinderMesh { TopRadius = box.Size.Z * 0.5f, BottomRadius = box.Size.Z * 0.5f, Height = box.Size[axis], RadialSegments = box.Size.Z > 2f ? 48 : 16, Rings = 1 }, Upright(box, axis));
-            else if (box.Color == box.Back) Box(box.Size, box.At, box.Color);
-            else
-            {
-                // Painted differently on each side: two halves
-                bool alongX = box.Size.X > box.Size.Z;
-                Vector3 half = alongX ? box.Size with { Z = box.Size.Z * 0.5f } : box.Size with { X = box.Size.X * 0.5f };
-                Vector3 off = alongX ? new(0f, 0f, half.Z * 0.5f) : new(half.X * 0.5f, 0f, 0f);
-                Box(half, box.At.TranslatedLocal(-off), box.Color);
-                Box(half, box.At.TranslatedLocal(off), box.Back);
-            }
-        }
-        if (Furniture)
-            foreach (var f in data.Fittings)
-                if (!Wanted(f.Color, f.Glows)) continue;
-                else if (f.Shape == 'b') Of(f.Color, f.Glows).Box(new(f.Dims[0], f.Dims[1], f.Dims[2]), f.At);
-                else Of(f.Color, f.Glows).Add(f.Shape switch
-                {
-                    'c' => new CylinderMesh { TopRadius = f.Dims[0], BottomRadius = f.Dims[1], Height = f.Dims[2], RadialSegments = 16, Rings = 0 },
-                    's' => new SphereMesh { Radius = f.Dims[0], Height = f.Dims[0] * 2f, RadialSegments = 12, Rings = 6 },
-                    _ => new TorusMesh { InnerRadius = f.Dims[0] - f.Dims[1], OuterRadius = f.Dims[0] + f.Dims[1], Rings = 16, RingSegments = 8 },
-                }, f.Shape == 't' ? f.At.RotatedLocal(Vector3.Right, Mathf.Pi / 2f) : f.At);
+        foreach (var (box, _) in _looks) if (Wanted(box.Color) || Wanted(box.Back)) DrawBox(box, meshes, only);
+        if (Furniture) for (int i = 0; i < data.Fittings.Count; i++) if (Wanted(data.Fittings[i].Color, data.Fittings[i].Glows) && !_lostFittings.Contains(i)) DrawFitting(data.Fittings[i], meshes);
 
         foreach (var (key, mesh) in meshes)
         {
-            var (color, glows) = key;
             if (_skins.TryGetValue(key, out var skin)) { skin.Mesh = mesh.Commit(); continue; }
-            AddChild(_skins[key] = new MeshInstance3D
-            {
-                Mesh = mesh.Commit(),
-                // Delta atlas: tile by hue family, brightness preserved; glowing fittings get emissive tile.
-                // DELTA_TEXTURES=0 falls back to flat paint inside Paint/Mat.
-                MaterialOverride = glows ? DeltaTextures.Mat(DeltaTextures.Tile.EmissiveAmber, color, emissive: true) : DeltaTextures.Paint(color),
-            });
+            AddChild(_skins[key] = new MeshInstance3D { Mesh = mesh.Commit(), MaterialOverride = Skin(key) });
         }
         if (only != null) foreach (var key in only) if (!meshes.ContainsKey(key) && _skins.TryGetValue(key, out var bare)) bare.Mesh = null;     // the last of it has gone
+    }
+
+    // Delta atlas: tile by hue family, brightness preserved; glowing fittings get emissive tile.
+    // DELTA_TEXTURES=0 falls back to flat paint inside Paint/Mat.
+    private static Material Skin((Color Color, bool Glows) look) => look.Glows ? DeltaTextures.Mat(DeltaTextures.Tile.EmissiveAmber, look.Color, emissive: true) : DeltaTextures.Paint(look.Color);
+
+    private static BuildingMesh Of(Dictionary<(Color, bool), BuildingMesh> meshes, Color color, bool glows = false)
+    {
+        if (!meshes.TryGetValue((color, glows), out var mesh)) meshes[(color, glows)] = mesh = new();
+        return mesh;
+    }
+
+    private static void DrawBox(BuildingBox box, Dictionary<(Color, bool), BuildingMesh> meshes, HashSet<(Color, bool)> only = null)
+    {
+        void Box(Vector3 size, Transform3D at, Color color) { if (only == null || only.Contains((color, false))) Of(meshes, color).Box(size, at); }
+        int axis = BuildingFile.RoundAxis(box.Part);
+        if (box.Part == "stairs") Treads(box, Box);
+        else if (axis >= 0)
+            Of(meshes, box.Color).Add(('p', box.Size.Z, box.Size[axis], 0f), () => new CylinderMesh { TopRadius = box.Size.Z * 0.5f, BottomRadius = box.Size.Z * 0.5f, Height = box.Size[axis], RadialSegments = box.Size.Z > 2f ? 48 : 16, Rings = 1 }, Upright(box, axis));
+        else if (box.Color == box.Back) Box(box.Size, box.At, box.Color);
+        else
+        {
+            // Painted differently on each side: two halves
+            bool alongX = box.Size.X > box.Size.Z;
+            Vector3 half = alongX ? box.Size with { Z = box.Size.Z * 0.5f } : box.Size with { X = box.Size.X * 0.5f };
+            Vector3 off = alongX ? new(0f, 0f, half.Z * 0.5f) : new(half.X * 0.5f, 0f, 0f);
+            Box(half, box.At.TranslatedLocal(-off), box.Color);
+            Box(half, box.At.TranslatedLocal(off), box.Back);
+        }
+    }
+
+    private static void DrawFitting(BuildingShape f, Dictionary<(Color, bool), BuildingMesh> meshes)
+    {
+        var mesh = Of(meshes, f.Color, f.Glows);
+        if (f.Shape == 'b') mesh.Box(new(f.Dims[0], f.Dims[1], f.Dims[2]), f.At);
+        else mesh.Add((f.Shape, f.Dims[0], f.Dims.Length > 1 ? f.Dims[1] : 0f, f.Dims.Length > 2 ? f.Dims[2] : 0f), () => f.Shape switch
+        {
+            'c' => new CylinderMesh { TopRadius = f.Dims[0], BottomRadius = f.Dims[1], Height = f.Dims[2], RadialSegments = 16, Rings = 0 },
+            's' => new SphereMesh { Radius = f.Dims[0], Height = f.Dims[0] * 2f, RadialSegments = 12, Rings = 6 },
+            _ => new TorusMesh { InnerRadius = f.Dims[0] - f.Dims[1], OuterRadius = f.Dims[0] + f.Dims[1], Rings = 16, RingSegments = 8 },
+        }, f.Shape == 't' ? f.At.RotatedLocal(Vector3.Right, Mathf.Pi / 2f) : f.At);
     }
 
     // The slope is what you walk on; the steps are only for show, drawn level with it

@@ -12,7 +12,7 @@ public static class TrapHarm
     private const float Fall = 1f;              // Seconds in which nobody catches the rim of a trapdoor
     private const float Level = 2f;             // Levers on another floor are out of reach
 
-    private const float Ram = 80f;              // What a boulder does to the wall that stops it, as much as to people
+    private const float Ram = 300f;             // What a boulder does to the wall that stops it: through stone in three rolls
 
     public static void Wire(Building building, Node3D player)
     {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace BuildingModule;
@@ -11,6 +12,7 @@ public sealed class BuildingRules
 {
     public bool Breakable = true;
     public float Toughness = 1f;
+    public bool Collapse = true;        // what nothing holds up any more comes down
 }
 
 // How much a block of 0.5 m takes. Hard is what every single blow loses first, so that fists do nothing to stone however long they try.
@@ -23,16 +25,20 @@ public sealed record BuildingStrength(float Health, float Hard, float Cut, float
         ["brick"] = new(120f, 12f, 0.25f, 0.5f), ["stone"] = Stone, ["marble"] = new(180f, 16f, 0.25f, 0.5f), ["iron"] = new(320f, 30f, 0.25f, 0.25f),
     };
 
+    // What a building stands by takes this much more than its furniture, its props and the bars to swing on
+    public const float Bearing = 5f;
+    private static bool Bears(string part) => part is "block" or "wall" or "halfWall" or "floor" or "floorS" or "roof26" or "roof45" or "stairs" or "roundTower" or "beam" or "pole" or "poleS";
+
     public static BuildingStrength Of(string material) => All.GetValueOrDefault(material, Stone);
 
     // Thin walls take less than whole blocks, and long pieces more, but not as much more as they are bigger
-    public float HealthOf(Vector3 size) => Health * Mathf.Clamp(Mathf.Sqrt(size.X * size.Y * size.Z / 0.125f), 0.5f, 4f);
+    public float HealthOf(Vector3 size, string part) => (Bears(part) ? Bearing : 1f) * Health * Mathf.Clamp(Mathf.Sqrt(size.X * size.Y * size.Z / 0.125f), 0.5f, 4f);
 
     public float Harm(float damage, BuildingBlow blow) => Mathf.Max(0f, damage * (blow switch { BuildingBlow.Cut => Cut, BuildingBlow.Pierce => Pierce, _ => 1f }) - Hard);
 }
 
-// Something that has just broken. At is in the world.
-public sealed record BrokenBlock(Vector3 At, Vector3 Size, string Material, string Surface, string Part, Color Color);
+// Something that has just broken. At is in the world. Fell: nobody hit it, it lost its support
+public sealed record BrokenBlock(Vector3 At, Vector3 Size, string Material, string Surface, string Part, Color Color, bool Fell = false);
 
 // Every block, wall, piece and prop has health of its own. Nothing is kept for them until something is hit: a building that nobody
 // touches is the same few boxes and meshes as before. The box that a broken block was in is cut up again around the hole.
@@ -67,8 +73,11 @@ public partial class Building
 
     private void Mend()
     {
-        _solids.Clear(); _looks.Clear(); _things.Clear(); _skins.Clear(); _broken.Clear(); _worn.Clear(); _falling.Clear();
+        _solids.Clear(); _looks.Clear(); _things.Clear(); _skins.Clear(); _broken.Clear(); _worn.Clear(); _falling.Clear(); _sets.Clear(); _lostFittings.Clear();
         Array.Clear(_cracks);
+        (_frame, _waiting) = (null, false);
+        _crushed.Clear();
+        SetPhysicsProcess(false);
         for (int i = 0; i < Data.Visuals.Count; i++) _looks.Add((Data.Visuals[i], i));
     }
 
@@ -87,8 +96,8 @@ public partial class Building
         => Rules.Breakable && Find(point, direction) is { } block && Wear(block, damage, blow);
 
     // Everything within radius of a point, half as hard at the edge. Without a radius, only what is at the point.
-    // Arc and facing leave out what is to the side; above leaves out what is lower than that height, such as the floor someone stands on.
-    public int Damage(Vector3 point, float damage, float radius = 0f, float arc = 7f, Vector3 facing = default, float above = float.MinValue)
+    // Arc and facing leave out what is to the side; above is for what is lower than that height, such as the floor someone stands on: it gets only `under` of it, or nothing.
+    public int Damage(Vector3 point, float damage, float radius = 0f, float arc = 7f, Vector3 facing = default, float above = float.MinValue, float under = 0f)
     {
         if (radius <= 0f) return Hit(point, Vector3.Zero, damage, BuildingBlow.Blast) ? 1 : 0;
         if (!Rules.Breakable || damage <= 0f || Data == null) return 0;
@@ -99,8 +108,9 @@ public partial class Building
             float far = Away(block.Box, at);
             if (far > radius) return;
             Vector3 there = ToGlobal(block.Box.At.Origin), way = (there - point) with { Y = 0f };
-            if (there.Y < above || arc < 6.2f && way.LengthSquared() > 0.04f && facing.AngleTo(way) > arc * 0.5f) return;
-            if (Wear(block, damage * (1f - 0.5f * far / radius), BuildingBlow.Blast)) broke++;
+            bool low = there.Y < above;
+            if (low && under <= 0f || arc < 6.2f && way.LengthSquared() > 0.04f && facing.AngleTo(way) > arc * 0.5f) return;
+            if (Wear(block, damage * (low ? under : 1f) * (1f - 0.5f * far / radius), BuildingBlow.Blast)) broke++;
         }
         foreach (var (box, piece) in _looks)
         {
@@ -119,15 +129,16 @@ public partial class Building
 
     // What is left of the block at this point, from 1 down to 0 for none
     public float HealthAt(Vector3 point, Vector3 direction = default) => Find(point, direction) is not { } block ? 0f
-        : 1f - _worn.GetValueOrDefault(block.Key).Harm / BuildingStrength.Of(block.Box.Material).HealthOf(block.Box.Size);
+        : 1f - _worn.GetValueOrDefault(block.Key).Harm / BuildingStrength.Of(block.Box.Material).HealthOf(block.Box.Size, block.Box.Part);
 
     private bool Wear(Block block, float damage, BuildingBlow blow)
     {
         var strength = BuildingStrength.Of(block.Box.Material);
         float harm = strength.Harm(damage, blow) / Mathf.Max(Rules.Toughness, 0.01f);
         if (harm <= 0f || _broken.Contains(block.Key)) return false;
+        StartFrame();
         harm += _worn.GetValueOrDefault(block.Key).Harm;
-        bool broke = harm >= strength.HealthOf(block.Box.Size);
+        bool broke = harm >= strength.HealthOf(block.Box.Size, block.Box.Part);
         if (broke)
         {
             _worn.Remove(block.Key);
@@ -144,10 +155,12 @@ public partial class Building
 
     private static bool IsGrid(BuildingBox box) => box.Part is "block" or "wall";
 
-    private Vector3 Step(BuildingBox box, out Vector3I n)
+    private Vector3 Step(BuildingBox box, out Vector3I n) => Step(Data, box, out n);
+
+    private static Vector3 Step(BuildingFile data, BuildingBox box, out Vector3I n)
     {
         n = Vector3I.One;
-        for (int a = 0; a < 3; a++) n[a] = Mathf.Max(1, Mathf.RoundToInt(box.Size[a] / Data.Cell));
+        for (int a = 0; a < 3; a++) n[a] = Mathf.Max(1, Mathf.RoundToInt(box.Size[a] / data.Cell));
         return box.Size / n;
     }
 
@@ -155,10 +168,12 @@ public partial class Building
         => ((Vector3I)((local + box.Size * 0.5f) / step).Floor()).Clamp(Vector3I.Zero, n - Vector3I.One);
 
     // Twice the file's coordinates: odd in the middle of a block, even across a wall, so a wall never has a block's key
-    private Block One(BuildingBox box, Vector3I index, Vector3 step)
+    private Block One(BuildingBox box, Vector3I index, Vector3 step) => One(Data, box, index, step);
+
+    private static Block One(BuildingFile data, BuildingBox box, Vector3I index, Vector3 step)
     {
         var at = box.At.TranslatedLocal(box.Size * -0.5f + (index + Vector3.One * 0.5f) * step);
-        return new((Vector3I)(Data.Settled.AffineInverse() * at.Origin / Data.Cell * 2f).Round(), box with { At = at, Size = step });
+        return new((Vector3I)(data.Settled.AffineInverse() * at.Origin / data.Cell * 2f).Round(), box with { At = at, Size = step });
     }
 
     private static float Away(BuildingBox box, Vector3 at)
@@ -194,16 +209,28 @@ public partial class Building
     // --- taking away what broke
 
     // At once rather than at the end of the frame
-    public void FinishNow() => Settle();
+    public void FinishNow() => Settle(true);
 
-    private void Settle()
+    private void Settle() => Settle(false);
+
+    private void Settle(bool now)
     {
         _due = false;
         if (Data == null || !IsInsideTree()) return;
-        if (_falling.Count > 0)
+        if (_falling.Count > 0 || _waiting)
         {
+            int hit = _falling.Count;
+            var lumps = Unheld(now);
+            if (lumps != null)
+                foreach (var part in lumps.SelectMany(lump => lump))
+                {
+                    _worn.Remove(part.Key);
+                    _broken.Add(part.Key);
+                    _falling.Add(BlockOf(part));
+                }
             var gone = _falling.ToArray();
             _falling.Clear();
+            if (gone.Length == 0) return;
             for (int i = _solids.Count - 1; i >= 0; i--)
             {
                 var (box, shape) = _solids[i];
@@ -227,21 +254,30 @@ public partial class Building
                 _looks.RemoveAt(i);
                 foreach (var part in left) _looks.Add((part, piece));
             }
-            if (colors.Count > 0) Draw(Data, colors);
-            foreach (var block in gone)
-                if (block.Key is { X: Whole, Z: 1 })
+            for (int i = 0; i < gone.Length; i++)
+                if (gone[i].Key is { X: Whole, Z: 1 })
                 {
-                    var (_, shape, model) = _things[block.Key.Y];
+                    var (_, shape, model) = _things[gone[i].Key.Y];
                     shape.QueueFree();
-                    model.QueueFree();
+                    if (i < hit) model.QueueFree();
                 }
+                else if (gone[i].Key is { X: Whole, Z: 2 })
+                {
+                    var set = _sets[gone[i].Key.Y];
+                    foreach (var shape in set.Shapes) shape.QueueFree();
+                    foreach (int f in set.Fittings) if (_lostFittings.Add(f)) colors.Add((Data.Fittings[f].Color, Data.Fittings[f].Glows));
+                }
+            if (colors.Count > 0) Draw(Data, colors);
+            if (lumps != null)
+                foreach (var lump in lumps)
+                    Drop(lump, lump.Where(part => part.Key is { X: Whole, Z: 1 }).Select(part => _things[part.Key.Y].Model).Select(model => (model, model.Transform)).ToList());
             var news = new BrokenBlock[gone.Length];
             for (int i = 0; i < gone.Length; i++)
             {
                 var box = gone[i].Box;
-                news[i] = new(ToGlobal(box.At.Origin), box.Size, box.Material, box.Surface, box.Part, box.Color);
-                // Spread over them if there are many
-                if (i * MostDust / gone.Length != (i - 1) * MostDust / gone.Length || i == 0) Dust(box);
+                news[i] = new(ToGlobal(box.At.Origin), box.Size, box.Material, box.Surface, box.Part, box.Color, i >= hit);
+                // Spread over them if there are many. What falls makes its own where it lands
+                if (i < hit && (i * MostDust / hit != (i - 1) * MostDust / hit || i == 0)) Dust(box);
             }
             if (Machines != null) DropParts(gone);
             BlocksBroken?.Invoke(news);
@@ -328,7 +364,7 @@ public partial class Building
         var stages = new BuildingMesh[3];
         foreach (var (block, harm) in _worn.Values)
         {
-            int stage = Mathf.Min(2, (int)(harm / BuildingStrength.Of(block.Box.Material).HealthOf(block.Box.Size) * 3f));
+            int stage = Mathf.Min(2, (int)(harm / BuildingStrength.Of(block.Box.Material).HealthOf(block.Box.Size, block.Box.Part) * 3f));
             (stages[stage] ??= new()).Box(block.Box.Size + Vector3.One * 0.012f, block.Box.At);
         }
         for (int i = 0; i < 3; i++)
@@ -378,16 +414,18 @@ public partial class Building
         return CrackLook[stage] = look;
     }
 
+    private void Dust(BuildingBox box) => Chips(this, box.At, box.Size, box.Color);
+
     // Rubble that is only for show
-    private void Dust(BuildingBox box)
+    public static void Chips(Node3D parent, Transform3D at, Vector3 size, Color color)
     {
         var chips = new CpuParticles3D
         {
-            Transform = box.At, Amount = 12, OneShot = true, Explosiveness = 1f, Lifetime = 0.9f, EmissionShape = CpuParticles3D.EmissionShapeEnum.Box, EmissionBoxExtents = box.Size * 0.4f,
+            Transform = at, Amount = 12, OneShot = true, Explosiveness = 1f, Lifetime = 0.9f, EmissionShape = CpuParticles3D.EmissionShapeEnum.Box, EmissionBoxExtents = size * 0.4f,
             Direction = Vector3.Up, Spread = 180f, InitialVelocityMin = 0.8f, InitialVelocityMax = 3f, Gravity = Vector3.Down * 12f, AngularVelocityMin = -400f, AngularVelocityMax = 400f, ScaleAmountMin = 0.4f, ScaleAmountMax = 1.4f,
-            Mesh = new BoxMesh { Size = Vector3.One * 0.12f, Material = new StandardMaterial3D { AlbedoColor = box.Color, Roughness = 0.95f } },
+            Mesh = new BoxMesh { Size = Vector3.One * 0.12f, Material = new StandardMaterial3D { AlbedoColor = color, Roughness = 0.95f } },
         };
-        AddChild(chips);
+        parent.AddChild(chips);
         chips.Finished += chips.QueueFree;
         chips.Emitting = true;
     }

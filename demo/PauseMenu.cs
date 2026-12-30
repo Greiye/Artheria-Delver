@@ -306,6 +306,7 @@ public partial class PauseMenu : CanvasLayer
 
         var walls = Group(left, "Buildings");
         Toggle(walls, "Walls, floors and roofs can break", () => Building.Rules.Breakable, on => Building.Rules.Breakable = on);
+        Toggle(walls, "They fall when nothing holds them up", () => Building.Rules.Collapse, on => Building.Rules.Collapse = on);
         Slide(walls, () => $"Toughness: {Building.Rules.Toughness * 100f:0}%", 25, 500, 25, () => Mathf.Round(Building.Rules.Toughness * 100f), v => Building.Rules.Toughness = (float)v / 100f);
         Press(walls, "Repair them all", () => { foreach (var building in GetTree().GetNodesInGroup(Building.Group).OfType<Building>()) building.Repair(); });
 

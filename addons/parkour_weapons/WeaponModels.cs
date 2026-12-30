@@ -3,7 +3,7 @@ using Godot;
 
 namespace ParkourWeapons;
 
-// Simple built-in models and sounds, so nothing needs importing. -Z is forward, +Y is up.
+// Simple built-in models and sounds; only the sword is imported. -Z is forward, +Y is up.
 public static class WeaponModels
 {
     private static StandardMaterial3D Paint(float grey, float metal) => new() { AlbedoColor = new Color(grey, grey, grey * 1.05f), Metallic = metal, Roughness = 0.45f };
@@ -52,22 +52,28 @@ public static class WeaponModels
         return hammer;
     }
 
-    // Long enough in the grip for a second hand
+    // Four separate parts from models/sword.glb, made in Marmor: blade up +Y from the top of the guard.
+    // The grip is drawn out long enough for a second hand, and the blade to the point the fighting counts on (BladePose.Tip).
     public static Node3D Sword()
     {
         var sword = new Node3D { Name = "Sword" };
-        var steel = Paint(0.78f, 0.9f);
-        var brass = new StandardMaterial3D { AlbedoColor = new Color(0.62f, 0.48f, 0.2f), Metallic = 0.7f, Roughness = 0.4f };
-        Box(sword, new(0.026f, 0.034f, 0.25f), new(0f, 0f, 0.035f), new StandardMaterial3D { AlbedoColor = new Color(0.22f, 0.12f, 0.07f), Roughness = 0.9f });
-        Box(sword, new(0.045f, 0.045f, 0.045f), new(0f, 0f, 0.18f), brass);
-        Box(sword, new(0.03f, 0.22f, 0.025f), new(0f, 0f, -0.1f), brass);
-        Box(sword, new(0.01f, 0.05f, 0.76f), new(0f, 0f, -0.49f), steel);
-        Box(sword, new(0.014f, 0.012f, 0.6f), new(0f, 0f, -0.41f), Paint(0.55f, 0.9f));
-        sword.AddChild(new MeshInstance3D
+        var parts = GD.Load<PackedScene>("res://addons/parkour_weapons/models/sword.glb").Instantiate();
+        void Fit(string part, float at, float stretch = 1f)
         {
-            Mesh = new PrismMesh { Size = new Vector3(0.05f, 0.08f, 0.01f), Material = steel },
-            Transform = new Transform3D(new Basis(Vector3.Up, Vector3.Forward, Vector3.Left), new Vector3(0f, 0f, -0.91f)),
-        });
+            var mesh = parts.GetNode<MeshInstance3D>(part).Mesh;
+            var paint = (StandardMaterial3D)mesh.SurfaceGetMaterial(0).Duplicate();
+            paint.Metallic = Mathf.Min(paint.Metallic, 0.4f);       // pure metal is black where there is nothing to reflect
+            sword.AddChild(new MeshInstance3D
+            {
+                Name = part, Mesh = mesh, MaterialOverride = paint,
+                Transform = new Transform3D(new Basis(Vector3.Up, Vector3.Forward * stretch, Vector3.Left), new Vector3(0f, 0f, at)),
+            });
+        }
+        Fit("blade", -0.1125f, 1.275f);
+        Fit("guard", -0.1125f);
+        Fit("grip", -0.132f, 1.935f);
+        Fit("pommel", 0.012f);
+        parts.Free();
         return sword;
     }
 

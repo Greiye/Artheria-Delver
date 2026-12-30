@@ -16,17 +16,19 @@ public partial class BardKit : ClassKit
         new("bard_swing", PadSlot.X), new("bard_dodge", PadSlot.RB), new("bard_song", PadSlot.LB), new("bard_raise", PadSlot.LT), new("bard_finale", PadSlot.RT), new("bard_play", PadSlot.L3),
     ];
 
-    private static readonly string[] Names = [.. BardSongs.Songs.Select(s => s.Name)];
-    private static readonly Color[] Paints = [CombatFx.Wind, CombatFx.Gold, CombatFx.Frost, CombatFx.Fire];
+    private static readonly Color[] Paints = [CombatFx.Wind, CombatFx.Gold, CombatFx.Frost, CombatFx.Fire, CombatFx.Life, CombatFx.Arcane, CombatFx.Stone, new(1f, 0.5f, 0.8f)];
     private static readonly Strike Blow = new(1.5f, 1.8f, 10f, 0.14f, 0.28f) { Poise = 10f, Knockback = 3f };
     public const float Beat = 0.67f, SongTime = 8f;
-    private const float Window = 0.13f, HalfWindow = 0.08f, SongReach = 12f, MoveGain = 6f, NoteGain = 6f, BlowCost = 8f, LongestPause = 3f, Hard = 0.25f;     // seconds, metres, crescendo, stamina, beats, and a stun that breaks a song
+    private const float Window = 0.13f, HalfWindow = 0.08f, SongReach = 12f, ReelReach = 8f, MoveGain = 6f, NoteGain = 6f, BlowCost = 8f, LongestPause = 3f, Hard = 0.25f;     // seconds, metres, crescendo, stamina, beats, and a stun that breaks a song
 
     private readonly SongRun _run = new(Window / Beat);
     private readonly NoteWheel _wheel = new();
     private readonly HashSet<Combatant> _touched = new();       // who the song that is on works on
-    private int _picked;
-    private int _barFrom;           // a beat that a bar of the band begins on
+    private int _picked;                                        // a place in the set
+    private Song[] _set;
+    private Ritual[] _rites;
+    private double _barFrom, _pulse;                            // a beat that a bar of the band begins on, and the next that a foot taps
+    private int _group;                                         // which of the bar's groups that one begins
     private float _beat, _songLeft;
     private bool _wasFree = true;
 
@@ -42,7 +44,10 @@ public partial class BardKit : ClassKit
     private bool InTime => Mathf.PosMod((float)Felt, 1f) * Beat is var past && (Mathf.Min(past, Beat - past) <= Window || Mathf.Abs(past - Beat * 0.5f) <= HalfWindow);       // halfway counts too
     public bool Raised { get; private set; }                    // the right stick is the instrument's
 
-    private int SongMeter => _run.Verse?.Meter ?? 4;
+    private double SongMeter => _run.Verse?.Meter ?? 4;
+    private double[] Groups => _run.Verse?.Groups ?? Four;
+    private static readonly double[] Four = [1, 1, 1, 1];
+    private Tune InSet(int place) => BardSongs.Songs[(int)_run.Of[place % _run.Of.Length]];
 
     public override bool TriggersInMotion => true;
     public override bool ClaimsFlick => Raised || Playing;
@@ -53,28 +58,28 @@ public partial class BardKit : ClassKit
 
     public override string Label(PadSlot slot) => Playing ? PlayLabel(slot) : slot switch
     {
-        PadSlot.X when Choosing => Names[0],
-        PadSlot.Y when Choosing => Names[1],
-        PadSlot.B when Choosing => Names[2],
-        PadSlot.RB when Choosing => Names[3],
+        PadSlot.X when Choosing => InSet(0).Name,
+        PadSlot.Y when Choosing => InSet(1).Name,
+        PadSlot.B when Choosing => InSet(2).Name,
+        PadSlot.RB when Choosing => InSet(3).Name,
         PadSlot.X => "Swing the instrument",
         PadSlot.RB => "Dodge",
-        PadSlot.LB => $"Next song: {Names[(_picked + 1) % 4]}",
+        PadSlot.LB => $"Next song: {InSet((_picked + 1) % SongBook.Places).Name}",
         PadSlot.LT => Raised ? "Right stick: notes" : "Raise the instrument (hold)",
         PadSlot.RT => "Finale",
         PadSlot.L3 => "Ritual, or play freely",
         _ => "",
     };
 
-    public override PadLayer[] Sheet { get; } =
+    public override PadLayer[] Sheet =>
     [
         PadLayer.Of("", "In combat, triggers in every move", (PadSlot.X, "Swing the instrument"), (PadSlot.RB, "Dodge"),
             (PadSlot.LB, "Next song: tap. Hold to pick"), (PadSlot.LT, "Raise the instrument (hold): the right stick plays notes"), (PadSlot.RT, "Finale: spends the crescendo"), (PadSlot.L3, "Ritual, or play freely: feet planted")),
         new("+LT", "while LT is held", [(PadPart.RightStick, "Notes 1 to 8: 1 is down, then clockwise up the scale. In time with the beat")]),
-        new("+LB", "while LB is held", [.. BardSongs.Songs.Select((s, i) => (SongParts[i], $"{s.Name}: {Spaced(s.Steps)}, {s.Does}"))]),
+        new("+LB", "while LB is held", [.. SongBook.Set.Select(s => BardSongs.Songs[(int)s]).Select((s, i) => (SongParts[i], $"{s.Name}: {Spaced(s.Steps)}, {s.Does}"))]),
         new("L3", "in a ritual or playing freely, L3 to stop",
         [
-            (PadPart.RightStick, "Hold a note: it sounds on every beat"), (PadPart.LeftStick, "Time: 3/4, left 4/4, right 6/4"),
+            (PadPart.RightStick, "Hold a note: it sounds on every beat"), (PadPart.LeftStick, "Time: 3/4, left 4/4, right a quick 9/8"),
             (PadPart.FaceLeft, "Step 1, or 5 with LB"), (PadPart.FaceTop, "Step 2, or 6"), (PadPart.FaceRight, "Step 3, or 7"), (PadPart.RB, "Step 4, or 8"),
             (PadPart.LB, "Hold: steps 5 to 8"), (PadPart.LT, "Hold: flat"), (PadPart.RT, "Hold: sharp"), (PadPart.Up, "Octave up"), (PadPart.Down, "Octave down"),
             (PadPart.Left, "Notes, key chords, major, minor"), (PadPart.Right, "Lute, flute, violin, harp, drum"),
@@ -83,16 +88,16 @@ public partial class BardKit : ClassKit
     // The song that picking it with LB held would take
     private static readonly PadPart[] SongParts = [PadPart.FaceLeft, PadPart.FaceTop, PadPart.FaceRight, PadPart.RB];
     private static string Spaced(string steps) => string.Join(" ", steps.ToCharArray());
-    public override string SheetNote => $"Four notes in time are a song; play its verse and it grows. Rituals are in 3/4: {string.Join(", ", BardSongs.Rituals.Select(r => $"{r.Name} {Spaced(r.Steps)}"))}.";
-    public override string Status => Playing ? $"Playing the {Instrument.ToString().ToLower()} in {Meter}/4{(_ritual.Shown is { } rite ? $"   {rite.Tune.Name} {rite.Place}/{rite.Tune.Steps.Length}" : "")}"
-        : $"Crescendo {Crescendo:0}   {(OnBeat ? "( o )" : "  .  ")}   {(_run.Now is { } song ? $"{Names[(int)song]} {_run.Level}, {_songLeft:0.0} s" : $"{Names[_picked]}: {Spaced(BardSongs.Songs[_picked].Steps)}, {BardSongs.Songs[_picked].Does}")}";
+    public override string SheetNote => $"Four notes in time are a song; play its verse and it grows. Rituals: {string.Join(", ", SongBook.Rites.Select(r => BardSongs.Rituals[(int)r]).Select(r => $"{r.Name} {Spaced(r.Steps)} in {(r.Quick ? "9/8" : "3/4")}"))}. A music stand changes the songs you have ready; sheet music teaches new ones.";
+    public override string Status => Playing ? $"Playing the {Instrument.ToString().ToLower()} in {TimeSign}{(_ritual.Shown is { } rite ? $"   {rite.Tune.Name} {rite.Place}/{rite.Tune.Steps.Length}" : "")}"
+        : $"Crescendo {Crescendo:0}   {(OnBeat ? "( o )" : "  .  ")}   {(_run.Now is { } song ? $"{BardSongs.Songs[(int)song].Name} {_run.Level}, {_songLeft:0.0} s" : $"{InSet(_picked).Name}: {Spaced(InSet(_picked).Steps)}, {InSet(_picked).Does}")}";
 
     public override void Equip() { (Crescendo, _beat) = (0f, 0f); SetUpStage(); }
     public override void Exit()
     {
         EndSong();
         Lower();
-        (_ritual, _stage.Playing, _stage.Staff.Visible, _stage.Wheel.Visible) = (RitualRun.Empty, false, false, false);
+        (_ritual, _stage.Playing, _stage.Staff.Visible, _stage.Wheel.Visible) = (_ritual.Afresh(), false, false, false);
         _cues.Clear();
     }
 
@@ -100,14 +105,18 @@ public partial class BardKit : ClassKit
 
     public override void Tick(float dt, Vector3 wishDir)
     {
+        TakeSet();
+        bool first = _beat < Beat * 0.5f;
         if ((_beat += dt) >= Beat) { _beat -= Beat; _beats++; OnTheBeat(); }
+        else if (first && _beat >= Beat * 0.5f && Quick && Playing) RitualBeat();
+        if (Position + 0.01 >= _pulse) Pulse();
         TickMusic();
         Judge();
         if (Self.Stunned > Hard) Shaken();
         if (_run.Now != null && (_songLeft -= dt) <= 0f) EndSong();
         Crescendo = Mathf.Max(0f, Crescendo - 0.8f * dt);
         if (TickPlaying(wishDir)) return;
-        _picked = Choose("bard_song", _picked, 4, dt);
+        _picked = Choose("bard_song", _picked, SongBook.Places, dt);
         Moves();
         if (Choosing) { Lower(); return; }
         TickRaised(dt);
@@ -119,15 +128,45 @@ public partial class BardKit : ClassKit
 
     protected override string BlastSound => "spell_burst";
 
+    // Another Bard has every song ready, the player's what was prepared
+    private void TakeSet()
+    {
+        var (set, rites) = Host.Pad != null ? (SongRun.Every, RitesOfOthers) : (SongBook.Set, SongBook.Rites);
+        if (set == _set && rites == _rites) return;
+        if (set != _set) { EndSong(); _run.Of = set; }
+        (_set, _rites, _picked) = (set, rites, 0);
+        SetRituals();
+    }
+    private static readonly Ritual[] RitesOfOthers = System.Enum.GetValues<Ritual>();
+
     private void OnTheBeat()
+    {
+        if (Playing) RitualBeat();
+        if (_run.Now == Song.Drums) Blast(Self.Body.GlobalPosition + Vector3.Up * 1.05f, 6f, new HitInfo { Damage = 2f + 2f * _run.Level, Poise = 8f }, CombatFx.Fire, volume: -10f);
+    }
+
+    // What a foot taps: every beat, or one and a half where the song goes in threes
+    private void Pulse()
     {
         Vector3 feet = Self.Body.GlobalPosition + Vector3.Up * 0.05f;
         CombatFx.Ring(Self.Body, feet, 1.1f, new Color(Crescendo > 66f ? CombatFx.Gold : CombatFx.Arcane, 0.7f), Beat * 0.6f);
-        if (Playing) RitualBeat(feet);
-        else if (Band == BardBand.Off) Host.Sound("beat", feet, -3f);
-        if (Mathf.PosMod(_beats - _barFrom, SongMeter) == 0) BandBar();
-        if (_run.Now == Song.Drums) Blast(feet + Vector3.Up, 6f, new HitInfo { Damage = 2f + 2f * _run.Level, Poise = 8f }, CombatFx.Fire, volume: -10f);
+        if (!Playing && Band == BardBand.Off) Host.Sound("beat", feet, -3f);
+        if (_group == 0) { BandBar(_pulse); Bar(feet); }
+        _pulse += Groups[_group];
+        _group = (_group + 1) % Groups.Length;
     }
+
+    // The songs that work once a bar, from its first beat
+    private void Bar(Vector3 feet)
+    {
+        if (_run.Now == Song.WarDrums) Blast(feet + Vector3.Up, 6f, new HitInfo { Damage = 4f + 4f * _run.Level, Poise = 20f, Knockback = 3f }, CombatFx.Stone, volume: -6f);
+        if (_run.Now != Song.Reel) return;
+        CombatFx.Ring(Self.Body.GetParent(), feet, ReelReach, Paints[(int)Song.Reel], 0.5f);
+        foreach (var foe in Area.Within(Self, feet, ReelReach)) foe.Unbalance(6f * _run.Level, (0.2f + 0.1f * _run.Level) / foe.Weight);
+    }
+
+    // The band's bars go on from the next whole beat
+    private void PlainTime() => (_barFrom, _pulse, _group) = (System.Math.Ceiling(_pulse - 0.01), System.Math.Ceiling(_pulse - 0.01), 0);
 
     // Off into a parkour move, or up into the air, on the beat
     private void Moves()
@@ -165,21 +204,22 @@ public partial class BardKit : ClassKit
     {
         bool inTime = InTime;
         int next = _run.Now != null ? _run.Next(Felt) : 0;
-        double length = _run.Now != null ? _run.At(next).Length : 1;
+        var note = _run.Now != null ? _run.At(next) : default;
         _lastNote = Position;
         _stage.Wheel.Ring(step);
         Host.StayInCombat();
         var was = _run.Now;
         var heard = _run.Hear(step, Felt, inTime);
         bool good = heard != Heard.Nothing || (was == null && inTime);
-        if (heard == Heard.Cast || !_run.WasHit(next)) length = 1;
-        SoundStep(step, good ? 0f : -5f, Beat * 0.9f * (float)length, good ? Colors.White : new Color(0.65f, 0.65f, 0.7f), length);
+        if (heard == Heard.Cast || !_run.WasHit(next)) note = new(0, step, 1);
+        SoundStep(note with { Step = step }, good ? 0f : -5f, good ? Colors.White : new Color(0.65f, 0.65f, 0.7f));
         if (heard != Heard.Nothing) Gain(NoteGain);
         if (heard != Heard.Cast) return;
         if (was != _run.Now) Release();
-        (_songLeft, _picked) = (SongTime, (int)_run.Now);
+        (_songLeft, _picked) = (SongTime, System.Array.IndexOf(_run.Of, _run.Now.Value));
         // The band goes over to its time with the verse
-        _barFrom = (int)(_run.Start + _run.Verse.Pickup);
+        (_barFrom, _pulse, _group) = (_run.Start + _run.Verse.Pickup, _run.Start + _run.Verse.Pickup, 0);
+        while (_pulse - Groups[^1] >= _run.Start && _group != 1) (_pulse, _group) = (_pulse - Groups[^1], Groups.Length - 1);
         _cues.RemoveAll(c => c.At > _run.Start - 0.1);
         Perform();
     }
@@ -202,7 +242,7 @@ public partial class BardKit : ClassKit
         Vector3 here = Self.Body.GlobalPosition + Vector3.Up * 0.1f;
         for (int i = 0; i < _run.Level; i++) CombatFx.Ring(Self.Body.GetParent(), here, SongReach - i, Paints[song], 0.9f);
         Host.Sound("spell_cast", Host.Chest, -8f, 0.9f + 0.1f * _run.Level);
-        foreach (var c in Area.Within(Self, here, SongReach, _run.Now != Song.Lullaby)) if (_run.Now != Song.Drums) _touched.Add(c);
+        if (_run.Now is not (Song.Drums or Song.Reel)) foreach (var c in Area.Within(Self, here, SongReach, _run.Now != Song.Lullaby)) _touched.Add(c);
         Reach(SongTime);
         foreach (var c in _touched) if (GodotObject.IsInstanceValid(c)) CombatFx.Burst(Self.Body.GetParent(), Area.Middle(c), Paints[song], 20, 2f);
     }
@@ -213,17 +253,24 @@ public partial class BardKit : ClassKit
         {
             if (!GodotObject.IsInstanceValid(c)) continue;
             c.SongLevel = _run.Level;
-            if (_run.Now == Song.March) c.Hasted = Mathf.Max(c.Hasted, seconds);
-            else if (_run.Now == Song.Anthem) c.Buffed = Mathf.Max(c.Buffed, seconds);
-            else c.Slowed = Mathf.Max(c.Slowed, seconds);
+            switch (_run.Now)
+            {
+                case Song.March: c.Hasted = Mathf.Max(c.Hasted, seconds); break;
+                case Song.Anthem: c.Buffed = Mathf.Max(c.Buffed, seconds); break;
+                case Song.Lullaby: c.Slowed = Mathf.Max(c.Slowed, seconds); break;
+                case Song.Shanty: c.Rallied = Mathf.Max(c.Rallied, seconds); break;
+                case Song.Rag: c.LightFooted = Mathf.Max(c.LightFooted, seconds); break;
+                case Song.WarDrums: c.Firm = Mathf.Max(c.Firm, seconds); break;
+            }
         }
     }
 
     // It stops working at once, wherever it did
     private void Release()
     {
-        foreach (var c in _touched) if (GodotObject.IsInstanceValid(c)) (c.Hasted, c.Buffed, c.Slowed) = (0f, 0f, 0f);
+        foreach (var c in _touched) if (GodotObject.IsInstanceValid(c)) c.EndSong();
         _touched.Clear();
+        PlainTime();
     }
 
     private void EndSong()
@@ -235,9 +282,9 @@ public partial class BardKit : ClassKit
     // A hard blow ends whatever is being played
     private void Shaken()
     {
-        if (_run.Now != null || _ritual != RitualRun.Empty) Host.Say("The music is broken off");
+        if (_run.Now != null || _ritual.Begun) Host.Say("The music is broken off");
         EndSong();
-        _ritual = _before = RitualRun.Empty;
+        _ritual = _before = _ritual.Afresh();
     }
 
     private void Finale()

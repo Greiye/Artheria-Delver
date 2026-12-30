@@ -909,6 +909,57 @@ public partial class AllClassesTest : Node
         await Frames(20);
         Check("Until something hits it", Foe.Asleep <= 0f && Foe.Stunned <= 0.3f, $"{Foe.Asleep:0.0}, stunned {Foe.Stunned:0.0}");
         await Press("bard_play", 3);
+
+        // The songs from sheet music
+        await Face(Vector3.Forward * 3f);
+        await Play("1112");
+        Check("A song that is not ready does nothing", kit.Singing == null, $"{kit.Singing}");
+        foreach (var (song, place) in new[] { (Song.Shanty, 0), (Song.Rag, 1), (Song.WarDrums, 2), (Song.Reel, 3) }) { SongBook.Learn(song); SongBook.Prepare(song, place); }
+        SongBook.Learn(Ritual.Dawn);
+        SongBook.Prepare(Ritual.Dawn, 0);
+        await Frames(5);
+        await Play("1112");
+        Check("The Shanty gives breath back", kit.Singing == Song.Shanty && Self.Rallied > 5f, $"{kit.Singing}, {Self.Rallied:0.0}");
+        await Until(() => kit.Singing == null, 600);
+        await Play("2238");
+        Check("The Rag halves what a dodge costs", kit.Singing == Song.Rag && Self.MoveCost == 0.5f && _player.Motor.Effort == 0.5f, $"{kit.Singing}, {Self.MoveCost}");
+        await Until(() => kit.Singing == null, 600);
+        await Face(Vector3.Forward * 3f);
+        await Play("1551");
+        await Frames(60);
+        bool firm = Self.Firm > 0f;
+        Self.Unbalance(1000f, 0f);
+        Check("War Drums strike on the bar, and nothing unbalances", kit.Singing == Song.WarDrums && firm && Self.Staggered <= 0f && Dealt >= 8f, $"{kit.Singing}, staggered {Self.Staggered:0.0}, {Dealt} dealt");
+        await Until(() => kit.Singing == null, 600);
+        Check("And that ends with the song", Self.Firm <= 0f && kit.SongLevel == 0, $"{Self.Firm:0.0}");
+        await Face(Vector3.Forward * 3f);
+        await Play("5312");
+        await Until(() => Foe.Stunned > 0.1f, 90);
+        Check("The Reel makes foes stumble", kit.Singing == Song.Reel && Foe.Stunned > 0.1f, $"{kit.Singing}, stunned {Foe.Stunned:0.0}");
+        await Until(() => kit.Singing == null, 600);
+
+        // Dawn, in quick time, for somebody on the ground
+        await Face(Vector3.Forward * 4f);
+        int team = Foe.Team;
+        _foe.DownTime = 60f;        // not by itself
+        Foe.Take(new HitInfo { Damage = 5000f, Source = Self });
+        bool fell = !Foe.IsAlive;
+        Foe.Team = Self.Team;
+        await Press("bard_play", 3);
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 1f });
+        await Frames(10);
+        foreach (char c in BardSongs.Rituals[2].Steps)
+        {
+            double tock = System.Math.Floor(kit.Position * 2 + 0.3) + 1;      // it waits for the one after a late one
+            await Stick(NoteWheel.Way(c - '0'));
+            await Until(() => kit.Position * 2 >= tock + 0.2, 60);
+        }
+        await Stick(Vector2.Zero);
+        Check("Dawn raises the fallen", fell && Foe.IsAlive && Foe.Health <= Foe.MaxHealth * 0.6f, $"fell {fell}, health {Foe.Health:0}, {kit.Rite}, {kit.Status}");
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 0f });
+        await Press("bard_play", 3);
+        (Foe.Team, _foe.DownTime) = (team, 3f);
+        SongBook.Forget();
     }
 
     private async Task Wizard()

@@ -343,13 +343,22 @@ Only the start of a note counts, not how long you hold it. A stun ends the song.
 | Anthem | Ode to Joy | 3 3 4 5 | You and allies hit 25, 30, 35% harder |
 | Lullaby, in 3/4 | Brahms' Lullaby | 3 3 5 3 | Foes at 50, 45, 40% pace |
 | Drums | | 1 5 1 5 | Every beat 4, 6, 8 damage within 6 m |
+| Shanty, in 6/8 | Row, Row, Row Your Boat | 1 1 1 2 | You and allies get stamina back 1.5, 1.75, 2 times as fast |
+| Rag | The Entertainer | 2 2 3 8 | Dodges and parkour moves cost you and allies a half, a quarter, nothing |
+| War Drums, in 5/4 | The rhythm of Holst's Mars | 1 5 5 1 | You and allies can't be thrown off balance, and every bar 8, 12, 16 damage within 6 m |
+| Reel, in 7/8 | Our own | 5 3 1 2 | Every bar foes within 8 m stumble for 0.3, 0.4, 0.5 s, heavy ones less |
 
-**Rituals.** **L3** plants the feet and starts a metronome, after the Wind Waker. The note you hold sounds on every beat, the middle rests, and the left stick sets the time: 3/4, left 4/4, right 6/4. A stun breaks it off.
+`x3` beside a note is a roll: one push, and the instrument plays all three. `#` is a sharp, pushed like the plain note.
 
-| Ritual | Tune, in 3/4 | |
+**Songs that are ready.** A Bard knows the first four songs and two rituals. The rest are on sheet music (`SheetPage` in the demo): walk over a page and the song is learned. Only what is ready can be cast, four songs and two rituals, chosen at a music stand; LB and X, Y, B or RB shows each one's notes. `SongBook` holds both lists, and the demo keeps them in its options file. Enemy and ally Bards know everything.
+
+**Rituals.** **L3** plants the feet and starts a metronome, after the Wind Waker. The note you hold sounds on every beat, the middle rests, and the left stick sets the time: 3/4, left 4/4, right a quick 9/8 with a note every half beat. A stun breaks it off.
+
+| Ritual | Tune | |
 |---|---|---|
-| Sleep | Brahms' Lullaby: 3 3 5, 3 3 5, 3 5 8, 7 6 5 | Foes within 12 m sleep for 10 s, or until hit |
-| Mending | Amazing Grace: 1 4 4, 6 6 6, 5 4 4, 2 1 | You and allies within 12 m get 3 health, and 3 more for every note you go on with |
+| Sleep, 3/4 | Brahms' Lullaby: 3 3 5, 3 3 5, 3 5 8, 7 6 5 | Foes within 12 m sleep for 10 s, or until hit |
+| Mending, 3/4 | Amazing Grace: 1 4 4, 6 6 6, 5 4 4, 2 1 | You and allies within 12 m get 3 health, and 3 more for every note you go on with |
+| Dawn, 9/8 | Jesu, Joy of Man's Desiring: 1 2 3, 5 4 4, 6 5 5, 8 7 8, 5 3 1, 2 3 | The nearest fallen ally within 12 m gets up with half its health |
 
 The buttons are an instrument to play anything on meanwhile, with or without an enemy near:
 
@@ -363,7 +372,7 @@ The buttons are an instrument to play anything on meanwhile, with or without an 
 | Notes, chords of the key, major, minor | D-pad left | V |
 | Lute, flute, violin, harp, drum | D-pad right | B |
 
-A verse is a line of [ABC](https://abcnotation.com) text in `BardSongs`, read by `Verse`: `C` to `c` are notes 1 to 8, `z` a rest, `G3/2` a beat and a half, `|` a bar and `||` the end of a phrase. A test holds every one to what a thumb can do in a fight: 0.33 s between pushes, under 2 a second on average, no more than 4 quick ones in a row.
+A verse is a line of [ABC](https://abcnotation.com) text in `BardSongs`, read by `Verse`: `C` to `c` are notes 1 to 8, `z` a rest, `G3/2` a beat and a half, `^D` a sharp, `-` a tie, `(3` a triplet, `[ccc]` a roll, `|` a bar and `||` the end of a phrase. Lengths are in beats, or in half beats when the time is over 8. A test holds every one to what a thumb can do in a fight: 0.33 s between pushes, under 2 a second on average, no more than 4 quick ones in a row.
 If a TV or a wireless pad is late, set `BardKit.Delay`: "Bard's sound delay" in the demo's pause menu under Sound. "Stick speed test" beside it, and at its stand next to the dojo, measures that delay and how fast your thumb is (`demo/StickTest.cs`).
 
 `BardSongs` has the tunes: `SongRun` and `RitualRun` recognise them, `NoteWheel` reads the stick and `WheelView` draws it.

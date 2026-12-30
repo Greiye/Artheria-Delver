@@ -1,0 +1,84 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using CaptureTool;
+using Godot;
+using ParkourClasses;
+
+// Films a move from eight sides at once (AngleRig). Run it with tools/film.sh:
+//   tools/film.sh angle_film sword /tmp/out            clip, one clip per view, stills
+// To film something new, add a case here, or call AngleRig.On(node) in a scene of your own and print the same FILM line.
+// dog = KORI's dog body. turn = the views turn with the body. world = the level stays in view.
+public partial class AngleFilm : Node
+{
+    private static readonly Vector3 Open = new(20f, 60.05f, 20f);
+    private DemoPlayer _p;
+    private AngleRig _rig;
+    private string _film, _out;
+    private int _from, _still;
+
+    private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+    private async Task Tap(string a, int n = 3) { Input.ActionPress(a); await Frames(n); Input.ActionRelease(a); }
+    private async Task At(Vector3 at, float yaw = 0f)
+    {
+        _p.Motor.CancelAll();
+        (_p.GlobalPosition, _p.Rotation, _p.Velocity) = (at, new(0f, yaw, 0f), Vector3.Zero);
+        await Frames(25);
+    }
+    private void Start(float size = 2.5f)
+    {
+        string[] args = OS.GetCmdlineUserArgs();
+        _rig = AngleRig.On(_p, r =>
+        {
+            (r.Size, r.Turn) = (size, args.Contains("turn"));
+            if (args.Contains("world")) (r.Backdrop, r.Depth) = (null, 0f);
+        });
+        _from = Engine.GetFramesDrawn();
+    }
+    private Task Still() => _rig.Still(_out, $"{_film}-{++_still}");
+
+    public override async void _Ready()
+    {
+        string Arg(string key, string or) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(key + "="))?[(key.Length + 1)..] ?? or;
+        (_film, _out) = (Arg("film", "stand"), Arg("out", "/tmp/film"));
+        GD.Seed(7);
+        GetViewport().Disable3D = true;
+        var map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
+        AddChild(map);
+        _p = map.GetNode<DemoPlayer>("Player");
+        await Frames(5);
+        _p.Enemies = false;
+        if (_p.Dog != null && !OS.GetCmdlineUserArgs().Contains("dog"))     // the human body is the one that moves like this
+            (_p.Dog.Visible, _p.Visual.Visible, _p.Dog.ProcessMode) = (false, true, ProcessModeEnum.Disabled);
+        var m = _p.Motor;
+        m.ClumsyMovement = m.FallDamage = m.UseStamina = m.LimitedGrip = false;
+        m.Agility.Rating = 8;
+        var floor = new StaticBody3D { Position = Open + Vector3.Down * 0.55f };
+        floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(60f, 1f, 60f) } });
+        floor.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(60f, 1f, 60f) }, MaterialOverride = new StandardMaterial3D { AlbedoColor = new("454a52") } });
+        AddChild(floor);
+        foreach (CanvasLayer l in GetTree().Root.FindChildren("*", "CanvasLayer", true, false)) l.Visible = false;
+
+        switch (_film)
+        {
+            case "stand": await At(Open); Start(2.1f); await Frames(30); await Still(); await Frames(60); break;
+            case "run":
+                await At(Open + Vector3.Back * 14f); Start();
+                Input.ActionPress("forward"); await Frames(80); await Still(); Input.ActionPress("sprint"); await Frames(80); await Still(); break;
+            case "jump":
+                await At(Open + Vector3.Back * 14f); Start(3f);
+                Input.ActionPress("forward"); await Frames(50); await Tap("jump"); await Frames(14); await Still(); await Frames(60); break;
+            case "backflip":
+                _p.UseClass("Parkour"); await At(Open); Start(3.4f);
+                await Frames(15); await Tap("flip"); await Frames(22); await Still(); await Frames(80); break;
+            case "sword":
+                _p.UseClass("Fighter"); await At(Open); await Tap(ClassController.SwordAction); await Frames(70); Start(3f);
+                await Frames(30); await Still();
+                for (int k = 0; k < 3; k++) { await Tap("attack", 5); await Frames(12); await Still(); await Frames(30); }
+                break;
+            default: GD.PrintErr($"No film called {_film}"); GetTree().Quit(1); return;
+        }
+        GD.Print($"FILM {_from} {Engine.GetFramesDrawn()}");
+        GetTree().Quit();
+    }
+}

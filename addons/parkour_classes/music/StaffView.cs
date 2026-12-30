@@ -31,8 +31,9 @@ public partial class StaffView : Control
     private int _bar = int.MinValue;
     private Font _font;
 
-    public int Meter { get; set; } = 4;                     // beats to a bar
-    public int BarFrom { get; set; }                         // a beat that a bar begins on
+    public string Time { get; set; } = "4/4";
+    public double Meter { get; set; } = 4;                     // beats to a bar
+    public double BarFrom { get; set; }                         // a beat that a bar begins on
     public (double At, Pitch? Note, double Length)[] Coming { get; set; } = [];      // still to be played, right of the pen. No note is a rest
     private float Now => Coming.Length > 0 ? Wide * 0.5f : Wide - 58f;      // where the pen is
     public double Beat { get; set; }
@@ -97,8 +98,8 @@ public partial class StaffView : Control
         int signs = Math.Abs(_key.Fifths);
         for (int i = 0; i < signs; i++) Sign(_key.Fifths > 0 ? "#" : "b", new(46f + i * 8f, Y((_key.Fifths > 0 ? SharpSteps : FlatSteps)[i])), Ink);
         float left = 74f + signs * 8f;
-        Text(new(left - 18f, Line + 2f * Gap - 2f), Meter.ToString(), 18, Ink);
-        Text(new(left - 18f, Line + 4f * Gap - 2f), "4", 18, Ink);
+        Text(new(left - 18f, Line + 2f * Gap - 2f), Time.Split('/')[0], 18, Ink);
+        Text(new(left - 18f, Line + 4f * Gap - 2f), Time.Split('/')[1], 18, Ink);
 
         DrawLine(new(Now, Line - 8f), new(Now, Line + 4f * Gap + 8f), Lit with { A = 0.35f }, 2f);
         for (double bar = BarFrom + (Math.Floor((Beat - BarFrom) / Meter) + (Coming.Length > 0 ? 2 : 0)) * Meter; X(bar) - 16f > left; bar -= Meter) if (X(bar) < Wide) DrawLine(new(X(bar) - 16f, Line), new(X(bar) - 16f, Line + 4f * Gap), Faint, 1.5f);
@@ -122,7 +123,7 @@ public partial class StaffView : Control
             if (x < Now - 20f) continue;
             if (x > Wide - 20f) break;
             if (note is not { } pitch) { Rest(new(x, Line + 2f * Gap), length, Lit with { A = 0.55f }); continue; }
-            Chord(new Written { At = at, Notes = [pitch], Signs = [""] }, x, length, Lit with { A = 0.55f });
+            Chord(new Written { At = at, Notes = [pitch], Signs = [pitch.Alter != _key.AlterOf(pitch.Letter) ? pitch.Alter > 0 ? "#" : "n" : ""] }, x, length, Lit with { A = 0.55f });
             Text(new(x - 5f, 48f), pitch.Name, 12, Lit with { A = 0.55f });
         }
         for (int i = 0; i < Hints.Length; i++) Text(new(12f, High - 8f - (Hints.Length - 1 - i) * 17f), Hints[i], 12, i == Hints.Length - 1 ? Faint : Ink with { A = 0.8f });

@@ -90,6 +90,11 @@ static func _ball() -> ArrayMesh:
 	return tool.commit()
 
 
+## Null for a saw, which has none.
+func head(i: int) -> Node3D:
+	return _heads[i]
+
+
 func set_cut(y: float) -> void:
 	for i in _heads.size():
 		if _heads[i] != null:

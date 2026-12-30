@@ -28,6 +28,7 @@ class Part:
 	var due := -1  ## step at which the running timer ends
 	var open := 0.0  ## 0 shut to 1 open
 	var driven := -1.0  ## how far a winch holds it open; -1 = no rope, signals move it
+	var by_hand: bool  ## pushed the other way than its signal would have it
 	var blocked: bool
 	var phase := Phase.READY  ## of a trap
 	var strikes := 0
@@ -104,6 +105,7 @@ func _init(world: MachineSite, night := false, previous: LogicSim = null) -> voi
 					p.driven = q.open
 				p.due = q.due
 				p.blocked = q.blocked
+				p.by_hand = q.by_hand and _swings_by_hand(p)
 				p.phase = q.phase
 				p.strikes = q.strikes
 				if p.phase == Phase.SPENT and p.due < 0 and p.time > 0:
@@ -230,9 +232,43 @@ func clear_zone(id: int) -> AABB:
 
 
 # ---------- from outside ----------
-## Pull a lever, press a button, open or shut a chest. False for anything else.
+## A swing door that nothing is linked to is opened and shut by hand.
+static func _swings_by_hand(p: Part) -> bool:
+	return p.kind == MachineCatalog.Kind.DOOR and p.inputs.is_empty()
+
+
+func swings_by_hand(id: int) -> bool:
+	var p := _find(id)
+	return p != null and _swings_by_hand(p)
+
+
+func is_by_hand(id: int) -> bool:
+	var p := _find(id)
+	return p != null and p.by_hand
+
+
+## Is it open, or on its way there?
+func opens(id: int) -> bool:
+	var p := _find(id)
+	return p != null and _target(p) > 0
+
+
+## Doors opened by hand go back to how they were.
+func let_go() -> void:
+	for i in _parts.size():
+		if _parts[i].by_hand:
+			_parts[i].by_hand = false
+			_moving[i] = true
+
+
+## Pull a lever, press a button, open or shut a chest or a door nothing is linked to.
+## False for anything else.
 func use(id: int) -> bool:
 	var p := _find(id)
+	if p != null and _swings_by_hand(p):
+		p.by_hand = not p.by_hand
+		_moving[_index[id]] = true
+		return true
 	if p == null or p.def == null or not p.def.usable:
 		return false
 	if p.def.stored:
@@ -352,7 +388,7 @@ static func _follows(p: Part) -> bool:
 static func _target(p: Part) -> float:
 	if p.driven >= 0:
 		return p.driven
-	return 1.0 if p.output else 0.0  # inverted: open until the signal comes
+	return 1.0 if p.output != p.by_hand else 0.0  # inverted: open until the signal comes
 
 
 func _wake(i: int, at: int) -> void:

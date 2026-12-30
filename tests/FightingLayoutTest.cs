@@ -30,6 +30,7 @@ public partial class FightingLayoutTest : Node
         await Frames(3);
         _player.Enemies = _player.UseFamiliarity = Motor.ClumsyMovement = false;
         Wounds.Roll = () => 0.95f;
+        TaekwondoKit.SteeredKicks = false;      // its own buttons are the fixed kicks then
         Classes.Striker.Started += s => _strikes.Add($"{s.Clip}/{s.Damage:0.#}/{s.Range:0.##}");
         var only = OS.GetCmdlineUserArgs();
         try

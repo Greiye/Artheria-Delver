@@ -23,6 +23,7 @@ public partial class SoldierAnimator : Node
 
     public bool IsTurningInPlace => _feet.IsTurning;
 
+    public ParkourClasses.KickLegs Kicks { get; private set; }
     private StepFeet _feet;
     private float _bodyYaw, _turnFrom, _turnClock = -1f, _feetBehind;
 
@@ -266,10 +267,11 @@ public partial class SoldierAnimator : Node
         skeleton.AddChild(Upper = new UpperBody { Motor = motor });
         skeleton.AddChild(Reel = new Reel());
         skeleton.AddChild(Slip = new ParkourClasses.SlipBody());
+        var legs = StepFeet.LegIk();
+        skeleton.AddChild(Kicks = new ParkourClasses.KickLegs { Ik = legs, Offset = () => Player.Smoother.Offset });
         var ik = new HandIK();
         skeleton.AddChild(ik);
         skeleton.AddChild(Sway = new HandSway { Amount = WeaponWeight, Tired = () => Mathf.Max(motor.Exertion, 1f - Player.Classes.Self.Stamina / Player.Classes.Self.FullStamina), Grip = () => Mathf.Min(motor.LimitedGrip && motor.IsGripping ? motor.Grip : 1f, Player.Classes.Self.Trembles) });
-        var legs = StepFeet.LegIk();
         skeleton.AddChild(legs);
         AddChild(_feet = new StepFeet { Motor = motor, Ik = legs, Inertia = _inertia });
         skeleton.AddChild(Legs = new LooseLegs { Motor = motor });

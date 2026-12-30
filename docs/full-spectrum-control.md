@@ -97,6 +97,21 @@ Boxing (Fight Night clock + boxer revision 2026-12-26,
 - Enemy boxers run `EnemyBoxing.Decide2` in `EnemyBrain`: step in,
   guard the attacked level, slip, clinch when winded, break clinch,
   counter off guard/parry, cover a crippled head; same grounded steps.
+- Real gloves (`BoxerKit.RealGloves`, pause menu, on by default; off =
+  the fixed clips above): each fist is a steered limb (`Sword` with
+  `GlovePath`, `ClassController.Limbs`), drawn through `GloveArms`.
+  Slow stick moves a glove (left half left, right half right); a rolled
+  hook or uppercut draws the glove back along that punch's own path and
+  the punch carries on from there. It lands where the fist meets the
+  body: head, torso, or a glove in its way. Damage, knockback and poise
+  scale from 35% (slow or glancing) to 100% (full speed, square on).
+  Reach 0.88 m between bodies plus a step of up to 0.55 m.
+  Resting gloves stop straights to the head; hooks, uppercuts and body
+  shots get round them. LT + stick puts both gloves there; a glove
+  moving into a punch (over 1.2 m/s) parries it and opens the counter
+  window. A slip takes the real head out of the way.
+  An enemy boxer uses them against someone who does, winds up 1.6x
+  plus 0.08 s, and reads 60% of punches for its guard.
 - Keyboard: WASD steps, double-tap A/D sidestep, Shift+WASD head
   clock (W low, S high, A/D slip), arrows punch the grammar, V power,
   B block/parry, F tap clinch / hold stance, Tab lock toggle, T stance.
@@ -130,6 +145,20 @@ Context button, dojo, clip UI, floating text (2026-12-26 evening):
   distance fade, scale clamp, throttled occlusion fade. Minimal
   keeps prompt + locked status; Hidden hides all floating text.
 
+Taekwondo, locked on, specialized layout (`taekwondo/`, on by default,
+`TaekwondoKit.SteeredKicks`): the stick steers a leg instead of drawing.
+- Stick past 0.2 raises a knee: left half = left leg, right half = right.
+  RT kicks from there; let go and the foot goes down. No lock = camera.
+- Within 0.35 of centre = front kick; |x| >= 0.4 = roundhouse; above =
+  axe; below = low front kick. Height 0.42-1.64 m by stick y.
+- LB held + RT = turning kick (fixed clips): back / hook / tornado (540
+  at a run) / sweep below.
+- The leg is a `Sword` with a `SteeredLimb` body: it lands where it
+  touches, damage 0.35-1.0 by speed and squareness. Up to 0.8 m slide in.
+- Raised shin stops kicks at its height. On one leg: 1 s free, then 50
+  balance/s; a blow that lands floors you. Kicking a sword's edge cuts
+  the leg for half the sword's damage.
+Gestures, with no lock or steering off:
 Taekwondo: FlickUp=Front kick, Sweep=Roundhouse, Arc=Crescent,
 FlickDown=Axe, Circle=Hook kick, HoldRelease=Back kick. Stats
 (reach/windup/recover/damage): Front 1.9/.10/.18/8, Roundhouse

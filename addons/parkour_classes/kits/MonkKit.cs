@@ -92,7 +92,7 @@ public class MonkKit : ClassKit
     private void OnStruck(HitInfo hit, HitResult result, float damage)
     {
         if (result == HitResult.Evaded && (_slipping > 0f || Self.HeadOffLine)) Open();
-        if (damage > 0f) WasHurt();
+        if (damage > 0f && result == HitResult.Hit) WasHurt();
     }
 
     private void OnParried(HitInfo hit)
@@ -233,9 +233,10 @@ public class MonkKit : ClassKit
         strike = Iron ? strike with { Damage = strike.Damage * 1.1f, WindUp = strike.WindUp * 1.15f, Poise = strike.Poise * 1.4f }
             : strike with { Damage = strike.Damage * 0.85f, WindUp = strike.WindUp * 0.8f };
         if (power) strike = strike with { Damage = strike.Damage * 1.7f, Poise = strike.Poise * 1.8f, WindUp = Mathf.Max(0.25f, strike.WindUp * 1.6f) };
-        Striker.Begin(strike);
+        Go(strike);
         return true;
     }
+    protected virtual void Go(Strike strike) => Striker.Begin(strike);
 
     // Out of a parkour move. The faster it was going, the harder.
     private void MotionStrike()

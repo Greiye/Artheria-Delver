@@ -51,6 +51,8 @@ public abstract partial class ClassKit
     public virtual float MoveScale => 1f;
     public virtual bool BlocksJump => false;
     public virtual bool ClaimsFlick => false;           // flicking the right stick is the class's
+    public virtual bool SteersLimbs => false;           // outside the fighting layout the right stick is its fists or feet
+    public virtual SteeredWeapon Limb => null;          // and what they are, for ClassController.Limb. Null while something else moves them
     public virtual bool TakesLook => false;             // the camera leaves the right stick and mouse alone, and Swept hears the mouse
     public virtual void Swept(Vector2 by) { }
     public virtual bool FacesLook => true;              // in combat the body faces where the camera looks. Off, where it walks

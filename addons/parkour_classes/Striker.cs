@@ -183,6 +183,22 @@ public partial class Striker : Node
         Familiarity?.Earn(strike.Weapon, strike.Xp, hurt);
     }
 
+    // For a blow that a steered fist lands in this one's place: what a string and a counter add to it, and word of it to whoever listens
+    public float Bonus(Combatant target)
+    {
+        LastWasCounter = target.BlowIn > 0f;
+        String.Hit(_sinceHit);
+        _sinceHit = 0f;
+        return CombatControls.CounterDamage(1f, LastWasCounter) * String.DamageMult;
+    }
+
+    public void Report(Strike strike, Combatant target, HitResult result)
+    {
+        Landed?.Invoke(strike, target, result);
+        if (result == HitResult.Hit) strike.OnHit?.Invoke(target);
+        Familiarity?.Earn(strike.Weapon, strike.Xp, result == HitResult.Hit);
+    }
+
     // Who it would land on from here, nearest first
     public List<Combatant> Reached(Strike strike)
     {

@@ -80,6 +80,7 @@ jobs:
           - class_select_test
           - clipping_test
           - class_test
+          - climbs_test
           - combat_controls_test
           - context_test
           - crafting_bench_test

@@ -17,6 +17,9 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
 - `MoveSet` layers + `Motor.AlsoAllow` / `Motor.NeverAllow` per maneuver;
   switches `AllowMagic`, `AttemptBeyondSkill`, `LimitedGrip`,
   `ClumsyMovement`, `UseStamina`.
+- `LimbDrag` (CanvasLayer, off until `Enabled`): in limb climbing, drag a hand
+  or foot onto a hold with the mouse. It drives `ParkourMotor.DragLimb` and
+  `DragTo`, which any other pointer can set as well.
 - Events on the motor (`Dashed`, `MantleStarted`, `Rolled`, `Landed`,
   `Hurt`, …) are the animation/sound/camera interface. Host owns the
   controller and animation; the motor never reaches into them.

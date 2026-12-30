@@ -1,0 +1,61 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ParkourClasses;
+using ParkourWeapons;
+using SpellOrbs;
+
+// The spell orbs, carried on the items page of the weapon wheel
+public partial class DemoPlayer
+{
+    public const string UseOrbAction = "orb_use", WheelPageAction = "wheel_page";
+
+    public SpellOrbRig Orbs { get; private set; }
+    private WeaponItem[] _orbItems;
+    private bool _primeWas;
+
+    private void SetUpOrbs()
+    {
+        AddChild(Orbs = new SpellOrbRig());
+        _orbItems = [null, new WeaponItem { Id = "orb_sonar", Name = "Sonar Orb", Slot = Weapon.None }, new WeaponItem { Id = "orb_lidar", Name = "Lidar Orb", Slot = Weapon.None }];
+        Orbs.Lidar.Mask = Motor.WorldMask | Combatant.FighterLayer;
+        Orbs.Lidar.Exclude = [GetRid()];
+        Orbs.Lidar.IsFoe = what => what is CombatDummy { Combatant: { IsAlive: true, Team: not 0 } };
+        Orbs.Foes = FoesInEarshot;
+        PadLayout.Register(UseOrbAction, axis: JoyAxis.TriggerRight, mouse: MouseButton.Left);
+        PadLayout.Register(WheelPageAction, JoyButton.RightShoulder, key: Key.R);
+    }
+
+    // Every foe's feet within the ping's reach, dummies included
+    private IReadOnlyList<Vector3> FoesInEarshot()
+    {
+        if (Orbs.Sonar.Radius < 0f) return [];
+        using var around = new SphereShape3D { Radius = SonarPulse.MaxRange };
+        using var query = new PhysicsShapeQueryParameters3D { Shape = around, Transform = new Transform3D(Basis.Identity, GlobalPosition), CollisionMask = Combatant.FighterLayer };
+        return GetWorld3D().DirectSpaceState.IntersectShape(query, 32)
+            .Select(hit => hit["collider"].AsGodotObject()).Where(Orbs.Lidar.IsFoe).Cast<CombatDummy>().Distinct().Select(foe => foe.GlobalPosition).ToList();
+    }
+
+    private OrbKind KindOf(WeaponItem item) => item?.Id switch { "orb_sonar" => OrbKind.Sonar, "orb_lidar" => OrbKind.Lidar, _ => OrbKind.None };
+
+    private WeaponItem HeldOrbItem => _orbItems.FirstOrDefault(i => i != null && KindOf(i) == Orbs.Held);
+
+    private bool GrappleInReach => SoftLock.Pick(Classes.Self) is { } foe && ((foe.Body.GlobalPosition - GlobalPosition) with { Y = 0f }).Length() <= 1.8f;
+
+    private void EquipOrb(OrbKind orb)
+    {
+        if (orb == Orbs.Held) return;
+        if (Orbs.Held == OrbKind.None) _primeWas = Motor.PrimeStanceEnabled;
+        if (orb != OrbKind.None) { Weapons.Draw(Weapon.None); Motor.PrimeStanceEnabled = false; }
+        else Motor.PrimeStanceEnabled = _primeWas;
+        Orbs.Equip(orb);
+    }
+
+    private void ReadOrbs(float dt)
+    {
+        // A class, a death or another weapon in hand puts the orb away
+        if (Orbs.Held != OrbKind.None && (Classes.Kit != null || !Classes.Self.IsAlive || Weapons.Current != Weapon.None)) EquipOrb(OrbKind.None);
+        if (_lbTapped && (Orbs.Held != OrbKind.None || !GrappleInReach)) HolsterOrDraw();
+        Orbs.Tick(dt, !Wheel.IsOpen && Input.IsActionPressed(UseOrbAction), Camera.GlobalTransform);
+    }
+}

@@ -10,7 +10,9 @@ a specific weapon handle better). Graph rules:
 - `ParkourWeapons` (Node3D): the weapons node on the character; draw,
   put away, attack/aim input, `InfiniteKnives`.
 - `Weapon` / `WeaponFamily` enums, `WeaponItem`, `MadeWeapon` (a crafted
-  weapon's shape + numbers, set by weapon_crafting), `WeaponModels`.
+  weapon's shape + numbers, set by weapon_crafting), `WeaponModels`. The
+  models are `models/*.marmor`; `node tools/gen_weapon_models.mjs` makes the
+  `.glb` files from them.
 - `CarrySlots` (Node): where each weapon sits on the body when put away.
 - `WeaponFamiliarity`: per-weapon practice score and gain rates. This is
   the one type `weapon_crafting` may reference.

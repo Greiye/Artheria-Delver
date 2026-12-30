@@ -25,7 +25,15 @@ var links: Array = []
 ## By part: how far it reaches, when that was worked out on export. Metres to the first
 ## obstacle for a dart, a flame or a wire, a trap's head, or the rise of a lift.
 var reaches: Dictionary[int, float] = {}
+var drives: Dictionary[int, float] = {}  ## the same for wind and water, see NaturalPower
 var swings: Dictionary[int, float] = {}  ## the same for how far a blade swings, in radians
+
+## By bearing or piston: what it carries.
+var loads: Dictionary[int, MovingLoad] = {}
+
+
+func load_of(id: int) -> MovingLoad:
+	return loads.get(id)
 
 
 ## The entry with this id, or null.
@@ -45,6 +53,11 @@ func ground_at(_x: float, _z: float) -> float:
 	return 0.0
 
 
+## How hard the liquid at this point pushes a water wheel. 0 where there is none.
+func push_at(_at: Vector3) -> float:
+	return 0.0
+
+
 ## Metres from a point to the first block, wall or piece, up to reach.
 func clear_way(from: Vector3, dir: Vector3, reach: float) -> float:
 	const LONG := 0.5
@@ -55,6 +68,11 @@ func clear_way(from: Vector3, dir: Vector3, reach: float) -> float:
 	while free < reach and not _hits(from, dir, free, SHORT):
 		free += SHORT
 	return minf(free, reach)
+
+
+## The same straight down, to the last millimetre, ground included: how far something falls.
+func fall(from: Vector3, reach: float) -> float:
+	return clampf(from.y - ground_at(from.x, from.z), 0, reach)
 
 
 func _hits(from: Vector3, dir: Vector3, at: float, length: float) -> bool:

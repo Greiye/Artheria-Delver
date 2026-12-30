@@ -1,5 +1,5 @@
-## Draws what a shaft moves: drawbridge decks, lift platforms with their rails, and the
-## ropes of winches. Machines draws the portcullises themselves.
+## Draws what a shaft moves: drawbridge decks, lift platforms with their rails, the ropes
+## of winches, and bearings and pistons with what they carry. Machines draws the portcullises themselves.
 class_name MoverView
 extends Node3D
 
@@ -7,26 +7,41 @@ const Kind := RotationParts.Kind
 const WOOD := RotationView.WOOD
 const DARK := RotationView.DARK
 const IRON := RotationView.IRON
+const BRASS := RotationView.BRASS
 const ROPE := Color(0.62, 0.52, 0.36)
 
 var _movers: Movers
 var _heads: Array[Node3D] = []  # deck, platform, or a parent of ropes
 var _ends: Array = []  # of each winch: where its ropes hold the gates
 var _shown := PackedFloat64Array()
+var _carried: Dictionary[MovingLoad, Node3D] = {}  # kept from one rebuild to the next
+## Makes the node for a load, solid and standing where it was attached: a decor id and a
+## MovingLoad in. The editor draws the real blocks instead.
+var make_load := plain_load
 
 
 ## solid: people can stand on them. In a demo nothing else draws the gates, so gates
 ## says to do it here.
 func rebuild(movers: Movers, decor: Array, solid := false, gates := false) -> void:
 	_movers = movers
+	var carried := _carried
+	_carried = {}
+	for mover in movers.movers:
+		if mover.load != null:
+			_carried[mover.load] = carried.get(mover.load)
 	for child in get_children():
-		child.queue_free()
+		if not _carried.values().has(child):
+			child.queue_free()
 	_heads.clear()
 	_ends.clear()
 	_shown.resize(movers.movers.size())
 	_shown.fill(INF)
+	var paints := {}
+	for d: Variant in decor:
+		paints[PartShape.id_of(d)] = Surfaces.paint_of(d)
 	for mover in movers.movers:
 		var s := mover.shape
+		var paint: Color = paints.get(mover.id, Color.TRANSPARENT)
 		var head: Node3D
 		var ends := []
 		match s.kind:
@@ -52,6 +67,15 @@ func rebuild(movers: Movers, decor: Array, solid := false, gates := false) -> vo
 				for x: float in [-0.9, 0.9]:
 					_block(head, Vector3(0.14, 0.05, size.z), Vector3(x, -size.y * 0.8, size.z / 2), IRON)
 				head.position = Movers.hinge(s)
+			Kind.BEARING:
+				head = Node3D.new()
+				head.position = s.centre
+				_block(head, Vector3(0.44, 0.44, 0.06), Vector3(0, 0, 0.21), BRASS)
+				_block(head, Vector3(0.1, 0.5, 0.05), Vector3(0, 0, 0.2), IRON)
+			Kind.PISTON:
+				head = Node3D.new()
+				_block(head, Vector3(0.4, 0.4, 0.06), Vector3(0, 0, 0.21), BRASS)
+				_block(head, Vector3(0.18, 0.18, 1), Vector3.ZERO, WOOD)
 			Kind.LIFT:
 				var size := Movers.PLATFORM
 				head = _body(size, Vector3(0, -size.y / 2, 0), solid)
@@ -63,8 +87,17 @@ func rebuild(movers: Movers, decor: Array, solid := false, gates := false) -> vo
 				for x: float in [-0.35, 0.35]:
 					var rail := _block(self, Vector3(0.08, tall, 0.08), Vector3.ZERO, DARK)
 					rail.position = s.centre + Movers.out(s) * 0.12 + s.dir * x + Vector3.UP * (tall / 2 - 0.25)
-		if s.kind != Kind.WINCH:
+					Surfaces.paint_over(rail, paint)
+		if mover.load != null and _carried[mover.load] == null:
+			_carried[mover.load] = make_load.call(mover.id, mover.load)
+			add_child(_carried[mover.load])
+		if Movers.is_carrier(s.kind):
+			if s.kind == Kind.PISTON:
+				head.basis = _faced(s.dir)
+			Surfaces.paint_over(head, paint)
+		elif s.kind != Kind.WINCH:
 			head.basis = _turned(s)
+			Surfaces.paint_over(head, paint)
 		add_child(head)
 		_heads.append(head)
 		_ends.append(ends)
@@ -74,6 +107,32 @@ func rebuild(movers: Movers, decor: Array, solid := false, gates := false) -> vo
 static func _turned(s: RotationParts.Shape) -> Basis:
 	var out := Movers.out(s)
 	return Basis(Vector3.UP, atan2(out.x, out.z))
+
+
+static func _faced(dir: Vector3) -> Basis:
+	return Basis.looking_at(-dir, Vector3.UP if dir.y == 0 else Vector3.BACK)
+
+
+## The boxes of a load in their colours.
+static func plain_load(_id: int, load: MovingLoad) -> Node3D:
+	var node := solid_load(load)
+	for box in load.boxes:
+		_block(node, box.half * 2, box.at.origin, box.color).basis = box.at.basis
+	return node
+
+
+## A body with the shape of a load, and nothing to see.
+static func solid_load(load: MovingLoad) -> AnimatableBody3D:
+	var body := AnimatableBody3D.new()
+	body.sync_to_physics = false
+	body.collision_mask = 0
+	for box in load.boxes:
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = box.half * 2
+		shape.transform = box.at
+		body.add_child(shape)
+	return body
 
 
 static func _body(size: Vector3, centre: Vector3, solid: bool) -> Node3D:
@@ -108,6 +167,8 @@ func refresh() -> void:
 			continue
 		_shown[i] = mover.pos
 		var s := mover.shape
+		if mover.load != null:
+			_carried[mover.load].transform = Movers.pose(mover)
 		match s.kind:
 			Kind.WINCH:
 				for k: int in _ends[i].size():
@@ -118,6 +179,13 @@ func refresh() -> void:
 						get_node("gate%d" % (k + 1)).position = hold - Vector3(0, 3, 0)
 			Kind.BRIDGE:
 				_heads[i].basis = _turned(s) * Basis(Vector3.RIGHT, -Movers.angle_of(mover))
+			Kind.BEARING:
+				_heads[i].basis = Basis(s.dir, mover.pos * mover.side * TAU) * _faced(s.dir)
+			Kind.PISTON:
+				_heads[i].position = s.centre + s.dir * mover.pos
+				var pole: Node3D = _heads[i].get_child(1)
+				pole.scale.z = mover.pos + 0.2
+				pole.position.z = 0.1 - mover.pos / 2
 			Kind.LIFT:
 				var box := Movers.platform_box(s, mover.pos)
 				_heads[i].position = Vector3(box.get_center().x, box.end.y, box.get_center().z)

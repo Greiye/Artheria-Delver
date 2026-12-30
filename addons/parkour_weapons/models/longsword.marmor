@@ -1,0 +1,8 @@
+# Grip at the origin, point up: the point is 0.95 m from the hand, as Delver's fencing counts on.
+def dia(w,t)=[(-w,0),(0,-t),(w,0),(0,t)]
+blade = loft([(0.1,dia(0.027,0.0065)),(0.8,dia(0.021,0.005)),(0.95,dia(0.002,0.001))]) | mat("steel",color=(0.68,0.71,0.76))
+guard = box(0.2,0.026,0.024) | bevel(all,0.006) | move(0,0,0.1) | add(icosphere(0.018,1),at=(0.1,0,0.1)) | add(icosphere(0.018,1),at=(-0.1,0,0.1)) | mat("iron",color=(0.29,0.305,0.335))
+grip = cyl(0.0145,0.24,segs=8) | move(0,0,-0.03) | mat("leather",color=(0.36,0.16,0.09))
+band = cyl(0.0175,0.012,segs=8) | move(0,0,0.03) | mat("brass",color=(0.75,0.57,0.25))
+band2 = cyl(0.0175,0.012,segs=8) | move(0,0,-0.07) | mat("brass",color=(0.75,0.57,0.25))
+pommel = icosphere(0.027,1) | move(0,0,-0.165) | mat("brass",color=(0.75,0.57,0.25))

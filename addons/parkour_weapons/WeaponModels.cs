@@ -3,7 +3,7 @@ using Godot;
 
 namespace ParkourWeapons;
 
-// Simple built-in models and sounds; only the sword is imported. -Z is forward, +Y is up.
+// Simple built-in models and sounds; the sword and the knife are imported. -Z is forward, +Y is up.
 public static class WeaponModels
 {
     private static StandardMaterial3D Paint(float grey, float metal) => new() { AlbedoColor = new Color(grey, grey, grey * 1.05f), Metallic = metal, Roughness = 0.45f };
@@ -25,20 +25,7 @@ public static class WeaponModels
 
     public static readonly Vector3 Muzzle = new(0f, 0.05f, -0.16f);
 
-    public static Node3D Knife()
-    {
-        var knife = new Node3D { Name = "Knife" };
-        var steel = Paint(0.75f, 0.9f);
-        Box(knife, new(0.022f, 0.03f, 0.115f), Vector3.Zero, Paint(0.08f, 0f));
-        Box(knife, new(0.03f, 0.05f, 0.01f), new(0f, 0f, -0.06f), Paint(0.2f, 0.7f));
-        Box(knife, new(0.005f, 0.03f, 0.13f), new(0f, 0f, -0.13f), steel);
-        knife.AddChild(new MeshInstance3D
-        {
-            Mesh = new PrismMesh { Size = new Vector3(0.03f, 0.05f, 0.005f), Material = steel },
-            Transform = new Transform3D(new Basis(Vector3.Up, Vector3.Forward, Vector3.Left), new Vector3(0f, 0f, -0.22f)),
-        });
-        return knife;
-    }
+    public static Node3D Knife() => Named("Knife", Part("dagger", Forward.Scaled(Vector3.One * 0.85f)));
 
     // A short sledgehammer, held near the end
     public static Node3D Hammer()
@@ -52,29 +39,41 @@ public static class WeaponModels
         return hammer;
     }
 
-    // Four separate parts from models/sword.glb, made in Marmor: blade up +Y from the top of the guard.
-    // The grip is drawn out long enough for a second hand, and the blade to the point the fighting counts on (BladePose.Tip).
-    public static Node3D Sword()
+    // Four separate parts. Long enough in the grip for a second hand, and the point where the fighting counts on it (BladePose.Tip)
+    public static Node3D Sword() => Named("Sword", Part("longsword", Forward, "blade"), Part("longsword", Forward, "guard"), Part("longsword", Forward, "grip"), Part("longsword", Forward, "pommel"));
+
+    // Models made in Marmor (models/*.marmor, tools/gen_weapon_models.mjs) stand up +Y from the hand with the edge toward +X.
+    // This lays them along -Z, edge down
+    public static readonly Basis Forward = new(Vector3.Down, Vector3.Forward, Vector3.Right);
+
+    // One group of parts of such a model, in its wood, metal and leather
+    public static MeshInstance3D Part(string model, Basis turn, string part = "all")
     {
-        var sword = new Node3D { Name = "Sword" };
-        var parts = GD.Load<PackedScene>("res://addons/parkour_weapons/models/sword.glb").Instantiate();
-        void Fit(string part, float at, float stretch = 1f)
+        var scene = GD.Load<PackedScene>($"res://addons/parkour_weapons/models/{model}.glb").Instantiate();
+        var made = new MeshInstance3D { Name = part, Mesh = scene.GetNode<MeshInstance3D>(part).Mesh, Basis = turn };
+        scene.Free();
+        for (int i = 0; i < made.Mesh.GetSurfaceCount(); i++) made.SetSurfaceOverrideMaterial(i, MadeOf(made.Mesh.SurfaceGetMaterial(i).ResourceName));
+        return made;
+    }
+
+    private static readonly System.Collections.Generic.Dictionary<string, StandardMaterial3D> Stuffs = new();
+    private static StandardMaterial3D MadeOf(string stuff)
+    {
+        if (Stuffs.TryGetValue(stuff, out var paint)) return paint;
+        bool metal = stuff == "metal";
+        return Stuffs[stuff] = new StandardMaterial3D
         {
-            var mesh = parts.GetNode<MeshInstance3D>(part).Mesh;
-            var paint = (StandardMaterial3D)mesh.SurfaceGetMaterial(0).Duplicate();
-            paint.Metallic = Mathf.Min(paint.Metallic, 0.4f);       // pure metal is black where there is nothing to reflect
-            sword.AddChild(new MeshInstance3D
-            {
-                Name = part, Mesh = mesh, MaterialOverride = paint,
-                Transform = new Transform3D(new Basis(Vector3.Up, Vector3.Forward * stretch, Vector3.Left), new Vector3(0f, 0f, at)),
-            });
-        }
-        Fit("blade", -0.1125f, 1.275f);
-        Fit("guard", -0.1125f);
-        Fit("grip", -0.132f, 1.935f);
-        Fit("pommel", 0.012f);
-        parts.Free();
-        return sword;
+            ResourceName = stuff, AlbedoTexture = GD.Load<Texture2D>($"res://addons/parkour_weapons/models/{stuff}.png"), VertexColorUseAsAlbedo = true,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.NearestWithMipmaps,
+            Metallic = metal ? 0.4f : 0f, Roughness = metal ? 0.4f : 0.85f,     // all metal would be black where there is nothing to reflect
+        };
+    }
+
+    private static Node3D Named(string name, params Node3D[] parts)
+    {
+        var whole = new Node3D { Name = name };
+        foreach (var part in parts) whole.AddChild(part);
+        return whole;
     }
 
     // Puts a weapon in a hand of a Mixamo-style skeleton, in metres whatever the skeleton's scale

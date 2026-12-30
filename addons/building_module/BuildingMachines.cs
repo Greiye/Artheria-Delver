@@ -47,7 +47,11 @@ public partial class BuildingMachines : Node3D
     internal static BuildingMachines Of(BuildingFile data, uint layer)
     {
         if (data.Machines == "") return null;
-        if (Of(data.Machines, layer) is { } machines) { machines.Transform = data.Settled; return machines; }
+        // What a bearing or piston carries is still part of the building here, so it stays where it stands
+        var table = Json.ParseString(data.Machines);
+        if (table.VariantType == Variant.Type.Dictionary && table.AsGodotDictionary().TryGetValue("parts", out var parts) && parts.VariantType == Variant.Type.Array)
+            foreach (var part in parts.AsGodotArray()) if (part.VariantType == Variant.Type.Dictionary) part.AsGodotDictionary().Remove("carry");
+        if (Of(table, layer) is { } machines) { machines.Transform = data.Settled; return machines; }
         GD.PushWarning($"Building {data.Name}: its machines can't be read by this version");
         return null;
     }
@@ -146,10 +150,15 @@ public partial class BuildingMachines : Node3D
             if (now >= boulder.Reach && boulder.Was < boulder.Reach) Rammed?.Invoke(boulder.Part, GlobalTransform * (boulder.From + boulder.Way * (now + BoulderRadius)));
             boulder.Was = now;
         }
-        var lifted = (Godot.Collections.Dictionary)_works.Get("lifted");
-        foreach (var (id, height) in lifted)
-            if (InstanceFromId((ulong)(long)id) is Node3D body && body is not CharacterBody3D { Velocity.Y: > 0.01f })
-                body.GlobalPosition = body.GlobalPosition with { Y = (GlobalTransform * new Vector3(0f, (float)height, 0f)).Y };
+        // Sideways a body goes along with the floor under it by itself; up and down it is set on it
+        foreach (var (id, height) in (Godot.Collections.Dictionary)_works.Get("lifted")) Raise(id, (float)height);
+        foreach (var (id, feet) in (Godot.Collections.Dictionary)_works.Get("carried")) Raise(id, ((Vector3)feet).Y);
+    }
+
+    private void Raise(Variant id, float height)
+    {
+        if (InstanceFromId((ulong)(long)id) is Node3D body && body is not CharacterBody3D { Velocity.Y: > 0.01f })
+            body.GlobalPosition = body.GlobalPosition with { Y = (GlobalTransform * new Vector3(0f, height, 0f)).Y };
     }
 
     private void OnHarmed(long trap, long id, string harm, float health, bool first)

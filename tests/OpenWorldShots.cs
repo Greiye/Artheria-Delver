@@ -5,7 +5,7 @@ using Godot;
 using ParkourMovement;
 
 // Stills of the open-world area, and with --write-movie a clip of it. Needs a window (xvfb-run and Vulkan).
-//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|wagon|boat|ferry|lift|town|journal]
+//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|motorcycle|wagon|boat|ferry|lift|town|journal]
 public partial class OpenWorldShots : OpenWorldProbe
 {
     private string _dir, _only;
@@ -175,6 +175,26 @@ public partial class OpenWorldShots : OpenWorldProbe
                 await Roll(3.5f);
                 Loose();
                 await Roll(1f);
+                break;
+            case "motorcycle":
+                var bike = World.Motorcycle;
+                bike.GlobalPosition = World.At(96f, 0.05f, 186f);
+                bike.Rotation = Vector3.Zero;
+                await Put(97.4f, 187f, 0.3f, 0.1f, 20);
+                Player.GetOn(bike);
+                void Beside(float x, float up, float z) { Vector3 b = Local(bike.GlobalPosition); See(b + new Vector3(x, up, z), b + new Vector3(0f, 0.8f, 0f)); }
+                await Roll(1.2f, () => Beside(-2.6f, 1.1f, -1.6f));
+                await Roll(3.4f, () => { Steer(new(96f, 0f, 20f), true); Beside(-3.4f, 1.2f, -2.2f); });
+                See(null, default);
+                int weave = 0;
+                await Roll(3f, () => Steer(Me + new Vector3(Mathf.Sin(weave++ * 0.07f) * 6f, 0f, -10f), false));
+                // And into a wall
+                var wall = new StaticBody3D { Position = Local(bike.GlobalPosition) + new Vector3(0f, 0.6f, -14f) };
+                wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(9f, 1.2f, 0.6f) } });
+                wall.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(9f, 1.2f, 0.6f), Material = GD.Load<Material>(OpenWorld.Folder + "/textures/planks.tres") } });
+                World.AddChild(wall);
+                Vector3 there = wall.Position;
+                await Roll(3.6f, () => { if (Player.Ride != null) Steer(there, true); else Loose(); See(there + new Vector3(-7f, 2.2f, 3f), there + new Vector3(0f, 0.8f, 1f)); });
                 break;
             case "horse":
                 World.Horse.GlobalPosition = World.At(96f, 0.05f, 176f);

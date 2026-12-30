@@ -162,6 +162,17 @@ public partial class RideablesTest : OpenWorldProbe
         await Frames(10);
         Check("ridden into the river it is back on the bank", Player.Ride == null && Local(bike.GlobalPosition).Y > -0.3f && !bike.Occupied, $"{Local(bike.GlobalPosition)}");
 
+        await Bring(bike, new(106.5f, 0.05f, 155.4f), 0f);
+        var boiler = bike.Engine.Boiler;
+        boiler.TakeWater(-20f);
+        float low = boiler.TankLevel;
+        Player.GoTo(World.At(103.6f, 0.1f, 153.9f), Mathf.Pi, 8);
+        await Until(() => Player.InteractPrompt.Contains("fill the tank"), 3f);
+        Input.ActionPress(ButtonMap.Id("interact"));
+        await Until(() => boiler.TankLevel > 0.95f, 5f);
+        Input.ActionRelease(ButtonMap.Id("interact"));
+        Check("the wagon's water butt fills it too", low < 0.5f && boiler.TankLevel > 0.95f, $"{low * 100f:0}% to {boiler.TankLevel * 100f:0}%, {Player.InteractPrompt}");
+
         // The boat
         await TenTimes("Rowboat", boat, [new(145.6f, -0.6f, 156.6f), new(145.6f, -0.6f, 157.6f), new(149.5f, -0.6f, 150f), new(130.5f, -0.6f, 24f), new(130.5f, -0.6f, 60f), new(149.5f, -0.6f, 112f), new(130.5f, -0.6f, 130f), new(149.5f, -0.6f, 180f), new(130.5f, -0.6f, 200f), new(149.5f, -0.6f, 236f)]);
         await Bring(boat, new(140f, -0.6f, 150f), 0f);

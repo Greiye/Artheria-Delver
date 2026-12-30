@@ -150,7 +150,7 @@ public partial class OpenWorld : Node3D
         AddChild(Horse = new Horse { Name = "Horse", Model = HorseModel.Make(), Shuns = at => { at -= GlobalPosition; return at.Y < WaterAt - 0.5f && at.X is > RiverFrom and < RiverTo; }, Position = new(103f, 0.05f, 146f), Rotation = new(0f, Mathf.Pi * 0.5f, 0f) });
         Horse.CollisionMask |= Combatant.FighterLayer;      // people about town
         AddChild(Boat = new Rowboat { Name = "Rowboat", WaterLevel = WaterAt, Position = new(145.2f, WaterAt, 152f) });
-        AddChild(Motorcycle = new SteamMotorcycle { Name = "Motorcycle", Grip = GripAt, Sinks = at => { at -= GlobalPosition; return at.Y < WaterAt - 0.5f && at.X is > RiverFrom and < RiverTo; }, Position = new(99.5f, 0.05f, 128f), Rotation = new(0f, 0.5f, 0f) });
+        AddChild(Motorcycle = new SteamMotorcycle { Name = "Motorcycle", Grip = GripAt, Sinks = at => { at -= GlobalPosition; return at.Y < WaterAt - 0.5f && at.X is > RiverFrom and < RiverTo; }, Position = new(92.2f, 0.05f, 117f), Rotation = new(0f, -0.4f, 0f) });
         Motorcycle.CollisionMask |= Combatant.FighterLayer;
         var steel = new MotorcycleModel { Name = "Model", Bike = Motorcycle, Dress = ParkourWeapons.WeaponModels.MadeOf, Trails = () => Player.Smoother.Enabled };
         Motorcycle.Body.AddChild(steel);

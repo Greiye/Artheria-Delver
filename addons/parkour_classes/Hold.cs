@@ -43,6 +43,7 @@ public partial class Hold : Node
     private bool _clinching;
     public static float ClinchRest { get; set; } = 20f;             // stamina a second, on top of what grows back anyway
     public static float ClinchDrain { get; set; } = 14f;
+    public const float BoxerClinchReach = -0.1f;                    // a boxer ties up chest to chest: about 0.45 m between the two, where a grappler's clinch keeps 0.67
     public bool Behind { get; private set; }                        // at their back
     public EscapeTime EscapeTime { get; set; } = EscapeTime.Normal;
     public HoldMove Move { get; private set; }
@@ -207,7 +208,7 @@ public partial class Hold : Node
     }
 
     // Where the holder's arms keep each part, past a hug
-    private float Reach => Clinching ? 0.12f : Part switch { BodyPart.Head => 0.25f, BodyPart.Wrists => 0.3f, BodyPart.Ankles => 0.65f, _ => 0f };
+    private float Reach => Clinching ? Part == BodyPart.Torso ? BoxerClinchReach : 0.12f : Part switch { BodyPart.Head => 0.25f, BodyPart.Wrists => 0.3f, BodyPart.Ankles => 0.65f, _ => 0f };
 
     // How they look meanwhile. Empty is their own business
     private string ClipHeld => Locked != null ? LockedClip : Ground switch

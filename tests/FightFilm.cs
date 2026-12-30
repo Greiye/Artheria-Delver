@@ -46,7 +46,7 @@ public partial class FightFilm : Node
         else AngleRig.On(_p, r => (r.Size, r.Focus, r.Depth) = (2.7f, () => _mid, 4f));
         int from = Engine.GetFramesDrawn();
         int most = int.Parse(Arg("ticks", "1500"));
-        _ = Play();
+        _ = Arg("show", "fight") == "moves" ? Moves() : Play();
         while (_tick < most && C.Self.IsAlive && _foe.Combatant.IsAlive && _foe.Combatant.Health > 1.5f) { await Frames(1); _tick++; if (_tick % 60 == 0) Log($"-- {Far:0.00} m, {C.Self.Health:0} v {_foe.Combatant.Health:0}, foe {_foe.Brain.Doing}, y {_foe.GlobalPosition.Y:0.0}"); }
         _over = true; Free();
         await Frames(_tick < most ? 110 : 20);
@@ -100,6 +100,51 @@ public partial class FightFilm : Node
             await Frames(1);
         }
         Free();
+    }
+
+    // One of each: a slip and the counter, a feint and what follows it, a clinch and the push away
+    private async Task Moves()
+    {
+        string Did() => $"{_p.LastCombatMove}, counter {_p.CounterOpen}, {C.Self.Stamina:0} v {_foe.Combatant.Stamina:0} breath, {Far:0.00} m";
+        for (int tries = 0; tries < 6 && !_over; tries++)
+        {
+            while (!_over && !(Coming() is { } blow && !blow.Path.IsLow && blow.Path.Punch is PunchKind.Jab or PunchKind.Cross && Far < 1.6f)) { Walk(Far > 1.25f ? 0.9f : Far < 0.9f ? -0.7f : 0f); await Frames(1); }
+            Walk(0f); int before = _slipped; bool theirLeft = Coming()?.Left ?? false;
+            Input.ActionPress("lean_dodge"); Stick(theirLeft ? -90f : 90f);
+            for (int i = 0; i < 40 && _slipped == before && !_over; i++) await Frames(1);
+            Free(); await Frames(2);
+            if (_slipped == before) { Log("SHOW slip missed"); await Frames(30); continue; }
+            Log($"SHOW slipped: {Did()}");
+            await (theirLeft ? Cross() : Jab()); await Frames(1); Log($"SHOW after the slip: {Did()}");      // into the side of the arm that is still out
+            for (int i = 0; i < 50 && C.LimbsBusy; i++) await Frames(1);
+            break;
+        }
+        await Frames(50);
+        while (!_over && (Far > 1.3f || !C.CanAct)) { Walk(Far > 1.3f ? 0.9f : 0f); await Frames(1); }
+        Walk(0f);
+        await Hook(); await Frames(3);
+        Input.ActionPress("boxing_guard"); await Frames(2); Input.ActionRelease("boxing_guard"); await Frames(1);
+        Log($"SHOW feint: {Did()}, foe fooled {_foe.Combatant.Fooled:0.00}");
+        await Cross(); await Frames(1); Log($"SHOW after the feint: {Did()}");
+        for (int i = 0; i < 50 && C.LimbsBusy; i++) await Frames(1);
+        await Frames(50);
+        for (int tries = 0; tries < 5 && !_over; tries++)
+        {
+            while (!_over && (Far > 0.95f || !C.CanAct)) { Walk(Far > 0.95f ? 0.9f : 0f); await Frames(1); }
+            Walk(0f);
+            Input.ActionPress("grapple_throw"); await Frames(3); Input.ActionRelease("grapple_throw"); await Frames(2);
+            Log($"SHOW clinch asked: {Did()}");
+            for (int i = 0; i < 30 && ((BoxerKit)C.Kit).ClinchVictim == null; i++) await Frames(1);
+            if (((BoxerKit)C.Kit).ClinchVictim == null) { Log("SHOW no clinch"); continue; }
+            Log($"SHOW clinched: {Did()}");
+            await Frames(36); Log($"SHOW held: {Did()}");
+            Walk(-1f); await Frames(2);
+            Input.ActionPress("grapple_throw"); await Frames(3); Input.ActionRelease("grapple_throw"); await Frames(3);
+            Log($"SHOW let go: {Did()}"); Walk(0f);
+            break;
+        }
+        await Frames(70);
+        _over = true; _tick = 100000;
     }
 
     private async Task Answer(GlovePath path, bool left)

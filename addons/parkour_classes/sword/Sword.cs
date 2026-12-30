@@ -101,7 +101,9 @@ public partial class Sword : Node
 
     private static readonly Basis Mirror = Basis.FromScale(new(-1f, 1f, 1f));
     private Transform3D Body => new(Left ? Fighter.Body.GlobalBasis.Orthonormalized() * Mirror : Fighter.Body.GlobalBasis.Orthonormalized(), Fighter.Body.GlobalPosition);
-    private bool InTheWay => Usable && (Steering || IsBusy) && (Kind.Body == null || State is SwordState.Ready or SwordState.Recover);        // held loosely it stops nothing, and nor does a fist on its way
+    private bool _slipped;
+    public bool Slipped => _slipped && State == SwordState.Recover;       // a fist or foot that someone got their head out of the way of: until it is back it stops nothing
+    private bool InTheWay => Usable && !Slipped && (Steering || IsBusy) && (Kind.Body == null || State is SwordState.Ready or SwordState.Recover);        // held loosely it stops nothing, and nor does a fist on its way
     private SteerPath Path => _work.Path ?? Kind.Path;
     public Vector3 On(float along) => Body * Kind.On(Pose, along);
     private bool Usable => Drawn && Able && Fighter.IsAlive && Fighter.Stunned <= 0f && Fighter.HeldBy == null && Fighter.Floored <= 0f;
@@ -128,7 +130,7 @@ public partial class Sword : Node
         Fighter.Coming = from == Vector2.Zero || Mathf.Abs(from.Y) > Mathf.Abs(from.X) ? (Low ? StrikeHeight.Low : StrikeHeight.Middle, false) : (Low ? StrikeHeight.Low : StrikeHeight.High, true);
         if (work.Coming is { } coming) Fighter.Coming = coming;
         _queued = _hurt = false;
-        _struck.Clear();
+        _struck.Clear(); _slipped = false;
         _start = Pose;
         Enter(SwordState.WindUp, WindUpNow * _pace);
         return true;
@@ -207,7 +209,7 @@ public partial class Sword : Node
                 Sweep(Mathf.Lerp(_work.StartsAt, 1f, was), Mathf.Lerp(_work.StartsAt, 1f, t), dt);
                 if (State != SwordState.Swing || t < 1f) break;
                 if (Kind.Body != null && _struck.Count == 0) PassBy();
-                Finish(Kind.Body != null ? Vector2.Zero : -_from.LimitLength(0.9f), RecoverNow * _pace * (Kind.Body != null && _struck.Count == 0 ? CombatTempo.Miss : 1f));
+                Finish(Kind.Body != null ? Vector2.Zero : -_from.LimitLength(0.9f), RecoverNow * _pace * (Kind.Body != null && _struck.Count == 0 ? CombatTempo.Miss : 1f) * (_slipped ? CombatRules.SlippedRecover : 1f));
                 break;
             case SwordState.Bounce:
                 Pose = Path.Strike(_from, Mathf.Max(0f, _bounced - 0.45f * Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, t * 2.5f))));
@@ -344,7 +346,7 @@ public partial class Sword : Node
     private void PassBy()
     {
         foreach (var foe in Combatant.All)
-            if (foe != Fighter && foe.Team != Fighter.Team && foe.IsAlive && foe.HeadOffLine && CombatRules.InReach(Fighter.Body.GlobalPosition, Fighter.Facing, 1.1f, 1.3f, foe.Body.GlobalPosition, foe.Radius)) { foe.Escape(Blow(foe)); break; }
+            if (foe != Fighter && foe.Team != Fighter.Team && foe.IsAlive && foe.HeadOffLine && CombatRules.InReach(Fighter.Body.GlobalPosition, Fighter.Facing, 1.1f, 1.3f, foe.Body.GlobalPosition, foe.Radius)) { foe.Escape(Blow(foe)); _slipped = true; break; }
         Missed?.Invoke(_work);
     }
 

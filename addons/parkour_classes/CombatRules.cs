@@ -65,6 +65,7 @@ public static class CombatRules
     public static float UnderWater(HitInfo hit) => hit.Source == null || (hit.Cuts && hit.Along == null && !hit.Kick) ? 1f : WetSwing;
 
     public const float Flinch = 0.2f, ShrugOff = 0.3f;     // seconds
+    public const float SlippedRecover = 1.5f;               // times as long to get a slipped fist back, and it blocks nothing on the way
     public const float KnockdownCarry = 4.5f;               // m/s at least when a punch floors someone, which slides them about 0.55 m
     public const float PoisePool = 100f, PoiseRegrowth = 5f, StaggerTime = 1.4f, EnemyStaggerTime = 2.5f, ParryPoise = 40f, ParryStun = 0.35f;
     public const float BlockedPoise = 0.6f, RestAfter = 2f, RestedRegrowth = 12f;      // of a blocked blow's; seconds unhurt, and a second after that

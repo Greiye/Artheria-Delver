@@ -29,6 +29,7 @@ public partial class HitSounds : Node3D
         "card_flick", "card_play", "card_hand", "beat",
         "sword_draw", "sword_away", "sword_swing", "sword_clash", "sword_parry", "sword_lock", "sword_wall",
         "whittle", "wood_tear", "saw", "flake", "stone_snap", "peck", "bind", "bench_put", "stump", "handle_snap", "stretch",
+        "trap_click", "trap_spikes", "trap_dart", "trap_flame", "trap_blade", "trap_crush", "trap_lid", "lever", "gate_chain", "gate_shut", "door_swing",
         "glass_break", "ball_bounce", "ball_board", "ball_net",
     };
 

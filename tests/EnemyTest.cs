@@ -315,6 +315,8 @@ public partial class EnemyTest : Node
         Check("Does not walk off mid-fight", foe.Brain.Foe == Self && home.DistanceTo(_player.GlobalPosition) > 32f, $"{home.DistanceTo(_player.GlobalPosition):0.0} m from home, {foe.Brain.Doing}");
         _player.GlobalPosition = Open;
         foe.DownTime = 1f;
+        Tuning.Kneel = false;       // flat on the ground, not on their knees
+        await Frames(2);
         foe.Combatant.Suffer(10000f);
         await Frames(120);
         Check("Gets up again", foe.Combatant.IsAlive, "");
@@ -322,6 +324,7 @@ public partial class EnemyTest : Node
         foe.Combatant.Suffer(10000f);
         await Frames(120);
         Check("Or stays down", !foe.Combatant.IsAlive, "");
+        Tuning.Kneel = true;
         Tuning.GetUp = true;
     }
 
@@ -360,8 +363,9 @@ public partial class EnemyTest : Node
         GD.Seed(7);     // whether it goes for a prop or its fists is chance
         var foe = await One("Brawler", 5f);
         Tuning.Damage = 1f;
-        for (int i = 0; i < 16; i++) Prop.Spawn(_player.GetParent(), i % 2 == 0 ? PropKind.Chair : PropKind.Bottle, Open + Vector3.Forward.Rotated(Vector3.Up, Mathf.Tau * i / 16f) * 3f);
-        int taken = 0, thrown = 0, swung = 0;
+        void Ring() { for (int i = 0; i < 16; i++) Prop.Spawn(_player.GetParent(), i % 2 == 0 ? PropKind.Chair : PropKind.Bottle, Open + Vector3.Forward.Rotated(Vector3.Up, Mathf.Tau * i / 16f) * 3f); }
+        Ring();
+        int taken = 0, thrown = 0, swung = 0, idle = 0, used = 0;
         foe.Classes.Props.Taken += _ => taken++;
         foe.Classes.Props.Thrown += _ => thrown++;
         foe.Classes.Striker.Started += s => { if (s.Whole && s.Damage > 0f && foe.Classes.Props.Held != null) swung++; };
@@ -370,6 +374,12 @@ public partial class EnemyTest : Node
             await Frames(1);
             Self.Health = Self.MaxHealth;
             if (_player.GlobalPosition.DistanceTo(Open) > 1.5f) _player.GlobalPosition = Open;      // knocked out of the ring, away from the props
+            // Fighting in the middle nothing is in reach, and the rest would only be fists: in again from outside, with the ring as it was
+            idle = foe.Classes.Props.Held != null || used != taken + thrown + swung ? 0 : idle + 1;
+            used = taken + thrown + swung;
+            if (idle < 300) continue;
+            (idle, foe.GlobalPosition) = (0, Open + Vector3.Forward * 5f);
+            Ring();
         }
         Check("A Brawler fights with props", taken >= 1 && swung + thrown >= 2, $"{taken} taken, {swung} swung, {thrown} thrown");
         foreach (var node in GetTree().GetNodesInGroup(Prop.Group)) if (node is Prop p && p.GlobalPosition.DistanceTo(Open) < 14f) p.QueueFree();

@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using DialogueManagerRuntime;
+using ParkourDialogue;
+
+// A talk face to face in the world, the way Telltale's games have them: the camera cuts between those talking, they move their heads and
+// hands with the words, and everything around them goes on. Lines come from a .dialogue file. A line may carry tags:
+//   [#mood=angry]        how it is said: TalkMotion.Moods
+//   [#show=longsword]    the camera goes to a thing instead. Things tells where that is
+// Speakers are matched by the name in front of the line; whoever has nobody standing there is heard off camera.
+public partial class Conversation : Node
+{
+    public DemoPlayer Player { get; init; }
+    public Func<string, (Vector3 At, float Size)?> Things { get; init; }
+
+    public bool IsActive => Service.IsActive;
+    public DialogueBalloon Balloon => Service.Balloon;
+    public TalkCamera Camera { get; private set; }
+    public DialogueService Service { get; private set; }
+    public string Shows { get; private set; }               // the thing in view, or null
+    public IReadOnlyDictionary<string, TalkMotion> People => _people;
+    public TalkMotion Hero { get; private set; }
+
+    private readonly Dictionary<string, TalkMotion> _people = new(StringComparer.OrdinalIgnoreCase);
+    private TalkMotion _speaker, _with;
+    private Stillness _still;
+    private float _turn;
+
+    public override void _Ready()
+    {
+        Name = "Conversation";
+        ProcessMode = ProcessModeEnum.Always;
+        AddChild(Service = new DialogueService { WorldRuns = true });
+        Service.LineShown += Film;
+        Service.Spoke += letter => _speaker?.Beat(letter);
+        Service.Hushed += () => _speaker?.Rest();
+    }
+
+    // One talk and gone
+    public static Conversation Start(Node host, DemoPlayer player, string file, string cue, DialogueState state, Action then, params (string Name, Node3D Who)[] people)
+    {
+        var talk = new Conversation { Player = player };
+        host.AddChild(talk);
+        talk.Talk(file, cue, state, () => { talk.QueueFree(); then?.Invoke(); }, people);
+        return talk;
+    }
+
+    // people: the names their lines go by and where they stand, facing -Z
+    public async void Talk(string file, string cue, DialogueState state, Action then, params (string Name, Node3D Who)[] people)
+    {
+        if (IsActive) return;
+        DialogueBalloon.TextScale = Chapter1Rules.TextScale;
+        _still = Stillness.Of(Player);
+        Hero = On(Player);
+        foreach (var (name, who) in people) if (IsInstanceValid(who)) _people[name] = On(who);
+        _with = _people.Values.FirstOrDefault();
+        var ignore = new Godot.Collections.Array<Rid> { Player.GetRid() };
+        foreach (var (_, who) in people)
+            if (IsInstanceValid(who))
+                foreach (var body in who.FindChildren("*", "CollisionObject3D", true, false)) ignore.Add(((CollisionObject3D)body).GetRid());
+        if (_with != null)
+        {
+            Vector3 way = _with.Person.GlobalPosition - Player.GlobalPosition;
+            _turn = Mathf.Atan2(-way.X, -way.Z);
+            AddChild(Camera = new TalkCamera { Name = "TalkCamera", Ignore = ignore, Far = Player.Camera.Camera.Far, Environment = Player.Camera.Camera.Environment });
+        }
+        await Service.StartTalk(GD.Load<Resource>(file), cue, state);
+        GiveBack();
+        if (IsInstanceValid(this) && IsInsideTree()) then?.Invoke();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_still != null && _with != null) Player.Rotation = new(0f, Mathf.LerpAngle(Player.Rotation.Y, _turn, 1f - Mathf.Exp(-6f * (float)delta)), 0f);
+    }
+
+    private void Film(DialogueLine line, bool answered)
+    {
+        string mood = "neutral";
+        Shows = null;
+        foreach (string tag in line.Tags)
+        {
+            if (tag.StartsWith("mood=")) mood = tag[5..];
+            else if (tag.StartsWith("show=")) Shows = tag[5..];
+        }
+        _speaker?.Rest();
+        _speaker = _people.GetValueOrDefault(line.Character);
+        if (_with == null) return;
+        if (_speaker != null) _with = _speaker;
+        _speaker?.Speak(mood, Hero.Face);
+        foreach (var (_, other) in _people) if (other != _speaker) other.Listen(_with.Face);
+        Hero.Listen(_with.Face);
+        if (answered) Hero.Agree();
+        var with = _with;
+        Camera.Film(() => Hero.Face, () => with.Face, line.Responses.Count > 0, answered);
+        if (Shows != null && Things?.Invoke(Shows) is { } thing) Camera.FilmThing(thing.At, thing.Size, line.Responses.Count > 0);
+    }
+
+    private static TalkMotion On(Node3D who)
+    {
+        var skeleton = (Skeleton3D)(who is DemoPlayer player ? player.Visual : who).FindChildren("*", "Skeleton3D", true, false)[0];
+        return skeleton.GetNodeOrNull<TalkMotion>("TalkMotion") ?? TalkMotion.On(who, skeleton);
+    }
+
+    private void GiveBack()
+    {
+        foreach (var one in _people.Values.Append(Hero)) if (IsInstanceValid(one)) one.Stop();
+        _people.Clear();
+        (_speaker, _with, Shows) = (null, null, null);
+        if (IsInstanceValid(Camera)) Camera.QueueFree();
+        Camera = null;
+        _still?.Release();
+        _still = null;
+    }
+
+    public override void _ExitTree() { if (_still != null) GiveBack(); }
+}
+
+// Keeps the player where they are for a scene, but breathing: nothing they press does anything, and the body goes on standing there
+public sealed class Stillness
+{
+    private readonly DemoPlayer _player;
+    private readonly Node[] _alive;
+
+    public static Stillness Of(DemoPlayer player) => new(player);
+
+    private Stillness(DemoPlayer player)
+    {
+        _player = player;
+        player.Velocity = Vector3.Zero;
+        player.ProcessMode = Node.ProcessModeEnum.Disabled;
+        player.Cinematic(true);
+        var body = (AnimationPlayer)player.Visual.FindChildren("*", "AnimationPlayer", true, false)[0];
+        _alive = [body, player.Visual.FindChildren("*", "Skeleton3D", true, false)[0]];
+        foreach (var node in _alive) node.ProcessMode = Node.ProcessModeEnum.Always;
+        body.Play("idle", 0.25f);
+    }
+
+    public void Release()
+    {
+        if (!GodotObject.IsInstanceValid(_player)) return;
+        foreach (var node in _alive) node.ProcessMode = Node.ProcessModeEnum.Inherit;
+        _player.ProcessMode = Node.ProcessModeEnum.Inherit;
+        _player.Cinematic(false);
+        _player.Camera.Camera.MakeCurrent();
+    }
+}

@@ -118,4 +118,57 @@ SOFTWARE.
 
 ## Marmor
 
-`addons/parkour_weapons/models/sword.glb` was generated with [Marmor](https://github.com/AndreaDev3D/Marmor) (GPL-3.0) from our own `sword.marmor` beside it. Only the output is here; none of Marmor's code is in the game.
+The weapons and the plate armor in `addons/parkour_weapons/models` (`*.glb`) were generated with [Marmor](https://github.com/AndreaDev3D/Marmor) (GPL-3.0) from our own `.marmor` files beside them, by `tools/gen_weapon_models.mjs`. Only the output is in the game; none of Marmor's code is.
+
+## Manhattan
+
+`addons/parkour_movement/climbing/ParkourMotor.Rope.cs` follows the "Kestrel" swing of [Manhattan](https://patch.gg/play/blendi/manhattan) 1.1.0 (`swing/physics.js`, `swing/aim.js`): the anchor search, the line that takes itself in over the ground, the speed gained on the way down and the kick on letting go. Rewritten in C# and scaled down to this body.
+
+```
+MIT License
+
+Copyright (c) 2026 Blendi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the
+following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+## swingverse
+
+The graded release (early throws forward, late throws up), the corner swing, the pull with its timed launch and the camera on the line (`ParkourMotor.Rope.cs`, `ParkourCamera.cs`) follow `strand.js`, `tether.js`, `zip.js` and `camera.js` in [swingverse](https://github.com/earthtojake/swingverse). Rewritten in C#; none of its models or its jelly code is used.
+
+```
+MIT License
+
+Copyright (c) 2026 Thompson Labs LLC
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

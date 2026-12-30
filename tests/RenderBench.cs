@@ -9,6 +9,7 @@ using Godot;
 public partial class RenderBench : Node
 {
     // Part: -1 the training hall, 0 the old tavern, 2 to 4 the cave floors, 5 the Delve intro
+    // (the chapter opens those as parts 2, straight to Floor 1, 3, 4 and 1)
     private static readonly (string Name, int Part, Vector3 Site, Vector3 From, Vector3 To)[] Views =
     [
         ("hall_long", -1, Vector3.Zero, new(-34f, 2f, -34f), new(30f, 2f, 30f)),
@@ -55,7 +56,7 @@ public partial class RenderBench : Node
                 player.Enemies = false;
                 await Frames(3);
                 if ((part = v.Part) is > 0 and < 5) player.UseClass("Fighter");
-                if (part >= 0) Chapter1.Open(player, part);
+                if (part >= 0 && Chapter1.Open(player, part % 5 == 0 ? 1 : part) is { } chapter && part == 2) { map.GetNode<DelveIntro>("DelveIntro").QueueFree(); chapter.StartDungeon(); }
                 await Frames(20);
                 foreach (var layer in GetTree().Root.FindChildren("*", "CanvasLayer", true, false)) ((CanvasLayer)layer).Visible = false;
                 map.AddChild(camera = new Camera3D { Far = player.Camera.Camera.Far, Fov = 75f });

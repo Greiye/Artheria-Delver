@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -24,7 +25,14 @@ internal sealed class BuildingMesh
         Append(cube, at, size);
     }
 
-    public void Add(PrimitiveMesh mesh, Transform3D at) => Append(Read(mesh), at, Vector3.One);
+    // Any round shape: k, for the ones that come many times over, saves making it again
+    private static readonly Dictionary<(char, float, float, float), (Vector3[], Vector3[], int[])> Known = new();
+
+    public void Add((char Shape, float A, float B, float C) k, Func<PrimitiveMesh> make, Transform3D at)
+    {
+        if (!Known.TryGetValue(k, out var part)) Known[k] = part = Read(make());
+        Append(part, at, Vector3.One);
+    }
 
     private void Append((Vector3[] Points, Vector3[] Normals, int[] Index) part, Transform3D at, Vector3 size)
     {

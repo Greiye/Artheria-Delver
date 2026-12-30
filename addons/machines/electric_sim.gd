@@ -14,7 +14,7 @@ const RESTART := 0.1  ## a drained network starts again at this much charge
 
 ## power: what a part draws while it is switched on.
 const PARTS := {
-	"mech_dynamo": {}, "elec_battery": {}, "elec_relay": {}, "elec_insulator": {},
+	"mech_dynamo": {}, "elec_battery": {}, "elec_relay": {}, "elec_insulator": {}, "elec_wire": {},
 	"trap_shock": {power = 4.0}, "trap_turret": {power = 4.0},
 }
 
@@ -64,6 +64,10 @@ static func cable_problem(a: Dictionary, b: Dictionary) -> String:
 ## Where cables join a part.
 static func terminal(decor: Dictionary) -> Vector3:
 	var box := PartShape.saved_bounds(decor)
+	if MachineCatalog.face_of(decor) != "" and not RotationParts.is_part(decor.type):
+		if decor.type == "elec_battery" and decor.face == "ceiling":  # its top is out of reach
+			return Vector3(box.get_center().x, box.position.y + 0.03, box.get_center().z)
+		return MachineCatalog.frame(decor) * Vector3(0, MachineCatalog.parts[decor.type].size.y - 0.03, 0)
 	return Vector3(box.get_center().x, box.end.y - 0.03, box.get_center().z)
 
 
@@ -225,7 +229,7 @@ func describe(id: int) -> String:
 		return ""
 	var i: int = _index[id]
 	if _wires[i].is_empty():
-		return "%s: no cable. Link it to another electrical part." % MachineCatalog.parts[types[i]].name
+		return "%s: not connected. Run wire up to it, or link it to another electrical part." % MachineCatalog.parts[types[i]].name
 	var text := "%s: its network makes %d power and uses %d." % [MachineCatalog.parts[types[i]].name,
 			roundi(net.supply), roundi(net.demand)]
 	if net.room > 0:

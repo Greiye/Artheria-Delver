@@ -148,6 +148,7 @@ public partial class Chapter1
             PitFalls++;
             var (stamina, health) = Chapter1Rules.TrapHit(Self.Stamina, Chapter1Rules.TrapPower(20f));
             Player.Respawn();
+            StoneFloor.Mend(this);
             Self.Stamina -= stamina;
             if (health > 0f) Self.Take(new HitInfo { Damage = health, Unblockable = true });
             Say("", "Down the pit. Back to the last safe spot");

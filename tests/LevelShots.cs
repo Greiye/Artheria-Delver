@@ -36,11 +36,11 @@ public partial class LevelShots : Node
         await Frames(3);
         _player.UseClass("Fighter");
         bool climb = film == "climb" || (film == null && (_only?.StartsWith("climb") ?? false));
-        _chapter = Chapter1.Open(_player, climb ? 5 : 3);
+        _chapter = Chapter1.Open(_player, climb ? 2 : 3);
         _intro = map.GetNodeOrNull<DelveIntro>("DelveIntro");
         _site = climb ? DelveIntro.Site : Chapter1.Site;
         await Frames(5);
-        if (climb) { _intro.ToTemple(["torch"]); await Until(() => _intro.Now == DelveIntro.Beat.Climb, 200); _player.UseClass("Fighter"); }
+        if (climb) { await Until(() => _intro.Now == DelveIntro.Beat.Climb, 200); _player.UseClass("Fighter"); }
         _player.Classes.Self.MaxHealth = _player.Classes.Self.Health = 99999f;
         _player.Cinematic(true);
         if (_film) { if (climb) await FilmClimb(); else await FilmBelly(); }

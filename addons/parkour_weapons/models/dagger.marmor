@@ -1,0 +1,6 @@
+# Grip at the origin, point up.
+def dia(w,t)=[(-w,0),(0,-t),(w,0),(0,t)]
+blade = loft([(0.06,dia(0.018,0.005)),(0.2,dia(0.016,0.0045)),(0.3,dia(0.001,0.0008))]) | mat("steel",color=(0.68,0.71,0.76))
+guard = box(0.085,0.024,0.014) | bevel(all,0.004) | move(0,0,0.058) | mat("brass",color=(0.75,0.57,0.25))
+grip = cyl(0.0125,0.11,segs=8) | mat("leather",color=(0.36,0.16,0.09))
+pommel = icosphere(0.018,1) | move(0,0,-0.062) | mat("brass",color=(0.75,0.57,0.25))

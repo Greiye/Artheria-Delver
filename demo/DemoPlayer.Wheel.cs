@@ -47,6 +47,7 @@ public partial class DemoPlayer
 
     private void Choose(WeaponItem item)
     {
+        if (ChooseGear(item)) return;
         if (KindOf(item) is var orb && orb != SpellOrbs.OrbKind.None) { EquipOrb(orb); return; }
         EquipOrb(SpellOrbs.OrbKind.None);
         if (item != null) Weapons.Draw(item); else Weapons.Draw(Weapon.None);

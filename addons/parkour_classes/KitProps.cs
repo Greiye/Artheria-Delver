@@ -62,21 +62,14 @@ public partial class KitProps : Node
         switch (prop)
         {
             case KitProp.Bow:
-                Box(new(0.035f, 0.2f, 0.045f), wood, Vector3.Zero);
-                foreach (float up in new[] { -1f, 1f })
-                {
-                    Box(new(0.03f, 0.32f, 0.035f), pale, new(0f, up * 0.25f, 0.03f), new(up * 14f, 0f, 0f));
-                    Box(new(0.025f, 0.3f, 0.025f), pale, new(0f, up * 0.52f, 0.15f), new(up * 34f, 0f, 0f));
-                }
-                Box(new(0.006f, 1.24f, 0.006f), CombatFx.Glow(new(0.95f, 0.95f, 0.9f)), new(0f, 0f, 0.235f));
+                root.AddChild(ParkourWeapons.WeaponModels.Part("bow", new Basis(Vector3.Forward, Vector3.Up, Vector3.Right)));     // the string toward the archer
                 break;
             case KitProp.Hatchet:
-                Box(new(0.03f, 0.035f, 0.5f), wood, new(0f, 0f, -0.15f));
-                Box(new(0.025f, 0.17f, 0.12f), iron, new(0f, -0.07f, -0.36f));
+                root.AddChild(ParkourWeapons.WeaponModels.Part("axe", ParkourWeapons.WeaponModels.Forward.Scaled(Vector3.One * 0.9f)));
                 break;
             case KitProp.Staff:
-                Box(new(0.035f, 0.035f, 1.5f), wood, new(0f, 0f, -0.2f));
-                Add(new SphereMesh { Radius = 0.07f, Height = 0.14f, RadialSegments = 10, Rings = 5 }, CombatFx.Glow(CombatFx.Arcane), new(0f, 0f, -1f));
+                root.AddChild(ParkourWeapons.WeaponModels.Part("staff", ParkourWeapons.WeaponModels.Forward));
+                Add(new SphereMesh { Radius = 0.036f, Height = 0.072f, RadialSegments = 10, Rings = 5 }, CombatFx.Glow(CombatFx.Arcane), new(0f, -0.005f, -1.06f));     // in the curl
                 break;
             case KitProp.Sticks:
                 // Up out of the fist, as StrikeArms turns the wrist for

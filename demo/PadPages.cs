@@ -9,7 +9,7 @@ public static class PadPages
 {
     public const string PrintedAt = "res://docs/gamepad-sheet.html";
 
-    public static PadPage[] All() => [OnFoot(), Climbing(), Swordplay(), Described(new ParkourSports.BasketballKit()), .. DemoPlayer.ClassNames.Select(DemoPlayer.KitNamed).Where(k => k != null).Select(Described)];
+    public static PadPage[] All() => [OnFoot(), Climbing(), Swordplay(), Delve(), Described(new ParkourSports.BasketballKit()), .. DemoPlayer.ClassNames.Select(DemoPlayer.KitNamed).Where(k => k != null).Select(Described)];
 
     public static string Printed()
     {
@@ -55,6 +55,18 @@ public static class PadPages
                 (ClassController.SteerAction, "Hold: steer the blade"), (ClassController.SwingAction, "Swing down from the right")),
             PadLayer.Bound("Steer", "holding {sword_steer}", ("look_up", "Put the blade anywhere. In the way it blocks, moving into a cut it parries, near the hilt it catches"), (ClassController.SwingAction, "Swing from there. In the middle: thrust")),
             PadLayer.Bound("Bound", "blades locked or caught", (ClassController.SwingAction, "Mash: push, or pull free"), (ClassController.BreakAction, "Shove free, or disarm a caught blade")),
+        ]);
+    }
+
+    private static PadPage Delve()
+    {
+        Chapter1.BindTools();
+        string kill = PadLayout.ActionOf(ClassController.KillSlot), knockOut = PadLayout.ActionOf(ClassController.KnockOutSlot);
+        return new("Campaign", "What the campaign adds. The night starts with nothing learned: moving, looking and one button to use things, until the merchant's weapon gives you its class.",
+        [
+            PadLayer.Bound("", "Before you own a weapon", ("forward", "Move"), ("look_up", "Look"), ("sprint_toggle", "Sprint"), (DemoPlayer.InteractAction, "Talk, take, open, use")),
+            PadLayer.Bound("Down", "a beaten enemy on their knees, any class", (kill, "Hold: kill"), (knockOut, "Hold: knock out")),
+            PadLayer.Bound("Temple", "in the dungeon", (Chapter1.PitonAction, "Piton: a step to stand on, three of them"), (Chapter1.FlareAction, "Flare: a red light that marks the way back"), (DemoPlayer.InteractAction, "Use a rope or a brazier. Hold at a core in the guardian: drain it")),
         ]);
     }
 

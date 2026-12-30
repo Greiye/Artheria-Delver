@@ -14,10 +14,12 @@ var works: MachineWorks
 
 var _ids: Array[int] = []
 var _types: Dictionary[int, String] = {}
+var _hurts: Dictionary[int, float] = {}  # health a strike, or a second
 var _zones: Dictionary[int, AABB] = {}
 var _wires: Dictionary[int, AABB] = {}
 var _phases: Dictionary[int, int] = {}  # as last shown
 var _movers: Dictionary[int, Node3D] = {}  # spikes, dart or fire
+var _heard: Dictionary[int, Vector2] = {}  # by mechanical trap: strikes and place, when last heard
 var _struck: Dictionary[int, Dictionary] = {}  # by trap: the last strike that hit each body
 var _heads := TrapHeads.new()
 var _boxes := MultiMeshInstance3D.new()
@@ -47,7 +49,7 @@ func _init(p_works: MachineWorks) -> void:
 
 # ---------- building ----------
 func clear() -> void:
-	for known: Dictionary in [_types, _zones, _wires, _phases, _movers]:
+	for known: Dictionary in [_types, _hurts, _zones, _wires, _phases, _movers, _heard]:
 		known.clear()
 	_ids.clear()
 
@@ -77,7 +79,7 @@ static func _fire_material() -> StandardMaterial3D:
 
 static func _mesh(parent: Node3D, mesh: Mesh, color: Color) -> MeshInstance3D:
 	var node := MachineWorks._block(parent, Vector3.ONE, Vector3.ZERO, color)
-	node.mesh = mesh
+	node.mesh = Surfaces.paint(mesh, color, Surfaces.of(color))
 	return node
 
 
@@ -85,7 +87,7 @@ static func _mesh(parent: Node3D, mesh: Mesh, color: Color) -> MeshInstance3D:
 ## while building.
 func build(root: Node3D, id: int, def: MachineCatalog.MachineDef, d: Dictionary, box: AABB) -> Vector3:
 	var s := def.size
-	var under := AABB(box.position - Vector3(0, 0.06, 0), Vector3(box.size.x, 0.06, box.size.z))
+	var under := MachineCatalog.behind(d)
 	match d.type:
 		"logic_hidden_plate":
 			works.like_floor(root, id, AABB(Vector3(-s.x / 2, 0, -s.z / 2), s), under)
@@ -113,13 +115,13 @@ func build(root: Node3D, id: int, def: MachineCatalog.MachineDef, d: Dictionary,
 		"logic_tripwire":
 			var wire := Traps.zone(works.site, d)
 			_wires[id] = wire
-			var length := maxf(wire.size.x, wire.size.z)
+			var length := Traps.length_of(d, wire)
 			MachineWorks._block(root, s, Vector3(0, s.y / 2, 0), MachineWorks.WOOD)
 			MachineWorks._block(root, Vector3(0.012, 0.012, length), Vector3(0, s.y / 2, s.z / 2 + length / 2), STEEL)
 			return Vector3(0, s.y + 0.03, 0)
 	_ids.append(id)
 	_zones[id] = Traps.zone(works.site, d)
-	var reach: float = maxf(_zones[id].size.x, _zones[id].size.z)
+	var reach := Traps.length_of(d, _zones[id])
 	var lamp := Vector3(0, s.y + 0.03, 0)
 	match d.type:
 		"trap_spikes":
@@ -182,13 +184,14 @@ static func _jet(reach: float) -> CPUParticles3D:
 func finish() -> void:
 	var many := _boxes.multimesh
 	var mech := works.mech
-	_heads.rebuild(mech, true)
+	_heads.rebuild(mech, true, works.site)
 	var powered := []
 	for d: Variant in works.site.decor:
 		if Traps.ELECTRICAL.has(PartShape.type_of(d)):
 			powered.append(Traps.electric_zone(d))
 	for d: Variant in works.site.decor:
 		_types[PartShape.id_of(d)] = PartShape.type_of(d)
+		_hurts[PartShape.id_of(d)] = Traps.hurt_of(d)
 	many.instance_count = _ids.size() + mech.traps.size() + powered.size()
 	for i in powered.size():
 		var z: AABB = powered[i]
@@ -217,11 +220,32 @@ func refresh(delta: float) -> void:
 			_phases[id] = phase
 			_boxes.multimesh.set_instance_color(i, ACTIVE if phase == Phase.STRIKING else QUIET)
 			_strike(id, phase == Phase.STRIKING)
+			if phase == Phase.WARNING:
+				works.say(id, "warn")
+			elif phase == Phase.STRIKING:
+				works.say(id, _types[id].trim_prefix("trap_"))
 		if phase == Phase.STRIKING:
 			hurt_in(_zones[id], id, sim.strikes_of(id), delta)
 	_heads.refresh()
-	for t in works.mech.traps:
+	for i in works.mech.traps.size():
+		var t := works.mech.traps[i]
 		hurt_in(t.danger, t.id, t.strikes, delta)
+		_hear(t, _heads.head(i))
+
+
+func _hear(t: MechTraps.Trap, head: Node3D) -> void:
+	const Kind := RotationParts.Kind
+	var was: Vector2 = _heard.get(t.id, Vector2(t.strikes, t.pos))
+	_heard[t.id] = Vector2(t.strikes, t.pos)
+	match t.shape.kind:
+		Kind.SAW: works.drone(t.id, "saw", t.danger != PartShape.NONE, works._nodes[t.id])
+		Kind.RAM: works.drone(t.id, "wall", not is_equal_approx(t.pos, was.y), head)
+		Kind.BLADE when t.strikes != int(was.x): works.say(t.id, "blade", MechTraps.head_of(t))
+		Kind.CRUSHER when t.pos == 1 and was.y < 1: works.say(t.id, "crush", MechTraps.head_of(t))
+		Kind.BOULDER:
+			works.drone(t.id, "boulder", t.rolling, head)
+			if t.blocked and t.pos == t.reach and was.y < t.reach:
+				works.say(t.id, "boulder", MechTraps.head_of(t))
 
 
 func _touched(box: AABB) -> bool:
@@ -304,4 +328,4 @@ func hurt(id: int, body: int, strike: int, delta: float) -> void:
 		last[body] = strike
 	elif not row.has("damage"):
 		return
-	works.harmed.emit(id, body, row.harm, row.hit if row.has("hit") else row.damage * delta, first)
+	works.harmed.emit(id, body, row.harm, _hurts[id] if row.has("hit") else _hurts[id] * delta, first)

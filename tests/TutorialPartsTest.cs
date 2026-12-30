@@ -18,10 +18,10 @@ public partial class TutorialPartsTest : Node
         {
             // Menu parts exist, campaign entry replaced by Part 1.
             var ids = StartMenu.Modules.Select(m => m.Id).ToArray();
-            foreach (string id in new[] { "chapter1", "chapter1-part1", "chapter1-part2", "chapter1-part3", "chapter1-part4" })
+            foreach (string id in new[] { "chapter1-part1", "chapter1-part2", "chapter1-part3", "chapter1-part4" })
                 Check($"Menu {id}", ids.Contains(id));
             Check("Menu titles", StartMenu.Modules.First(m => m.Id == "chapter1-part3").Title == "Part 3: The Dungeon Belly");
-            Check("No standalone campaign entry", !ids.Contains("campaign"));
+            Check("One campaign", !ids.Contains("campaign") && !ids.Contains("chapter1") && ids.Count(id => id.StartsWith("chapter1")) == 4);
 
             var map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
             AddChild(map);
@@ -87,10 +87,11 @@ public partial class TutorialPartsTest : Node
             {
                 var ch = Chapter1.Open(player, part);
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                Check($"Part {part} phase", ch.Now == (part == 2 ? Chapter1.Phase.Floor1 : part == 3 ? Chapter1.Phase.Floor2 : Chapter1.Phase.Floor3), ch.Now.ToString());
+                Check($"Part {part} phase", ch.Now == (part == 2 ? Chapter1.Phase.Intro : part == 3 ? Chapter1.Phase.Floor2 : Chapter1.Phase.Gold), ch.Now.ToString());
                 Check($"Part {part} loan", ch.Loan.Length == 3, string.Join(",", ch.Loan));
                 if (part >= 3) Check($"Part {part} artifact", ch.HasArtifact);
-                if (part == 4) Check("Part 4 gold", ch.Gold == 500);
+                if (part == 4) Check("Part 4 has the gold still to find", ch.Gold == 0);
+                map.GetNodeOrNull<DelveIntro>("DelveIntro")?.QueueFree();
                 ch.QueueFree();
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);

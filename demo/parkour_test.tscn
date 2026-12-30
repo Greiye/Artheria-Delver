@@ -15,6 +15,7 @@
 [ext_resource type="Script" uid="uid://bhnhcuts33gpb" path="res://demo/Target.cs" id="12_target"]
 [ext_resource type="Script" uid="uid://dcjr7adwgxjq8" path="res://addons/parkour_movement/SlowMotion.cs" id="13_slow"]
 [ext_resource type="Script" uid="uid://carorljxg4g8i" path="res://addons/parkour_movement/GripMeter.cs" id="14_grip"]
+[ext_resource type="Script" path="res://addons/parkour_movement/LimbDrag.cs" id="31_drag"]
 [ext_resource type="Script" uid="uid://bwu1nh7utovjm" path="res://addons/parkour_movement/MotionSmoother.cs" id="15_smooth"]
 [ext_resource type="Script" uid="uid://crrrq64g85585" path="res://demo/SpinnerTarget.cs" id="18_spin"]
 [ext_resource type="Script" uid="uid://co7pvf0ptvgw" path="res://addons/parkour_movement/ZipLine.cs" id="19_zip"]
@@ -796,6 +797,10 @@ Motor = NodePath("../ParkourMotor")
 
 [node name="GripMeter" type="CanvasLayer" parent="Player" unique_id=1719822791 node_paths=PackedStringArray("Motor")]
 script = ExtResource("14_grip")
+Motor = NodePath("../ParkourMotor")
+
+[node name="LimbDrag" type="CanvasLayer" parent="Player" node_paths=PackedStringArray("Motor")]
+script = ExtResource("31_drag")
 Motor = NodePath("../ParkourMotor")
 
 [node name="FlipCue" type="Node3D" parent="Player" unique_id=1903822151 node_paths=PackedStringArray("Motor")]

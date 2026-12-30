@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using BuildingModule;
 using Godot;
@@ -12,7 +13,8 @@ public partial class BuildingYard : Node3D
 
     // Buildings with working machines and traps, made in Artheria-Architect. Each has a stand at the yard's way in
     public static readonly (string Name, string File)[] Machined =
-        [("Trap hall", "trap-hall"), ("Machine hall", "machine-hall"), ("Vault", "vault"), ("Castle", "castle")];
+        [("Trap hall", "trap-hall"), ("Machine hall", "machine-hall"), ("Vault", "vault"), ("Castle", "castle"), ("Pools", "pools"),
+         ("Crane yard", "crane-yard"), ("Water mill", "water-mill"), ("Bakery", "bakery")];
     private static readonly Vector3 Stands = Yard + new Vector3(0f, 0f, 22.5f);
 
     [Export] public DemoPlayer Player { get; set; }
@@ -28,7 +30,7 @@ public partial class BuildingYard : Node3D
         {
             return BuildingFile.Parse(FileAccess.GetFileAsString(YardFile)).Markers.Where(m => m.Kind == "station")
                 .Select(m => new TestStations.Station("Building yard: " + m.Text("title"), m.Text("hint"), (int)m.Number("rating", 8f), Yard + m.Position + Vector3.Up * 0.1f, Mathf.Pi))
-                .Append(new("Building yard: Machines and traps", "Press {interact} at a stand to go to a building whose levers, doors, lifts and traps work. The traps hurt", 8, Stands + new Vector3(0f, 0.1f, 3f), 0f)).ToArray();
+                .Append(new("Building yard: Machines and traps", "Press {interact} at a stand to go to a building whose levers, doors, lifts, cranes, mills and traps work, or to pools of water, lava and acid. The traps, lava and acid hurt", 8, Stands + new Vector3(0f, 0.1f, 3f), 0f)).ToArray();
         }
         catch (Exception e)
         {
@@ -46,7 +48,7 @@ public partial class BuildingYard : Node3D
         for (int i = 0; i < Machined.Length; i++)
         {
             var (name, file) = Machined[i];
-            Vector3 at = Stands + new Vector3(i * 2.5f - 3.75f, 0f, 0f);
+            Vector3 at = Stands + new Vector3((i - (Machined.Length - 1) * 0.5f) * 2.5f, 0f, 0f);
             YardSign.Pedestal(this, at, 0.95f);
             AddChild(new Interactable { Position = at, AnchorHeight = 1.5f, Prompt = () => $"Go to the {name.ToLowerInvariant()}", Act = () => Visit($"res://demo/buildings/{file}.building.json") });
         }
@@ -78,6 +80,7 @@ public partial class BuildingYard : Node3D
         Visitor = next;
         HangLines(next);
         TrapHarm.Wire(next, Player);
+        LiquidHarm.Wire(next);
         Vector3 size = next.Data.Size, middle = new(0f, 0f, -108f - size.Z * 0.5f);
         next.Position = middle;
         AddChild(_hall = new Warehouse { Size = new(size.X + 24f, Mathf.Max(12f, size.Y + 8f), size.Z + 24f), Position = middle });
@@ -89,6 +92,23 @@ public partial class BuildingYard : Node3D
     // The loader only draws zip lines; these can be ridden
     private static void HangLines(Building building)
     {
-        foreach (var (from, to) in building.Cables.ToArray()) building.AddChild(new ParkourMovement.ZipLine { Position = from, End = to - from });
+        var lines = new List<ParkourMovement.ZipLine>();
+        void Hang()
+        {
+            lines.Clear();
+            foreach (var (from, to) in building.Cables.ToArray())
+            {
+                var line = new ParkourMovement.ZipLine { Position = from, End = to - from };
+                lines.Add(line);
+                building.AddChild(line);
+            }
+        }
+        Hang();
+        building.Repaired += Hang;          // it took them down with the rest
+        building.BlocksBroken += blocks =>
+        {
+            foreach (var block in blocks.Where(b => b.Part == "zipLine"))
+                if (lines.Find(l => Geometry3D.GetClosestPointToSegment(block.At, l.GlobalPosition, l.ToGlobal(l.End)).DistanceTo(block.At) < 0.1f) is { } cut) { lines.Remove(cut); cut.QueueFree(); }
+        };
     }
 }

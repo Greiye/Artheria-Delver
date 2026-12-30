@@ -42,6 +42,10 @@ public partial class OverlayTest : Node
         _player.Ui.EndRecording();
         _player.ApplyUiMode();
         Check("Not in clips", gone && pad.Visible && body.Visible);
+        _player.Cinematic(true);
+        gone = !pad.Visible && !body.Visible;
+        _player.Cinematic(false);
+        Check("Nor over a scene or a talk", gone && pad.Visible && body.Visible);
 
         // --- buttons
         pad.Read();

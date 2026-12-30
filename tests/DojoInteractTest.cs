@@ -163,6 +163,8 @@ public partial class DojoInteractTest : Node
         // Death despawn.
         var foe = dojo.Entries[0];
         foe.Npc.Combatant.Suffer(99999f);
+        Check("Beaten enemy goes to their knees first", foe.Npc.Combatant.Downed && foe.Npc.Combatant.IsAlive);
+        foe.Npc.Combatant.EndDowned(true, new HitInfo { Source = _player.Classes.Self });
         await Frames(3);
         Check("Killed enemy down", !foe.Npc.Combatant.IsAlive);
         dojo.Tick(1f);

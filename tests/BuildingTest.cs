@@ -72,6 +72,12 @@ public partial class BuildingTest : Node
         var joined = BuildingFile.Parse(Head + "\"pieces\":[[1,\"pole\",0,0,1,0,0],[2,\"poleS\",0,0,2.5,0,0],[3,\"pole\",0,1,1,0,0],[4,\"beam\",0,0,5,0,1.5708],[5,\"beam\",0,0,5,2,-1.5708]]}");
         Check("Poles and beams end to end become one", joined.Solids.Count == 3 && joined.Solids.Count(s => Mathf.IsEqualApprox(s.Size.Y, 3f)) == 1 && joined.Solids.Count(s => Mathf.IsEqualApprox(s.Size.X, 4f)) == 1, string.Join(", ", joined.Solids.Select(s => s.Size)));
 
+        // Architect saves: yaw, then pitch and roll in 15 degree steps, then extras
+        var made = BuildingFile.Parse(Head + "\"pieces\":[[1,\"beam\",0,0,5,0,0,0,0,{\"tags\":[\"beam\"],\"size\":[5.5,0.2,0.2]}],[2,\"beam\",0,0,5,9,0,0,3,{\"size\":[4,0.2,0.2]}],[3,\"beam\",0,0,5,18,0,0,0,{\"size\":[-1,\"x\"]}],[4,\"stairs\",0,0,5,27,0,0,0,{\"size\":[3.5,0.2,2.8284]}]]}");
+        Vector3 brace = made.Solids[1].At.Basis.X;
+        Check("Stretched pieces keep their length, a bad one is the usual size", Mathf.IsEqualApprox(made.Solids[0].Size.X, 5.5f) && Mathf.IsEqualApprox(made.Solids[2].Size.X, 2f) && Mathf.IsEqualApprox(made.Solids[3].Size.X, 3.5f), string.Join(", ", made.Solids.Select(s => s.Size)));
+        Check("Rolled pieces slant", Mathf.IsEqualApprox(brace.X, brace.Y, 0.001f) && Mathf.IsEqualApprox(made.Solids[1].Size.X, 4f), $"{brace}");
+
         // Two cables end to end, coming down toward +Z
         var ride = BuildingFile.Parse(Head + "\"cells\":[[0,0,0,0]],\"pieces\":[[1,\"zipLine\",0,0.25,3.25,4.25,3.1416],[2,\"zipLine\",0,0.25,1.25,12.25,3.1416]]}");
         Check("Zip lines end to end become one, and stay out of the solids", ride.Cables.Count == 1 && Mathf.Abs(ride.Cables[0].Size.Z - 2f * new Vector2(8f, 2f).Length()) < 0.01f && ride.Solids.Count == 1 && ride.Size.IsEqualApprox(Vector3.One * 0.5f), $"{ride.Cables.Count} of {ride.Cables[0].Size.Z:0.0} m");
@@ -83,6 +89,9 @@ public partial class BuildingTest : Node
 
         var yard = _yard.GetNode<Building>("Yard");
         int bodies = yard.GetChildren().OfType<StaticBody3D>().Count();
+        var temple = BuildingFile.Parse(FileAccess.GetFileAsString("res://demo/chapter1/drowned-temple.building.json"));
+        Check("Ruin pieces are drawn and solid as their file says", temple.Skipped.Count == 0 && temple.Visuals.Count(b => b.Part == "ruinDoor") == 10 && temple.Solids.Count(b => b.Part == "ruinDoor") == 3
+            && temple.Solids.Count(b => b.Part == "ruinSteps" && Mathf.Abs(b.At.Basis.Y.Z) > 0.3f) == 2, $"{temple.Visuals.Count} drawn, {temple.Solids.Count} solid");
         Check("The yard is whole", yard.Data.Skipped.Count == 0 && yard.Data.Markers.Count(m => m.Kind == "station") == 17 && bodies == 19, $"{yard.Data.Solids.Count} solids in {bodies} bodies");
     }
 
@@ -396,7 +405,7 @@ public partial class BuildingTest : Node
         var space = _player.GetWorld3D().DirectSpaceState;
         bool Hits(Vector3 from, Vector3 to) => space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to)).Count > 0;
         var yard = TestYard.Stations();
-        var hall = TestStations.All.Where(s => s.Position != TavernCampaign.Start && !yard.Concat(WipBay.Stations()).Concat(BasketballCourt.Stations()).Any(y => y.Title == s.Title)).ToArray();
+        var hall = TestStations.All.Where(s => s.Position != TavernCampaign.Start && !yard.Concat(WipBay.Stations()).Concat(BasketballCourt.Stations()).Concat(RopeCourse.Stations()).Any(y => y.Title == s.Title)).ToArray();
         var outside = hall.Where(s => !Hits(s.Position + Vector3.Up * 2f, s.Position + Vector3.Up * 30f)
             || new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back }.Any(d => !Hits(s.Position + Vector3.Up, s.Position + Vector3.Up + d * 200f))).Select(s => s.Title).ToArray();
         Check("Every hall station is indoors", outside.Length == 0, outside.Length == 0 ? $"{hall.Length} stations" : string.Join(", ", outside));

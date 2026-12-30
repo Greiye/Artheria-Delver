@@ -20,7 +20,7 @@ public partial class ParkourMotor
     public float Grip { get; private set; } = 1f;                   // 1 = fresh, 0 = slips off
     [Export] public float OneHandedDrain { get; set; } = 1.6f;     // how much faster one hand tires
     public bool OneHanded { get; set; }                             // set while the other hand is busy, e.g. aiming
-    public bool IsGripping => IsHanging || IsLedgeJumping || IsHolding || IsLimbClimbing;
+    public bool IsGripping => IsHanging || IsLedgeJumping || (IsHolding && !IsRoping) || IsLimbClimbing;
 
     private bool _stumbleOnLanding;
     private AgilityRow _attemptRow, _attemptRowOf;

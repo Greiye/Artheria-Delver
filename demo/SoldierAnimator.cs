@@ -776,8 +776,15 @@ public partial class SoldierAnimator : Node
             // WIP professions pose procedurally (butterfly kick flat spin) until mocap lands
             if (Player.WipVisualPose is { } wipPose) { Player.Visual.Quaternion = wipPose; pivot = 0.95f; }
         }
-        if (motor.IsOnBar) _tipPivot = 0.9f; else if (motor.IsBalancing) _tipPivot = 0f; // and stays there while it straightens up
+        if (motor.IsOnBar || motor.IsRoping) _tipPivot = motor.IsOnBar ? 0.9f : 1.2f; else if (motor.IsBalancing) _tipPivot = 0f; // and stays there while it straightens up
         if (motor.IsOnBar) _tip = new Quaternion(Vector3.Up.Cross(motor.SwingForward).Normalized(), -motor.SwingAngle);
+        else if (motor.IsRoping)
+        {
+            // Hung from the line: the head goes some of the way toward where it is fast
+            Vector3 fast = (motor.RopeAnchor - Player.GlobalPosition).Normalized();
+            Quaternion hung = new Quaternion(Vector3.Up, Vector3.Up.Slerp(fast, motor.IsRopeSwinging ? 0.7f : 0.45f).Normalized());
+            _tip = _tip.Slerp(hung, 1f - Mathf.Exp(-9f * dt)).Normalized();
+        }
         else if (motor.IsBalancing) _tip = _tip.Slerp(new Quaternion(Vector3.Up.Cross(motor.BeamSide).Normalized(), 0.45f * motor.Lean), 1f - Mathf.Exp(-12f * dt)).Normalized();
         else if (LeansOnWall(speed, motor))
         {

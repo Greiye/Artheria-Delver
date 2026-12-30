@@ -42,6 +42,7 @@ public sealed class BuildingFile
     public List<BuildingBox> FittingSolids { get; } = new();
     public List<BuildingMarker> Markers { get; } = new();
     public List<BuildingProp> Props { get; } = new();
+    public List<BuildingLiquid> Liquids { get; } = new();   // in blocks of the file's own coordinates, for BuildingLiquids
     public string Machines { get; private set; } = "";      // the table of machine parts as JSON, for BuildingMachines
     public Transform3D Settled { get; private set; } = Transform3D.Identity;     // from the file's own coordinates to these
     public List<string> Skipped { get; } = new();           // pieces this reader doesn't know
@@ -65,7 +66,11 @@ public sealed class BuildingFile
     private const string Cable = "zipLine";
     private const float CableThickness = 0.04f;
 
-    public static BuildingFile Parse(string json)
+    // How much of it to read, in the file's own metres from its front to its back: a couple of rooms of a longer building
+    private float _from = float.NegativeInfinity, _to = float.PositiveInfinity;
+    private bool Within(float z) => z >= _from && z < _to;
+
+    public static BuildingFile Parse(string json, Vector2? rooms = null)
     {
         using var doc = JsonDocument.Parse(json);
         JsonElement root = doc.RootElement, world = root;
@@ -75,14 +80,16 @@ public sealed class BuildingFile
         if (world.TryGetProperty("version", out var version) && version.GetInt32() > 3) throw new FormatException($"build-world version {version} is newer than this reader (3)");
 
         var file = new BuildingFile();
+        if (rooms is { } r) (file._from, file._to) = (r.X, r.Y);
         if (wrapped && Text(root, "name") is { Length: > 0 } name) file.Name = name;
         file.ReadBoxes(world);
         if (file.Solids.Count == 0) throw new FormatException("The building file has no blocks, walls or pieces");
         if (wrapped && root.TryGetProperty("fittings", out var fittings)) file.ReadFittings(fittings);
         file.ReadProps(world);
+        file.ReadLiquids(world);
         if (wrapped && root.TryGetProperty("machines", out var machines)) file.Machines = machines.GetRawText();
         foreach (var m in Rows(world, "markers"))
-            if (m.ValueKind == JsonValueKind.Object) file.Markers.Add(new(Text(m, "kind"), new(Number(m, "x"), Number(m, "y"), Number(m, "z")), m.Clone()));
+            if (m.ValueKind == JsonValueKind.Object && file.Within(Number(m, "z"))) file.Markers.Add(new(Text(m, "kind"), new(Number(m, "x"), Number(m, "y"), Number(m, "z")), m.Clone()));
         file.Settle(wrapped ? Text(root, "front") : "-z");
         return file;
     }
@@ -105,6 +112,7 @@ public sealed class BuildingFile
         var looks = new Groups();
         foreach (var row in Rows(world, "cells"))
         {
+            if (!Within((row[2].GetInt32() + 0.5f) * cell)) continue;
             var (color, surface, name) = Material(row, 3);
             var at = new Vector3I(row[0].GetInt32(), row[1].GetInt32(), row[2].GetInt32());
             solid.Add(("", "", surface, "", -1), at);
@@ -114,6 +122,8 @@ public sealed class BuildingFile
         // Edge walls: axis 0 runs along x, axis 1 along z. Turned so that they always run along the first coordinate.
         foreach (var row in Rows(world, "walls"))
         {
+            // One across the very end closes the last room
+            if (!Within((row[2].GetInt32() + (row[3].GetInt32() == 0 ? -0.5f : 0.5f)) * cell)) continue;
             var (color, surface, name) = Material(row, 4);
             int axis = row[3].GetInt32(), x = row[0].GetInt32(), z = row[2].GetInt32();
             var at = new Vector3I(axis == 0 ? x : z, row[1].GetInt32(), axis == 0 ? z : x);
@@ -132,19 +142,47 @@ public sealed class BuildingFile
 
         foreach (var row in Rows(world, "pieces"))
         {
+            if (!Within(row[5].GetSingle())) continue;
             string id = row[1].GetString();
             var (color, surface, name) = Material(row, 2);
-            var basis = new Basis(Vector3.Up, row.GetArrayLength() > 6 ? row[6].GetSingle() : 0f);
-            if (Slopes.TryGetValue(id, out var slope))
-                basis *= new Basis(Vector3.Right, -Mathf.Atan2(slope.rise, slope.run));
-            else if (!Pieces.ContainsKey(id)) { Skipped.Add(id); continue; }
+            // After the yaw: extra pitch and roll in steps of 15 degrees, then an object whose "size" a stretched piece has
+            float Turn(int at) => row.GetArrayLength() > at && row[at].ValueKind == JsonValueKind.Number ? row[at].GetSingle() : 0f;
+            const float Step = Mathf.Pi / 12f;
+            float pitch = Turn(7) * Step;
+            if (Slopes.TryGetValue(id, out var slope)) pitch -= Mathf.Atan2(slope.rise, slope.run);
+            var basis = Basis.FromEuler(new(pitch, Turn(6), Turn(8) * Step), EulerOrder.Yxz);
+            // Pieces made of several boxes (ruins) say in the file how they are drawn and where they are solid
+            if (row.GetArrayLength() > 9 && row[9].ValueKind == JsonValueKind.Object && row[9].TryGetProperty("parts", out var parts))
+            {
+                var at = new Transform3D(basis, new(row[3].GetSingle(), row[4].GetSingle(), row[5].GetSingle()));
+                foreach (var part in parts.EnumerateArray()) Visuals.Add(Part(part, Vector3.Back));
+                foreach (var part in Rows(row[9], "solids")) Solids.Add(Part(part, Vector3.Right));
+                BuildingBox Part(JsonElement part, Vector3 about)
+                {
+                    float[] v = Floats(part, 0);
+                    var look = v.Length > 7 ? Html(color).Darkened(0.85f) : Html(color);
+                    var turn = new Transform3D(new Basis(about, v.Length > 6 ? v[6] : 0f), new(v[0], v[1], v[2]));
+                    return new(at * turn, new(v[3], v[4], v[5]), look, look, surface, id) { Material = name };
+                }
+                continue;
+            }
+            if (!Slopes.ContainsKey(id) && !Pieces.ContainsKey(id)) { Skipped.Add(id); continue; }
             Vector3 size = Pieces.TryGetValue(id, out var box) ? box : new(2f, 0.2f, new Vector2(slope.run, slope.rise).Length());
             if (id == Cable) size = size with { X = CableThickness, Y = CableThickness };
+            else if (row.GetArrayLength() > 9 && StretchedSize(row[9]) is { } stretched) size = stretched;
             var piece = new BuildingBox(new(basis, new(row[3].GetSingle(), row[4].GetSingle(), row[5].GetSingle())), size, Html(color), Html(color), surface, id) { Material = name };
             (id == Cable ? Cables : Solids).Add(piece);
             Visuals.Add(piece);
         }
         while (JoinThin(Solids) || JoinThin(Cables)) { }
+    }
+
+    private static Vector3? StretchedSize(JsonElement extras)
+    {
+        var size = new List<float>();
+        foreach (var v in extras.ValueKind == JsonValueKind.Object ? Rows(extras, "size") : Enumerable.Empty<JsonElement>())
+            if (v.ValueKind == JsonValueKind.Number && v.GetSingle() is > 0f and <= 50f) size.Add(v.GetSingle());
+        return size.Count == 3 ? new Vector3(size[0], size[1], size[2]) : null;
     }
 
     // What hands close round; each needs a body of its own
@@ -185,11 +223,26 @@ public sealed class BuildingFile
         {
             if (d.ValueKind != JsonValueKind.Object) continue;
             string type = Text(d, "type");
-            if (!type.StartsWith("prop")) continue;
+            if (!type.StartsWith("prop") || (d.TryGetProperty("pos", out var spot) && !Within(Number(spot, "z")))) continue;
             if (!BuildingProps.TryGet(type, out var def)) { Skipped.Add(type); continue; }
             Vector3 pos = d.TryGetProperty("pos", out var p) && p.ValueKind == JsonValueKind.Object
                 ? new(Number(p, "x"), Number(p, "y"), Number(p, "z")) : Vector3.Zero;
             Props.Add(new(type, new(new Basis(Vector3.Up, Number(d, "yaw")), pos), def));
+        }
+    }
+
+    // Rows of [skin, x, y, z, how many each way]. They don't count towards the size of the building
+    private void ReadLiquids(JsonElement world)
+    {
+        long most = 1_000_000;      // blocks: a damaged file must not hang the game
+        foreach (var row in Rows(world, "liquids"))
+        {
+            if (row.ValueKind != JsonValueKind.Array || row.GetArrayLength() != 7 || row[0].ValueKind != JsonValueKind.String) continue;
+            float[] v = Floats(row, 1);
+            Vector3I from = new((int)v[0], (int)v[1], (int)v[2]), count = new((int)v[3], (int)v[4], (int)v[5]);
+            if (count.X < 1 || count.Y < 1 || count.Z < 1 || (most -= (long)count.X * count.Y * count.Z) < 0) continue;
+            if (BuildingLiquids.Skin(row[0].GetString()) is { } skin) Liquids.Add(new(skin, from, count));
+            else Skipped.Add(row[0].GetString());
         }
     }
 
@@ -209,14 +262,14 @@ public sealed class BuildingFile
             string shape = row[0].GetString();
             float[] v = Floats(row, 3);
             int dims = shape switch { "b" or "c" => 3, "s" => 1, "t" => 2, _ => -1 };
-            if (hidden.Contains(index) || v.Length != 7 + dims) continue;
+            if (hidden.Contains(index) || v.Length != 7 + dims || !Within(v[2])) continue;
             var at = new Transform3D(new Basis(new Quaternion(v[3], v[4], v[5], v[6]).Normalized()), new(v[0], v[1], v[2]));
             Fittings.Add(new(shape[0], at, v[7..], row[1].GetInt32() is var ci && ci >= 0 && ci < colors.Count ? colors[ci] : default, row[2].GetInt32() != 0));
         }
         foreach (var row in Rows(fittings, "solids"))
         {
             float[] v = Floats(row, 0);
-            if (v.Length == 7) FittingSolids.Add(new(new(new Basis(Vector3.Up, v[6]), new(v[0], v[1], v[2])), new(v[3], v[4], v[5]), Colors.White, Colors.White, "wood", "furniture"));
+            if (v.Length == 7 && Within(v[2])) FittingSolids.Add(new(new(new Basis(Vector3.Up, v[6]), new(v[0], v[1], v[2])), new(v[3], v[4], v[5]), Colors.White, Colors.White, "wood", "furniture"));
         }
     }
 

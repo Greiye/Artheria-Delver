@@ -82,6 +82,8 @@ public partial class DemoPlayer : CharacterBody3D
         if (GetNodeOrNull<GripMeter>("GripMeter") is { } grip) grip.Enabled = _metersOnScreen;
         if (!_metersOnScreen) _eventTimer = 0f;
     }
+    public LimbDrag Drag => _drag ??= GetNode<LimbDrag>("LimbDrag");
+    private LimbDrag _drag;
     public SoldierAnimator Animator => _animator ??= (SoldierAnimator)GetNode("Animator");
     private SoldierAnimator _animator;
 
@@ -126,6 +128,7 @@ public partial class DemoPlayer : CharacterBody3D
         Hud.GetParent().AddChild(Wheel = new WeaponWheel());
         SetUpCombatControls();
         SetUpOrbs();
+        SetUpRope();
         SetUpUiInteract();
         SetUpOverlays();
         AddChild(Carried = new CarrySlots { Weapons = Weapons });
@@ -341,11 +344,13 @@ public partial class DemoPlayer : CharacterBody3D
         return $"{Familiarity.LevelName(weapon)} {Mathf.FloorToInt(Familiarity.Level(weapon) * 100f + 0.01f)}%{(lost >= 0.005f ? $" (new weight -{lost * 100f:0})" : "")}{(parts >= 0.005f ? $" (new parts -{parts * 100f:0})" : "")}";
     }
 
-    private bool MovesLimbs => Motor.IsRagdolling || Motor.IsLimbClimbing;
+    private bool MovesLimbs => Motor.IsRagdolling || Motor.IsLimbClimbing && Motor.LimbButtons;
 
     // The action each of the panel's rows is outside combat
     private string ActionNow(PadSlot slot) => slot switch
     {
+        PadSlot.RT when LineHasRight => RopeSwingAction,
+        PadSlot.LT when LineHasLeft && !MovesLimbs => RopePullAction,
         PadSlot.LT => MovesLimbs ? "limb_left_hand" : "aim",
         PadSlot.RT => MovesLimbs ? "limb_right_hand" : Motor.PrimeStanceEnabled && Weapons.Current == Weapon.None ? "prime_stance" : "attack",
         PadSlot.X => MovesLimbs ? "limb_left_leg" : "dash", PadSlot.Y => "jump",
@@ -356,6 +361,7 @@ public partial class DemoPlayer : CharacterBody3D
     private string ButtonNow(PadSlot slot) => slot switch
     {
         _ when Classes.Self.HeldBy != null || !Classes.Self.IsAlive => "",
+        _ when Bare => slot switch { PadSlot.L3 => "Sprint", PadSlot.X when _usingPad => InteractPrompt == "" ? "" : "Interact", _ => "" },
         PadSlot.A when Motor.IsRagdolling => "Tuck",
         PadSlot.LT when MovesLimbs => "Left hand",
         PadSlot.RT when MovesLimbs => "Right hand",
@@ -364,6 +370,7 @@ public partial class DemoPlayer : CharacterBody3D
         PadSlot.Y when Motor.IsRagdolling => "Spread out",
         PadSlot.Y when MovesLimbs => "Spring up",
         _ when Motor.IsRagdolling => "",
+        _ when RopeText(slot) is { } says => says,
         _ when Classes.Kit is { NonCombat: true } moves && moves.Label(slot) is { Length: > 0 } says => says,
         PadSlot.LT when Classes.Kit is { NonCombat: true } => "",
         PadSlot.X => Motor.IsProne ? (Motor.IsSupine ? "Roll onto front" : "Roll onto back") : Motor.IsCrouching ? "" : "Dash, lunge (hold)",
@@ -594,7 +601,7 @@ public partial class DemoPlayer : CharacterBody3D
         if (e is InputEventJoypadButton || e is InputEventJoypadMotion { AxisValue: > 0.3f or < -0.3f }) _usingPad = true;
         else if (e is InputEventKey or InputEventMouseButton) _usingPad = false;
 
-        if (e is InputEventMouseButton { Pressed: true })
+        if (e is InputEventMouseButton { Pressed: true } && !Drag.IsActive)
             Input.MouseMode = Input.MouseModeEnum.Captured;
 
         if (ButtonMap.Hit(e, "agility_up")) Motor.Agility.Rating = Mathf.Min(Motor.Agility.Rating + 1, AgilityTable.Max);
@@ -634,6 +641,7 @@ public partial class DemoPlayer : CharacterBody3D
         bool ownClass = Classes.Kit is ParkourKit;
         bool parkourControls = ownClass || (Classes.Kit is not (null or ParkourSports.BasketballKit or BardKit { Playing: true }) && !Classes.InCombat);
         Motor.PrimeStanceEnabled = parkourControls && Weapons.Current == Weapon.None && !Classes.InCombat && PropHands.AttackText == "";
+        ReadRope();
         Motor.SpinModifierEnabled = parkourControls && !Classes.InCombat;
         Motor.PrecisionModeEnabled = parkourControls;
         Motor.ManualPower = parkourControls;
@@ -641,10 +649,12 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.PowerOnTrigger = Motor.PrimeStanceEnabled && (_usingPad || Input.IsActionPressed(ButtonMap.Id("prime_stance")));
         Power.Hidden = !_allHudVisible;
         Motor.RollAction = ButtonMap.Id(parkourControls ? "roll" : "");
-        Motor.RagdollInputEnabled = Classes.Kit is not ParkourClasses.BardKit { Playing: true };
+        Motor.RagdollInputEnabled = !(NoLimpOnPad && _usingPad) && Classes.Kit is not ParkourClasses.BardKit { Playing: true };
         float yaw = Rotation.Y;
         Look(dt / (float)Engine.TimeScale); // looking round stays quick in slow motion
-        Smoother.Turned(Classes.FacesTarget ? Mathf.AngleDifference(yaw, Rotation.Y) : 0f);
+        bool rounds = Mathf.Abs(Motor.ViewTurn) > 0.0001f;
+        if (rounds) RotateY(Motor.ViewTurn);
+        Smoother.Turned(Classes.FacesTarget || rounds ? Mathf.AngleDifference(yaw, Rotation.Y) : 0f);
         Vector2 input = Input.GetVector(ButtonMap.Id("left"), ButtonMap.Id("right"), ButtonMap.Id("forward"), ButtonMap.Id("backward"));
         Vector3 wishDir = Motor.Stagger((GlobalBasis * new Vector3(input.X, 0f, input.Y)).Normalized());
 
@@ -660,9 +670,12 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.MustCrawl = Classes.Self.Crawling;
         HoldMode();
         ReadReload(dt);
-        ReadWheel(dt);
-        ReadOrbs(dt);
-        if (Orbs.Held == SpellOrbs.OrbKind.None && !Wheel.IsOpen) ReadCombatControls(dt);
+        if (!Bare)
+        {
+            ReadWheel(dt);
+            ReadOrbs(dt);
+            if (Orbs.Held == SpellOrbs.OrbKind.None && !Wheel.IsOpen) ReadCombatControls(dt);
+        }
         Carried.Shown = Classes.Kit == null;
         KeepHold();
         if (Classes.FlickPull > 0f && HitImpact.Rules.Rumble > 0f) foreach (int pad in Input.GetConnectedJoypads()) Input.StartJoyVibration(pad, Classes.FlickPull * HitImpact.Rules.Rumble, 0f, 0.05f);
@@ -670,7 +683,12 @@ public partial class DemoPlayer : CharacterBody3D
         _sinceHurt += dt;
         if (!Classes.Self.IsAlive)
         {
-            if ((_outCold -= dt) <= 0f) { Respawn(); return; }
+            bool wasOut = _outCold > 0f;
+            if ((_outCold -= dt) <= 0f)
+            {
+                if (Downed == null) { Respawn(); return; }
+                if (wasOut) { Downed(); return; }
+            }
             wishDir = Vector3.Zero;
         }
         else if (_sinceHurt > HealDelay && !(Wounds.Enabled && Classes.Self.Bleeding))
@@ -702,6 +720,13 @@ public partial class DemoPlayer : CharacterBody3D
         v.X = Mathf.Lerp(v.X, target.X, 1f - Mathf.Exp(-lerp * dt));
         v.Z = Mathf.Lerp(v.Z, target.Z, 1f - Mathf.Exp(-lerp * dt));
         if (!IsOnFloor()) v.Y -= _gravity * dt;
+        if (Classes.Self.Swims)
+        {
+            // At the side a jump goes up and out
+            bool up = Input.IsActionPressed(ButtonMap.Id("jump"));
+            v.Y = up && IsOnWall() && wishDir != Vector3.Zero ? JumpVelocity : LiquidHarm.Swim(v.Y, up, dt);
+            Motor.BreakFall();
+        }
         if (WipVelocity is { } wipV && WipOwnsVertical) v.Y = wipV.Y;
         v += _push = Classes.Self.Push;
 
@@ -809,7 +834,14 @@ public partial class DemoPlayer : CharacterBody3D
     }
 
     // Nothing over the picture during a camera shot, unless it was hidden already
-    public void Cinematic(bool on) { if (_allHudVisible) SetHudLayersVisible(!on); }
+    public void Cinematic(bool on)
+    {
+        if (_allHudVisible) SetHudLayersVisible(!on);
+        _filming = on;
+        ShowOverlays();
+        if (FloatingLabels.Instance is { } labels && IsInstanceValid(labels)) labels.Visible = !on;
+        if (Animator?.Hints is { } hints) hints.Visible = !on && Ui.Effective == UiMode.Full;
+    }
 
     private void SetHudLayersVisible(bool visible)
     {
@@ -868,6 +900,33 @@ public partial class DemoPlayer : CharacterBody3D
         Respawn();
     }
 
+    // Asked instead of coming to by themselves, for a game over screen. It calls Respawn
+    public Action Downed { get; set; }
+
+    // The pad's button for going limp does something else here
+    public bool NoLimpOnPad { get; set; }
+
+    // Hands empty and nothing learned: walk, run, look and interact, and that is all
+    public bool Bare
+    {
+        get => Motor.WalkOnly;
+        set
+        {
+            Motor.WalkOnly = GameMode.InCity = value;
+            if (!value) return;
+            UseClass("None");
+            Carry(null);
+        }
+    }
+
+    // One weapon and no other. Null is none
+    public void Carry(WeaponItem item)
+    {
+        Weapons.Draw(Weapon.None);
+        Weapons.Items.Clear();
+        if (item != null) Weapons.Items.Add(item);
+    }
+
     public void Respawn()
     {
         GlobalPosition = _spawn;
@@ -917,17 +976,22 @@ public partial class DemoPlayer : CharacterBody3D
         // (~1.1 KB/frame at idle, perf hunt 2026-12-26). Text is identical.
         var hud = _hudBuilder;
         hud.Clear();
-        hud.Append(_hudHead);
-        hud.Append("Speed ");
-        AppendNum(hud, flat.Length(), "0.0");
-        hud.Append(" m/s");
-        hud.Append(_hudStats);
+        if (!Bare)
+        {
+            hud.Append(_hudHead);
+            hud.Append("Speed ");
+            AppendNum(hud, flat.Length(), "0.0");
+            hud.Append(" m/s");
+            hud.Append(_hudStats);
+        }
         if (MetersOnScreen && Motor.UseStamina && Motor.Stamina < 1f)
         { hud.Append("Stamina "); AppendNum(hud, Motor.Stamina * 100f, "0"); hud.Append("%\n"); }
         if (MetersOnScreen && Motor.LimitedGrip && Motor.Grip < 1f)
         { hud.Append("Grip "); AppendNum(hud, Motor.Grip * 100f, "0"); hud.Append("%, "); AppendNum(hud, Motor.Grip * row.GripTime, "0"); hud.Append(" s left\n"); }
         if (Motor.IsHanging) hud.Append(Say("On ledge: sideways to shimmy, {jump} up / to the side / away, {slide} drop"));
-        if (Motor.IsLimbClimbing) hud.Append(Say("Climbing: push to move. Hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} to place one limb. {jump} springs up, {slide} lets go"));
+        if (Motor.IsLimbClimbing) hud.Append(Say("Climbing: push to move. Hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} to place one limb. {jump} springs up, {slide} lets go")).Append(Drag.Enabled ? "Drag a hand or foot onto a hold with the mouse. Hold the right button to look\n" : "");
+        if (Motor.IsRopeSwinging) hud.Append(Say("On the line: push to swing, let go of {rope_swing} on the way up, early to go far, late to go high. Push hard to one side at a wall's end to go round it"));
+        if (Motor.IsRopePulling) hud.Append(Say("{jump} just as you land to launch off, {slide} lets go"));
         if (Motor.IsOnBar) hud.Append(Say("On bar: push with the swing, {jump} lets go, {slide} drops"));
         if (Motor.IsOnPole) hud.Append(Say("On pole: forward climbs, back climbs down, sideways to go round, {jump} leaps, {slide} slides down"));
         if (Motor.IsOnZip) hud.Append(Say(Motor.IsZipping ? "Sliding: {slide} lets go, {jump} leaps off" : "On a line: push to climb along it, {slide} slides down, {jump} leaps off"));
@@ -949,7 +1013,7 @@ public partial class DemoPlayer : CharacterBody3D
         }
         if (Classes.Kit != null && UseFamiliarity) hud.Append($"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n");
         if (SlowMotion.IsSlow) hud.Append("SLOW MOTION\n");
-        hud.Append(MomentumLines[Mathf.Clamp(Mathf.RoundToInt(Motor.Momentum * 20f), 0, 20)]);
+        if (!Bare) hud.Append(MomentumLines[Mathf.Clamp(Mathf.RoundToInt(Motor.Momentum * 20f), 0, 20)]);
         if (MetersOnScreen) hud.Append(LastLine());
         if (Task != "") { hud.Append("\n"); hud.Append(MoveList.Fill(Task, _usingPad)); }
         if (!BuilderEquals(hud, _hudText)) Hud.Text = _hudText = hud.ToString();
@@ -1014,7 +1078,7 @@ public partial class DemoPlayer : CharacterBody3D
 
     private string Help()
     {
-        var key = (_usingPad, Classes.Kit == null, ButtonMap.Version, PadButtons.NintendoStyle);
+        var key = (_usingPad, Classes.Kit == null, ButtonMap.Version * 2 + (Bare ? 1 : 0), PadButtons.NintendoStyle);
         if (_helpText != null && _helpFor == key) return _helpText;
         _helpFor = key;
         return _helpText = HelpText();
@@ -1022,6 +1086,7 @@ public partial class DemoPlayer : CharacterBody3D
 
     private string HelpText()
     {
+        if (Bare) return _usingPad ? "Left stick moves, right stick looks" : $"{string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)))} move, mouse looks";
         string walk = string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)));
         string camera = !ButtonMap.Of("reset", _usingPad).Any(e => e.IsAction("camera_view")) ? "{camera_view} camera, {reset} start over" : "{camera_view} camera, hold it to start over";
         return MoveList.Fill(_usingPad

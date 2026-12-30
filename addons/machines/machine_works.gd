@@ -10,6 +10,14 @@ extends Node3D
 signal harmed(id: int, body: int, harm: String, amount: float, first: bool)
 ## A trapdoor starts to open under a body.
 signal dropped(id: int, body: int)
+## A millstone, saw bench, press or mixer finished a job: its done-th.
+signal worked(id: int, done: int)
+## Something made a noise at a place in this node's space. what: click (a plate or tripwire), lever, chest, warn (a trap about
+## to strike), spikes, darts, flame, blade, crush, boulder (it ran into something), shot, door, door_shut, gate, gate_shut or lid.
+signal heard(id: int, what: String, at: Vector3)
+## A noise that runs on starts, or ends when what is empty: saw, wall, boulder or shock. from: what it comes from. After a new
+## set_up those that still run start again, as the old nodes are gone.
+signal droned(id: int, what: String, from: Node3D)
 
 const Part := MachineCatalog.Kind
 const ACCENT := Color(0.16, 0.75, 0.72)
@@ -17,22 +25,40 @@ const WOOD := Color(0.42, 0.28, 0.16)
 const IRON := Color(0.23, 0.24, 0.27)
 const SLATE := Color(0.36, 0.38, 0.42)
 const BRASS := Color(0.74, 0.58, 0.28)
+const STEEL := RotationView.STEEL
 const GATE_NAMES := {
 	Part.AND: ["AND", "NAND"], Part.OR: ["OR", "NOR"], Part.XOR: ["XOR", "XNOR"], Part.NOT: ["NOT", "OR"],
 	Part.NIGHT_SENSOR: ["NIGHT", "DAY"],
 }
-
-static var _materials: Dictionary[Color, StandardMaterial3D] = {}
+## The symbol on each gate's face and its colour: brass for gates, steel for the rest.
+const PLATES := {
+	Part.AND: [BRASS, Surfaces.Tile.AND], Part.OR: [BRASS, Surfaces.Tile.OR],
+	Part.XOR: [BRASS, Surfaces.Tile.XOR], Part.NOT: [BRASS, Surfaces.Tile.NOT],
+	Part.LATCH: [STEEL, Surfaces.Tile.LATCH], Part.TOGGLE: [STEEL, Surfaces.Tile.TOGGLE],
+	Part.DELAY: [STEEL, Surfaces.Tile.DELAY], Part.PULSE: [STEEL, Surfaces.Tile.PULSE],
+	Part.NIGHT_SENSOR: [STEEL, Surfaces.Tile.NIGHT],
+}
 
 var site := MachineSite.new()
 var sim := LogicSim.new(site)
 var turning := RotationSim.new([])
 var mech := MechTraps.new(turning)
+var workshop := Workshop.new(turning)
+var working := WorkView.new()
 var power := ElectricSim.new([])
 var movers := Movers.new(turning)
+var cranes := Cranes.new(turning)
 var view := RotationView.new()
 var wiring := ElectricView.new(self)
+var wires := Wires.new([], [])
+var wire_view := WireView.new()
 var lifting := MoverView.new()
+var hoisting := CraneView.new()
+var crew := WorkerView.new()
+var flow := FlowSim.new([])
+var piping := FlowView.new(self)
+var goods := Conveyors.new()
+var loads := LoadView.new()
 var traps := TrapView.new(self)
 ## The bodies of this step: any numbers that tell them apart (in a game their instance ids), and where their feet are.
 ## The first safe ones work plates and doors but can't be hurt.
@@ -41,6 +67,8 @@ var feet := PackedVector3Array()
 var safe := 0
 ## Bodies that a lift moved in this step: the new height of their feet.
 var lifted: Dictionary[int, float] = {}
+## Bodies that rode on a bearing's or piston's load or on a crate in this step: where their feet are now.
+var carried: Dictionary[int, Vector3] = {}
 ## Show what gives a trap away: lamps, and the tint of overloaded parts.
 var marks := true:
 	set(value):
@@ -55,18 +83,23 @@ var _nodes: Dictionary[int, Node3D] = {}
 var _lamps: Dictionary[int, MeshInstance3D] = {}
 var _movers: Dictionary[int, Node3D] = {}  # doors and portcullises
 var _doors: Dictionary[int, bool] = {}  # the ones that swing
+var _away: Dictionary[int, float] = {}  # which way each door swings: 1 to its front, or -1
 var _lids: Dictionary[int, bool] = {}  # trapdoors
 var _chests: Dictionary[int, bool] = {}
 var _secret: Dictionary[int, bool] = {}  # no lamp in Play
 var _levers: Dictionary[int, Node3D] = {}
 var _plates: Dictionary[int, AABB] = {}
 var _wheels: Dictionary[int, AABB] = {}  # where to walk in each treadwheel
+var _triggers: Dictionary[int, String] = {}  # their noise
+var _were_on: Dictionary[int, bool] = {}  # triggers, when last heard
+var _were_open: Dictionary[int, float] = {}  # doors
+var _droning: Dictionary[int, bool] = {}
 var _lamp_on := StandardMaterial3D.new()
 var _lamp_off := StandardMaterial3D.new()
 
 
 func _init() -> void:
-	for child: Node3D in [_root, view, traps, wiring, lifting]:
+	for child: Node3D in [_root, view, traps, wiring, wire_view, lifting, hoisting, crew, piping, loads]:
 		add_child(child)
 	_lamp_on.albedo_color = ACCENT
 	_lamp_on.emission_enabled = true
@@ -85,6 +118,7 @@ func load_table(table: Variant, night := false, mask := 1) -> bool:
 	baked.mask = mask
 	marks = false
 	set_up(baked, night)
+	flow.start()
 	return true
 
 
@@ -93,24 +127,31 @@ func load_table(table: Variant, night := false, mask := 1) -> bool:
 func set_up(new_site: MachineSite, night := false) -> void:
 	var same := site == new_site
 	site = new_site
-	sim = LogicSim.new(site, night, sim)
-	turning = RotationSim.new(site.decor, site.links, turning if same else null)
+	wires = Wires.new(site.decor, site.links)
+	sim = LogicSim.new(site, night, sim, wires.links)
+	turning = RotationSim.new(site.decor, wires.links, turning if same else null, site)
 	mech = MechTraps.new(turning, site, mech if same else null)
-	power = ElectricSim.new(site.decor, site.links, power if same else null)
+	power = ElectricSim.new(site.decor, wires.links, power if same else null)
 	movers = Movers.new(turning, site.decor, site.links, site, movers if same else null)
+	cranes = Cranes.new(turning, site.decor, wires.links, site, cranes if same else null)
+	flow = FlowSim.new(site.decor, site, flow if same else null)
+	goods = Conveyors.new(turning, flow, goods if same else null)
+	workshop = Workshop.new(turning, flow, goods, workshop if same else null)
 	view.rebuild(turning, site.decor, site.links)
 	_shown = -1
 	_root.queue_free()
 	_root = Node3D.new()
 	add_child(_root)
-	for known: Dictionary in [_nodes, _lamps, _movers, _doors, _lids, _chests, _secret, _levers, _plates, _wheels]:
+	for known: Dictionary in [_nodes, _lamps, _movers, _doors, _lids, _chests, _secret, _levers, _plates, _wheels, _triggers, _were_on, _were_open, _droning]:
 		known.clear()
 	traps.clear()
 	wiring.clear()
+	working.clear()
+	piping.clear()
 	for d: Variant in site.decor:
 		var def := MachineCatalog.def_of(d)
 		var box := PartShape.saved_bounds(d)
-		if def == null or not PartShape.has_bounds(box):
+		if def == null or not PartShape.has_bounds(box) or Wires.is_wire(d):
 			continue
 		var id := PartShape.id_of(d)
 		if d.type == "mech_treadwheel":
@@ -118,28 +159,38 @@ func set_up(new_site: MachineSite, night := false) -> void:
 		var node := Node3D.new()
 		node.position = Vector3(box.get_center().x, box.position.y, box.get_center().z)
 		if def.kind != Part.ROTATING:
-			node.rotation.y = PartShape.yaw_of(d)
+			node.transform = MachineCatalog.frame(d)
 		_root.add_child(node)
 		_nodes[id] = node
+		if def.kind in [Part.PLATE, Part.TRIPWIRE]:
+			_triggers[id] = "click"
+		elif def.kind in [Part.LEVER, Part.BUTTON]:
+			_triggers[id] = "lever"
+		elif def.kind == Part.CHEST:
+			_triggers[id] = "chest"
 		_build(node, id, def, d, box)
+		Surfaces.paint_over(node, Surfaces.paint_of(d))
+	for job in workshop.jobs:
+		if _nodes.has(job.id):
+			working.build(_nodes[job.id], job)
 	traps.finish()
 	wiring.finish()
+	wire_view.rebuild(wires, site)
+	piping.finish()
+	loads.rebuild(goods)
 	lifting.rebuild(movers, site.decor, true)
+	hoisting.rebuild(cranes, true, site.decor)
+	crew.rebuild(turning, site.decor)
 	marks = marks
 	_show_signals()
+	wire_view.refresh(power, sim)
 
 
-static func _block(parent: Node3D, size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
-	if not _materials.has(color):
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = color
-		mat.roughness = 0.85
-		_materials[color] = mat
+static func _block(parent: Node3D, size: Vector3, pos: Vector3, color: Color, tile := Surfaces.of(color)) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
-	node.mesh = BoxMesh.new()
-	node.mesh.size = size
+	node.mesh = Surfaces.block(size, color, tile, pos)
 	node.position = pos
-	node.material_override = _materials[color]
+	node.material_override = Surfaces.material
 	parent.add_child(node)
 	return node
 
@@ -177,10 +228,17 @@ func _build(root: Node3D, id: int, def: MachineCatalog.MachineDef, d: Dictionary
 		Part.ELECTRIC:
 			wiring.build(root, id, def, d)
 			return
+		Part.LOAD:  # CraneView draws and moves it
+			return
+		Part.FLOW:
+			piping.build(root, id, d)
+			if d.type == "flow_pipe":
+				return
+			lamp_at = Vector3(0, h - 0.03, dp / 2 - 0.02) if d.type == "flow_cask" else Vector3(0, 0.41, 0.17)
 		Part.ROTATING:  # RotationView draws it; here only the lamp of those with a signal
 			if d.type == "mech_dynamo":
 				wiring.build(root, id, def, d)
-			if def.has_input or def.has_output:
+			if (def.has_input or def.has_output) and not RotationParts.PARTS[d.type].kind in [RotationParts.Kind.WORKER, RotationParts.Kind.WALKER]:
 				_lamps[id] = _block(root, Vector3(0.09, 0.05, 0.09), Vector3(0, box.size.y - 0.04, 0), IRON)
 			return
 		Part.DOOR:  # hinged on the left edge, swings towards the front
@@ -203,7 +261,7 @@ func _build(root: Node3D, id: int, def: MachineCatalog.MachineDef, d: Dictionary
 		Part.PLATE:
 			_plates[id] = box
 			_block(root, Vector3(w, h * 0.6, dp), Vector3(0, h * 0.3, 0), SLATE)
-			_block(root, Vector3(w * 0.8, h * 0.4, dp * 0.8), Vector3(0, h * 0.8, 0), IRON)
+			_block(root, Vector3(w * 0.8, h * 0.4, dp * 0.8), Vector3(0, h * 0.8, 0), IRON, Surfaces.Tile.TREAD)
 			lamp_at = Vector3(0, h, dp * 0.46)
 		Part.LEVER:
 			_block(root, Vector3(w * 0.6, h, dp * 0.4), Vector3(0, h / 2, -dp * 0.3), IRON)
@@ -219,12 +277,13 @@ func _build(root: Node3D, id: int, def: MachineCatalog.MachineDef, d: Dictionary
 		_:
 			_block(root, Vector3(w, h, dp), Vector3(0, h / 2, 0), SLATE if def.kind == Part.NIGHT_SENSOR else WOOD)
 			_block(root, Vector3(w - 0.06, h - 0.06, dp + 0.01), Vector3(0, h / 2, 0), IRON)
+			_block(root, Vector3(0.2, 0.2, 0.02), Vector3(0, h - 0.17, dp / 2), PLATES[def.kind][0], PLATES[def.kind][1])
 			var label := Label3D.new()
 			label.text = _label(def, d, sim.time_of(id))
 			label.font_size = 48
-			label.pixel_size = 0.0019
+			label.pixel_size = 0.0011
 			label.outline_size = 0
-			label.position = Vector3(0, h * 0.42, dp / 2 + 0.012)
+			label.position = Vector3(0, 0.055, dp / 2 + 0.012)
 			root.add_child(label)
 	_lamps[id] = _block(root, Vector3(0.07, 0.05, 0.03), lamp_at, IRON)
 
@@ -233,7 +292,7 @@ static func _label(def: MachineCatalog.MachineDef, d: Dictionary, time: float) -
 	var inverted := LogicSim._flag(d, "inv")
 	var name: String = GATE_NAMES[def.kind][int(inverted)] if GATE_NAMES.has(def.kind) \
 			else def.name.to_upper() + (" INV" if inverted else "")
-	return "%s\n%s s" % [name, String.num(time, 2)] if def.timed else name
+	return "%s  %s s" % [name, String.num(time, 2)] if def.timed else name
 
 
 ## A slab that looks like the floor it lies in. around: the floor blocks it touches.
@@ -263,6 +322,11 @@ func _show_signals() -> void:
 		traps.open_chest(id, sim.signal_of(id))
 	for id in _levers:
 		_levers[id].rotation_degrees.x = 40 if sim.signal_of(id) else -40
+	for id in _triggers:
+		var on := sim.signal_of(id)
+		if _were_on.has(id) and _were_on[id] != on and (on or _triggers[id] != "click"):
+			say(id, _triggers[id])
+		_were_on[id] = on
 	_signals_shown()
 
 
@@ -278,18 +342,35 @@ func step(delta: float, who: PackedInt64Array, at: PackedVector3Array, safe_ones
 	feet = at
 	safe = safe_ones
 	lifted.clear()
+	carried.clear()
 	if not turning.ids.is_empty():
 		for id in _wheels:
 			turning.set_worked(id, _someone_in(_wheels[id]))
 		turning.update(delta, sim)
 		view.refresh()
 		mech.update(delta)
+		for job in workshop.update():
+			worked.emit(job.id, job.done)
+		working.refresh()
 		_lift(delta)
+		crew.refresh()
+		if not cranes.cranes.is_empty():
+			cranes.update(delta, feet, sim)
+			for i in cranes.riding:
+				carried[bodies[i]] = cranes.riding[i]
+			hoisting.refresh()
 	if not power.ids.is_empty():
 		power.update(delta, turning, sim)
 		wiring.refresh(delta)
+	if not flow.is_empty():
+		flow.update(delta, turning, sim)
+		piping.refresh()
+	if not goods.rows.is_empty():
+		goods.update(delta)
+		loads.refresh()
 	if sim.count() > 0:
 		_step_signals(delta)
+	wire_view.refresh(power, sim)
 	traps.refresh(delta)
 
 
@@ -308,6 +389,7 @@ func _step_signals(delta: float) -> void:
 	for id in _movers:
 		var open := sim.openness(id)
 		var node := _movers[id]
+		_hear_door(id, open)
 		if _lids.has(id):
 			if open > 0 and traps.is_shut(id):
 				var above := PartShape.saved_bounds(site.part(id)).grow(0.1)
@@ -316,11 +398,37 @@ func _step_signals(delta: float) -> void:
 						dropped.emit(id, bodies[i])
 			traps.swing(id, open)
 		elif _doors.has(id):
-			if node.rotation.y != -open * PI / 2:
-				node.rotation.y = -open * PI / 2
+			var turn: float = -open * PI / 2 * _away.get(id, 1.0)
+			if node.rotation.y != turn:
+				node.rotation.y = turn
 		elif node.position.y != open * Movers.GATE_LIFT:
 			node.position.y = open * Movers.GATE_LIFT
 	_show_signals()
+
+
+## A door is heard as it sets off and as it falls shut.
+func _hear_door(id: int, open: float) -> void:
+	var was: float = _were_open.get(id, open)
+	_were_open[id] = open
+	if was == open:
+		return
+	var kind := "lid" if _lids.has(id) else "door" if _doors.has(id) else "gate"
+	if open == 0:
+		say(id, kind if kind == "lid" else kind + "_shut")
+	elif was == 0 or was == 1 and kind != "lid":
+		say(id, kind)
+
+
+## at: the middle of the part unless given.
+func say(id: int, what: String, at := Vector3.INF) -> void:
+	heard.emit(id, what, at if at != Vector3.INF else PartShape.saved_bounds(site.part(id)).get_center())
+
+
+## Every frame if you like: only the changes are passed on.
+func drone(id: int, what: String, on: bool, from: Node3D) -> void:
+	if _droning.get(id, false) != on:
+		_droning[id] = on
+		droned.emit(id, what if on else "", from)
 
 
 ## Drawbridges, lifts and winches.
@@ -334,6 +442,8 @@ func _lift(delta: float) -> void:
 				on[i] = mover
 	movers.update(delta, feet, sim)
 	lifting.refresh()
+	for i in movers.riding:
+		carried[bodies[i]] = movers.riding[i]
 	for i in on:
 		lifted[bodies[i]] = Movers.platform_box(on[i].shape, on[i].pos).end.y
 
@@ -346,8 +456,11 @@ func _someone_in(box: AABB) -> bool:
 
 
 # ---------- by hand ----------
-## Pull a lever, press a button, open a chest or turn a crank.
-func use(id: int) -> bool:
+## Pull a lever, press a button, open a chest or a door nothing is linked to, or turn a
+## crank. from: where the user stands; a door opens away from there.
+func use(id: int, from := Vector3.INF) -> bool:
+	if from.is_finite() and _doors.has(id) and sim.openness(id) == 0:
+		_away[id] = -1.0 if (_nodes[id].transform.affine_inverse() * from).z > 0 else 1.0
 	return sim.use(id) or turning.use(id)
 
 

@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using Godot;
 
 // The starting class screen: four archetypes over existing kits, reference
-// layout, and the Chapter 1 flow through it (highlight, select, back).
+// layout, and the way through it to the arena (highlight, select, back).
 public partial class ClassSelectTest : Node
 {
     private int _bad;
@@ -49,13 +49,14 @@ public partial class ClassSelectTest : Node
         var menu = (StartMenu)tree.CurrentScene;
         await Wait(3);
         var screen = menu.GetNode<ClassSelectScreen>("ClassSelect");
-        Check("Hidden until Chapter 1 is picked", !screen.Visible);
+        Check("Hidden until it is picked", !screen.Visible);
 
-        // Pick Chapter 1 with the pad: one down from Tutorial, then A.
+        // Works In Progress, then down to it with the pad
         await Pad(JoyButton.DpadDown);
-        await Until(() => menu.GetViewport().GuiGetFocusOwner()?.Name == "chapter1", 60);
         await Pad(JoyButton.A);
-        Check("Class screen opens before the tavern", await Until(() => screen.Visible));
+        for (int i = 0; i < 20 && menu.GetViewport().GuiGetFocusOwner()?.Name != "classes"; i++) await Pad(JoyButton.DpadDown);
+        await Pad(JoyButton.A);
+        Check("Class screen opens first", await Until(() => screen.Visible));
         var labels = screen.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text).ToArray();
         Check("Title and bundle line", labels.Contains("Choose Your Class")
             && labels.Contains("These are starting skill bundles. Mix abilities and moves as you build your character."));
@@ -76,14 +77,14 @@ public partial class ClassSelectTest : Node
         var portrait = screen.FindChild("Portrait", true, false) as TextureRect;
         Check("Hunter portrait shows", portrait?.Texture?.ResourcePath == a[1].Portrait, portrait?.Texture?.ResourcePath);
 
-        // Back returns to the menu with Chapter 1 still focused.
+        // Back returns to the menu with its entry still focused.
         await Pad(JoyButton.B);
         Check("Back hides the screen", await Until(() => !screen.Visible));
-        Check("Back refocuses Chapter 1", menu.GetViewport().GuiGetFocusOwner()?.Name == "chapter1",
+        Check("Back goes back to its entry", menu.GetViewport().GuiGetFocusOwner()?.Name == "classes",
             menu.GetViewport().GuiGetFocusOwner()?.Name);
 
         // Pick again, move to Assassin with the keyboard, select with Enter:
-        // the chapter starts with the Rogue kit applied.
+        // the arena starts with the Rogue kit applied.
         await Pad(JoyButton.A);
         await Until(() => screen.Visible);
         Send(new InputEventKey { PhysicalKeycode = Key.S, Pressed = true }); await Wait(2);
@@ -94,8 +95,7 @@ public partial class ClassSelectTest : Node
         Check("Keyboard moves the highlight", screen.Highlighted == 2, screen.Highlighted.ToString());
         Send(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = true }); await Wait(2);
         Send(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = false });
-        Check("Select starts Chapter 1", await Until(() => tree.CurrentScene?.SceneFilePath == StartMenu.Map
-            && tree.CurrentScene.GetNodeOrNull<Chapter1>("Chapter1") != null));
+        Check("Select starts the arena", await Until(() => tree.CurrentScene?.SceneFilePath == StartMenu.Map));
         await Wait(10);
         var player = tree.CurrentScene.GetNode<DemoPlayer>("Player");
         Check("Assassin applies the Rogue kit", player.Classes.Kit?.Definition.Name == "Rogue"

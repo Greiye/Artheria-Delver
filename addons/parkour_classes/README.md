@@ -320,7 +320,8 @@ A move of a class can go through the same blade: `Sword.Do(from, work)` is a cut
 
 RT plants the staff and goes up `StaffFighterKit.VaultHeight` metres (3), toward the stick: from a stand, a run, a slide, an obstacle, a bar, a pole, a zip line or a wall climb. From a wall run it goes off the wall, from a ledge straight up and over. In the air it needs ground close under the feet, so vaults chain one into the next.
 It leaves the body flying as after any jump, so ledges, walls and bars catch it. `VaultDistance` scales the speed forward, and `VaultFromMoves` turned off leaves only vaults from the ground; all three are in the demo's pause menu under Combat.
-`StaffArms` draws a staff in the hands of anyone whose kit is an `IStaffUser`.
+`StaffArms` draws a staff in the hands of anyone whose kit is an `IStaffUser`. With a `StaffTip` it is a spear or a warhammer.
+`PlateArmor.Wear(skeleton)` puts a suit of plate on a Mixamo-style body, a rigid piece a bone. It is for looks only.
 
 ## Music
 
@@ -491,7 +492,9 @@ Kits write their strikes quick. `CombatTempo.Apply` makes them slower as `Strike
 ## The context button
 
 LB does something of its own when there is something to do, and the pad on screen says what. Otherwise it is the class's button as before.
-In order: finish or spare someone who is off balance, the class's own move, kick the furniture in front of you while locked on.
+In order: finish someone who is off balance, the class's own move, kick the furniture in front of you while locked on.
+
+People with `Combatant.Kneels` (enemies by default, `EnemyTuning.Kneel`) go down on their knees at no health and stay there. Hold X to kill, Y to knock out (`HoldToEnd`, 0.6 s); a tap does nothing. They are out of the fight either way. Pits, falls, pierced organs and finishing moves still end them at once.
 
 | Class | When | LB |
 |---|---|---|

@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using BuildingModule;
 using Godot;
 using ParkourClasses;
 
-// Headless test of machines in buildings: visits the four made in Architect with the demo player, works their levers and
+// Headless test of machines in buildings: visits those made in Architect with the demo player, works their levers and
 // walks into their traps.
 // Run: godot --headless --fixed-fps 60 --path . res://tests/machines_test.tscn
 public partial class MachinesTest : Node
@@ -23,6 +24,7 @@ public partial class MachinesTest : Node
         AddChild(scene);
         _player = scene.GetNode<DemoPlayer>("Player");
         _yard = scene.GetNode<BuildingYard>("BuildingYard");
+        if (_player.HitSounds != null) _player.HitSounds.Played += (name, _) => _heard.Add(name);
         await Frames(2);
         try
         {
@@ -31,7 +33,13 @@ public partial class MachinesTest : Node
             await MachineHall();
             await Vault();
             await Castle();
+            await WaterMill();
+            await Bakery();
+            await CraneYard();
             Blows();
+            Carried();
+            Faces();
+            Wire();
             await Walls();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
@@ -51,6 +59,13 @@ public partial class MachinesTest : Node
         await Frames(30);
         Check("A stand leads to its building", _yard.Visitor.Data.Name == "Vault" && _player.IsOnFloor(), _yard.Visitor.Data.Name);
     }
+
+    private readonly HashSet<string> _heard = new();
+
+    private void Heard(string what, params string[] names) => Check(what, names.All(_heard.Contains), string.Join(' ', _heard));
+    private IEnumerable<AudioStreamPlayer3D> Noises() => Machines.FindChildren("*", "AudioStreamPlayer3D", true, false).Cast<AudioStreamPlayer3D>().Where(n => !n.IsQueuedForDeletion());
+    private bool Humming(string loop) => Noises().Any(n => n.Stream == TrapSounds.Loop(loop));
+    private string Loops() => string.Join(' ', Noises().Select(n => n.Stream.ResourcePath.GetFile()).Distinct());
 
     private async Task TrapHall()
     {
@@ -105,6 +120,7 @@ public partial class MachinesTest : Node
         foe.GlobalPosition = World(plates[2].At);       // holds it down
         await Stand(All("trap_trapdoor")[0].At);
         float top = _player.GlobalPosition.Y;
+        Heard("The hall is heard", "trap_click", "trap_spikes", "trap_flame", "lever", "gate_chain", "gate_shut");
         Check("The trapdoor drops you", await Until(() => _player.GlobalPosition.Y < top - 1.2f, 120), $"{_player.GlobalPosition.Y - top:0.0} m");
         foe.QueueFree();
     }
@@ -127,7 +143,9 @@ public partial class MachinesTest : Node
         await Stand(ram.At with { Y = 0f, X = ram.At.X - 0.8f });
         Self.Endless = true;
         float x = Local().X;
-        await Frames(300);
+        await Frames(60);
+        Check("Saws and the closing wall make a noise for as long as they move", Humming("saw_loop") && Humming("grind_loop"), Loops());
+        await Frames(240);
         Check("The closing wall pushes", Local().X < x - 0.2f, $"{Local().X - x:0.0} m");
         Self.Endless = false;
     }
@@ -143,11 +161,14 @@ public partial class MachinesTest : Node
         var gun = All("trap_turret")[0];
         await Stand(gun.At with { X = gun.At.X - 3f, Y = 0f });
         Check("A turret shoots", await Until(() => Self.Health <= 90f, 240), $"{Self.Health}");
+        Check("Shock floors buzz", Humming("shock_loop"), Loops());
+        Heard("The turret is heard", "shot");
         var lever = One("logic_lever");
         Machines.Use(lever.Id);
         await Frames(60);
         await Heal();
         Check("Without power nothing hurts", await Same(200), $"{Self.Health}");
+        Check("Nor buzzes", !Humming("shock_loop"), Loops());
     }
 
     private async Task Castle()
@@ -170,6 +191,69 @@ public partial class MachinesTest : Node
 
         Machines.SetNight(true);
         Check("At night the gate comes down", await Until(() => Machines.Openness(gate.Id) == 0f, 1500), $"{Machines.Openness(gate.Id)}");
+    }
+
+    private GodotObject Works => Machines.GetChild(0);
+    private float Speed(MachinePart part) => Mathf.Abs((float)Works.Get("turning").AsGodotObject().Call("speed_of", part.Id));
+
+    private async Task WaterMill()
+    {
+        await Visit("water-mill");
+        await Frames(60);
+        var turning = new[] { "mech_large_water_wheel", "mech_water_wheel", "mech_hub", "mech_millstone", "mech_saw" }.ToDictionary(type => type, type => All(type).Min(Speed));
+        Check("Water wheels and sails turn, and what hangs on them", turning.Values.All(rpm => rpm > 0f), string.Join(", ", turning));
+    }
+
+    private async Task Bakery()
+    {
+        await Visit("bakery");
+        await Until(() => Dough() > 0.05f, 6000);
+        Check("Grain goes by belt to the millstone, water by pipe to the mixer, and dough comes out", Dough() > 0.05f, $"{Dough() * 1000f:0} l");
+    }
+
+    private float Dough() => All("flow_cask").Select(cask => Works.Get("flow").AsGodotObject().Call("cask", cask.Id).AsGodotObject()).Where(cask => (string)cask.Get("kind") == "dough").Sum(cask => (float)cask.Get("volume"));
+
+    private async Task CraneYard()
+    {
+        await Visit("crane-yard");
+        var levers = All("logic_lever").OrderBy(l => l.Id).ToArray();
+        var crane = ((Godot.Collections.Array)Works.Get("cranes").AsGodotObject().Get("cranes"))[0].AsGodotObject();
+        GodotObject Load() => crane.Get("load").AsGodotObject();
+        // A lever sets one worker to it: two for the rope, two for the boom
+        async Task Work(int lever, Func<bool> done, int most) { Machines.Use(levers[lever].Id); await Until(done, most); Machines.Use(levers[lever].Id); await Frames(10); }
+        float drop = (float)crane.Get("drop");
+        await Work(0, () => (float)crane.Get("drop") > drop + 0.2f || Load() != null, 240);
+        int down = (float)crane.Get("drop") > drop ? 0 : 1;
+        await Work(down, () => Load() != null, 1500);
+        Check("A worker winds the rope down and the tongs take the crate", Load() != null, $"rope {(float)crane.Get("drop"):0.0} m, lever {down}");
+        if (Load() == null) return;
+        await Work(1 - down, () => ((Vector3)Load().Get("pos")).Y > 0.8f, 1500);
+        Check("The other winds it up", ((Vector3)Load().Get("pos")).Y > 0.8f, $"{Load().Get("pos")}, {crane.Get("why")}");
+        await Stand((Vector3)Load().Get("pos") + new Vector3(0.2f, 1f, 0.1f));
+        await Frames(10);
+        Vector3 on = Local() - (Vector3)Load().Get("pos"), from = Local();
+        await Work(2, () => Local().DistanceTo(from) > 1.5f, 900);
+        Vector3 off = Local() - (Vector3)Load().Get("pos");
+        Check("Another swings the boom, and whoever stands on the crate rides along", _player.IsOnFloor() && Local().DistanceTo(from) > 1.4f && Mathf.Abs(off.Y - on.Y) < 0.1f && Mathf.Abs(off.Length() - on.Length()) < 0.12f, $"{Local().DistanceTo(from):0.00} m, stood at {on}, now at {off}");
+    }
+
+    // What is attached to a bearing in Architect is part of the building here, and must not be there twice
+    private void Carried()
+    {
+        var file = System.Text.Json.Nodes.JsonNode.Parse(FileAccess.GetFileAsString("res://demo/buildings/castle.building.json"));
+        var part = file["machines"]["parts"].AsArray().First(p => (string)p["type"] == "mech_shaft");
+        part["type"] = "mech_bearing";
+        part["carry"] = System.Text.Json.Nodes.JsonNode.Parse("[[0,3,0,1,1,1,\"#888888\"]]");
+        int Loads(Building house) => house.Machines.GetChild(0).Get("site").AsGodotObject().Get("loads").AsGodotDictionary().Count;
+        var direct = (Node3D)GD.Load<GDScript>("res://addons/machines/machine_works.gd").New().AsGodotObject();
+        direct.Call("load_table", file["machines"].ToJsonString());
+        int there = direct.Get("site").AsGodotObject().Get("loads").AsGodotDictionary().Count;
+        direct.Free();
+        var house = new Building { Position = new Vector3(0f, 0f, 400f), MakeBody = BuildingWall.Of };
+        _yard.AddChild(house);
+        house.Show(BuildingFile.Parse(file.ToJsonString()));
+        Check("What a bearing carries stays part of the building", there == 1 && Loads(house) == 0, $"{there} in the file, {Loads(house)} moving");
+        house.QueueFree();
     }
 
     // Wherever the lift is, get on it and pull a lever until it has gone to this height
@@ -252,6 +336,44 @@ public partial class MachinesTest : Node
     }
 
     // What a hit is made of, without the game around it
+    /// A part that Architect put on a floor, wall or ceiling stands here the same way.
+    private void Faces()
+    {
+        const string table = """
+            {"version": 1, "links": [], "parts": [
+                {"id": 1, "type": "trap_flame", "pos": {"x": 0, "y": 2.75, "z": 0}, "yaw": 0, "face": "ceiling", "reach": 3,
+                 "bounds": {"minx": -0.15, "maxx": 0.15, "minz": -0.15, "maxz": 0.15, "top": 3}},
+                {"id": 2, "type": "trap_flame", "pos": {"x": 4, "y": 1, "z": 0}, "yaw": 0, "reach": 3,
+                 "bounds": {"minx": 3.85, "maxx": 4.15, "minz": -0.125, "maxz": 0.125, "top": 1.3}}]}
+            """;
+        var works = (Node3D)GD.Load<GDScript>("res://addons/machines/machine_works.gd").New().AsGodotObject();
+        bool loaded = works.Call("load_table", table).AsBool();
+        var nodes = works.Get("_nodes").AsGodotDictionary();
+        var hung = ((Node3D)nodes[1]).Basis.Z;
+        var plain = ((Node3D)nodes[2]).Basis.Z;
+        Check("A jet on a ceiling points down, one without a face as before", loaded && hung.IsEqualApprox(Vector3.Down) && plain.IsEqualApprox(Vector3.Back), $"{hung} {plain}");
+        works.Free();
+    }
+
+    // A battery, tiles of wire and a shock floor, as Architect saves them. With a tile gone the floor is dead
+    private void Wire()
+    {
+        var catalog = GD.Load<GDScript>("res://addons/machines/machine_catalog.gd");
+        var wires = GD.Load<GDScript>("res://addons/machines/wires.gd");
+        bool Live(int without)
+        {
+            var parts = new Godot.Collections.Array { catalog.Call("part_json", "elec_battery", new Vector3(0.25f, 0f, 0.25f), 0f, false), catalog.Call("part_json", "trap_shock", new Vector3(4f, 0f, 0.5f), 0f, false) };
+            for (int x = 1; x < 7; x++) if (x != without) parts.Add(wires.Call("entry", new Vector3(x * 0.5f + 0.25f, 0f, 0.25f), Vector3.Up));
+            for (int i = 0; i < parts.Count; i++) parts[i].AsGodotDictionary()["id"] = i + 1;
+            var works = (Node3D)GD.Load<GDScript>("res://addons/machines/machine_works.gd").New().AsGodotObject();
+            works.Call("load_table", new Godot.Collections.Dictionary { ["version"] = 1, ["parts"] = parts, ["links"] = new Godot.Collections.Array() });
+            bool live = works.Get("power").AsGodotObject().Call("live", 2).AsBool();
+            works.Free();
+            return live;
+        }
+        Check("Wire carries power by touch, and a gap stops it", Live(0) && !Live(3), "");
+    }
+
     private void Blows()
     {
         MachineHit Hit(string type, string harm, bool lasting = false) => new(null, new(1, type, "", default, false, lasting), harm, 10f, Vector3.Right);

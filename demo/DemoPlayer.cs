@@ -361,6 +361,7 @@ public partial class DemoPlayer : CharacterBody3D
     private string ButtonNow(PadSlot slot) => slot switch
     {
         _ when Classes.Self.HeldBy != null || !Classes.Self.IsAlive => "",
+        _ when Aside => RideButton(slot),
         _ when Bare => slot switch { PadSlot.L3 => "Sprint", PadSlot.X when _usingPad => InteractPrompt == "" ? "" : "Interact", _ => "" },
         PadSlot.A when Motor.IsRagdolling => "Tuck",
         PadSlot.LT when MovesLimbs => "Left hand",
@@ -639,6 +640,7 @@ public partial class DemoPlayer : CharacterBody3D
             SetHudLayersVisible(_allHudVisible);
             ShowOverlays();
         }
+        if (TickAside(dt)) return;
         // Without a class movement stays simple: vaults and rolls come by themselves. With one it is by hand while weapons are away
         bool ownClass = Classes.Kit is ParkourKit;
         bool parkourControls = ownClass || (Classes.Kit is not (null or ParkourSports.BasketballKit or BardKit { Playing: true }) && !Classes.InCombat);
@@ -667,6 +669,7 @@ public partial class DemoPlayer : CharacterBody3D
         (Classes.AimPitch, Classes.Running) = (Camera.Pitch, IsSprinting && new Vector2(v.X, v.Z).Length() > BaseRunSpeed * 0.8f);
         Classes.StickPush = input.Length();
         TickInteract();
+        if (Aside) { Classes.UnmuteAll(); return; }     // got on something, or opened a book
         Classes.Tick(dt, wishDir);
         FinishInteract();
         Motor.MustCrawl = Classes.Self.Crawling;
@@ -838,6 +841,7 @@ public partial class DemoPlayer : CharacterBody3D
     // Nothing over the picture during a camera shot, unless it was hidden already
     public void Cinematic(bool on)
     {
+        if (on) ThrowOff();
         if (_allHudVisible) SetHudLayersVisible(!on);
         _filming = on;
         ShowOverlays();
@@ -931,6 +935,7 @@ public partial class DemoPlayer : CharacterBody3D
 
     public void Respawn()
     {
+        ThrowOff();
         GlobalPosition = _spawn;
         Velocity = Vector3.Zero;
         Rotation = new Vector3(0f, _spawnYaw, 0f);

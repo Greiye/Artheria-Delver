@@ -32,6 +32,9 @@ forbidden. `demo/` may reference every addon; addons must never reference
 | `addons/parkour_classes` | `ParkourClasses` | parkour_movement, parkour_weapons, agent_ai | classes, combat, enemies/allies |
 | `addons/parkour_sports` | `ParkourSports` | parkour_classes, parkour_movement, parkour_weapons | basketball: ball, hoop, player class, passer |
 | `addons/scene_tuning` | `SceneTuning` | — (engine only) | occluders, distance culling, shadow reach, sparse crowd animation |
+| `addons/world_stream` | `WorldStream` | — (engine only) | hand-made cells that load and unload by distance |
+| `addons/rideables` | `Rideables` | — (engine only) | horse, rowboat, benches, ferries and lifts |
+| `addons/paper_journal` | `PaperJournal` | — (engine only) | a blank book to draw in |
 
 Enforced by `tools/check_boundaries.py` (stdlib Python, scans
 `addons/**/*.cs` for cross-module namespace and demo references):

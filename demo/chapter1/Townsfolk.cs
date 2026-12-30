@@ -31,12 +31,14 @@ public partial class Townsfolk : Node3D
         _anim = (AnimationPlayer)model.FindChildren("*", "AnimationPlayer", true, false)[0];
         foreach (var name in new[] { "idle", "walk" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
         _pace = PoseClips.GaitSpeed(_anim, (Skeleton3D)model.FindChildren("*", "Skeleton3D", true, false)[0], "walk") * model.Scale.X;
+        if (Town) ReadyForTown((Skeleton3D)model.FindChildren("*", "Skeleton3D", true, false)[0]);
         _from = Position;
         _anim.Play("idle");
         _anim.Advance(GD.Randf() * 2f);
         AddChild(new SparseAnimation { Player = _anim, Body = this });
         if (To != null) return;
-        var body = new StaticBody3D();      // somebody to bump into
+        // Somebody to bump into. In a crowd that is not a wall: enemies and the camera see past it
+        var body = new StaticBody3D { CollisionLayer = Town ? ParkourClasses.Combatant.FighterLayer : 1u };
         body.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = 1.8f * Size }, Position = Vector3.Up * 0.9f * Size });
         AddChild(body);
     }
@@ -44,6 +46,7 @@ public partial class Townsfolk : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
+        if (Town) { LiveInTown(dt); return; }
         bool walks = false;
         if (To is { } to && !(Arrived && Stays) && (_pause -= dt) <= 0f)
         {

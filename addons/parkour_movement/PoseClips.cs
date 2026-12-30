@@ -469,6 +469,7 @@ public static partial class PoseClips
         foreach (var (name, poses, sides, loop) in Submissions.All) Add(name, poses, sides, loop);
         foreach (var (name, poses) in Weapons) Add(name, poses, false);
         foreach (var (name, poses, sides, loop) in Wip) Add(name, poses, sides, loop);
+        foreach (var (name, poses, loop) in Riding) Add(name, poses, false, loop);
     }
 
     // Loops a clip, spreading any gap between its last pose and its first over the whole of it, so it doesn't jolt each time round

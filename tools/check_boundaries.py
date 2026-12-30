@@ -25,6 +25,9 @@ NAMESPACES = {
     "parkour_dialogue": "ParkourDialogue",
     "parkour_sports": "ParkourSports",
     "scene_tuning": "SceneTuning",
+    "world_stream": "WorldStream",
+    "rideables": "Rideables",
+    "paper_journal": "PaperJournal",
 }
 
 # Module folder -> other module folders it may reference.
@@ -36,6 +39,9 @@ ALLOWED = {
     "capture_tool": set(),
     "parkour_movement": set(),
     "scene_tuning": set(),
+    "world_stream": set(),
+    "rideables": set(),
+    "paper_journal": set(),
     "parkour_weapons": {"parkour_movement"},
     "weapon_crafting": {"parkour_weapons"},  # WeaponFamiliarity only
     "parkour_classes": {"parkour_movement", "parkour_weapons", "agent_ai"},

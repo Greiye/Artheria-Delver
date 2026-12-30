@@ -1,0 +1,538 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://demo/open_world/textures/grass.tres" id="1_44iq3"]
+[ext_resource type="BoxMesh" path="res://demo/open_world/meshes/cube.res" id="2_jyixf"]
+[ext_resource type="ArrayMesh" path="res://demo/open_world/meshes/tree_b.res" id="3_60oa5"]
+[ext_resource type="ArrayMesh" path="res://demo/open_world/meshes/tree_a.res" id="4_qt3vp"]
+[ext_resource type="Shape3D" path="res://demo/open_world/meshes/rock_b_shape.res" id="5_y1db3"]
+[ext_resource type="ArrayMesh" path="res://demo/open_world/meshes/rock_b.res" id="6_v51je"]
+[ext_resource type="ArrayMesh" path="res://demo/open_world/meshes/stump.res" id="7_010g5"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_s08rx"]
+size = Vector3(64, 4, 64)
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_igwlw"]
+height = 5.0
+radius = 0.38
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_8hhx3"]
+height = 5.0
+radius = 0.437
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_oatuc"]
+height = 5.0
+radius = 0.38
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_flmbu"]
+height = 5.0
+radius = 0.342
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_52jlb"]
+height = 5.0
+radius = 0.418
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_qkw6d"]
+height = 5.0
+radius = 0.38
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_cx02e"]
+height = 5.0
+radius = 0.361
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_8t7f7"]
+height = 5.0
+radius = 0.456
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_7cwm7"]
+height = 5.0
+radius = 0.38
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_s6sbq"]
+height = 5.0
+radius = 0.399
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_ghwwh"]
+height = 5.0
+radius = 0.342
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_q6w6t"]
+height = 5.0
+radius = 0.38
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_vvli4"]
+height = 5.0
+radius = 0.418
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_mx1nh"]
+height = 5.0
+radius = 0.38
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_cnrax"]
+height = 5.0
+radius = 0.323
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_vv1nx"]
+height = 5.0
+radius = 0.456
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_snh86"]
+height = 5.0
+radius = 0.38
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_o22bf"]
+height = 5.0
+radius = 0.399
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_g4nfr"]
+height = 5.0
+radius = 0.38
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_yegvc"]
+height = 5.0
+radius = 0.418
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_g5lbt"]
+height = 5.0
+radius = 0.361
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_3fhjf"]
+height = 5.0
+radius = 0.437
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_kaf3y"]
+height = 5.0
+radius = 0.38
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_m5u4i"]
+height = 5.0
+radius = 0.342
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_t8y4p"]
+height = 5.0
+radius = 0.38
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_apm2a"]
+height = 5.0
+radius = 0.399
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_28rbj"]
+height = 5.0
+radius = 0.38
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_b71p8"]
+height = 5.0
+radius = 0.418
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_pd4ws"]
+height = 5.0
+radius = 0.38
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_65tj4"]
+height = 5.0
+radius = 0.38
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_a1dhu"]
+height = 5.0
+radius = 0.38
+
+[node name="Cell_0_0" type="Node3D" unique_id=21924736]
+
+[node name="Ground_1" type="StaticBody3D" parent="." unique_id=1298147741 groups=["ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, -2, 32)
+metadata/surface = "grass_dirt"
+
+[node name="Shape" type="CollisionShape3D" parent="Ground_1" unique_id=1929002006]
+shape = SubResource("BoxShape3D_s08rx")
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground_1" unique_id=1806941165]
+transform = Transform3D(64, 0, 0, 0, 4, 0, 0, 0, 64, 0, 0, 0)
+material_override = ExtResource("1_44iq3")
+mesh = ExtResource("2_jyixf")
+
+[node name="TreeB_1" type="StaticBody3D" parent="." unique_id=1209537941]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.6, 8)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeB_1" unique_id=1330313066]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_igwlw")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_1" unique_id=1177446758]
+mesh = ExtResource("3_60oa5")
+
+[node name="TreeA_1" type="StaticBody3D" parent="." unique_id=430095994]
+transform = Transform3D(0.76604444, 0, 0.6427876, 0, 1, 0, -0.6427876, 0, 0.76604444, 14, 0.69, 5)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_1" unique_id=2124105371]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_8hhx3")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_1" unique_id=1880632667]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 0, 0, 0)
+mesh = ExtResource("4_qt3vp")
+
+[node name="TreeA_2" type="StaticBody3D" parent="." unique_id=851691010]
+transform = Transform3D(0.17364822, 0, 0.9848077, 0, 1, 0, -0.9848077, 0, 0.17364822, 23, 0.6, 10)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_2" unique_id=1717379177]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_oatuc")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_2" unique_id=282440290]
+mesh = ExtResource("4_qt3vp")
+
+[node name="TreeB_2" type="StaticBody3D" parent="." unique_id=155573265]
+transform = Transform3D(-0.50000006, 0, 0.8660254, 0, 1, 0, -0.8660254, 0, -0.50000006, 33, 0.54, 6)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeB_2" unique_id=1918605270]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_flmbu")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_2" unique_id=2077701510]
+transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 0, 0, 0)
+mesh = ExtResource("3_60oa5")
+
+[node name="TreeA_3" type="StaticBody3D" parent="." unique_id=1489340107]
+transform = Transform3D(-0.9396926, 0, -0.34202015, 0, 1, 0, 0.34202015, 0, -0.9396926, 43, 0.66, 9)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_3" unique_id=743801126]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_52jlb")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_3" unique_id=1192522588]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 0, 0, 0)
+mesh = ExtResource("4_qt3vp")
+
+[node name="TreeB_3" type="StaticBody3D" parent="." unique_id=1255525511]
+transform = Transform3D(0.9396926, 0, 0.34202012, 0, 1, 0, -0.34202012, 0, 0.9396926, 54, 0.6, 6)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeB_3" unique_id=2055618901]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_qkw6d")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_3" unique_id=1858544457]
+mesh = ExtResource("3_60oa5")
+
+[node name="TreeB_4" type="StaticBody3D" parent="." unique_id=1029595205]
+transform = Transform3D(0.42261824, 0, 0.9063078, 0, 1, 0, -0.9063078, 0, 0.42261824, 9, 0.57, 19)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeB_4" unique_id=1614117118]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_cx02e")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_4" unique_id=418324587]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, 0, 0, 0)
+mesh = ExtResource("3_60oa5")
+
+[node name="TreeB_5" type="StaticBody3D" parent="." unique_id=1576440090]
+transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, 18, 0.72, 22)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeB_5" unique_id=234348893]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_8t7f7")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_5" unique_id=370832382]
+transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, 0, 0, 0)
+mesh = ExtResource("3_60oa5")
+
+[node name="TreeA_4" type="StaticBody3D" parent="." unique_id=418207368]
+transform = Transform3D(0.4999999, 0, -0.86602545, 0, 1, 0, 0.86602545, 0, 0.4999999, 29, 0.6, 18)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_4" unique_id=262933019]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_7cwm7")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_4" unique_id=939559793]
+mesh = ExtResource("4_qt3vp")
+
+[node name="TreeB_6" type="StaticBody3D" parent="." unique_id=732219233]
+transform = Transform3D(-0.76604444, 0, 0.64278764, 0, 1, 0, -0.64278764, 0, -0.76604444, 39, 0.63, 21)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeB_6" unique_id=972374929]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_s6sbq")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_6" unique_id=1537340807]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, 0, 0, 0)
+mesh = ExtResource("3_60oa5")
+
+[node name="TreeA_5" type="StaticBody3D" parent="." unique_id=1637527672]
+transform = Transform3D(0.34202015, 0, 0.9396926, 0, 1, 0, -0.9396926, 0, 0.34202015, 50, 0.54, 18)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_5" unique_id=577022233]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_ghwwh")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_5" unique_id=2017207181]
+transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 0, 0, 0)
+mesh = ExtResource("4_qt3vp")
+
+[node name="TreeA_6" type="StaticBody3D" parent="." unique_id=624623166]
+transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, 59, 0.6, 22)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_6" unique_id=1750439691]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_q6w6t")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_6" unique_id=1069050955]
+mesh = ExtResource("4_qt3vp")
+
+[node name="TreeA_7" type="StaticBody3D" parent="." unique_id=599214757]
+transform = Transform3D(-0.1736482, 0, 0.9848077, 0, 1, 0, -0.9848077, 0, -0.1736482, 5, 0.66, 31)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_7" unique_id=66470441]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_vvli4")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_7" unique_id=2126817113]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 0, 0, 0)
+mesh = ExtResource("4_qt3vp")
+
+[node name="TreeB_7" type="StaticBody3D" parent="." unique_id=181583029]
+transform = Transform3D(-0.7660445, 0, -0.6427876, 0, 1, 0, 0.6427876, 0, -0.7660445, 15, 0.6, 34)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeB_7" unique_id=1183131762]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_mx1nh")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_7" unique_id=92916577]
+mesh = ExtResource("3_60oa5")
+
+[node name="TreeA_8" type="StaticBody3D" parent="." unique_id=1491907910]
+transform = Transform3D(0.70710677, 0, 0.70710677, 0, 1, 0, -0.70710677, 0, 0.70710677, 25, 0.51, 30)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_8" unique_id=385892466]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_cnrax")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_8" unique_id=1876182003]
+transform = Transform3D(0.85, 0, 0, 0, 0.85, 0, 0, 0, 0.85, 0, 0, 0)
+mesh = ExtResource("4_qt3vp")
+
+[node name="TreeB_8" type="StaticBody3D" parent="." unique_id=1904046038]
+transform = Transform3D(0.8660253, 0, -0.5000002, 0, 1, 0, 0.5000002, 0, 0.8660253, 36, 0.72, 33)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeB_8" unique_id=804983679]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_vv1nx")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_8" unique_id=1375096855]
+transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, 0, 0, 0)
+mesh = ExtResource("3_60oa5")
+
+[node name="TreeA_9" type="StaticBody3D" parent="." unique_id=1018671202]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 47, 0.6, 30)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_9" unique_id=1714931910]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_snh86")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_9" unique_id=2120634760]
+mesh = ExtResource("4_qt3vp")
+
+[node name="TreeB_9" type="StaticBody3D" parent="." unique_id=152585200]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 57, 0.63, 35)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeB_9" unique_id=617405934]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_o22bf")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_9" unique_id=20118351]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, 0, 0, 0)
+mesh = ExtResource("3_60oa5")
+
+[node name="TreeA_10" type="StaticBody3D" parent="." unique_id=2084467799]
+transform = Transform3D(0.9396926, 0, 0.34202012, 0, 1, 0, -0.34202012, 0, 0.9396926, 8, 0.6, 44)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_10" unique_id=1914345679]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_g4nfr")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_10" unique_id=867912076]
+mesh = ExtResource("4_qt3vp")
+
+[node name="TreeA_11" type="StaticBody3D" parent="." unique_id=647686748]
+transform = Transform3D(0.49999997, 0, 0.86602545, 0, 1, 0, -0.86602545, 0, 0.49999997, 20, 0.66, 46)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_11" unique_id=1241201427]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_yegvc")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_11" unique_id=1504849490]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 0, 0, 0)
+mesh = ExtResource("4_qt3vp")
+
+[node name="TreeA_12" type="StaticBody3D" parent="." unique_id=534005274]
+transform = Transform3D(-0.9396926, 0, -0.34202015, 0, 1, 0, 0.34202015, 0, -0.9396926, 31, 0.57, 43)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_12" unique_id=106527054]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_g5lbt")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_12" unique_id=1451388941]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, 0, 0, 0)
+mesh = ExtResource("4_qt3vp")
+
+[node name="TreeB_10" type="StaticBody3D" parent="." unique_id=749713801]
+transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, 42, 0.69, 45)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeB_10" unique_id=198105063]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_3fhjf")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_10" unique_id=690666578]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 0, 0, 0)
+mesh = ExtResource("3_60oa5")
+
+[node name="TreeA_13" type="StaticBody3D" parent="." unique_id=1833065782]
+transform = Transform3D(-0.50000006, 0, 0.8660254, 0, 1, 0, -0.8660254, 0, -0.50000006, 53, 0.6, 47)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_13" unique_id=1851946889]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_kaf3y")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_13" unique_id=905108007]
+mesh = ExtResource("4_qt3vp")
+
+[node name="TreeB_11" type="StaticBody3D" parent="." unique_id=846982120]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, 6, 0.54, 56)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeB_11" unique_id=1280843637]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_m5u4i")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_11" unique_id=1802071799]
+transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 0, 0, 0)
+mesh = ExtResource("3_60oa5")
+
+[node name="TreeA_14" type="StaticBody3D" parent="." unique_id=1420361281]
+transform = Transform3D(0.81915206, 0, 0.57357645, 0, 1, 0, -0.57357645, 0, 0.81915206, 16, 0.6, 58)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_14" unique_id=546934926]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_t8y4p")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_14" unique_id=619608742]
+mesh = ExtResource("4_qt3vp")
+
+[node name="TreeB_12" type="StaticBody3D" parent="." unique_id=1735667765]
+transform = Transform3D(-0.9396926, 0, 0.3420202, 0, 1, 0, -0.3420202, 0, -0.9396926, 27, 0.63, 56)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeB_12" unique_id=426554329]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_apm2a")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_12" unique_id=1423918752]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, 0, 0, 0)
+mesh = ExtResource("3_60oa5")
+
+[node name="TreeA_15" type="StaticBody3D" parent="." unique_id=778554416]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 38, 0.6, 57)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_15" unique_id=85703675]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_28rbj")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_15" unique_id=667821535]
+mesh = ExtResource("4_qt3vp")
+
+[node name="TreeA_16" type="StaticBody3D" parent="." unique_id=2121225946]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 49, 0.66, 58)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="TreeA_16" unique_id=1835927475]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_b71p8")
+
+[node name="Mesh" type="MeshInstance3D" parent="TreeA_16" unique_id=545178285]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 0, 0, 0)
+mesh = ExtResource("4_qt3vp")
+
+[node name="RockB_1" type="StaticBody3D" parent="." unique_id=1108717856]
+transform = Transform3D(0.8660254, 0, 0.5, 0, 1, 0, -0.5, 0, 0.8660254, 12, 0, 13)
+metadata/surface = "stone"
+
+[node name="Shape" type="CollisionShape3D" parent="RockB_1" unique_id=2048881033]
+shape = ExtResource("5_y1db3")
+
+[node name="Mesh" type="MeshInstance3D" parent="RockB_1" unique_id=1178893179]
+mesh = ExtResource("6_v51je")
+
+[node name="RockB_2" type="StaticBody3D" parent="." unique_id=961062041]
+transform = Transform3D(0.17364822, 0, 0.9848077, 0, 1, 0, -0.9848077, 0, 0.17364822, 45, 0, 38)
+metadata/surface = "stone"
+
+[node name="Shape" type="CollisionShape3D" parent="RockB_2" unique_id=75875678]
+shape = ExtResource("5_y1db3")
+
+[node name="Mesh" type="MeshInstance3D" parent="RockB_2" unique_id=393155402]
+mesh = ExtResource("6_v51je")
+
+[node name="RockB_3" type="StaticBody3D" parent="." unique_id=1231218851]
+transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, 34, 0, 50)
+metadata/surface = "stone"
+
+[node name="Shape" type="CollisionShape3D" parent="RockB_3" unique_id=225114721]
+shape = ExtResource("5_y1db3")
+
+[node name="Mesh" type="MeshInstance3D" parent="RockB_3" unique_id=1461162538]
+mesh = ExtResource("6_v51je")
+
+[node name="Stump_1" type="StaticBody3D" parent="." unique_id=1782693237]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0.5, 24)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="Stump_1" unique_id=1954950652]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_pd4ws")
+
+[node name="Mesh" type="MeshInstance3D" parent="Stump_1" unique_id=1619298491]
+mesh = ExtResource("7_010g5")
+
+[node name="Stump_2" type="StaticBody3D" parent="." unique_id=747346359]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41, 0.5, 14)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="Stump_2" unique_id=1260467717]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_65tj4")
+
+[node name="Mesh" type="MeshInstance3D" parent="Stump_2" unique_id=2075919045]
+mesh = ExtResource("7_010g5")
+
+[node name="Stump_3" type="StaticBody3D" parent="." unique_id=1812049885]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.5, 38)
+metadata/surface = "wood"
+
+[node name="Shape" type="CollisionShape3D" parent="Stump_3" unique_id=1787712362]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_a1dhu")
+
+[node name="Mesh" type="MeshInstance3D" parent="Stump_3" unique_id=168677675]
+mesh = ExtResource("7_010g5")

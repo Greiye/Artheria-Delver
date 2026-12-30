@@ -122,12 +122,15 @@ jobs:
           - no_enemy_test
           - organ_test
           - overlay_test
+          - paper_journal_test
           - pad_sheet_test
           - parkour_kit_test
+          - path_transit_test
           - persistence_test
           - power_jump_test
           - prop_test
           - ragdoll_joint_test
+          - rideables_test
           - rope_swing_test
           - scene_tuning_test
           - sim_spike_test
@@ -144,12 +147,14 @@ jobs:
           - system_toggles_test
           - tempo_test
           - test_yard_test
+          - town_life_test
           - training_test
           - trial_test
           - tutorial_parts_test
           - wall_grab_test
           - weapon_drop_test
           - wip_professions_test
+          - world_stream_test
     steps:
       - uses: actions/checkout@v4
         with:

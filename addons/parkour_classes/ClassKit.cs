@@ -10,6 +10,10 @@ public sealed record ClassDefinition(string Name, int Agility, float SpeedScale,
     public Dictionary<ParkourWeapons.WeaponFamily, float> Learns { get; init; } = new();    // how much faster than others it gets used to weapons
     public Dictionary<string, float> LearnsKind { get; init; } = new();                     // and to one kind among them, on top
     public Color Shirt { get; init; } = Colors.Gray;    // what tells the class apart
+    public string Label => LabelOf(Name);
+
+    // What the player reads. Name stays the key that saves, playbooks and loadouts go by
+    public static string LabelOf(string name) => name == "Fighter" ? "Default Fighter" : name;
 }
 
 // A way of standing: the clip, how far through it is, how many times a second it goes round, and whether it walks in it
@@ -126,7 +130,7 @@ public abstract partial class ClassKit
     // This class if it is a T, or the part of a mix that is
     public virtual T As<T>() where T : class => this as T;
     public virtual bool Includes(ClassKit kit) => kit == this;
-    public virtual string Title => Definition.Name;
+    public virtual string Title => Definition.Label;
     // Whatever this is in the middle of needs that button of its own, also in a mix that has another class's skill there
     internal protected virtual bool TakesOver(PadSlot slot) => Choosing ? Array.IndexOf(Choices, slot) is >= 0 and var i && i < _among : HandsFull;
     protected bool HasNone(params PadSlot[] slots) => Mix != null && !Array.Exists(slots, s => Mix.Picked(this, s));

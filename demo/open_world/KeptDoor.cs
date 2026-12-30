@@ -14,7 +14,7 @@ public partial class KeptDoor : Node3D, ICellState
     {
         AddChild(_door = new CampaignDoor { Name = "Door" });
         _door.Open = Open;
-        AddChild(new Interactable { Prompt = () => Open ? "Close" : "Open", Act = Use });
+        AddChild(new Interactable { Called = "Door", Prompt = () => Open ? "Close" : "Open", Act = Use });
     }
 
     public void Use()

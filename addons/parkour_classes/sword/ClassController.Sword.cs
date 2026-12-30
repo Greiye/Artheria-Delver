@@ -124,7 +124,7 @@ public partial class ClassController
             Choosing = (_drawHeld += dt) >= HoldToChoose && Carried.Count > 1 && Able && SwordGone <= 0f;
             return;
         }
-        if (!Choosing) ToggleSword();
+        if (!Choosing && !AtPeace) ToggleSword();
         (Choosing, _drawHeld) = (false, -1f);
     }
 

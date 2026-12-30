@@ -27,7 +27,7 @@ public partial class DemoPlayer
         StringName shoulder = ButtonMap.Id("grapple_throw");
         if (_wheelHeld < 0f)
         {
-            _wheelByShoulder = Input.IsActionJustPressed(shoulder);
+            _wheelByShoulder = !InTown && Input.IsActionJustPressed(shoulder);
             if (_wheelByShoulder || Input.IsActionJustPressed(Weapons.NextAction)) _wheelHeld = 0f;
             if (_wheelHeld < 0f) return;
         }
@@ -40,7 +40,8 @@ public partial class DemoPlayer
             return;
         }
         _wheelHeld = -1f;
-        if (Wheel.IsOpen) { Choose(Wheel.Picked); Wheel.Close(); }
+        if (Wheel.IsOpen) { if (InTown) PickInTown(Wheel.Picked); else Choose(Wheel.Picked); Wheel.Close(); }
+        else if (InTown) return;
         else if (_wheelByShoulder) _lbTapped = true;
         else { EquipOrb(SpellOrbs.OrbKind.None); Weapons.DrawNext(); }
     }
@@ -59,7 +60,7 @@ public partial class DemoPlayer
         else if (_steeredWheel)
         {
             _steeredWheel = false;
-            Classes.Hold(Wheel.Picked);
+            if (InTown) PickInTown(Wheel.Picked); else Classes.Hold(Wheel.Picked);
             Wheel.Close();
         }
     }

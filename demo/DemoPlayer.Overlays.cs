@@ -66,7 +66,8 @@ public partial class DemoPlayer
         yield return ("forward", Motor.IsRagdolling || Motor.IsLimbClimbing ? "Reach, steer" : Motor.IsOnLedge || Motor.IsHolding ? "Shimmy, climb, swing" : Classes.InCombat ? "Move, aim dodges" : "Move");
         yield return ("look_up", Wheel.IsOpen ? "Pick a weapon" : Classes.Steering ? "Steer the blade" : boxes ? "Punches, head" : zooms && Input.IsActionPressed(ButtonMap.Id("camera_mod")) ? "Zoom" : !IsOnFloor() && Motor.SpinModifierHeld ? "Turn in the air" : Classes.FacesTarget ? "Body part, flick: target" : "Look");
         bool fights = Classes.Kit is { NonCombat: false };
-        if (fights) yield return (ClassController.LockAction, Classes.LockPutsAway ? "Weapons away" : "Lock on");
+        if (InTown) { if (Classes.Kit is not { NonCombat: true }) yield return (ClassController.LockAction, "Draw (hold)"); }
+        else if (fights) yield return (ClassController.LockAction, Classes.LockPutsAway ? "Weapons away" : "Lock on");
         if (!music)
         {
             if (Motor.FreerunAction != ClassController.Unused) yield return ("freerun", "Mode");
@@ -78,7 +79,8 @@ public partial class DemoPlayer
             else if (Motor.RagdollAction != ClassController.Unused) yield return ("ragdoll", "Go limp (hold)");
         }
         if (zooms) yield return ("camera_mod", "Zoom (hold)");
-        if (fights) yield return (ClassController.SwordAction, (Classes.Sword.Drawn ? $"{Classes.Sword.Kind.Name} away" : Classes.Sword.Kind.Name) + (Classes.Carried.Count > 1 ? ", pick (hold)" : ""));
+        if (InTown) { if (Classes.Kit == null || (fights && Classes.Carried.Count > 1)) yield return (Classes.Kit == null ? "weapon_next" : ClassController.SwordAction, "Choose weapon (hold)"); }
+        else if (fights) yield return (ClassController.SwordAction, (Classes.Sword.Drawn ? $"{Classes.Sword.Kind.Name} away" : Classes.Sword.Kind.Name) + (Classes.Carried.Count > 1 ? ", pick (hold)" : ""));
         else if (Classes.Kit == null) yield return ("weapon_next", "Weapon, wheel (hold)");
     }
 }

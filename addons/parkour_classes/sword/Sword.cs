@@ -50,6 +50,9 @@ public partial class Sword : Node
     public bool Able { get; set; } = true;      // false while its holder's hands or feet are busy with something else
     public float Pushing { get; set; } = 0.5f;  // how hard it leans into a blade lock, on top of the holder's strength
 
+    // Drawn back along the path of a strike to come, instead of where Steer says
+    public (SteerPath Path, Vector2 From, float T)? Cocked { get; set; }
+
     public SwordState State { get; private set; }
     public Vector2 Spot { get; private set; }               // where the blade is, as Steer
     public Transform3D Pose { get; private set; } = BladePose.Slack;    // in the body's space, see BladePose
@@ -66,6 +69,7 @@ public partial class Sword : Node
     public event Action<bool> Swung;                                    // a thrust?
     public event Action<BladeMeeting, bool, Vector3> Met;               // was it this one's swing, and where
     public event Action<Combatant, HitResult, float> Cut;               // the damage
+    public event Action<SwordWork> Missed;                              // a fist or foot that met nothing
     public event Action<bool> LockEnded;                                // did this one win?
     public event Action<bool> Disarmed;                                 // did this one do it?
 
@@ -190,7 +194,7 @@ public partial class Sword : Node
         switch (State)
         {
             case SwordState.WindUp:
-                Pose = _start.InterpolateWith(Path.Strike(_from, 0f), Mathf.SmoothStep(0f, 1f, t));
+                Pose = _start.InterpolateWith(Path.Strike(_from, _work.StartsAt), Mathf.SmoothStep(0f, 1f, t));
                 if (t < 1f) break;
                 if (_feint) { CallOff(); break; }
                 Enter(SwordState.Swing, SwingNow * _pace);
@@ -199,9 +203,10 @@ public partial class Sword : Node
                 break;
             case SwordState.Swing:
                 float was = Mathf.Clamp((_time - dt) / _length, 0f, 1f);
-                Sweep(was, t, dt);
+                Sweep(Mathf.Lerp(_work.StartsAt, 1f, was), Mathf.Lerp(_work.StartsAt, 1f, t), dt);
                 if (State != SwordState.Swing || t < 1f) break;
-                Finish(Kind.Body != null ? _from : -_from.LimitLength(0.9f), RecoverNow * _pace);
+                if (Kind.Body != null && _struck.Count == 0) PassBy();
+                Finish(Kind.Body != null ? Vector2.Zero : -_from.LimitLength(0.9f), RecoverNow * _pace * (Kind.Body != null && _struck.Count == 0 ? CombatTempo.Miss : 1f));
                 break;
             case SwordState.Bounce:
                 Pose = Path.Strike(_from, Mathf.Max(0f, _bounced - 0.45f * Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, t * 2.5f))));
@@ -229,7 +234,9 @@ public partial class Sword : Node
         Vector2 goal = Steering ? Steer.LimitLength(1f) : (_rest -= dt) > 0f ? Spot : Vector2.Zero;
         float quick = Quickness / Mathf.Max(Familiarity?.Time(Item.Id) ?? 1f, 0.1f);
         Spot = Spot.MoveToward(goal, 7f * quick * dt);
-        Follow(Kind.Path.Rest(Spot, ref _flipped, Kind.Middle), dt, quick);
+        var at = Cocked is { } back ? back.Path.Strike(back.From, back.T) : Kind.Path.Rest(Spot, ref _flipped, Kind.Middle);
+        if (Kind.Path.WithHead > 0f && Cocked == null) at.Origin += Body.Basis.Transposed() * Fighter.HeadShift * Kind.Path.WithHead;
+        Follow(at, dt, quick);
         _swept = Steering && SpeedAt(1f, dt).Length() > ParrySpeed ? ParryTime : _swept - dt;
     }
 
@@ -254,7 +261,7 @@ public partial class Sword : Node
             foreach (var other in All)
             {
                 if (other == this || !other.InTheWay || !other.Kind.Stops(Kind) || other.Fighter.Team == Fighter.Team || other.Fighter.Body.GlobalPosition.DistanceTo(body.Origin) > 3.5f) continue;
-                if (BladePose.Gap(hilt, tip, other.On(0f), other.On(1f), out float mine, out float theirs) > Thickness * (other.State is SwordState.WindUp or SwordState.Swing || _from == Vector2.Zero ? 2.5f : 1f)) continue;
+                if (BladePose.Gap(hilt, tip, other.On(0f), other.On(1f), out float mine, out float theirs) > (Kind.Body is { } skin && other.Kind.Body is { } theirSkin ? skin.Thick + theirSkin.Thick : Thickness * (other.State is SwordState.WindUp or SwordState.Swing || _from == Vector2.Zero ? 2.5f : 1f))) continue;
                 _bounced = t;
                 Meet(other, mine, theirs, dt);
                 return;
@@ -320,15 +327,24 @@ public partial class Sword : Node
         _struck.Add(foe);
         float fastest = 0.01f;
         for (int i = 1; i <= 20; i++) fastest = Mathf.Max(fastest, (Kind.On(Path.Strike(_from, i / 20f), 1f) - Kind.On(Path.Strike(_from, (i - 1) / 20f), 1f)).Length() * 20f);
-        Clean = Mathf.Clamp(speed.Length() / fastest * 1.15f, 0f, 1f) * Mathf.Clamp(-speed.Normalized().Dot(touch.Normal) * 1.25f, 0f, 1f);
+        Clean = Mathf.Clamp(speed.Length() / fastest * 1.15f, 0f, 1f) * Mathf.Clamp(-speed.Normalized().Dot(touch.Normal) * 1.25f, 0f, 1f) / Mathf.Max(1f, _work.Pace);
         Reached = touch.Zone;
         float share = Mathf.Lerp(Glancing, 1f, Clean), health = foe.Health;
         var blow = Blow(foe);
-        blow = blow with { At = touch.At, On = [touch.Zone], Touched = true, Cuts = Kind.Cuts, Damage = blow.Damage * share, Knockback = blow.Knockback * share, Poise = blow.Poise * share, BackstabMult = 1f };
+        blow = blow with { At = touch.At, On = [touch.Zone], Touched = true, Cuts = Kind.Cuts, Damage = blow.Damage * share, Knockback = blow.Knockback * share, Poise = blow.Poise * share, BackstabMult = 1f, Unblockable = foe.Limb is { Drawn: true } };     // whoever steers a guard has only that one
+        if (_work.Against is { } against) blow = blow with { Damage = blow.Damage * against(foe) };
         var result = foe.Take(_work.Shape?.Invoke(blow) ?? blow);
         _hurt |= foe.Health < health;
         CombatFx.Burst(Fighter.Body.GetParent(), touch.At, result == HitResult.Hit ? CombatFx.Blood : CombatFx.Steel, 6 + (int)(8f * Clean), 3f, 0.08f);
         Cut?.Invoke(foe, result, health - foe.Health);
+    }
+
+    // Whoever it would have met but for a slip is told, as they are of any blow they get out of the way of
+    private void PassBy()
+    {
+        foreach (var foe in Combatant.All)
+            if (foe != Fighter && foe.Team != Fighter.Team && foe.IsAlive && foe.HeadOffLine && CombatRules.InReach(Fighter.Body.GlobalPosition, Fighter.Facing, 1.1f, 1.3f, foe.Body.GlobalPosition, foe.Radius)) { foe.Escape(Blow(foe)); break; }
+        Missed?.Invoke(_work);
     }
 
     private void Strike(Combatant foe, Vector3 at, Vector3? way)

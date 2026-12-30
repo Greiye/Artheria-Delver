@@ -15,6 +15,9 @@ public abstract class SteerPath
     // that have two ways to lie there. middle: metres from the origin to the part put in the way
     public abstract Transform3D Rest(Vector2 spot, ref bool flipped, float middle);
 
+    // The share of its holder's head moving aside that something held goes along with
+    public virtual float WithHead => 0f;
+
     // During a strike that began at this spot, t from 0 to 1. Zero is straight ahead
     public abstract Transform3D Strike(Vector2 from, float t);
 

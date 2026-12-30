@@ -33,10 +33,26 @@ public partial class ClassController
         Limb.Able = OffLimb.Able = KitHasButtons && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Kit.HandsFull && Shover is not { IsShoving: true };
         Limb.Tick(dt);
         OffLimb.Tick(dt);
+        var near = _limbLean;
+        BodyLean goal = Limb.Kind.Body != null && Limb.State is SwordState.WindUp or SwordState.Swing ? Into(Limb, -1f) : OffLimb.State is SwordState.WindUp or SwordState.Swing ? Into(OffLimb, 1f) : default;
+        _limbLean = near.Toward(goal, 1f - Mathf.Exp(-22f * dt));
+        // A short step goes in with it, unless they are at arm's length already
+        bool goes = LimbsBusy && (Limb.State is SwordState.WindUp or SwordState.Swing || OffLimb.State is SwordState.WindUp or SwordState.Swing);
+        if (goes) Self.Lunge = _stepsIn && Near(LimbReach + LimbStep) is { } foe && Distance(foe) > LimbReach ? Self.Facing * LimbStep * 5f : Vector3.Zero;
+        else if (_limbWent) Self.Lunge = Vector3.Zero;
+        _limbWent = goes;
     }
+
+    public const float LimbReach = 0.88f, LimbStep = 0.37f;      // metres between two bodies from which no step is needed, and how far one goes
+    private bool _limbWent;
+    private BodyLean _limbLean;
+    // The hips and shoulders behind a punch: wound up away from it, then round and in with it
+    public BodyLean LimbLean => LimbsOut ? _limbLean : default;
+    private static BodyLean Into(Sword limb, float turn) => limb.Kind.Path is not GlovePath ? default : limb.State == SwordState.WindUp ? new(0f, 0.02f, -0.22f * turn, 0.02f) : new(0f, 0.2f, 0.42f * turn, 0.02f);
 
     private void DropLimbs()
     {
+        _limbLean = default;
         if (!Limb.Drawn && !OffLimb.Drawn) return;
         Limb.Drawn = Limb.Steering = OffLimb.Drawn = OffLimb.Steering = false;
     }

@@ -196,7 +196,7 @@ public partial class ClassController
     {
         get
         {
-            var own = (Kit?.Lean ?? default) + AvoidLean + HostLean + new BodyLean(0f, 0.4f, 0f, 0.05f) * Self.Doubled;
+            var own = (Kit?.Lean ?? default) + AvoidLean + HostLean + LimbLean + new BodyLean(0f, 0.4f, 0f, 0.05f) * Self.Doubled;
             if (Striker.Current is not { Whole: false, Both: false, On: null } strike || strike is not ({ Clip: null } or { Aimed: true, Lands: > 0f })) return own;
             bool low = ZoneFor(false, strike.Left) is BodyZone.LeftLeg or BodyZone.RightLeg;
             if (!low && (Called == null || BlowPoint(strike) == null)) return own;

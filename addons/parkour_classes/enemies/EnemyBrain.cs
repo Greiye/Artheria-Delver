@@ -76,9 +76,9 @@ public sealed partial class EnemyBrain
         _tree = Behavior.Select(
             Behavior.When(() => !Able, Behavior.Do(_ => { Doing = Self.IsAlive ? "reeling" : ""; _hands.Stop(); })),
             Behavior.When(() => Fighting && Lame, Behavior.Do(FightLow)),
-            Behavior.When(() => _guard > 0f, Behavior.Do(Defend)),
+            Behavior.When(() => _guard > 0f && !_host.LimbsBusy, Behavior.Do(Defend)),
             Behavior.When(() => GetsWeapon, Behavior.Do(FetchWeapon)),
-            Behavior.When(() => _hands.Playing, Behavior.Do(Attack)),
+            Behavior.When(() => _hands.Playing || _host.LimbsBusy, Behavior.Do(Attack)),
             Behavior.When(() => Heals, Behavior.Do(PatchUp)),
             Behavior.When(() => Lagging, Behavior.Do(GoHome)),
             Behavior.When(() => Fighting && HasTurn && Tuning.Attack && _rest <= 0f && !GoingRound, Behavior.Do(Approach)),
@@ -153,6 +153,7 @@ public sealed partial class EnemyBrain
             (Wish, Face, Doing, _boxClinch) = (-ToFoe.Normalized() * 0.9f, ToFoe, "breaking the clinch", 0f);
         }
         if (_host.Sword.Drawn) Fence(dt);
+        else if (_host.LimbsOut) Glove(dt);
         _hands.Tick(dt);
         if (Wish == Vector3.Zero && Able && !_hands.Playing && OutOfTheWay() is var aside && aside != Vector3.Zero) { Wish = aside; if (Foe == null) Doing = "making way"; }
         if (Wish != Vector3.Zero) Go(dt); else _stuck = 0f;
@@ -343,6 +344,7 @@ public sealed partial class EnemyBrain
         Face = ToFoe;
         // Keeps up with someone backing off, and closes the last of the gap
         if (_next != null && !_book.KeepsAway && ToFoe.Length() > Mathf.Max(1f, _next.To * 0.75f)) Wish = ToFoe.Normalized();
+        else if (_host.LimbsBusy && ToFoe.Length() > 1f) Wish = ToFoe.Normalized();     // a glove has to get there
         if (_hands.Playing) return;
     }
 
@@ -417,7 +419,7 @@ public sealed partial class EnemyBrain
                 _rest = Tuning.Rest;
                 return;
         }
-        if (far > 1.55f) { Doing = "stepping in"; Wish = ToFoe.Normalized(); Run = far > 3.5f; return; }
+        if (far > (_host.LimbsOut ? 1.15f : 1.55f)) { Doing = "stepping in"; Wish = ToFoe.Normalized(); Run = far > 3.5f; return; }
         if (!_host.CanAct || Self.Facing.AngleTo(ToFoe) > 0.3f) return;
         if (move == EnemyBoxing.Move.BodyShot) Wish = -ToFoe.Normalized() * 0.8f;   // stick back: body punch
         _boxCounter = 0f;
@@ -592,7 +594,7 @@ public sealed partial class EnemyBrain
         // Fresh wishes count between looks, unless something was in the way
         Wish = _way * share;
         if (Here.DistanceTo(_was) < 0.4f * dt && Self.Body.IsOnFloor() && !_host.Striker.IsBusy) _stuck += dt; else _stuck = Mathf.Max(0f, _stuck - dt * 2f);
-        if (_stuck > 0.35f) { _stuck = -0.4f; Hop = !Self.Crawling; _turn = -_turn; }
+        if (_stuck > 0.35f) { _stuck = -0.4f; Hop = !Self.Crawling && !(IsBoxer && Foe != null && ToFoe.Length() < 3f); _turn = -_turn; }       // a boxer stands still between steps, and would land on their head
     }
 
     private Vector3 Steer(Vector3 wish)

@@ -12,6 +12,8 @@ public partial class Combatant
 
     public Vector3 HeadAt => PointOn(BodyZone.Head) + HeadShift;
 
+    internal void Escape(HitInfo hit) => Struck?.Invoke(hit, HitResult.Evaded, 0f);
+
     // The nearest of them that a line this thick reaches into
     public bool Touched(Vector3 from, Vector3 to, float thick, out Touch touch)
     {

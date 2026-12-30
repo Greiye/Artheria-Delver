@@ -29,6 +29,12 @@ public sealed class WeaponItem
 
     private static string KindOf(Weapon slot) => slot switch { Weapon.Pistol => WeaponFamiliarity.Pistol, Weapon.Hammer => WeaponFamiliarity.Hammer, Weapon.Sword => WeaponFamiliarity.Sword, _ => WeaponFamiliarity.Knife };
 
+    // A weapon steered like the sword: held and used as one, known by its own kind ("axe", "spear")
+    public static WeaponItem Steered(string kind, string name) => new() { Id = kind, Name = name, Slot = Weapon.Sword };
+
+    // Another of the same kind: a character's own, or one like no other
+    public WeaponItem Another(bool own) => new() { Id = own ? WeaponFamiliarity.KindOf(Id) : $"{WeaponFamiliarity.KindOf(Id)}#{Guid.NewGuid().ToString("N")[..8]}", Name = Name, Slot = Slot };
+
     // What a character starts with
     public static WeaponItem Own(Weapon slot) => new() { Id = KindOf(slot), Name = slot.ToString(), Slot = slot };
 

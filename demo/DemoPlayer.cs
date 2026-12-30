@@ -265,13 +265,14 @@ public partial class DemoPlayer : CharacterBody3D
         self.Grave += () => Flash("Gravely wounded: get away and use a health kit");
         AddChild(new OrganMoment { Player = this });
         HearSword(Classes.Sword);
+        HearSword(Classes.Off);
         Classes.Sword.Met += (kind, mine, at) =>
         {
             Flash(SwordWord(kind, mine));
             if (kind == BladeMeeting.Wall) Impact.Feel(at, 0.15f); else Impact.Feel(at, 0.4f, kind == BladeMeeting.Parry ? 1.4f : 1f);
         };
         Classes.Sword.LockEnded += won => Flash(won ? "Won the lock" : "Lost the lock");
-        Classes.Sword.Disarmed += won => Flash(won ? "Disarm" : "Sword lost");
+        Classes.Sword.Disarmed += won => Flash(won ? "Disarm" : $"{Classes.Sword.Kind.Name} lost");
         self.Died += () =>
         {
             _outCold = OutColdTime;
@@ -280,6 +281,7 @@ public partial class DemoPlayer : CharacterBody3D
             Motor.StartRagdoll(-GlobalBasis.X * 2f);
         };
         Weapons.Items.Add(WeaponItem.Own(Weapon.Hammer));
+        Classes.Carry([.. SteeredWeapon.All.Select(kind => kind.Item())]);     // the training hall has one of each to try
         Familiarity.SkillSpeed = Classes.SkillSpeed;
         // The demo has no weapon mods yet: the pause menu changes these weights, and how many parts are new
         foreach (var weapon in WeaponNames.Keys) Familiarity.SetWeight(weapon, 1f);
@@ -294,6 +296,7 @@ public partial class DemoPlayer : CharacterBody3D
         SetUpProps();
         SetUpWalls();
         AddChild(SwordArms = new SwordArms { Sword = Classes.Sword, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
+        AddChild(OffArms = new SwordArms { Sword = Classes.Off, Left = true, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(new KitProps { Classes = Classes, Skeleton = Weapons.Skeleton });
         AddChild(new StaffArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         Hud.GetParent().AddChild(Pad = new PadPanel
@@ -306,6 +309,7 @@ public partial class DemoPlayer : CharacterBody3D
     }
 
     public SwordArms SwordArms { get; private set; }
+    public SwordArms OffArms { get; private set; }
 
     // Getting used to weapons. Kept through respawns, changes of class and the start menu, gone on quitting
     public WeaponFamiliarity Familiarity { get; } = StartMenu.Practice ?? new();
@@ -314,7 +318,7 @@ public partial class DemoPlayer : CharacterBody3D
         [WeaponFamiliarity.Pistol] = "Pistol", [WeaponFamiliarity.Knife] = "Knife", [WeaponFamiliarity.Daggers] = "Daggers", [WeaponFamiliarity.Unarmed] = "Unarmed", [WeaponFamiliarity.Hammer] = "Hammer", [WeaponFamiliarity.Sword] = "Sword", [WeaponFamiliarity.Sticks] = "Sticks", [WeaponFamiliarity.Staff] = "Staff",
     };
 
-    public string NameOf(string weapon) => Weapons.Items.Find(i => i.Id == weapon) is { Made: not null } made ? made.Name : (Weapons.Items.Find(i => i.Id == weapon) is { Taken: true } ? "Taken " : "") + WeaponNames[WeaponFamiliarity.KindOf(weapon)];
+    public string NameOf(string weapon) => Weapons.Items.Find(i => i.Id == weapon) is { Made: not null } made ? made.Name : (Weapons.Items.Find(i => i.Id == weapon) is { Taken: true } ? "Taken " : "") + (WeaponNames.GetValueOrDefault(WeaponFamiliarity.KindOf(weapon)) ?? SteeredWeapon.Named(WeaponFamiliarity.KindOf(weapon))?.Name ?? weapon);
 
     // Off is one health bar, for everyone
     public bool BodyParts
@@ -461,7 +465,7 @@ public partial class DemoPlayer : CharacterBody3D
         Vector3 Chest() => sword.Fighter.Body.GlobalPosition + Vector3.Up * 1.25f;
         sword.Swung += thrust => HitSounds.Play("sword_swing", Chest(), thrust ? -2f : 0f, thrust ? 1.15f : 1f);
         sword.DrawnChanged += drawn => { if (drawn || sword.Fighter.IsAlive) HitSounds.Play(drawn ? "sword_draw" : "sword_away", Chest()); };
-        sword.Cut += (foe, result, damage) => HitSounds.Play(result == HitResult.Blocked ? "sword_clash" : "cut", foe.Body.GlobalPosition + Vector3.Up * 1.25f, 1f);
+        sword.Cut += (foe, result, damage) => HitSounds.Play(result == HitResult.Blocked ? "sword_clash" : sword.Kind.Cuts ? "cut" : "hammer_body", foe.Body.GlobalPosition + Vector3.Up * 1.25f, 1f);
         sword.Met += (kind, mine, at) =>
         {
             if (mine) HitSounds.Play(kind switch { BladeMeeting.Parry => "sword_parry", BladeMeeting.Lock or BladeMeeting.Catch => "sword_lock", BladeMeeting.Wall => "sword_wall", _ => "sword_clash" }, at, 1f);
@@ -678,6 +682,7 @@ public partial class DemoPlayer : CharacterBody3D
         if (!Bare)
         {
             ReadWheel(dt);
+            ReadSteeredWheel();
             ReadOrbs(dt);
             if (Orbs.Held == SpellOrbs.OrbKind.None && !Wheel.IsOpen) ReadCombatControls(dt);
         }
@@ -922,6 +927,7 @@ public partial class DemoPlayer : CharacterBody3D
             if (!value) return;
             UseClass("None");
             Carry(null);
+            Classes.Carry();
         }
     }
 
@@ -932,6 +938,9 @@ public partial class DemoPlayer : CharacterBody3D
         Weapons.Items.Clear();
         if (item != null) Weapons.Items.Add(item);
     }
+
+    // The steered weapons owned, as Carry is for the rest
+    public void CarrySteered(params string[] kinds) => Classes.Carry([.. kinds.Select(id => SteeredWeapon.Named(id).Item())]);
 
     public void Respawn()
     {

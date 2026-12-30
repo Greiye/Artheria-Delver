@@ -78,7 +78,7 @@ public partial class DemoPlayer
             else if (Motor.RagdollAction != ClassController.Unused) yield return ("ragdoll", "Go limp (hold)");
         }
         if (zooms) yield return ("camera_mod", "Zoom (hold)");
-        if (fights) yield return (ClassController.SwordAction, Classes.Sword.Drawn ? "Sword away" : "Sword");
+        if (fights) yield return (ClassController.SwordAction, (Classes.Sword.Drawn ? $"{Classes.Sword.Kind.Name} away" : Classes.Sword.Kind.Name) + (Classes.Carried.Count > 1 ? ", pick (hold)" : ""));
         else if (Classes.Kit == null) yield return ("weapon_next", "Weapon, wheel (hold)");
     }
 }

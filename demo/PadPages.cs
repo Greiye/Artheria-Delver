@@ -60,11 +60,12 @@ public static class PadPages
     private static PadPage Swordplay()
     {
         ClassController.BindSword();
-        return new("Sword", $"For any class. While it is out it has {PadLayout.Name(PadSlot.LT, true)} and {PadLayout.Name(PadSlot.X, true)}, and the class keeps the rest.",
+        return new("Sword", $"For any class, and for every weapon held like it: dagger, twin daggers, axe, mace, hammer, stick, staff, spear, warhammer, halberd. While it is out it has {PadLayout.Name(PadSlot.LT, true)} and {PadLayout.Name(PadSlot.X, true)}, and the class keeps the rest.",
         [
-            PadLayer.Bound("", "Sword drawn", ("forward", "Move"), ("look_up", "Look"), (ClassController.SwordAction, "Draw the sword, or go back to the class's own weapons"),
+            PadLayer.Bound("", "Sword drawn", ("forward", "Move"), ("look_up", "Look"), (ClassController.SwordAction, "Tap: draw the sword, or go back to the class's own weapons. Hold: pick another weapon, steered the same way"),
                 (ClassController.SteerAction, "Hold: steer the blade"), (ClassController.SwingAction, "Swing down from the right")),
             PadLayer.Bound("Steer", "holding {sword_steer}", ("look_up", "Put the blade anywhere. In the way it blocks, moving into a cut it parries, near the hilt it catches"), (ClassController.SwingAction, "Swing from there. In the middle: thrust")),
+            PadLayer.Bound("Twin", "a dagger in each hand", ("look_up", "Right half: the right dagger. Left half: the left one. The other keeps its guard"), (ClassController.SwingAction, "The steered one cuts. In the middle they thrust in turn")),
             PadLayer.Bound("Bound", "blades locked or caught", (ClassController.SwingAction, "Mash: push, or pull free"), (ClassController.BreakAction, "Shove free, or disarm a caught blade")),
         ]);
     }

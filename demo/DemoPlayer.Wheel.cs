@@ -23,7 +23,7 @@ public partial class DemoPlayer
     {
         _lbTapped = false;
         Weapons.HostStepsThrough = Classes.Kit == null;
-        if (Classes.Kit != null || !InputMap.HasAction(Weapons.NextAction)) { Wheel.Close(); _wheelHeld = -1f; return; }
+        if (Classes.Kit != null || !InputMap.HasAction(Weapons.NextAction)) { if (!_steeredWheel) Wheel.Close(); _wheelHeld = -1f; return; }
         StringName shoulder = ButtonMap.Id("grapple_throw");
         if (_wheelHeld < 0f)
         {
@@ -43,6 +43,25 @@ public partial class DemoPlayer
         if (Wheel.IsOpen) { Choose(Wheel.Picked); Wheel.Close(); }
         else if (_wheelByShoulder) _lbTapped = true;
         else { EquipOrb(SpellOrbs.OrbKind.None); Weapons.DrawNext(); }
+    }
+
+    // The steered weapons, for any class: the draw button held opens the same wheel, and letting go takes the pick in hand
+    private bool _steeredWheel;
+    private void ReadSteeredWheel()
+    {
+        if (Classes.Kit == null) return;
+        if (Classes.Choosing)
+        {
+            if (!_steeredWheel) Wheel.Open([null, .. Classes.Carried], Classes.SwordOut && Classes.InCombat ? Classes.Sword.Item : null);
+            _steeredWheel = true;
+            Wheel.Point(Classes.LookStick);
+        }
+        else if (_steeredWheel)
+        {
+            _steeredWheel = false;
+            Classes.Hold(Wheel.Picked);
+            Wheel.Close();
+        }
     }
 
     private void Choose(WeaponItem item)

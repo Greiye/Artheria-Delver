@@ -190,6 +190,8 @@ public partial class TestStations : Node3D
         }
     }
 
+    private bool _lent;
+
     public void Go(int index)
     {
         Current = index;
@@ -197,7 +199,9 @@ public partial class TestStations : Node3D
         if (All[index].Position == DemoPlayer.FoeArena) Player.FoesOn = true;
         if (All[index].Position == DemoPlayer.AllyArena) Player.FoesOn = Player.AlliesOn = true;
         if (All[index].Position == TavernCampaign.Start) TavernCampaign.Open(Player);
-        if (RopeCourse.Has(All[index].Position)) Player.WearsLine = Player.WearsGloves = true;
+        // The rope course lends its gear, and takes it back on the way to another station
+        if (RopeCourse.Has(All[index].Position)) (_lent, Player.WearsLine, Player.WearsGloves) = (_lent || !Player.WearsLine || !Player.WearsGloves, true, true);
+        else if (_lent) _lent = Player.WearsLine = Player.WearsGloves = false;
         // WIP profession stations equip their profession, so the feature is
         // perceptible on first arrival instead of a sign about a menu.
         if (All[index].Position == WipBay.SwordStation) Player.UseClass("Sword-rider");

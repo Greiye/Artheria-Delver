@@ -178,8 +178,6 @@ public partial class PauseMenu : CanvasLayer
         // The class sets these three too
         foreach (var (name, set) in new[] { ("Climbing moves", MoveSet.Climbing), ("Parkour moves", MoveSet.Parkour), ("Free-running moves", MoveSet.Freerunning) })
             Toggle(movement, name, () => motor.Allows(set), on => motor.Moves = on ? motor.Moves | set : motor.Moves & ~set);
-        Toggle(movement, "Grapple Line (swing, pull)", () => Player.WearsLine, on => Player.WearsLine = on);
-        Toggle(movement, "Climbing Gloves (climb any wall)", () => Player.WearsGloves, on => Player.WearsGloves = on);
         Toggle(movement, "Limb climbing", () => motor.LimbClimbing, on => motor.LimbClimbing = on);
         Toggle(movement, "Vault by itself (Default mode)", () => motor.AutoVault, on => motor.AutoVault = on);
         Toggle(movement, "Strict landings (Parkour class)", () => motor.StrictLandings, on => motor.StrictLandings = on);
@@ -194,6 +192,8 @@ public partial class PauseMenu : CanvasLayer
         Toggle(movement, "Hand on nearby walls", () => animator.Hands.TouchWalls, on => animator.Hands.TouchWalls = on);
         Toggle(movement, "Move limbs in ragdoll", () => motor.Ragdoll.LimbControl, on => motor.Ragdoll.LimbControl = on);
         Toggle(movement, "Grab things in ragdoll", () => motor.Ragdoll.CanGrab, on => motor.Ragdoll.CanGrab = on);
+        Toggle(movement, "Grapple Line (swing, pull)", () => Player.WearsLine, on => Player.WearsLine = on);
+        Toggle(movement, "Climbing Gloves (climb any wall)", () => Player.WearsGloves, on => Player.WearsGloves = on);
 
         AddSkills(left);
 

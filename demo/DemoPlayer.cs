@@ -13,6 +13,8 @@ public partial class DemoPlayer : CharacterBody3D
     [Export] public ParkourMotor Motor { get; set; }
     [Export] public ParkourCamera Camera { get; set; }
     [Export] public Node3D Visual { get; set; }
+    [Export] public bool PlayAsDog { get; set; }
+    public DogBody Dog { get; private set; }
     [Export] public Label Hud { get; set; }
     [Export] public CaptureTool.CaptureTool Capture { get; set; }
 
@@ -134,6 +136,7 @@ public partial class DemoPlayer : CharacterBody3D
         Input.MouseMode = Input.MouseModeEnum.Captured;
         // Skinned mesh AABBs ignore the skeleton's scale, so size from the known model height
         Visual.Scale = Vector3.One * (VisualHeight / ModelHeight);
+        if (PlayAsDog) AddChild(Dog = new DogBody { Name = "DogBody", Player = this });
 
         if (Capture != null)
             Capture.Tag = () => $"agility{Motor.Row.Rating}" + (_eventTimer > 0f ? "-" + _lastEvent.ToLower().Replace(' ', '-') : "");
@@ -365,6 +368,7 @@ public partial class DemoPlayer : CharacterBody3D
     private string ButtonNow(PadSlot slot) => slot switch
     {
         _ when Classes.Self.HeldBy != null || !Classes.Self.IsAlive => "",
+        _ when Aside => RideButton(slot),
         _ when Bare => slot switch { PadSlot.L3 => "Sprint", PadSlot.X when _usingPad => InteractPrompt == "" ? "" : "Interact", _ => "" },
         PadSlot.A when Motor.IsRagdolling => "Tuck",
         PadSlot.LT when MovesLimbs => "Left hand",
@@ -646,6 +650,7 @@ public partial class DemoPlayer : CharacterBody3D
             SetHudLayersVisible(_allHudVisible);
             ShowOverlays();
         }
+        if (TickAside(dt)) return;
         // Without a class movement stays simple: vaults and rolls come by themselves. With one it is by hand while weapons are away
         bool ownClass = Classes.Kit is ParkourKit;
         bool parkourControls = ownClass || (Classes.Kit is not (null or ParkourSports.BasketballKit or BardKit { Playing: true }) && !Classes.InCombat);
@@ -674,6 +679,7 @@ public partial class DemoPlayer : CharacterBody3D
         (Classes.AimPitch, Classes.Running) = (Camera.Pitch, IsSprinting && new Vector2(v.X, v.Z).Length() > BaseRunSpeed * 0.8f);
         Classes.StickPush = input.Length();
         TickInteract();
+        if (Aside) { Classes.UnmuteAll(); return; }     // got on something, or opened a book
         Classes.Tick(dt, wishDir);
         FinishInteract();
         Motor.MustCrawl = Classes.Self.Crawling;
@@ -709,6 +715,7 @@ public partial class DemoPlayer : CharacterBody3D
         }
         Classes.Shover.Tick(dt, v, wishDir);
         float speed = GaitSpeed(input) * Classes.MoveScale * PropHands.MoveScale * Kits.MoveScale;
+        if (IdleWish(dt, input) is var idle && idle != Vector3.Zero) (wishDir, speed) = (idle, WalkSpeed);
         Camera.Aiming = Weapons.IsAiming;
         Camera.Steady = Weapons.IsRaised;
         Camera.Leaned = Classes.LeanedOut;
@@ -844,6 +851,7 @@ public partial class DemoPlayer : CharacterBody3D
     // Nothing over the picture during a camera shot, unless it was hidden already
     public void Cinematic(bool on)
     {
+        if (on) ThrowOff();
         if (_allHudVisible) SetHudLayersVisible(!on);
         _filming = on;
         ShowOverlays();
@@ -937,6 +945,7 @@ public partial class DemoPlayer : CharacterBody3D
 
     public void Respawn()
     {
+        ThrowOff();
         GlobalPosition = _spawn;
         Velocity = Vector3.Zero;
         Rotation = new Vector3(0f, _spawnYaw, 0f);

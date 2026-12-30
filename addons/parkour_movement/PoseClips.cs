@@ -279,6 +279,16 @@ public static partial class PoseClips
         new(1f, new(12, 6, 16), new(4, 6, 10), Down, Down) { Bend = 4, Hips = new(0f, -0.015f, 0f) },
     };
 
+    // Down on one knee over water: a hand dips, comes up to the mouth with the head tipped back, and goes down again
+    private static readonly Arm Dip = A(0.2f, -0.75f, 0.65f, -0.1f, -0.75f, 0.65f), Sip = A(0.3f, -0.65f, 0.7f, -0.6f, 0.75f, 0.1f);
+    private static readonly Pose[] Drink =
+    {
+        new(0f, new(92, 9, 100), new(4, 9, 96, 25), OnKnee, Dip) { Bend = 34, Nod = 22, Hips = new(0f, -0.4f, 0f) },
+        new(0.45f, new(92, 9, 100), new(4, 9, 96, 25), OnKnee, Sip) { Bend = 12, Nod = -10, Hips = new(0f, -0.4f, 0f) },
+        new(0.65f, new(92, 9, 100), new(4, 9, 96, 25), OnKnee, Sip) { Bend = 10, Nod = -16, Hips = new(0f, -0.4f, 0f) },
+        new(1f, new(92, 9, 100), new(4, 9, 96, 25), OnKnee, Dip) { Bend = 34, Nod = 22, Hips = new(0f, -0.4f, 0f) },
+    };
+
     // Still on something narrow: one foot in front of the other, knees soft, arms out and working a little
     private static readonly Arm Level = A(1f, -0.12f, 0.1f, 1f, 0.05f, 0.25f), LevelUp = A(1f, 0.02f, 0.12f, 1f, 0.2f, 0.25f), LevelDown = A(1f, -0.26f, 0.08f, 1f, -0.1f, 0.25f);
     private static readonly Pose[] BeamIdle =
@@ -435,6 +445,7 @@ public static partial class PoseClips
         Add("push_up", PushUp, false);
         Add("back_dive", BackDive, false, true);
         Add("sit_up", SitUp, false);
+        Add("drink", Drink, false, true);
         Add("beam_idle", BeamIdle, false, true);
         Add("feet_together", FeetTogether, false, true);
         Add("lean_back", LeanBack, false, true);
@@ -458,6 +469,7 @@ public static partial class PoseClips
         foreach (var (name, poses, sides, loop) in Submissions.All) Add(name, poses, sides, loop);
         foreach (var (name, poses) in Weapons) Add(name, poses, false);
         foreach (var (name, poses, sides, loop) in Wip) Add(name, poses, sides, loop);
+        foreach (var (name, poses, loop) in Riding) Add(name, poses, false, loop);
     }
 
     // Loops a clip, spreading any gap between its last pose and its first over the whole of it, so it doesn't jolt each time round

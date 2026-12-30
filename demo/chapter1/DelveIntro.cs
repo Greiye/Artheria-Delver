@@ -660,7 +660,7 @@ public partial class DelveIntro : Node3D
         _front.Open = true;
         var squad = new EnemySquad(_thugs) { Spares = Player.OffLimits };
         string[] kinds = ["Brawler", "Stick Fighter", "Boxer", "Rogue", "Brawler"];
-        for (int i = 0; i < kinds.Length; i++) Add(kinds[i], new(i % 2 == 0 ? -0.5f : 0.5f, 0.05f, Doorway - 2f - i * 1.1f), squad, Mathf.Pi);
+        for (int i = 0; i < kinds.Length; i++) PlateArmor.WearLeather((Skeleton3D)Add(kinds[i], new(i % 2 == 0 ? -0.5f : 0.5f, 0.05f, Doorway - 2f - i * 1.1f), squad, Mathf.Pi).FindChildren("*", "Skeleton3D", true, false)[0]);
     }
 
     private ClassEnemy Add(string kind, Vector3 at, EnemySquad squad, float yaw, float size = 1f, bool leader = false)

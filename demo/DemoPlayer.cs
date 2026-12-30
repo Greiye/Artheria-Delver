@@ -131,6 +131,7 @@ public partial class DemoPlayer : CharacterBody3D
         SetUpRope();
         SetUpUiInteract();
         SetUpOverlays();
+        SetUpTown();
         AddChild(Carried = new CarrySlots { Weapons = Weapons });
         Input.MouseMode = Input.MouseModeEnum.Captured;
         // Skinned mesh AABBs ignore the skeleton's scale, so size from the known model height
@@ -287,7 +288,7 @@ public partial class DemoPlayer : CharacterBody3D
         foreach (var weapon in WeaponNames.Keys) Familiarity.SetWeight(weapon, 1f);
         UseFamiliarity = true;
         WoundMarks.On(Classes.Self, Weapons.Skeleton);
-        Animator.Slip.Classes = Classes;
+        Animator.Slip.Classes = Animator.Kicks.Classes = Classes;
         AddChild(new PartGlow { Classes = Classes });
         Classes.PartCalled += _ => Flash($"Aim: {Classes.AimName}");
         AddChild(new StrikeArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Slip = Animator.Slip });
@@ -297,6 +298,7 @@ public partial class DemoPlayer : CharacterBody3D
         SetUpWalls();
         AddChild(SwordArms = new SwordArms { Sword = Classes.Sword, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(OffArms = new SwordArms { Sword = Classes.Off, Left = true, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
+        AddChild(new GloveArms { Classes = Classes, Ik = Weapons.Ik, Offset = () => Smoother.Offset });
         AddChild(new KitProps { Classes = Classes, Skeleton = Weapons.Skeleton });
         AddChild(new StaffArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         Hud.GetParent().AddChild(Pad = new PadPanel
@@ -353,6 +355,7 @@ public partial class DemoPlayer : CharacterBody3D
     // The action each of the panel's rows is outside combat
     private string ActionNow(PadSlot slot) => slot switch
     {
+        PadSlot.LB when InTown => TownTool,
         PadSlot.RT when LineHasRight => RopeSwingAction,
         PadSlot.LT when LineHasLeft && !MovesLimbs => RopePullAction,
         PadSlot.LT => MovesLimbs ? "limb_left_hand" : "aim",
@@ -368,6 +371,7 @@ public partial class DemoPlayer : CharacterBody3D
         _ when Aside => RideButton(slot),
         _ when Bare => slot switch { PadSlot.L3 => "Sprint", PadSlot.X when _usingPad => InteractPrompt == "" ? "" : "Interact", _ => "" },
         PadSlot.A when Motor.IsRagdolling => "Tuck",
+        _ when InTown && !Motor.IsRagdolling && RopeText(slot) is null && !(slot == PadSlot.X && Motor.IsProne) && TownText(slot) is { } says => says,
         PadSlot.LT when MovesLimbs => "Left hand",
         PadSlot.RT when MovesLimbs => "Right hand",
         PadSlot.X when MovesLimbs => "Left leg",
@@ -644,6 +648,7 @@ public partial class DemoPlayer : CharacterBody3D
             SetHudLayersVisible(_allHudVisible);
             ShowOverlays();
         }
+        ReadTown(dt);
         if (TickAside(dt)) return;
         // Without a class movement stays simple: vaults and rolls come by themselves. With one it is by hand while weapons are away
         bool ownClass = Classes.Kit is ParkourKit;
@@ -711,7 +716,8 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.Shover.Tick(dt, v, wishDir);
         float speed = GaitSpeed(input) * Classes.MoveScale * PropHands.MoveScale * Kits.MoveScale;
         if (IdleWish(dt, input) is var idle && idle != Vector3.Zero) (wishDir, speed) = (idle, WalkSpeed);
-        Camera.Aiming = Weapons.IsAiming;
+        if (LooksClosely) speed = Mathf.Min(speed, WalkSpeed);
+        Camera.Aiming = Weapons.IsAiming || LooksClosely;
         Camera.Steady = Weapons.IsRaised;
         Camera.Leaned = Classes.LeanedOut;
         Weapons.Lean = Classes.LeaningOut > 0f ? Animator.Slip.Shoulder(1) : Vector3.Zero;      // the hips are in the model already
@@ -742,7 +748,11 @@ public partial class DemoPlayer : CharacterBody3D
 
         Motor.FaceView = Camera.View == CameraView.FirstPerson || Weapons.IsRaised || Classes.FacesView;
         (Motor.CoverReady, Motor.CoverAiming) = (Weapons.Current != Weapon.None && !IsSprinting, Weapons.IsAiming || Weapons.IsRaised);
+        // The button that used something, or that is only for using things in town, doesn't dash as well
+        var dash = Motor.DashAction;
+        if (_interactFired || (InTown && !Motor.IsProne)) Motor.DashAction = ButtonMap.Id(ClassController.Unused);
         var step = Motor.Step(delta, v, wishDir);
+        Motor.DashAction = dash;
         if (!step.TookOver)
         {
             v = step.Velocity;
@@ -816,7 +826,7 @@ public partial class DemoPlayer : CharacterBody3D
             Vector3 to = (Classes.Target.PointOn(part, Classes.Spot, GlobalPosition) + Classes.Target.PointOn(BodyZone.Torso)) * 0.5f - Camera.Camera.GlobalPosition;
             Camera.AddPitch((Mathf.Atan2(to.Y, (to with { Y = 0f }).Length()) - Camera.Pitch) * (1f - Mathf.Exp(-5f * dt)));
         }
-        else if (Classes.Kit is ParkourClasses.BoxerKit && Classes.FacesTarget && Classes.Target != null)
+        else if (Classes.Kit is ParkourClasses.BoxerKit or ParkourClasses.TaekwondoKit { Steers: true } && Classes.FacesTarget && Classes.Target != null)
         {
             // Locked: pitch eases to keep the enemy framed, stick or not.
             Vector3 to = Classes.Target.Body.GlobalPosition + Vector3.Up * 1.1f - Camera.Camera.GlobalPosition;

@@ -314,6 +314,7 @@ public sealed class PunchGesture
     // punching arm has coiled (0..1) and which punch it is building.
     // Progress 0 = no roll in progress.
     public (PunchKind Kind, bool Left, float Progress) Coil { get; private set; }
+    public float Took { get; private set; }     // seconds the latest punch took to draw
 
     // RB/LT held: the stick belongs to head/guard. Suppressing (rather
     // than feeding centre) means releasing the modifier with the stick
@@ -360,6 +361,7 @@ public sealed class PunchGesture
                     checkpoint++;
                     if (checkpoint >= path.Length)
                     {
+                        Took = _time;
                         var punch = PatternPunch[pattern];
                         (_tracking, _spent) = (false, true);
                         _candidates.Clear();
@@ -389,6 +391,7 @@ public sealed class PunchGesture
         // Quick flick to 11 / 1: jab or cross by stance.
         if (mag >= Rim && _time <= FlickSeconds && Mathf.Abs(Mathf.Abs(angle) - FlickAngle) <= FlickTolerance)
         {
+            Took = _time;
             bool leftHand = angle < 0f;
             bool jab = leftHand != southpaw;    // lead hand jabs
             (_tracking, _spent) = (false, true);

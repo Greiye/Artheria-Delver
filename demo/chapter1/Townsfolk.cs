@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using SceneTuning;
 using ParkourMovement;
@@ -11,6 +12,9 @@ public partial class Townsfolk : Node3D
     public float Size { get; init; } = 1f;
     public Vector3? To { get; set; }                    // walks there from where it was put and back, from the parent. Null stands
     public bool Stays { get; set; }                     // once there it stays
+    public string Called { get; init; } = "Townsperson";
+    public Interactable Talk { get; set; }              // what X does with them, once there is something
+    public static readonly List<Townsfolk> All = new();
     public Func<Vector3> Avoid { get; init; }           // waits for whoever is right in front
     public bool Arrived { get; private set; }
 
@@ -19,6 +23,9 @@ public partial class Townsfolk : Node3D
     private Vector3 _from;
     private float _pace, _pause;
     private bool _back;
+
+    public override void _EnterTree() => All.Add(this);
+    public override void _ExitTree() => All.Remove(this);
 
     public override void _Ready()
     {

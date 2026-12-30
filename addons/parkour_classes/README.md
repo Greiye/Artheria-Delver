@@ -22,6 +22,10 @@ Every fighting class has two sets of buttons for combat. **D-pad up** (keyboard:
 `FightingLayout` holds one row for each class, saying which of the class's own buttons each shared one presses. `ClassController.Fighting` turns the player's buttons into those before the kit hears them, so a kit needs no second set of moves. What a class picks from a list goes through `ClassKit.QuickPick`. In a hold, a list, a blade bind or a parkour move the buttons are the class's own in both. Enemies, allies and mixes of classes always use the specialized one.
 A new class without a row has only its own layout. `tests/fighting_layout_test` presses every shared button of every class and compares it with the class's own. Tests start classes in the specialized layout (`DemoPlayer.FightingFirst`).
 
+## The town layout
+
+The host sets `ClassController.AtPeace` among townspeople: no press draws or strikes, and `TakeUp()` is what gets the weapons out. The demo does it in `demo/DemoPlayer.Town.cs`, inside a `TownArea` (a box put there by hand, with an optional `Peaceful` for when it holds), with weapons away, nobody after the player and no blow taken for 5 s. There X only uses things, LT held looks closely, LB taps the journal and holds the senses, R3 held for 0.4 s draws, and the wheel on D-pad right only chooses what it draws. `TownView` draws the names and marks. Give an `Interactable` or a `Townsfolk` a `Called` for its name.
+
 ## Gamepad layout
 
 Buttons below have their Xbox names. On a Nintendo-style pad, read them by position: A is the bottom one (`PadButtons.NintendoStyle` relabels the panel).
@@ -180,6 +184,7 @@ The Boxer and Taekwondo, past what the Monk has:
 | Taekwondo: stick back + Y | Spinning hook kick, to the head |
 | Taekwondo: stick forward + Y | Tornado kick, with room to jump. Up close it stays a round kick |
 | Taekwondo: B at a run, RT in a wall run | 540 kick |
+| Taekwondo: right stick, locked on | Raises a knee, the left half the left one (`taekwondo/`). RT kicks from there: front, roundhouse or axe. LB held: the turning kick. X, Y and B rest meanwhile. `TaekwondoKit.SteeredKicks` turns it off |
 
 The Fighter fights with a knife, and carries two to throw.
 

@@ -89,6 +89,8 @@ public partial class DemoPlayer
         _stanceLabel.GrowVertical = Control.GrowDirection.Begin;
         Classes.Self.Struck += OnBoxingStruck;
         Classes.Self.Parried += _ => _counter.OpenNow();
+        foreach (var limb in new[] { Classes.Limb, Classes.OffLimb })
+            limb.Met += (kind, mine, _) => { if (!mine && kind == BladeMeeting.Parry) { _counter.OpenNow(); Flash("Parry!"); } else if (kind == BladeMeeting.Block) Flash(mine ? "Blocked" : "Guard"); };
         Hud.GetParent().AddChild(_modeWheel = new ModeWheel());
         Hud.GetParent().AddChild(_qteLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center, Visible = false });
         _qteLabel.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
@@ -115,7 +117,8 @@ public partial class DemoPlayer
         bool shared = Classes.Fighting && Classes.InCombat, fullSpectrumBoxer = Classes.Kit is BoxerKit && Classes.InCombat && !shared;     // in the fighting layout the right stick only looks
         if (!fullSpectrumBoxer) ReadModeRadial(dt);
         if (Classes.Kit is ParkourSports.BasketballKit) { ReadBoxing(dt); return; }     // the triggers and the stick are for the ball
-        if (Classes.Kit is { NonCombat: true } || LineHasRight || (LineHasLeft && Input.IsActionPressed(ButtonMap.Id(RopePullAction))))       // no foe is ever picked out, faced or struck
+        if (InTown) ReadBoxing(dt);       // puts its own signs away
+        if (InTown || Classes.Kit is { NonCombat: true } || LineHasRight || (LineHasLeft && Input.IsActionPressed(ButtonMap.Id(RopePullAction))))       // no foe is ever picked out, faced or struck
         {
             SoftTarget = null;
             ReadSlideQte(dt);
@@ -132,10 +135,12 @@ public partial class DemoPlayer
             if (to.LengthSquared() > 0.01f)
                 Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-to.X, -to.Z), 10f * dt), 0f);
         }
-        if (!fullSpectrumBoxer && !shared) ReadDirectional(r2);
+        bool legs = Classes.Kit is TaekwondoKit { Steers: true };       // the stick and RT are its knee and its kick
+        if (!fullSpectrumBoxer && !shared && !legs) ReadDirectional(r2);
         _clinchedThisFrame = false;
         ReadBoxing(dt);
-        if (!fullSpectrumBoxer && !shared) ReadGesture(dt, r2);
+        if (legs) _gesturePath.Clear();
+        else if (!fullSpectrumBoxer && !shared) ReadGesture(dt, r2);
         ReadSlideQte(dt);
         ReadParkourQte(dt);
         ReadGrapple();
@@ -283,7 +288,7 @@ public partial class DemoPlayer
         if (BoxerStepping)
         {
             int side = headByMove ? 0 : _flick.Tick(move);
-            if (side != 0 && BoxerInput.SidestepAllowed(Classes.Target != null, ltHeld, Classes.Striker.IsBusy))
+            if (side != 0 && BoxerInput.SidestepAllowed(Classes.Target != null, ltHeld, Punching))
             {
                 Vector3 right = (GlobalBasis.X with { Y = 0f }).Normalized();
                 if (Motor.TryDodgeStep(right * side, 0.55f, 0.26f, eased: true))
@@ -302,7 +307,7 @@ public partial class DemoPlayer
                     if (wish.Normalized().Dot(toward) > 0.3f) wish = Vector2.Zero;
                 }
             }
-            Vector2 local = _steps.Tick(dt, wish, attacking: Classes.Striker.IsBusy,
+            Vector2 local = _steps.Tick(dt, wish, attacking: Punching,
                 speedScale: BoxerInput.MoveScale(ltHeld, clinchedNow));
             Vector3 right2 = (GlobalBasis.X with { Y = 0f }).Normalized();
             Vector3 fwd2 = (-GlobalBasis.Z with { Y = 0f }).Normalized();
@@ -336,9 +341,9 @@ public partial class DemoPlayer
 
         // Fake: LT tap (or keyboard B) inside the fake window cancels
         // the punch into a feint instead of guarding.
-        if (_fake.Active && (ltPressed || Input.IsActionJustPressed(ButtonMap.Id("boxing_block"))) && Classes.Striker.IsBusy)
+        if (_fake.Active && (ltPressed || Input.IsActionJustPressed(ButtonMap.Id("boxing_block"))) && Punching)
         {
-            _fake.Cancel(); Classes.Striker.Cancel();
+            _fake.Cancel(); Classes.Striker.Cancel(); Classes.Limb.Cancel(); Classes.OffLimb.Cancel();
             SoftTarget?.Fool(0.7f); _counter.OpenNow();
             LastCombatMove = "Fake " + _fake.Kind; Flash(LastCombatMove); return;
         }
@@ -388,6 +393,8 @@ public partial class DemoPlayer
         if (lean || ltHeld)
         {
             _gesture.Suppress();
+            // The gloves go where the stick points, or up at the cheeks while it moves the head
+            Boxer.Guard(ltHeld ? Up(RightStick) : Vector2.Zero, ltHeld);
             Classes.HostCoil = default;
             Classes.HostLean = _head.Lean;
             return;
@@ -395,10 +402,11 @@ public partial class DemoPlayer
         var (punch, left) = _gesture.Tick(dt, RightStick, _southpaw);
         // Coil tell: arm + torso wind up with the roll (StrikeArms).
         Classes.HostCoil = _gesture.Coil;
+        if (Classes.LimbsOut) SteerGloves(punch != PunchKind.None);
         var coil = CoilRules.Offset(_gesture.Coil.Kind, _gesture.Coil.Progress);
         Classes.HostLean = _head.Lean + new BodyLean(0f, -coil.Back * 0.5f,
             (_gesture.Coil.Left ? -1f : 1f) * coil.Turn, coil.Down * 0.4f);
-        if (punch == PunchKind.None || Classes.Striker.IsBusy) return;
+        if (punch == PunchKind.None || Punching) return;
         bool body = _head.HeadLow;
         bool power = TriggerHeld(JoyAxis.TriggerRight, "boxing_power");
         float range = BoxingFullSpectrum.Table(punch).Range;
@@ -414,11 +422,36 @@ public partial class DemoPlayer
         var strike = BoxingFullSpectrum.StrikeFor(punch, left, mods);
         if (_arms.Tired(left)) strike = strike with { WindUp = strike.WindUp * _arms.SpeedMult(left) };
         if (boxerKit.ClinchVictim != null) boxerKit.BreakClinch(false);   // punch out of the clinch
-        if (stepping) Classes.Self.Lunge = Classes.Self.Facing * 2.2f;   // step-in root motion, feet then plant
-        Classes.Striker.Begin(strike);
+        if (stepping && !Classes.LimbsOut) Classes.Self.Lunge = Classes.Self.Facing * 2.2f;   // step-in root motion, feet then plant
+        // A quick roll is a quicker punch, a slow one slower and lighter
+        bool round = punch is not (PunchKind.Jab or PunchKind.Cross);
+        Boxer.Punch(strike, round ? Drawn : 0f, round ? Mathf.Clamp(_gesture.Took / 0.35f, 0.85f, 1.25f) : 1f);
         _fake.Start(punch);
         LastCombatMove = $"{(mods.Counter ? "Counter " : "")}{(power ? "Power " : "")}{(body ? "Body " : "")}{(left ? "L " : "R ")}{punch}";
         Flash(LastCombatMove);
+    }
+
+    private BoxerKit Boxer => (BoxerKit)Classes.Kit;
+    private bool Punching => Classes.Striker.IsBusy || Classes.LimbsBusy;
+    private static Vector2 Up(Vector2 stick) => new(stick.X, -stick.Y);
+
+    // With nothing held, the stick's left half is the left glove's and the right half the right one's. While a hook or an uppercut is drawn the
+    // glove goes along that punch's own path, and the punch takes over from there.
+    private const float Drawn = 0.3f;       // the share of the path the stick takes it along
+    private void SteerGloves(bool thrown)
+    {
+        Boxer.Guard(Vector2.Zero, false);
+        var coil = _gesture.Coil;
+        if (coil.Progress > 0f)
+        {
+            var hand = Classes.LimbOn(coil.Left);
+            if (!hand.IsBusy) hand.Cocked = (GlovePath.Of(coil.Kind, _head.HeadLow), GlovePath.From(coil.Kind), Drawn * coil.Progress);
+            return;
+        }
+        Vector2 spot = Up(RightStick);
+        if (thrown || spot.Length() < 0.2f) return;
+        bool left = spot.X < 0f;
+        Classes.LimbOn(left).Steer = new Vector2(Mathf.Abs(spot.X), spot.Y);
     }
 
     private void ToggleStance()

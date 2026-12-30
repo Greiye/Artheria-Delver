@@ -74,14 +74,15 @@ public partial class ClassController : Node
     public void UnmuteAll() => _muted.Clear();
     public bool Muted(PadSlot slot) => _muted.Contains(slot) || (Fallen != null && slot is KillSlot or KnockOutSlot);
     public bool PowerOnTrigger { get; set; }                // on foot, weapons away, RT is the player's jump power and draws nothing
-    public bool DrawsAndActs(PadSlot slot) => !InCombat && Kit != null && Taken?.Invoke(slot) != true && !Muted(slot) && slot is PadSlot.LT or PadSlot.RT or PadSlot.X && !Kit.NonCombat && !(PowerOnTrigger && slot == PadSlot.RT && Upright) && Able && !Limp && (Upright || (Kit.TriggersInMotion && slot != PadSlot.X));
+    public bool AtPeace { get; set; }                       // among townspeople: no press draws anything. The host calls TakeUp
+    public bool DrawsAndActs(PadSlot slot) => !InCombat && !AtPeace && Kit != null && Taken?.Invoke(slot) != true && !Muted(slot) && slot is PadSlot.LT or PadSlot.RT or PadSlot.X && !Kit.NonCombat && !(PowerOnTrigger && slot == PadSlot.RT && Upright) && Able && !Limp && (Upright || (Kit.TriggersInMotion && slot != PadSlot.X));
     private bool Upright => Motor.FreeToAct || Motor.IsRolling || Motor.IsDashing;
     private bool Limp => Motor.IsLimbClimbing || Motor.IsRagdolling || Motor.IsFallen;
     // R3 finds nobody to lock on to, so it puts weapons away
     public bool LockPutsAway => InCombat && (Target != null || Nearest(LockRange) == null);
 
     private bool Able => Self.IsAlive && Self.Stunned <= 0f && Self.HeldBy == null;
-    public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy && !Off.IsBusy && Disarmed <= 0f;
+    public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy && !Off.IsBusy && !LimbsBusy && Disarmed <= 0f;
     public bool CanDodge => KitHasButtons && Able && !Self.Crawling && Sword.State is not (SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded || CombatTempo.Cancellable(Striker.Current));   // a dodge gives up a melee wind-up, or the sword's, before it lands
 
     // An attack out of a wall run, a slide, a hang
@@ -89,7 +90,7 @@ public partial class ClassController : Node
 
     public bool BlocksJump => Self.Stunned > 0f || Self.Crawling || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || Sword.Other != null || (Kit?.BlocksJump ?? false) || (Pad == null && FacesView);      // the player doesn't hop about in a fight
     public float MoveScale => !Able ? 0f : Self.Wading * (Kit == null ? (Shover?.MoveScale ?? 1f) * Self.HurtPace
-        : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Avoiding != Avoid.None ? 0f : Striker.IsBusy && !Striker.HasLanded && CombatTempo.Weight > 0f ? CombatControls.RootScale : Striker.IsBusy || _recover > 0f ? CombatControls.RecoverScale : 1f) * (Self.Guarding ? 0.5f : 1f) * SwordPace);
+        : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Avoiding != Avoid.None ? 0f : Striker.IsBusy && !Striker.HasLanded && CombatTempo.Weight > 0f ? CombatControls.RootScale : Striker.IsBusy || _recover > 0f ? CombatControls.RecoverScale : 1f) * (Self.Guarding ? 0.5f : 1f) * SwordPace * (LimbsBusy ? CombatControls.RecoverScale : 1f));
 
     // How quickly the feet change speed. The host multiplies its ground acceleration by it.
     public float Grip => 1f / (Self.Weight * Self.Weight);
@@ -121,6 +122,7 @@ public partial class ClassController : Node
         Striker.Aim = strike => ZoneFor(false, strike.Left);
         Striker.Mark = (strike, foe) => (MarkOn(foe, ZoneFor(false, strike.Left), Self.Body.GlobalPosition), Spot);
         ReadySword();
+        ReadyLimbs();
         ReadyContext();
         PadLayout.ActionOf(PadSlot.A);
         Striker.Landed += (_, _, _) => _leapLeft = 0f;
@@ -237,6 +239,7 @@ public partial class ClassController : Node
         TickFallen(dt);
 
         if (Kit.NonCombat) { if (InCombat) StandDown(); }
+        else if (AtPeace && !InCombat) { }
         else if (Pad == null && Input.IsActionJustPressed(ButtonMap.Id(LockAction))) ToggleLock();
         else if (Pad == null && Array.Exists(Kit.Actions, a => DrawsAndActs(a.Slot) && Input.IsActionJustPressed(a.Name)) && !ParkourPressed()) Draw();
         if (InCombat)
@@ -265,8 +268,9 @@ public partial class ClassController : Node
         if (Kit.NonCombat) Kit.Roam(dt, wishDir);
         else if (InCombat && !Duck()) Kit.Tick(dt, wishDir);
         TickOwnMoves(dt);
-        Self.HeadShift = (Kit.Lean + AvoidLean + HostLean).Head(Self.Facing);
+        Self.HeadShift = (Kit.Lean + AvoidLean + HostLean + LimbLean).Head(Self.Facing);
         TickSword(dt);
+        TickLimbs(dt);
         Striker.Tick(dt);
 
         // Last, so the motor's step this frame sees the right buttons
@@ -370,17 +374,25 @@ public partial class ClassController : Node
     public void StayInCombat() => _quiet = 0f;
     public bool KeepsWeaponOut { get; set; }        // in hand even with nobody to fight, as a training dummy's is
 
+    // Weapons out, and whoever is nearest locked on, as the lock button does it
+    public void TakeUp()
+    {
+        if (Kit is { NonCombat: false } && !InCombat && Able) ToggleLock();
+    }
+
     private void ToggleLock()
     {
         // Boxer: R3 only toggles the lock. Deselect keeps the stance;
         // clicking again acquires. It never stands down or retargets.
-        if (BoxesByStick)
+        // Taekwondo is the same, but with nobody near R3 puts the stance away.
+        if (SteersByStick)
         {
             if (BoxerLock.OnR3(InCombat, Target != null) == BoxerLock.Press.Deselect)
             { (Target, _hadTarget) = (null, false); return; }
             Target = Nearest(LockRange);
             _hadTarget = Target != null;
             if (!InCombat) Draw();
+            else if (Target == null && Kit is not BoxerKit) StandDown();
             return;
         }
         if (InCombat && Target != null) { StandDown(); return; }
@@ -418,6 +430,7 @@ public partial class ClassController : Node
         _recover = 0f;
         Striker.Cancel();
         Sword.Drawn = Sword.Steering = Off.Drawn = Off.Steering = false;
+        DropLimbs();
         Self.Guarding = false;
         Kit.Exit();
         Kit.ForgetPresses();
@@ -430,7 +443,7 @@ public partial class ClassController : Node
         if (Pad != null) { if (!IsInstanceValid(Target) || Target.IsQueuedForDeletion() || !Target.IsAlive) Target = null; return; }     // it has a mind of its own
         bool good = IsInstanceValid(Target) && !Target.IsQueuedForDeletion() && Target.IsAlive && Distance(Target) < LockRange * 1.3f;
         // Boxer: a dead/lost target clears the lock; R3 picks the next.
-        if (!good) Target = BoxesByStick ? null : Nearest(NextTargetRange);
+        if (!good) Target = SteersByStick ? null : Nearest(NextTargetRange);
         _hadTarget = Target != null;
     }
 

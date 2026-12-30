@@ -2783,7 +2783,7 @@ public partial class ParkourSmokeTest : Node
         float worst = 0f;
         // Bone poses only include the hand placement while the skeleton is being posed
         Vector3 at = default;
-        var ik = (HandIK)sk.GetChildren().First(n => n is HandIK);
+        var ik = (HandIK)sk.GetChildren().First(n => n is HandIK { Knees: false });
         void Read() => at = sk.GlobalTransform * sk.GetBoneGlobalPose(hand).Origin;
         ik.ModificationProcessed += Read;
         Input.ActionPress("aim");

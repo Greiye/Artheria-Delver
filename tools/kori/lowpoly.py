@@ -15,7 +15,7 @@ def reduce(o,n,sym=False):
         t=tris(o)
         if t<=n:break
         apply(o,type='DECIMATE',ratio=n/t*.995,use_collapse_triangulate=True,use_symmetry=sym,symmetry_axis='X')
-def mirrored(o,n,src):   # one half is reduced and the other is its mirror image
+def mirrored(o,n,src,near=lambda v:.022):   # one half is reduced and the other is its mirror image
     weld(o);b=bmesh.new();b.from_mesh(o.data);bmesh.ops.bisect_plane(b,geom=b.verts[:]+b.edges[:]+b.faces[:],plane_co=(0,0,0),plane_no=(1,0,0),clear_inner=True);b.to_mesh(o.data);b.free()
     for _ in range(8):
         t=tris(o)
@@ -23,7 +23,7 @@ def mirrored(o,n,src):   # one half is reduced and the other is its mirror image
         apply(o,type='DECIMATE',ratio=n/2/t*.99,use_collapse_triangulate=True)
     b=bmesh.new();b.from_mesh(o.data)
     for v in b.verts:
-        if v.co.x<.022 and v.is_boundary:v.co.x=0
+        if v.co.x<near(v) and v.is_boundary:v.co.x=0
     b.to_mesh(o.data);b.free();o.vertex_groups.clear()
     apply(o,type='MIRROR',use_mirror_merge=True,merge_threshold=.002);weld(o);near_weights(o,src)
 def near_weights(o,src):    # each point takes the bones of the closest point of the detailed part

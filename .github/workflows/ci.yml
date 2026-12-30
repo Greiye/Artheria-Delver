@@ -84,7 +84,9 @@ jobs:
           - chapter_traps_test
           - class_select_test
           - clipping_test
+          - closet_test
           - class_test
+          - climb_up_test
           - climbs_test
           - combat_controls_test
           - context_test
@@ -97,6 +99,7 @@ jobs:
           - dojo_interact_test
           - duelist_test
           - fighting_layout_test
+          - enemy_around_test
           - enemy_spacing_test
           - enemy_test
           - familiarity_play_test

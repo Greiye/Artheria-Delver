@@ -24,6 +24,7 @@ public partial class DemoPlayer
             || WipVelocity != null || Weapons.Current != Weapon.None || Motor.IsRagdolling || Motor.IsFallen || Motor.IsFlipping || Motor.IsCrouching
             // A held button sends no events. Only asked about when about to set off, as the list is made anew each time
             || Idling.Due(dt) && InputMap.GetActions().Any(action => Input.IsActionPressed(action));
+        busy |= Dog is not { Visible: true };       // it is a dog's bowl
         var spots = Idling.Due(dt) && !busy ? GetTree().GetNodesInGroup(IdleGroup).OfType<Node3D>().Select(n => n.GlobalPosition) : [];
         var way = Idling.Tick(dt, GlobalPosition, busy, spots);
         if (way == Vector3.Zero) return way;

@@ -63,7 +63,8 @@ public partial class SunkenTemple : Node3D
         Shaft();
         SceneTuner.Occlude(this);
         Life();
-        if (Player.Dog != null) (Player.Dog.Visible, Player.Visual.Visible, Player.Dog.ProcessMode) = (false, true, ProcessModeEnum.Disabled);
+        Player.HumanOnly = true;
+        Player.Dress();
         _sun = GetParent().GetNodeOrNull<DirectionalLight3D>("Sun");
         if (_sun != null) _sun.Visible = false;
         var layer = new CanvasLayer { Layer = 25 };
@@ -129,6 +130,7 @@ public partial class SunkenTemple : Node3D
     {
         if (Now == this) Now = null;
         Waters.Remove(Water);
+        if (IsInstanceValid(Player) && Player.IsInsideTree()) { Player.HumanOnly = false; Player.Dress(); }
         if (IsInstanceValid(Player) && Player.Task.StartsWith("Sunken temple")) Player.Task = "";
         if (IsInstanceValid(_camera) && _camera.Environment == _air) _camera.Environment = null;
         if (IsInstanceValid(_sun)) _sun.Visible = true;

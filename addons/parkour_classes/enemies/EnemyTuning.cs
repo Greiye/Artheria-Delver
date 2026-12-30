@@ -18,6 +18,9 @@ public class EnemyTuning
     public bool LearnRepeats { get; set; } = true;      // the third of the same blow in a row is likelier to be stopped
     public bool Flees { get; set; } = true;             // frightened enough, they run for good. FearRules has the rest
     public bool Panics { get; set; } = true;            // on fire, all but the steadiest run about until it is out
+    public bool Noises { get; set; } = true;            // something smashed or a fight nearby and they go to look
+    public bool Cover { get; set; } = true;             // archers get out of sight between shots, and one of the others holds a doorway
+    public bool Furniture { get; set; } = true;         // the heavy ones kick crates at people and tip tables over
     public bool ShowThoughts { get; set; }              // what each is doing, over its head
 
     public float Health { get; set; } = 1f;             // these four multiply the class's own

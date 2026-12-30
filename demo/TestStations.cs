@@ -110,6 +110,7 @@ public partial class TestStations : Node3D
         YardSign.Pedestal(this, StickStand, 0.95f);
         AddChild(new Interactable { Position = StickStand, AnchorHeight = 1.5f, Prompt = () => "Stick speed test", Act = () => StickTest.Begin(this) });
         MusicStand.Build(this, SongStand);
+        Closet.Build(this, Player);
         foreach (var (name, at, _) in SheetPage.Hall) AddChild(new SheetPage { Player = Player, Teaches = name, Position = at });
         if (SystemRegistry.IsOn("basketball"))
             AddChild(new BasketballCourt { Player = Player, Name = "BasketballCourt" });

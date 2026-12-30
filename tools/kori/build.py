@@ -4,7 +4,7 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from makehuman import *
 import bmesh,json,shutil
-KORI,VRM,BLEND=(os.path.abspath(a) for a in sys.argv[1:4])
+KORI,VRM,BLEND=(os.path.abspath(a) for a in sys.argv[1:4]);FITTED='fitted' in sys.argv[4:]     # fitted: a long-sleeved top and leggings, nothing pulled in to make room for a coat
 if VRM.endswith('.vrm'):shutil.copy(VRM,VRM[:-4]+'.glb');VRM=VRM[:-4]+'.glb'
 from mathutils.bvhtree import BVHTree
 def mat(name,col,rough=.7):
@@ -36,10 +36,10 @@ bm=bmesh.new();bm.from_mesh(me);dl=bm.verts.layers.deform.active;kill=[];nn={g.n
 isT=[f.material_index==1 for f in bm.faces]
 for f,t in zip(list(bm.faces),isT):
     c=f.calc_center_median();aw=sum(v[dl].get(nn[d+k],0) for v in f.verts for d in('Left','Right') for k in('Arm','ForeArm'))/len(f.verts)
-    if aw>.3 and (c-JO['LeftHand']).length>.09 and (c-JO['RightHand']).length>.09:kill.append(f);continue
+    if not FITTED and aw>.3 and (c-JO['LeftHand']).length>.09 and (c-JO['RightHand']).length>.09:kill.append(f);continue
     hw=sum(v[dl].get(nn['Head'],0) for v in f.verts)/len(f.verts)
     if (hw>.5 or (c.z>JO['Neck'].z+.045 and c.y<JO['Head'].y-.052) or (c.z>JO['Neck'].z+.02 and c.z>JO['Head'].z+.02)) and not t:kill.append(f);continue
-    if t:f.material_index=1 if c.z>hip.z+.03 else 2
+    if t:f.material_index=1 if c.z>hip.z+.03 or FITTED and aw>.3 else 2
     else:f.material_index=0
     if c.z<an.z+.09:f.material_index=3
 bmesh.ops.delete(bm,geom=kill,context='FACES')
@@ -50,7 +50,7 @@ bm.to_mesh(me);setm(o,[M['skin'],M['shirt'],M['pants'],M['boot']])
 # trousers and shirt sit a little inside the coat
 bm=bmesh.new();bm.from_mesh(me);bm.normal_update()
 for v in bm.verts:
-    if v.link_faces and v.link_faces[0].material_index in(1,2) and JO['Neck'].z-.12>v.co.z and abs(v.co.x)<.25:
+    if not FITTED and v.link_faces and v.link_faces[0].material_index in(1,2) and JO['Neck'].z-.12>v.co.z and abs(v.co.x)<.25:
         k_=max(0,min(1,(v.co.z-(JO['LeftLeg'].z+.12))/.2));v.co-=v.normal*.014*k_
 bm.to_mesh(me);bm.free()
 # ---- coat: tights torso + sleeves pushed out, opened in front, tails extruded from its own hem

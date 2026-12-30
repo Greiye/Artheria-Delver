@@ -10,3 +10,12 @@
 - Run only tests covering the change
 - Stop after 2 failed fixes; report findings
 - No subagents unless asked
+
+## Before and after
+- Every change you can see gets the same view (or the same moves, as a clip) before and after, in `progress/` and in the pull request
+- Moves are the cases in `tests/AngleFilm.cs`; add one there for a new move
+- Only real captures: never edit, redo or restage an old one. If nothing can be captured, say so in the pull request
+
+```bash
+CLIP=1 tools/progress.sh origin/main jump 'dotnet build -v q --nologo; godot --headless --import . >/dev/null 2>&1 || true; SIZE=1280x720 tools/film.sh angle_film jump "${OUT%/*}/film" && cp "${OUT%/*}/film/jump.mp4" "$OUT"'
+```

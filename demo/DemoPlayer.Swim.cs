@@ -17,7 +17,7 @@ public partial class DemoPlayer
     private SwimSounds _wetSounds;
     private GpuParticles3D _bubbles;
     private Quaternion _swimPose;
-    private float _stroke, _drowned, _out, _breathOut;
+    private float _stroke, _drowned, _out, _breathOut, _wet;
     private bool _drying;
     private string _swimClip;
 
@@ -29,6 +29,9 @@ public partial class DemoPlayer
         Air.Lungs = Classes.Self.Stats.HoldTime;
         Breathe(Air.Tick(dt, under, IsSprinting && input != Vector2.Zero), under, dt);
         Weapons.Drowned = under;
+        // Nobody is too clumsy to get out: the water carries them as far as the edge
+        _wet = Classes.Self.Swims ? 1f : _wet - dt;
+        Motor.Borne = _wet > 0f && !IsOnFloor();
         if (Motor.IsHanging && water != null && Input.IsActionPressed(ButtonMap.Id("jump"))) Motor.PullUp();
         if (water is not { Dive: true } here || !Classes.Self.Swims || !Classes.Self.IsAlive || Ragdolled || !Motor.TryStand() || !Motor.FreeToAct)
         {

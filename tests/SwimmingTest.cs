@@ -87,11 +87,15 @@ public partial class SwimmingTest : UnderwaterProbe
         {
             await Put(new(2f, -1.3f, -4f), 0f);
             Player.Motor.Agility.Rating = rating;
+            int slips = 0;
+            void Slip() => slips++;
+            Player.Motor.LedgeSlipped += Slip;
             Hold("forward", true); Hold("jump", true);
             bool dry = await Until(() => Me is { Y: > 0.45f, Z: < -6f } && Player.IsOnFloor(), 7f);
             Loose();
             await Frames(40);
-            Check($"Climbs out over the edge, agility {rating}", dry && Player.WipClip == null && !Player.IsSwimming && Self.Wading == 1f, $"{Me}, {Player.WipClip}");
+            Player.Motor.LedgeSlipped -= Slip;
+            Check($"Climbs out over the edge, agility {rating}", dry && slips == 0 && Player.WipClip == null && !Player.IsSwimming && Self.Wading == 1f, $"{Me}, {Player.WipClip}");
         }
     }
 

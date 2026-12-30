@@ -61,6 +61,7 @@ var _nodes: Dictionary[int, Node3D] = {}
 var _lamps: Dictionary[int, MeshInstance3D] = {}
 var _movers: Dictionary[int, Node3D] = {}  # doors and portcullises
 var _doors: Dictionary[int, bool] = {}  # the ones that swing
+var _away: Dictionary[int, float] = {}  # which way each door swings: 1 to its front, or -1
 var _lids: Dictionary[int, bool] = {}  # trapdoors
 var _chests: Dictionary[int, bool] = {}
 var _secret: Dictionary[int, bool] = {}  # no lamp in Play
@@ -128,7 +129,7 @@ func set_up(new_site: MachineSite, night := false) -> void:
 		var node := Node3D.new()
 		node.position = Vector3(box.get_center().x, box.position.y, box.get_center().z)
 		if def.kind != Part.ROTATING:
-			node.rotation.y = PartShape.yaw_of(d)
+			node.transform = MachineCatalog.frame(d)
 		_root.add_child(node)
 		_nodes[id] = node
 		if def.kind in [Part.PLATE, Part.TRIPWIRE]:
@@ -338,8 +339,9 @@ func _step_signals(delta: float) -> void:
 						dropped.emit(id, bodies[i])
 			traps.swing(id, open)
 		elif _doors.has(id):
-			if node.rotation.y != -open * PI / 2:
-				node.rotation.y = -open * PI / 2
+			var turn: float = -open * PI / 2 * _away.get(id, 1.0)
+			if node.rotation.y != turn:
+				node.rotation.y = turn
 		elif node.position.y != open * Movers.GATE_LIFT:
 			node.position.y = open * Movers.GATE_LIFT
 	_show_signals()
@@ -393,8 +395,11 @@ func _someone_in(box: AABB) -> bool:
 
 
 # ---------- by hand ----------
-## Pull a lever, press a button, open a chest or turn a crank.
-func use(id: int) -> bool:
+## Pull a lever, press a button, open a chest or a door nothing is linked to, or turn a
+## crank. from: where the user stands; a door opens away from there.
+func use(id: int, from := Vector3.INF) -> bool:
+	if from.is_finite() and _doors.has(id) and sim.openness(id) == 0:
+		_away[id] = -1.0 if (_nodes[id].transform.affine_inverse() * from).z > 0 else 1.0
 	return sim.use(id) or turning.use(id)
 
 

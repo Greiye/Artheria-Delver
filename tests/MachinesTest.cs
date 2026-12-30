@@ -34,6 +34,7 @@ public partial class MachinesTest : Node
             await Vault();
             await Castle();
             Blows();
+            Faces();
             await Walls();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
@@ -267,6 +268,25 @@ public partial class MachinesTest : Node
     }
 
     // What a hit is made of, without the game around it
+    /// A part that Architect put on a floor, wall or ceiling stands here the same way.
+    private void Faces()
+    {
+        const string table = """
+            {"version": 1, "links": [], "parts": [
+                {"id": 1, "type": "trap_flame", "pos": {"x": 0, "y": 2.75, "z": 0}, "yaw": 0, "face": "ceiling", "reach": 3,
+                 "bounds": {"minx": -0.15, "maxx": 0.15, "minz": -0.15, "maxz": 0.15, "top": 3}},
+                {"id": 2, "type": "trap_flame", "pos": {"x": 4, "y": 1, "z": 0}, "yaw": 0, "reach": 3,
+                 "bounds": {"minx": 3.85, "maxx": 4.15, "minz": -0.125, "maxz": 0.125, "top": 1.3}}]}
+            """;
+        var works = (Node3D)GD.Load<GDScript>("res://addons/machines/machine_works.gd").New().AsGodotObject();
+        bool loaded = works.Call("load_table", table).AsBool();
+        var nodes = works.Get("_nodes").AsGodotDictionary();
+        var hung = ((Node3D)nodes[1]).Basis.Z;
+        var plain = ((Node3D)nodes[2]).Basis.Z;
+        Check("A jet on a ceiling points down, one without a face as before", loaded && hung.IsEqualApprox(Vector3.Down) && plain.IsEqualApprox(Vector3.Back), $"{hung} {plain}");
+        works.Free();
+    }
+
     private void Blows()
     {
         MachineHit Hit(string type, string harm, bool lasting = false) => new(null, new(1, type, "", default, false, lasting), harm, 10f, Vector3.Right);

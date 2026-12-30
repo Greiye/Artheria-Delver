@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://dand3ge01evbv"
+path="res://.godot/imported/guide.dialogue-bf631fce6d3d00be64ae23b16e54dcc9.tres"
+
+[deps]
+
+source_file="res://dialogue/underwater/guide.dialogue"
+dest_files=["res://.godot/imported/guide.dialogue-bf631fce6d3d00be64ae23b16e54dcc9.tres"]
+
+[params]
+
+defaults=true

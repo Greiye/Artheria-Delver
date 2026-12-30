@@ -89,6 +89,17 @@ public partial class BuildingLiquids : Node3D
         return worst == null ? null : new(worst, depth);
     }
 
+    // The surface over a point that is in one of them, in the world: how high it is, and of what
+    public (float Height, LiquidSkin Skin)? Surface(Vector3 point)
+    {
+        Vector3 at = ToLocal(point);
+        var cell = (Vector3I)(at / _cell).Floor();
+        if (!_cells.TryGetValue(cell, out var skin)) return null;
+        while (_cells.ContainsKey(cell + Vector3I.Up)) cell += Vector3I.Up;
+        float top = (cell.Y + Full) * _cell;
+        return at.Y > top ? null : (point.Y + top - at.Y, skin);
+    }
+
     // --- showing it
 
     private enum Edge { Whole, Open, Lip }      // Lip: the strip over a neighbour whose surface is lower

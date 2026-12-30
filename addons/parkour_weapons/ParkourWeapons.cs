@@ -559,9 +559,12 @@ public partial class ParkourWeapons : Node3D
 
     // --- pistol
 
+    public bool Drowned { get; set; }           // under water: powder doesn't burn
+
     private void Fire()
     {
         _queued = false;
+        if (Drowned) { _cooldown = ShotInterval; Sounds?.Play("reload", Shoulder, -6f, 1.8f); return; }
         if (Ammo <= 0) { Sounds?.Play("reload", Shoulder, -6f, 1.8f); Reload(); return; }      // only a click
         _cooldown = _every > 0f ? _every : ShotInterval;
         _every = 0f;

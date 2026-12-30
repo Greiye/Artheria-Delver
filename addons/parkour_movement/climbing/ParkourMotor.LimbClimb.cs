@@ -274,7 +274,7 @@ public partial class ParkourMotor
         if (FreeLimb < 0) return;
         var free = _limbs[FreeLimb];
         Vector3 joint = JointOf(free, feet);
-        _limbAim += (ClimbRight * side + Vector3.Up * up) * 1.3f * dt;
+        if (FreeLimb == DragLimb) FollowDrag(dt); else _limbAim += (ClimbRight * side + Vector3.Up * up) * 1.3f * dt;
         _limbAim = joint + (_limbAim - joint).LimitLength((free.IsHand ? ArmReach : LegReach) * 0.97f);
         FreeLimbGoal = FindHold(_limbAim, free, joint, out Vector3 near, out _, out float good) ? near : _limbAim;
         free.Quality = good;
@@ -282,7 +282,7 @@ public partial class ParkourMotor
         free.To = free.Point;
     }
 
-    private static bool LimbHeld(int limb) => InputMap.HasAction(ParkourRagdoll.LimbActions[limb]) && Input.IsActionPressed(ParkourRagdoll.LimbActions[limb]);
+    private bool LimbHeld(int limb) => DragLimb >= 0 ? limb == DragLimb : InputMap.HasAction(ParkourRagdoll.LimbActions[limb]) && Input.IsActionPressed(ParkourRagdoll.LimbActions[limb]);
 
     // False when the hands can't hold any longer
     private bool TireLimbs(float dt, bool moving)

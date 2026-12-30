@@ -83,13 +83,18 @@ public static class Edges
         float speed = flat.Length();
         if (speed < 0.05f) return own;
         Vector3 way = flat / speed;
-        bool Safe(Vector3 w) => Floor(who, who.Body.GlobalPosition + w * (0.4f + speed * 0.08f));
-        if (Safe(way)) return own;
-        foreach (float turn in new[] { 45f, -45f, 80f, -80f })
+        Vector3 at = who.Body.GlobalPosition;
+        bool Safe(Vector3 w) => Floor(who, at + w * (0.4f + speed * 0.08f));
+        // To either side as well, or going along an edge brings it closer and closer
+        bool Clear(Vector3 w) => Safe(w) && Floor(who, at + w.Rotated(Vector3.Up, 0.9f) * 0.35f) && Floor(who, at + w.Rotated(Vector3.Up, -0.9f) * 0.35f);
+        if (Clear(way)) return own;
+        foreach (float turn in new[] { 25f, -25f, 45f, -45f, 80f, -80f })
         {
             Vector3 along = way.Rotated(Vector3.Up, Mathf.DegToRad(turn));
-            if (Safe(along)) return along * speed * Mathf.Cos(Mathf.DegToRad(turn)) + Vector3.Up * own.Y;
+            if (Clear(along)) return along * speed * Mathf.Cos(Mathf.DegToRad(turn)) + Vector3.Up * own.Y;
         }
+        // Somewhere narrow: the middle of the way has to do
+        if (Safe(way)) return own;
         return Vector3.Up * own.Y;
     }
 }

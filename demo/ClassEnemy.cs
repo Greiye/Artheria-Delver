@@ -191,7 +191,11 @@ public partial class ClassEnemy : CombatDummy
             if (hit.GetNormal().Y < 0.5f || hit.GetCollider() is not CharacterBody3D under) continue;
             _onHead = true;
             Vector3 off = (GlobalPosition - under.GlobalPosition) with { Y = 0f };
-            Velocity = (off.LengthSquared() > 0.001f ? off.Normalized() : GlobalBasis.X) * 4f;
+            off = off.LengthSquared() > 0.001f ? off.Normalized() : GlobalBasis.X with { Y = 0f };
+            // Off to a side with floor, if there is one
+            foreach (float turn in new[] { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f })
+                if (off.Rotated(Vector3.Up, Mathf.DegToRad(turn)) is var way && Edges.Floor(Combatant, under.GlobalPosition + way * 1.1f)) { off = way; break; }
+            Velocity = off * 4f;
         }
     }
 

@@ -39,16 +39,30 @@ public sealed class Ring
         foreach (var a in pool)
             if (held[a.Id] == "side") rest.Add(a);
             else places[a.Id] = new(held[a.Id], held[a.Id] == "front" ? 0 : a.Angle < 0 ? -180 : 180, 0);
-        // Half on either side, as they already stand. The odd one out goes to the side it is on
+        // Half on either side, as they already stand. The odd one out goes to the side it is on. Whoever has to change sides goes past the
+        // front, or past the back if that is less of a way for all of them: two that stand near the back would else swap sides for ever
         int left = rest.Count / 2;
         if (rest.Count % 2 == 1 && rest[left].Angle < 0) left++;
-        Spread(rest.Take(left).Reverse().ToList(), -1, places);
-        Spread(rest.Skip(left).ToList(), 1, places);
+        var front = Sides(rest.Take(left).Reverse(), rest.Skip(left));
+        var round = rest.Where(a => a.Angle >= 0).Concat(rest.Where(a => a.Angle < 0)).ToList();
+        int right = round.Count / 2;
+        if (round.Count % 2 == 1 && round[right].Angle >= 0) right++;
+        var back = Sides(round.Skip(right).Reverse(), round.Take(right));
+        double Way(Dictionary<string, RingPlace> to) => rest.Sum(a => Math.Abs(Wrap(to[a.Id].Angle - a.Angle)));
+        foreach (var (id, place) in Way(back) < Way(front) - 1e-6 ? back : front) places[id] = place;
         return places;
     }
 
     // Nobody is on this target any more
     public void Forget(string target) => _targets.Remove(target);
+
+    private Dictionary<string, RingPlace> Sides(IEnumerable<Stand> left, IEnumerable<Stand> right)
+    {
+        var places = new Dictionary<string, RingPlace>();
+        Spread(left.ToList(), -1, places);
+        Spread(right.ToList(), 1, places);
+        return places;
+    }
 
     // From front to back along one side
     private void Spread(List<Stand> side, int sign, Dictionary<string, RingPlace> places)

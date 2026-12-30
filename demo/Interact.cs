@@ -13,6 +13,7 @@ public partial class Interactable : Node3D
 
     public Func<string> Prompt;                 // "Summon enemy", "Pull lever"
     public Action Act;
+    public Action<float> Held;                  // instead of Act: every step the button is down for, with its length
     public Func<bool> Enabled = () => true;
     public float Range = 2.4f;
     public float AnchorHeight = 1.35f;

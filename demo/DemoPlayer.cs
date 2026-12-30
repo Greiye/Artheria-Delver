@@ -337,7 +337,7 @@ public partial class DemoPlayer : CharacterBody3D
         return $"{Familiarity.LevelName(weapon)} {Mathf.FloorToInt(Familiarity.Level(weapon) * 100f + 0.01f)}%{(lost >= 0.005f ? $" (new weight -{lost * 100f:0})" : "")}{(parts >= 0.005f ? $" (new parts -{parts * 100f:0})" : "")}";
     }
 
-    private bool MovesLimbs => Motor.IsRagdolling || Motor.IsLimbClimbing;
+    private bool MovesLimbs => Motor.IsRagdolling || Motor.IsLimbClimbing && Motor.LimbButtons;
 
     // The action each of the panel's rows is outside combat
     private string ActionNow(PadSlot slot) => slot switch

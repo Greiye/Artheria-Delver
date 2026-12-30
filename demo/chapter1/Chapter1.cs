@@ -119,6 +119,7 @@ public partial class Chapter1 : Node3D
         GameMode.Debug = false;
         Player.Downed = GameOver;
         BuildDungeon();
+        WatchFloors();
         BuildUi();
         SystemsReady();
         if (Part >= 2) { StartPart(); return; }
@@ -225,27 +226,12 @@ public partial class Chapter1 : Node3D
                 if (At.Z > 110f) Finish();
                 break;
         }
-        Traps(dt);
+        Traps();
         BellyTick(dt);
         SystemsTick(dt);
         SlowTime(dt);
         DeathWatch();
         CaveLook();
-    }
-
-    private float _trapCooldown;
-    private void Traps(float dt)
-    {
-        _trapCooldown -= dt;
-        if (Now is not (Phase.Floor2 or Phase.Golem) || _trapCooldown > 0f || !Self.IsAlive) return;
-        bool hit = (Mathf.Abs(At.Z - 24f) < 1.2f && At.X < 0f)                 // scythe side; the spikes are down in the first pit
-                || (Mathf.Abs(At.Z - 32f) < 1.2f && At.X > 2f);                // dart side
-        if (!hit) return;
-        _trapCooldown = 1.2f;
-        var (stam, hp) = Chapter1Rules.TrapHit(Self.Stamina, Chapter1Rules.TrapPower(30f));
-        Self.Stamina -= stam;
-        if (hp > 0f) Self.Take(new HitInfo { Damage = hp, Unblockable = true });
-        Say("Trap!", "Stamina first, blood second. Watch the telegraphs.");
     }
 
     private void SlowTime(float dt)
@@ -274,6 +260,7 @@ public partial class Chapter1 : Node3D
         {
             _dead = false;
             DelveIntro.TakeUp(Player);
+            StoneFloor.Mend(this);          // whatever was broken, the way on is there again
             Self.StaminaCap = Chapter1Rules.StaminaCap(Now == Phase.Floor1 ? 1 : Now == Phase.Floor3 ? 3 : 2);
         }
     }

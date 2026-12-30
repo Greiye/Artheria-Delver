@@ -70,6 +70,7 @@ jobs:
           - ally_test
           - basketball_test
           - block_hp_test
+          - collapse_test
           - body_part_test
           - boxing_full_spectrum_test
           - building_test
@@ -80,6 +81,7 @@ jobs:
           - chapter1_soak_test
           - chapter1_test
           - giant_test
+          - chapter_traps_test
           - class_select_test
           - clipping_test
           - class_test
@@ -124,6 +126,7 @@ jobs:
           - power_jump_test
           - prop_test
           - ragdoll_joint_test
+          - rope_swing_test
           - scene_tuning_test
           - sim_spike_test
           - skill_tree_test

@@ -1,3 +1,5 @@
+using System.Linq;
+using System.Collections.Generic;
 using System;
 using BuildingModule;
 using Godot;
@@ -71,19 +73,18 @@ public partial class Chapter1
     }
 
     // ---------- shared pieces ----------
-    // Flagstones over one flat collider.
-    private static void Paving(CaveKit kit, float x0, float x1, float z0, float z1, float y, float tile = 1.9f, float moss = 0.75f, float thick = 1f, Func<float, float, bool> skip = null)
+    // Flagstones over one flat collider, until some of them are broken: see StoneFloor
+    private static void Paving(CaveKit kit, float x0, float x1, float z0, float z1, float y, float tile = 1.9f, float moss = 0.75f, float thick = 1f)
     {
         int nx = Mathf.Max(1, Mathf.RoundToInt((x1 - x0) / tile)), nz = Mathf.Max(1, Mathf.RoundToInt((z1 - z0) / tile));
         float w = (x1 - x0) / nx, d = (z1 - z0) / nz;
-        for (int i = 0; i < nx; i++)
-            for (int k = 0; k < nz; k++)
-            {
-                float x = x0 + (i + 0.5f) * w, z = z0 + (k + 0.5f) * d;
-                if (skip != null && skip(x, z)) continue;
-                kit.Block(new(x, y - thick * 0.5f - kit.Rand(0f, 0.045f), z), new(w * 0.985f, thick, d * 0.985f), moss: moss, wear: 0.03f);
-            }
-        kit.Solid(new((x0 + x1) * 0.5f, y - thick * 0.5f, (z0 + z1) * 0.5f), new(x1 - x0, thick, z1 - z0));
+        var stones = kit.Apart(kit.Masonry, () =>
+        {
+            for (int i = 0; i < nx; i++)
+                for (int k = 0; k < nz; k++)
+                    kit.Block(new(x0 + (i + 0.5f) * w, y - thick * 0.5f - kit.Rand(0f, 0.045f), z0 + (k + 0.5f) * d), new(w * 0.985f, thick, d * 0.985f), moss: moss, wear: 0.03f);
+        });
+        kit.Add(new StoneFloor(stones, kit.Masonry, kit.Rock, new(x0, y - thick, z0), new(x1 - x0, thick, z1 - z0), nx, nz));
     }
 
     private static void Rubble(CaveKit kit, Vector3 at, int count, float spread, float big = 0.9f)
@@ -210,6 +211,7 @@ public partial class Chapter1
         kit.Glow(new(-13f, 7f, -14f), new(0.35f, 0.55f, 0.62f), 2.2f, 17f, 0.2f);
         kit.Glow(new(9f, 5f, -26f), new(0.35f, 0.55f, 0.62f), 1.8f, 18f, 0.2f);
         kit.Drift(new(0, 7f, -8), new(4.5f, 7f, 4.5f), 160, 9f, 0.05f, new(0.9f, 1f, 0.9f, 0.55f), 0.12f);
+        CavernTrap(kit);
         kit.Finish();
 
         Prop("ruin-pedestal.glb", new(0, 0, -5));
@@ -237,14 +239,31 @@ public partial class Chapter1
         const float walk = 1.3f;        // the walkway's height in the file
         var file = BuildingFile.Parse(FileAccess.GetFileAsString("res://demo/chapter1/drowned-temple.building.json"));
         var home = Transform3D.Identity.Translated(Vector3.Down * walk) * file.Settled.AffineInverse();
+        // What one walks on at the walkway's height can be broken, flagstone by flagstone
+        bool Paved(BuildingBox box) => box.Part.StartsWith("ruinPaving") && Mathf.Abs((home * box.At).Origin.Y + box.Size.Y * 0.5f) < 0.05f;
+        var floors = new List<List<BuildingBox>>();
+        foreach (var box in file.Solids.Where(Paved))
+        {
+            if (floors.Find(f => f[0].Size == box.Size && f.Any(b => b.At.Origin.DistanceTo(box.At.Origin) < box.Size.X * 1.1f)) is { } floor) floor.Add(box);
+            else floors.Add([box]);
+        }
+        foreach (var floor in floors)
+        {
+            Vector3 size = floor[0].Size;
+            var spots = floor.Select(b => (home * b.At).Origin).OrderBy(o => Mathf.RoundToInt(o.X * 4f)).ThenBy(o => o.Z).ToList();
+            Vector3 low = spots[0] - size * 0.5f, all = spots[^1] + size * 0.5f - low;
+            var stones = kit.Apart(kit.Masonry, () => { foreach (var o in spots) kit.Block(o + Vector3.Down * kit.Rand(0f, 0.045f), size with { X = size.X * 0.985f, Z = size.Z * 0.985f }, moss: 0.75f, wear: 0.03f); });
+            kit.Add(new StoneFloor(stones, kit.Masonry, kit.Rock, low, all, Mathf.RoundToInt(all.X / size.X), Mathf.RoundToInt(all.Z / size.Z)));
+        }
         foreach (var box in file.Solids)
         {
+            if (Paved(box)) continue;
             var at = home * box.At;
             kit.Solid(at.Origin, box.Size, at.Basis.GetEuler());
         }
         foreach (var box in file.Visuals)
         {
-            if (box.Material == "iron") continue;       // bars inside the walls
+            if (box.Material == "iron" || Paved(box)) continue;       // bars inside the walls, and floors that are drawn above
             var at = home * box.At;
             Vector3 size = box.Size, turn = at.Basis.GetEuler();
             bool dark = box.Color.Luminance < 0.2f, wall = box.Part == "block";
@@ -326,9 +345,8 @@ public partial class Chapter1
         foreach (var at in new Vector3[] { new(6.4f, -12, 7), new(-6.4f, -12, 17), new(6.5f, -12, 22.5f), new(-6.5f, -12, 34.5f), new(6.5f, -12, 40.5f), new(-6.5f, -12, 52), new(6.4f, -12, 55), new(-6.3f, -12, 71) }) Rubble(kit, at, 7, 0.9f, 0.85f);
         for (float z = 8f; z < 72f; z += 2.3f) kit.Stalactite(new(kit.Rand(-5.5f, 5.5f), Mathf.Lerp(-4.6f, 1f, Mathf.SmoothStep(18f, 52f, z)), z), kit.Rand(0.8f, 2.4f), kit.Rand(0.25f, 0.6f));
 
-        // Traps, monsters and torches.
+        // What is down the first pit, monsters and torches. The traps that work are in Chapter1.Traps.cs.
         Prop("floor2-spike-pit.glb", new(0, -16.9f, 16));
-        Prop("floor2-scythe.glb", new(-3, -12, 24));
         Prop("floor2-dart-wall.glb", new(6.5f, -12, 32), -Mathf.Pi / 2);
         if (!SystemRegistry.IsOn("monsters"))
         {
@@ -365,6 +383,8 @@ public partial class Chapter1
         kit.Shaft(new(1.5f, 10f, 60f), new(0, -11f, 64.4f), 11f, new(0.95f, 0.93f, 0.82f), 26f, 11f);
         kit.Drift(new(0.4f, -8f, 27), new(1.2f, 3.5f, 1.2f), 40, 8f, 0.04f, new(1f, 1f, 0.9f, 0.5f), 0.1f);
         kit.Drift(new(0.4f, -6f, 63.5f), new(2.6f, 5f, 2.6f), 80, 8f, 0.045f, new(1f, 1f, 0.9f, 0.5f), 0.1f);
+        GalleryTrap(kit);
+        AscentTrap(kit);
         kit.Finish();
     }
 

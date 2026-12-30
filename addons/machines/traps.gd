@@ -42,9 +42,11 @@ static func row_of(type: String) -> Dictionary:
 
 ## A shock floor's box, or all a turret can reach: half a disc in front of it.
 static func electric_zone(decor: Dictionary) -> AABB:
-	var at := PartShape.place(PartShape.pos_of(decor), PartShape.yaw_of(decor))
 	if decor.type == "trap_shock":
-		return at * (ELECTRICAL.trap_shock.box as AABB)
+		return MachineCatalog.frame(decor) * (ELECTRICAL.trap_shock.box as AABB)
+	var at := PartShape.place(PartShape.pos_of(decor), PartShape.yaw_of(decor))
+	if MachineCatalog.face_of(decor) == "ceiling":  # it looks down
+		at.origin.y -= 1.7
 	var far: float = ELECTRICAL.trap_turret.reach
 	return at * AABB(Vector3(-far, 0, 0), Vector3(far * 2, 1.7, far))
 
@@ -83,13 +85,18 @@ static func zone(world: MachineSite, decor: Dictionary) -> AABB:
 		return PartShape.NONE
 	var box: AABB = WIRE if wire else TABLE[decor.type].box
 	var reach: float = WIRE_REACH if wire else TABLE[decor.type].get("reach", 0.0)
-	var at := PartShape.place(PartShape.pos_of(decor), PartShape.yaw_of(decor))
+	var at := MachineCatalog.frame(decor)
 	if reach > 0:
 		var from := at * Vector3(box.get_center().x, box.get_center().y, box.position.z)
 		box.size.z = world.reaches.get(PartShape.id_of(decor), -1.0)
 		if box.size.z < 0:
 			box.size.z = world.clear_way(from, at.basis.z, reach)
 	return at * box
+
+
+## How far a zone runs along the front of its part.
+static func length_of(decor: Dictionary, box: AABB) -> float:
+	return box.size[MachineCatalog.frame(decor).basis.z.abs().max_axis_index()]
 
 
 ## Does a body standing at feet touch this zone?

@@ -193,6 +193,8 @@ public partial class PauseMenu : CanvasLayer
         Toggle(movement, "Hand on nearby walls", () => animator.Hands.TouchWalls, on => animator.Hands.TouchWalls = on);
         Toggle(movement, "Move limbs in ragdoll", () => motor.Ragdoll.LimbControl, on => motor.Ragdoll.LimbControl = on);
         Toggle(movement, "Grab things in ragdoll", () => motor.Ragdoll.CanGrab, on => motor.Ragdoll.CanGrab = on);
+        Toggle(movement, "Grapple Line (swing, pull)", () => Player.WearsLine, on => Player.WearsLine = on);
+        Toggle(movement, "Climbing Gloves (climb any wall)", () => Player.WearsGloves, on => Player.WearsGloves = on);
 
         AddSkills(left);
 
@@ -307,6 +309,7 @@ public partial class PauseMenu : CanvasLayer
 
         var walls = Group(left, "Buildings");
         Toggle(walls, "Walls, floors and roofs can break", () => Building.Rules.Breakable, on => Building.Rules.Breakable = on);
+        Toggle(walls, "They fall when nothing holds them up", () => Building.Rules.Collapse, on => Building.Rules.Collapse = on);
         Slide(walls, () => $"Toughness: {Building.Rules.Toughness * 100f:0}%", 25, 500, 25, () => Mathf.Round(Building.Rules.Toughness * 100f), v => Building.Rules.Toughness = (float)v / 100f);
         Press(walls, "Repair them all", () => { foreach (var building in GetTree().GetNodesInGroup(Building.Group).OfType<Building>()) building.Repair(); });
 

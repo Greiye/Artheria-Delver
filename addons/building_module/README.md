@@ -20,14 +20,29 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
   `HealthAt` and `IsSolidAt` answer for a point, `Repair()` makes it whole.
   `Building.Rules` turns it off or tougher. Set `MakeBody` before loading to
   give the collision bodies the host's own type, so weapons can tell a wall.
-  Nothing is stored per block until it is hit. Baked furniture (`fittings`)
-  can't break, and blocks that lose their support stay up. A machine part goes
-  when the last block it touched does (`BuildingMachines.Fell`).
+  Nothing is stored per block until it is hit. What a building stands by takes
+  5 times (`BuildingStrength.Bearing`) what furniture, props and swing bars do.
+  Baked furniture (`fittings`) can't be broken, only fall with its floor. A
+  machine part goes when the last block it touched does (`BuildingMachines.Fell`).
+- Collapse (`Building.Collapse.cs`, `BuildingFrame.cs`): blocks come down when
+  nothing holds them up, and pillars are crushed when what others lose is too
+  much for them. A part may be 4 m sideways from support, or 2 m further than as
+  built; it carries what its material and section can, or 1.4 times what it did
+  as built. So a building never falls for its own design, and what was built in
+  the air stays there. The frame is worked out once, on another thread, at the
+  first blow; a break then only revisits what stood on it. Each lump falls as
+  one node without collision (`FallingBlocks`) and shatters where it lands.
+  Static `AnyFalling` tells the host each frame, so it can hurt whoever is under
+  it. `BrokenBlock.Fell` marks these blocks. `Rules.Collapse` turns it off, and
+  `LoadAt` shows the tonnes on a block.
 - `BuildingMachines` (`Building.Machines`, null when the file has none): runs the
   file's machine parts through `addons/machines`. The host says who is about with
   `Bodies`, works levers with `Use(id)` (`Parts` lists them) and decides what a trap
   does in `Hurt`, and what a boulder does to the wall it runs into in `Rammed`.
   `Repair()` makes them anew, so wire them again on `Building.Repaired`. The demo does this in `demo/TrapHarm.cs`.
+  `Heard` and `Droned` say what makes a noise and where; `demo/TrapSounds.cs` plays it.
+- `MachineTable`: machine parts laid out in code, for places that are no building
+  file (Chapter 1's floors). `BuildingMachines.Of(table, …)` runs it.
 - `BuildingLiquids` (`Building.Liquids`, null when the file has none): the still water,
   lava and acid of `world.liquids`. `BuildingLiquids.Touching(feet, height)` says what
   someone is in and how deep, in any building; the host decides what that does. The
@@ -65,6 +80,7 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
 ```sh
 godot --headless --fixed-fps 60 --path . res://tests/building_test.tscn
 godot --headless --fixed-fps 60 --path . res://tests/block_hp_test.tscn
+godot --headless --fixed-fps 60 --path . res://tests/collapse_test.tscn
 godot --headless --fixed-fps 60 --path . res://tests/machines_test.tscn
 godot --headless --fixed-fps 60 --path . res://tests/liquids_test.tscn
 ```

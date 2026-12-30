@@ -95,6 +95,8 @@ public static class SystemCards
             ["core"], [], Restart: true, Locked: false, DefaultOn: true,
             [S("building.breakable", "Blocks can break (0 no, 1 yes)", 0, 1, 1,
                 () => Building.Rules.Breakable ? 1 : 0, v => Building.Rules.Breakable = v > 0.5),
+             S("building.collapse", "Blocks fall without support (0 no, 1 yes)", 0, 1, 1,
+                () => Building.Rules.Collapse ? 1 : 0, v => Building.Rules.Collapse = v > 0.5),
              S("building.toughness", "Block toughness", 25, 500, 25,
                 () => Building.Rules.Toughness * 100, v => Building.Rules.Toughness = (float)v / 100f, "%")]),
         new("props", "Props", "Things to grab, throw and break. Off, they are never placed.",

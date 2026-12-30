@@ -64,6 +64,10 @@ static func cable_problem(a: Dictionary, b: Dictionary) -> String:
 ## Where cables join a part.
 static func terminal(decor: Dictionary) -> Vector3:
 	var box := PartShape.saved_bounds(decor)
+	if MachineCatalog.face_of(decor) != "" and not RotationParts.is_part(decor.type):
+		if decor.type == "elec_battery" and decor.face == "ceiling":  # its top is out of reach
+			return Vector3(box.get_center().x, box.position.y + 0.03, box.get_center().z)
+		return MachineCatalog.frame(decor) * Vector3(0, MachineCatalog.parts[decor.type].size.y - 0.03, 0)
 	return Vector3(box.get_center().x, box.end.y - 0.03, box.get_center().z)
 
 

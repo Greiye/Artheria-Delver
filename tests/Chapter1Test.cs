@@ -136,6 +136,7 @@ public partial class Chapter1Test : Node
             Input.ActionPress("forward");
             for (int i = 0; i < 240 && (player.GlobalPosition.X - Chapter1.Site.X) * side > edge * side - 0.6f; i++) await Frames(1);
             Input.ActionRelease("forward");
+            await Frames(10);       // on the top, not still on its way up
             var end = player.GlobalPosition - Chapter1.Site;
             if (wade > -1f || end.Y < -0.1f || end.X * side > edge * side - 0.6f) stuck += $" slab ({edge}, {z}): wade {wade:0.00}, ends {end};";
         }

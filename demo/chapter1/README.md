@@ -26,6 +26,9 @@ gold opening) did not move. Each floor is merged per material (12 to 260 draw ca
 What people built in the first room (landing, walkway, steps, columns, gate, temple front) is one Artheria: Architect file,
 `drowned-temple.building.json`. Change it there (its scene "temple"), write it with that repo's `tools/export_scene.gd`, and `Masonry` draws it in the
 cave's own stone. The bridge, the disc, the lit house, statues, rock and water stay in code.
+The paving (`StoneFloor.cs`) breaks flagstone by flagstone, as hard as a stone block of a building. Solid rock lies a metre
+under it, so a hole can always be climbed out of. Every respawn makes the floors whole. Stepping pillars, shelf, bridge and
+the carved disc do not break. `StoneFloor.Broke` and `Mended` are for whatever stands on them (`Chapter1.Floors.cs`).
 Look: the air (fog, ambient) sits on the camera while in the caves and the map's sun is off; `LeaveCave` puts both back.
 Lights: at most one shadowed daylight shaft per open area, everything else shadowless; the torch and brazier pool are unchanged.
 These caves use smooth, realistic textures, not the 32 texel Delta atlas, to match the reference pictures.
@@ -36,6 +39,13 @@ out, counted from the character. Depth fog on a copy of the map's environment an
 comes in to 80 m. Brazier embers and the flare ignore the fog. Floor 1 is sunlit and unlimited; the ascent widens
 back to daylight. Live switch and range on the Systems screen. Enemies' own senses are unchanged.
 Pictures: tests/sight_capture.tscn.
+
+Traps (`Chapter1.Traps.cs`): Architect's machine parts, laid out in code with `MachineTable`; only the floor one is on runs.
+Floor 1: a dart plate at the landing. Floor 2: two blades and a run of spikes on the safe way, a dart wall on the right of the gallery;
+the quick way over the blocks is clear. Floor 3: flame jets, two presses and a step of spikes, each with a gap or a moment to pass.
+A hit takes stamina first and blood only when that is gone (`Chapter1Rules.TrapHit`). Enemies take the full harm, the companion and allies none.
+A plate or spikes go down with their flagstone when it breaks, and are back when the floor is mended.
+Test: `tests/chapter_traps_test.tscn`.
 
 ## Project Delve intro (2026-12-29, rough version in plain blocks)
 Flow (`DelveIntro.cs`, `Beat`): opening shots -> night market, hands empty (`DemoPlayer.Bare`: walk, look, interact) -> stall, five weapons, the

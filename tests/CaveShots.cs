@@ -16,6 +16,7 @@ public partial class CaveShots : Node
         ("f2_mid", 3, new(-4f, -9.5f, 34f), new(1f, -9.5f, 60f), 72f),
         ("f2_guardian", 3, new(4.5f, -9f, 51f), new(-1f, -8f, 64f), 72f),
         ("f3_top", 4, new(-3f, 0.5f, 98f), new(1f, 3f, 114f), 75f),
+        ("f3_traps", 4, new(3.5f, -6.5f, 77f), new(0f, -7.4f, 88f), 75f),
         ("f3_climb", 4, new(2f, -8.5f, 78f), new(0f, -1f, 104f), 75f),
     ];
 

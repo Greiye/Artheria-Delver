@@ -121,6 +121,15 @@ public partial class LedgeHands : Node
             (Ik.Left, Ik.Right) = Motor.CornerSide > 0f ? (default(HandIK.Hand), hook) : (hook, default);
             return;
         }
+        if (Motor.IsRoping)
+        {
+            // Along the line, the right hand above the left. Pulled in, the right alone leads
+            _barWeight = Mathf.MoveToward(_barWeight, 1f, dt * 9f);
+            Vector3 chest = Motor.Body.GlobalPosition + Vector3.Up * 1.3f, way = (Motor.RopeAnchor - chest).Normalized();
+            Ik.Right = new HandIK.Hand { Target = chest + way * 0.68f, Weight = _barWeight };
+            Ik.Left = Motor.IsRopeSwinging ? new HandIK.Hand { Target = chest + way * 0.5f, Weight = _barWeight } : default;
+            return;
+        }
         if (Motor.IsOnBar)
         {
             Vector3 right = Motor.SwingForward.Cross(Vector3.Up) * HandSpacing;

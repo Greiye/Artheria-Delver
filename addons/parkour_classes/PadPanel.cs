@@ -126,11 +126,11 @@ public partial class PadPanel : Control
 
         void Choice(Vector2 middle, PadSlot slot, string what, Color ink)
         {
-            string key = PadLayout.Name(slot, UsingPad);
+            string key = PadOverlay.Short(PadLayout.Name(slot, UsingPad));
             DrawCircle(middle, EndRing, new Color(0f, 0f, 0f, 0.6f * shown));
             DrawArc(middle, EndRing, 0f, Mathf.Tau, 40, new Color(1f, 1f, 1f, 0.35f * shown), 3f, true);
             if (here && Classes.Ending == slot) DrawArc(middle, EndRing, -Mathf.Pi * 0.5f, -Mathf.Pi * 0.5f + Mathf.Tau * Classes.EndingDone, 40, ink, 5f, true);
-            int size = key.Length < 3 ? 17 : 10;
+            int size = key.Length < 3 ? 17 : 12;
             Text(middle + new Vector2(-60f, size * 0.36f), key, size);
             Text(middle + new Vector2(-60f, EndRing + 17f), here ? $"Hold: {what.ToLower()}" : what, 14);
         }

@@ -129,6 +129,7 @@ public partial class GiantTest : Node
         _giant = chapter.Guardian;
         foreach (var foe in _player.GetTree().Root.FindChildren("*", "ClassEnemy", true, false)) foe.QueueFree();
         chapter.Shot.End();     // the one of Floor 2
+        if (OS.GetCmdlineUserArgs().Contains("--clip")) await Tap("hud_all");       // nothing over the picture
         await Frames(4);
         _player.GlobalPosition = Chapter1.Site + new Vector3(0f, -11.95f, 57f);
         await Frames(10);

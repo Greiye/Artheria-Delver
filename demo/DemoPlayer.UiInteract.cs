@@ -113,7 +113,8 @@ public partial class DemoPlayer
         string prompt = chosen.Target != null ? chosen.Target.Prompt() : $"Pick up {chosen.Prop.Kind.Name}";
         InteractPrompt = _promptText = $"[{MoveList.ButtonFor(InteractAction, _usingPad)}] {prompt}";
         // The same button on a pad ends whoever is on their knees in front of you
-        if (Classes.Fallen != null && _usingPad) { InteractPrompt = _promptText = ""; return; }
+        if (Classes.Fallen != null) _promptText = "";       // and the words over their head stay readable
+        if (Classes.Fallen != null && _usingPad) { InteractPrompt = ""; return; }
         bool holds = chosen.Target?.Held != null;
         if (holds ? !Input.IsActionPressed(ButtonMap.Id(InteractAction)) : !Input.IsActionJustPressed(ButtonMap.Id(InteractAction))) return;
         _interactFired = true;

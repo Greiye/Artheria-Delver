@@ -30,7 +30,6 @@ public partial class DelveShots : Node
         _chapter = Chapter1.Open(_player);
         _intro = map.GetNode<DelveIntro>("DelveIntro");
         await Frames(20);
-        if (film) await Tap("hud_all");
         await Go(film);
         GetTree().Quit();
     }
@@ -69,9 +68,19 @@ public partial class DelveShots : Node
     {
         await Frames(200);
         await Shot("0_opening");
+        if (film) await Frames(330);
         _intro.Shot.End();
         await Frames(20);
+        if (film) await Tap("hud_all");         // nothing over the picture, and only once the player can press it
         await Shot("1_street");
+        if (_only == "game_over")
+        {
+            _player.Classes.Self.Take(new HitInfo { Damage = 99999f, Unblockable = true });
+            while (_chapter.Over == null) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            for (int i = 0; i < 90; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);       // faded in
+            await Shot("game_over");
+            return;
+        }
         if (film) { Input.ActionPress("forward"); await Frames(200); Input.ActionRelease("forward"); }
         Put(new(-3.4f, 0.1f, 32.6f), Mathf.Pi / 2f);
         await Frames(film ? 60 : 30);

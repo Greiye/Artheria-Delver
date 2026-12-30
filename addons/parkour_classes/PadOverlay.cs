@@ -117,7 +117,8 @@ public partial class PadOverlay : Control
         if (!was.Split(", ").Contains(text)) _texts[at] = $"{was}, {text}";
     }
 
-    private static string Key(string action) => MoveList.ButtonFor(action, false) is { Length: > 0 } name && name != "(not bound)" ? name.Split(" or ")[0].Replace("Left mouse", "LMB").Replace("Right mouse", "RMB").Replace("Middle mouse", "MMB") : "-";
+    private static string Key(string action) => MoveList.ButtonFor(action, false) is { Length: > 0 } name && name != "(not bound)" ? Short(name.Split(" or ")[0]) : "-";
+    public static string Short(string key) => key.Replace("Left mouse", "LMB").Replace("Right mouse", "RMB").Replace("Middle mouse", "MMB");
 
     private string NameOf(PadPart part) => !_keys ? PadSheet.Name(part).Replace("D-pad ", "D").Replace(" stick", "S")
         : part == PadPart.LeftStick ? Key("forward") + Key("left") + Key("backward") + Key("right") : part == PadPart.RightStick ? "Mouse" : _actions.TryGetValue(part, out string action) ? Key(action) : "-";

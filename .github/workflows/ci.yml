@@ -148,6 +148,7 @@ jobs:
           - steered_weapons_test
           - sword_test
           - system_toggles_test
+          - taekwondo_steered_test
           - tempo_test
           - test_yard_test
           - town_life_test

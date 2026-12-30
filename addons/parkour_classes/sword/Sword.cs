@@ -51,6 +51,7 @@ public partial class Sword : Node
     public float Pushing { get; set; } = 0.5f;  // how hard it leans into a blade lock, on top of the holder's strength
 
     public SwordState State { get; private set; }
+    public Vector2 From => _from;                           // where the latest strike began
     public Vector2 Spot { get; private set; }               // where the blade is, as Steer
     public Transform3D Pose { get; private set; } = BladePose.Slack;    // in the body's space, see BladePose
     public Transform3D WasPose { get; private set; } = BladePose.Slack;    // a physics frame ago
@@ -361,6 +362,8 @@ public partial class Sword : Node
             : binds && ready && other.Catches && other.Steering && theirs < other.HiltReach && other._bind == null ? BladeMeeting.Catch : BladeMeeting.Block;
         CombatFx.Burst(Fighter.Body.GetParent(), at, kind == BladeMeeting.Parry ? CombatFx.Steel : CombatFx.Gold, kind == BladeMeeting.Block ? 18 : 32, 4.5f, 0.1f);
         _struck.Add(foe);
+        if (Kind.Body is { Leg: true } && other.Kind is { Cuts: true, Body: null })
+            Fighter.Take(new HitInfo { Source = foe, Damage = other.Damage * OntoEdge, Direction = -Fighter.Facing, Knockback = 0f, Cuts = true, Swept = true, Unblockable = true, On = [Left ? BodyZone.LeftLeg : BodyZone.RightLeg] });
         switch (kind)
         {
             case BladeMeeting.Lock:
@@ -387,6 +390,8 @@ public partial class Sword : Node
         Met?.Invoke(kind, true, at);
         other.Met?.Invoke(kind, false, at);
     }
+
+    private const float OntoEdge = 0.5f;        // share of a blade's damage to a leg that is kicked into it
 
     private void Rebound(float seconds)
     {
@@ -441,6 +446,13 @@ public partial class Sword : Node
     private (bool Blocks, bool Parries) Own(HitInfo hit)
     {
         if (!InTheWay || State is SwordState.Swing or SwordState.Bounce or SwordState.Bound) return default;
+        if (Kind.Body is { Leg: true })
+        {
+            // A shin at the height the kick comes in at
+            float high = (hit.Height switch { StrikeHeight.Low => 0.5f, StrikeHeight.High => 1.5f, _ => 1.05f }) + Fighter.Body.GlobalPosition.Y, a = On(0f).Y, b = On(1f).Y;
+            bool ahead = hit.Source == null || (hit.Source.Body.GlobalPosition - Fighter.Body.GlobalPosition).Dot(Fighter.Facing) > 0f;
+            return (hit.Kick && ahead && Spot.Length() > 0.3f && high > Mathf.Min(a, b) - 0.25f && high < Mathf.Max(a, b) + 0.25f, Parries && _swept > 0f);
+        }
         Vector3 chest = Fighter.Body.GlobalPosition + Vector3.Up * 1.25f, from = hit.Source != null ? hit.Source.Body.GlobalPosition + Vector3.Up * 1.25f : chest - hit.Direction * 1.5f;
         if ((from - chest).Dot(Fighter.Facing) <= 0f || BladePose.Gap(from, chest, On(0f), On(1f), out _, out float along) > 0.28f) return default;
         return (true, Parries && Steering && (_swept > 0f || SpeedAt(along, 1f / Engine.PhysicsTicksPerSecond).Length() > ParrySpeed * 1.5f));

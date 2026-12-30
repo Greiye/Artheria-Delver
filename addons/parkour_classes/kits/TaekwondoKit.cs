@@ -4,7 +4,7 @@ namespace ParkourClasses;
 
 // The Monk with nothing but kicks, thrown high, middle or low, best at the end of their reach. RT holds a leg chambered: the kick out of it is
 // faster, but there is no slipping or parrying on one foot and any blow puts them on the floor. The big ones come out of a full turn.
-public class TaekwondoKit : MonkKit
+public partial class TaekwondoKit : MonkKit
 {
     public override ClassDefinition Definition { get; } = Body("Taekwondo", 13, new(0.93f, 0.93f, 0.93f));
 
@@ -19,16 +19,20 @@ public class TaekwondoKit : MonkKit
 
     private static readonly string[] Heights = ["High", "Middle", "Low"];
     private int _height = 1;
-    private bool Chambered => Host.KitHasButtons && Held("monk_power") && !InMotion;
+    private bool Chambered => !Steers && Host.KitHasButtons && Held("monk_power") && !InMotion;
 
     protected override string Combo => "XXY";
     protected override bool Armoured => false;
-    protected override bool CanDefend => !Chambered;
-    protected override void WasHurt() { if (Chambered) Knock(Self, 1f); }
+    protected override bool CanDefend => !Chambered && !KneeUp;
+    protected override void WasHurt() { if (Chambered || KneeUp) Knock(Self, 1f); }
+    protected override bool HasStances => !Steers;
+    protected override void Always(float dt) => TickLegs(dt);
+    public override KitPose Pose => Steers && KneeUp ? new(KitPoseKind.Guard) : base.Pose;
+    public override float MoveScale => !Steers ? base.MoveScale : Host.LimbsBusy ? 0.15f : KneeUp ? 0.35f : 1f;
     protected override void Swap() => _height = (_height + 1) % 3;
     protected override void Open() { base.Open(); }
 
-    public override string Label(PadSlot slot) => slot switch
+    public override string Label(PadSlot slot) => (Steers ? SteeredLabel(slot) : null) ?? slot switch
     {
         PadSlot.X => "Quick kick",
         PadSlot.Y => Power && Staggered() != null ? "Finisher" : CanLeap ? "Tornado kick" : Toward < -0.5f ? "Spinning hook kick" : "Round kick",
@@ -43,6 +47,7 @@ public class TaekwondoKit : MonkKit
     [
         PadLayer.Of("", "In combat", (PadSlot.X, "Quick kick"), (PadSlot.Y, "Round kick. Forward: tornado kick. Back: spinning hook kick"), (PadSlot.B, "Spinning back kick. At a run: 540 kick"), (PadSlot.RB, "Step in or out"), (PadSlot.LT, "Parry"),
             (PadSlot.RT, "Chamber (hold): faster kicks. In a parkour move: kick. In a wall run: 540 kick"), (PadSlot.LB, "Kick low, high or middle")),
+        PadLayer.Of("Lock", "locked on, in the specialized layout: the right stick raises a knee", (PadSlot.RT, "Kick. Middle: front kick. Side: roundhouse. Up: axe kick"), (PadSlot.LB, "Turning kicks (hold): back, hook, tornado, sweep"), (PadSlot.Y, "Finisher, on someone staggered")),
         PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "In a wall run: spinning heel. Just stepped: back kick")),
     ];
     public override Strike FinishingBlow => HookKick with { Low = 0f };
@@ -54,7 +59,7 @@ public class TaekwondoKit : MonkKit
     };
 
     public override string SheetNote => "High kicks hit hardest and pass over the crouched, low ones slow, middle ones break balance.";
-    public override string Status => $"{Heights[_height]} kicks{(Chambered ? "   CHAMBERED" : "")}{(Opening ? "   OPENING" : "")}";
+    public override string Status => Steers ? KneeUp ? $"{(LeftLeg ? "Left" : "Right")} knee up" : "Stick: raise a knee" : $"{Heights[_height]} kicks{(Chambered ? "   CHAMBERED" : "")}{(Opening ? "   OPENING" : "")}";
 
     protected override (float, float, float, float) SlipStep(Vector3 wishDir) => (DodgeRules.Step.Distance, DodgeRules.Step.Time, 0.2f, DodgeRules.Cooldown);
 
@@ -72,6 +77,12 @@ public class TaekwondoKit : MonkKit
 
     protected override void Fight(Vector3 wishDir)
     {
+        if (Steers)
+        {
+            if (Staggered() is { } open && Pressed("monk_right")) { Finish(open); return; }
+            Kick();
+            return;
+        }
         bool x = Pressed("monk_left"), y = !x && Pressed("monk_right"), b = !x && !y && Pressed("monk_kick");
         if (!x && !y && !b) return;
         if (y && Power && Staggered() is { } victim) { Finish(victim); return; }

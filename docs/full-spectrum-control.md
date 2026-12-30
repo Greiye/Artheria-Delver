@@ -130,6 +130,20 @@ Context button, dojo, clip UI, floating text (2026-12-26 evening):
   distance fade, scale clamp, throttled occlusion fade. Minimal
   keeps prompt + locked status; Hidden hides all floating text.
 
+Taekwondo, locked on, specialized layout (`taekwondo/`, on by default,
+`TaekwondoKit.SteeredKicks`): the stick steers a leg instead of drawing.
+- Stick past 0.2 raises a knee: left half = left leg, right half = right.
+  RT kicks from there; let go and the foot goes down. No lock = camera.
+- Within 0.35 of centre = front kick; |x| >= 0.4 = roundhouse; above =
+  axe; below = low front kick. Height 0.42-1.64 m by stick y.
+- LB held + RT = turning kick (fixed clips): back / hook / tornado (540
+  at a run) / sweep below.
+- The leg is a `Sword` with a `SteeredLimb` body: it lands where it
+  touches, damage 0.35-1.0 by speed and squareness. Up to 0.8 m slide in.
+- Raised shin stops kicks at its height. On one leg: 1 s free, then 50
+  balance/s; a blow that lands floors you. Kicking a sword's edge cuts
+  the leg for half the sword's damage.
+Gestures, with no lock or steering off:
 Taekwondo: FlickUp=Front kick, Sweep=Roundhouse, Arc=Crescent,
 FlickDown=Axe, Circle=Hook kick, HoldRelease=Back kick. Stats
 (reach/windup/recover/damage): Front 1.9/.10/.18/8, Roundhouse

@@ -92,7 +92,7 @@ public class MonkKit : ClassKit
     private void OnStruck(HitInfo hit, HitResult result, float damage)
     {
         if (result == HitResult.Evaded && (_slipping > 0f || Self.HeadOffLine)) Open();
-        if (damage > 0f) WasHurt();
+        if (damage > 0f && result == HitResult.Hit) WasHurt();
     }
 
     private void OnParried(HitInfo hit)

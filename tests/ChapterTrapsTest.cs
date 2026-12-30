@@ -91,6 +91,10 @@ public partial class ChapterTrapsTest : Node
     private async Task Cavern()
     {
         await Open(2);
+        // Part 2 starts with the climb up to the temple: past it
+        _player.GetParent().GetNode<DelveIntro>("DelveIntro").QueueFree();
+        _chapter.StartDungeon();
+        await Frames(5);
         Check("Only the traps of the floor one is on run", Awake(_chapter.CavernTraps) && !Awake(_chapter.GalleryTraps) && !Awake(_chapter.AscentTraps));
         Put(0f, 0.1f, -28f);
         await Walk(0f, -23.8f);
@@ -167,23 +171,23 @@ public partial class ChapterTrapsTest : Node
         await Open(4);
         Check("Floor 3 wakes its own", Awake(_chapter.AscentTraps) && !Awake(_chapter.GalleryTraps));
         _heard.Clear();
-        Put(0f, -10.4f, 81.6f);
-        Check("Floor 3: flames out of the step", await Until(() => _struck > 0, 400) && _heard.Contains("trap_flame"), $"stamina {Self.Stamina:0}");
-        Put(1.1f, -10.4f, 81.6f);
+        Put(0f, -9.3f, 81.6f);
+        Check("Floor 3: flames out of the stairs", await Until(() => _struck > 0, 400) && _heard.Contains("trap_flame"), $"stamina {Self.Stamina:0}");
+        Put(1.1f, -9.3f, 81.6f);
         await Frames(400);
         Check("Between two jets one is safe", _struck == 0, $"{_struck}");
-        Put(2.5f, -7.4f, 89.5f);
+        Put(2.5f, -6.7f, 89.5f);
         Check("A press comes down and floors one", await Until(() => _struck > 0, 500) && Self.Floored > 0f && await Until(() => _heard.Contains("trap_crush"), 60), $"floored {Self.Floored:0.0}");
-        Put(0f, -7.4f, 87.6f);
+        Put(0f, -7.3f, 87.6f);
         await Walk(0f, 91.4f);
         Check("Between the two there is a way", _struck == 0 && At.Z > 91f, $"{At}");
-        Put(-1.5f, -4.4f, 98.3f);
-        Check("Spikes on the sixth step", await Until(() => _struck > 0, 500), $"stamina {Self.Stamina:0}");
-        Put(0f, -4.4f, 96.6f);
+        Put(-1.5f, -3.8f, 98.3f);
+        Check("Spikes on the stairs above", await Until(() => _struck > 0, 500), $"stamina {Self.Stamina:0}");
+        Put(0f, -4.3f, 96.6f);
         bool through = false;
         for (int wait = 0; wait < 14 && !through; wait++)
         {
-            Put(0.5f, -4.4f, 96.6f);
+            Put(0.5f, -4.3f, 96.6f);
             await Frames(1 + wait * 13);
             Fresh();
             await Walk(0.5f, 100.3f);

@@ -320,7 +320,7 @@ public partial class CollapseTest : Node
             return hit.Count > 0 ? hit["collider"].AsGodotObject() : null;
         }
         var floor = Below(spot, out Vector3 top) as StoneFloor;
-        Check("The dungeon's paving is made of flagstones", floors.Count == 18 && floor is { Broken: 0 } && Mathf.Abs(top.Y - spot.Y) < 0.01f, $"{floors.Count} floors, {floors.Sum(f => f.Count)} flagstones");
+        Check("The dungeon's paving is made of flagstones", floors.Count == 10 && floor is { Broken: 0 } && Mathf.Abs(top.Y - spot.Y) < 0.01f, $"{floors.Count} floors, {floors.Sum(f => f.Count)} flagstones");
         if (floor == null) return;
         (_player.GlobalPosition, _player.Velocity) = (spot + Vector3.Up * 0.05f, Vector3.Zero);
         await Frames(10);

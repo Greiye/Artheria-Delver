@@ -24,6 +24,7 @@ string save = group.ToJson().ToJsonString();                    // and Restore(J
 | `Senses`, `Alert`, `Conditions`, `Traits` | Doubt, then certainty. A shared alert level. Stun and blinding. Levels of sight, hearing and intelligence |
 | `Habits`, `Memory`, `Unlocks` | Counters what someone keeps doing. Grudges and gratitude. Behavior that opens as play goes on |
 | `Roles`, `Needs`, `Barks` | Who does what. Business of their own. Saying what they are really doing |
+| `Ring` | Places round a target, shared out among friends: who holds the front, who goes behind, who waits in the second row |
 | `Toying` | Watches from afar, shoots close by, wounds without killing |
 | `Human`, `Mimic` | Late, imperfect and distracted like a person. Moves as recorded people did (none are recorded yet) |
 | `Switches`, `Blackboard`, `Tree`, `Rng` | On/off for each part. Values that expire. A small behavior tree. Seeded random numbers |

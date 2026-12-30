@@ -32,6 +32,7 @@ public partial class DialogueTest : Node
         string[] files = ["res://dialogue/common.dialogue", "res://dialogue/act1/chapter01_tavern.dialogue", "res://dialogue/act1/delve_intro.dialogue"];
         var members = typeof(DialogueState).GetMembers(BindingFlags.Public | BindingFlags.Instance)
             .Select(m => m.Name).ToHashSet();
+        var delve = typeof(DelveTalk).GetMembers(BindingFlags.Public | BindingFlags.Instance).Select(m => m.Name).ToHashSet();
         foreach (string file in files)
         {
             var resource = GD.Load<Resource>(file);
@@ -39,7 +40,7 @@ public partial class DialogueTest : Node
             string text = FileAccess.GetFileAsString(file);
             Check($"{file} no random lines", !text.Contains("\n%") && !text.Contains("[["));
             foreach (Match m in Regex.Matches(text, @"(?:\$>|if)\s+([A-Za-z_][A-Za-z0-9_]*)"))
-                Check($"{file} allowlist {m.Groups[1].Value}", members.Contains(m.Groups[1].Value));
+                Check($"{file} allowlist {m.Groups[1].Value}", (file == files[2] ? delve : members).Contains(m.Groups[1].Value));
         }
 
         var tavern = GD.Load<Resource>(files[1]);

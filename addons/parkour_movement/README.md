@@ -26,6 +26,10 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
 - Support nodes, all optional: `ParkourCamera`, `ParkourRagdoll`,
   `MoveSounds`, `SlowMotion`, `ZipLine`, `ButtonMap`/`PadButtons`,
   `MoveList` (menu data).
+- Limb climbing holds may move: whoever is on one rides along, limb by limb. Give a
+  hold the metadata `faces` when no wall is behind it; its +Z is then the way out.
+  `KeepClear` lets the host push the body out of what it climbs, `LimbButtons` off
+  frees the four limb buttons.
 - Ragdoll joints keep to human ranges of motion (`ParkourRagdoll.Legal`).
   `ParkourRagdoll.JointForced(joint, degrees)` tells when the ground or a hold
   bent one at least 15° past its range, e.g. `"Left knee", 32`. Nothing uses it

@@ -31,6 +31,7 @@ public partial class ParkourMotor : Node
     public AgilityRow Row => Allowed(AllowMagic ? FullRow : RealRow());   // what the character can do right now
     private AgilityRow FullRow => Agility?.Row ?? AgilityTable.Default;
 
+    public bool WalkOnly { get; set; }                          // no moves at all, whatever is pressed: the host walks and runs
     public bool FaceView { get; set; }                          // set by the host while the character faces the view, e.g. aiming: then backing off an edge falls backward
     public Vector3 AirFacing { get; private set; }              // the way they were heading when they left the ground; air steering doesn't turn it
 
@@ -65,6 +66,7 @@ public partial class ParkourMotor : Node
     public StepResult Step(double delta, Vector3 velocity, Vector3 wishDir)
     {
         UpdateStamina((float)delta);
+        if (WalkOnly) return new StepResult { Velocity = velocity };
         StepAirSpin((float)delta);
         UpdateLocomotionInputs((float)delta);
         bool busy = ReadPresses((float)delta, velocity);

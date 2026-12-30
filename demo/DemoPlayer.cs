@@ -341,7 +341,7 @@ public partial class DemoPlayer : CharacterBody3D
         return $"{Familiarity.LevelName(weapon)} {Mathf.FloorToInt(Familiarity.Level(weapon) * 100f + 0.01f)}%{(lost >= 0.005f ? $" (new weight -{lost * 100f:0})" : "")}{(parts >= 0.005f ? $" (new parts -{parts * 100f:0})" : "")}";
     }
 
-    private bool MovesLimbs => Motor.IsRagdolling || Motor.IsLimbClimbing;
+    private bool MovesLimbs => Motor.IsRagdolling || Motor.IsLimbClimbing && Motor.LimbButtons;
 
     // The action each of the panel's rows is outside combat
     private string ActionNow(PadSlot slot) => slot switch
@@ -358,6 +358,7 @@ public partial class DemoPlayer : CharacterBody3D
     private string ButtonNow(PadSlot slot) => slot switch
     {
         _ when Classes.Self.HeldBy != null || !Classes.Self.IsAlive => "",
+        _ when Bare => slot switch { PadSlot.L3 => "Sprint", PadSlot.X when _usingPad => InteractPrompt == "" ? "" : "Interact", _ => "" },
         PadSlot.A when Motor.IsRagdolling => "Tuck",
         PadSlot.LT when MovesLimbs => "Left hand",
         PadSlot.RT when MovesLimbs => "Right hand",
@@ -645,7 +646,7 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.PowerOnTrigger = Motor.PrimeStanceEnabled && (_usingPad || Input.IsActionPressed(ButtonMap.Id("prime_stance")));
         Power.Hidden = !_allHudVisible;
         Motor.RollAction = ButtonMap.Id(parkourControls ? "roll" : "");
-        Motor.RagdollInputEnabled = Classes.Kit is not ParkourClasses.BardKit { Playing: true };
+        Motor.RagdollInputEnabled = !(NoLimpOnPad && _usingPad) && Classes.Kit is not ParkourClasses.BardKit { Playing: true };
         float yaw = Rotation.Y;
         Look(dt / (float)Engine.TimeScale); // looking round stays quick in slow motion
         bool rounds = Mathf.Abs(Motor.ViewTurn) > 0.0001f;
@@ -666,9 +667,12 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.MustCrawl = Classes.Self.Crawling;
         HoldMode();
         ReadReload(dt);
-        ReadWheel(dt);
-        ReadOrbs(dt);
-        if (Orbs.Held == SpellOrbs.OrbKind.None && !Wheel.IsOpen) ReadCombatControls(dt);
+        if (!Bare)
+        {
+            ReadWheel(dt);
+            ReadOrbs(dt);
+            if (Orbs.Held == SpellOrbs.OrbKind.None && !Wheel.IsOpen) ReadCombatControls(dt);
+        }
         Carried.Shown = Classes.Kit == null;
         KeepHold();
         if (Classes.FlickPull > 0f && HitImpact.Rules.Rumble > 0f) foreach (int pad in Input.GetConnectedJoypads()) Input.StartJoyVibration(pad, Classes.FlickPull * HitImpact.Rules.Rumble, 0f, 0.05f);
@@ -676,7 +680,12 @@ public partial class DemoPlayer : CharacterBody3D
         _sinceHurt += dt;
         if (!Classes.Self.IsAlive)
         {
-            if ((_outCold -= dt) <= 0f) { Respawn(); return; }
+            bool wasOut = _outCold > 0f;
+            if ((_outCold -= dt) <= 0f)
+            {
+                if (Downed == null) { Respawn(); return; }
+                if (wasOut) { Downed(); return; }
+            }
             wishDir = Vector3.Zero;
         }
         else if (_sinceHurt > HealDelay && !(Wounds.Enabled && Classes.Self.Bleeding))
@@ -821,7 +830,14 @@ public partial class DemoPlayer : CharacterBody3D
     }
 
     // Nothing over the picture during a camera shot, unless it was hidden already
-    public void Cinematic(bool on) { if (_allHudVisible) SetHudLayersVisible(!on); }
+    public void Cinematic(bool on)
+    {
+        if (_allHudVisible) SetHudLayersVisible(!on);
+        _filming = on;
+        ShowOverlays();
+        if (FloatingLabels.Instance is { } labels && IsInstanceValid(labels)) labels.Visible = !on;
+        if (Animator?.Hints is { } hints) hints.Visible = !on && Ui.Effective == UiMode.Full;
+    }
 
     private void SetHudLayersVisible(bool visible)
     {
@@ -880,6 +896,33 @@ public partial class DemoPlayer : CharacterBody3D
         Respawn();
     }
 
+    // Asked instead of coming to by themselves, for a game over screen. It calls Respawn
+    public Action Downed { get; set; }
+
+    // The pad's button for going limp does something else here
+    public bool NoLimpOnPad { get; set; }
+
+    // Hands empty and nothing learned: walk, run, look and interact, and that is all
+    public bool Bare
+    {
+        get => Motor.WalkOnly;
+        set
+        {
+            Motor.WalkOnly = GameMode.InCity = value;
+            if (!value) return;
+            UseClass("None");
+            Carry(null);
+        }
+    }
+
+    // One weapon and no other. Null is none
+    public void Carry(WeaponItem item)
+    {
+        Weapons.Draw(Weapon.None);
+        Weapons.Items.Clear();
+        if (item != null) Weapons.Items.Add(item);
+    }
+
     public void Respawn()
     {
         GlobalPosition = _spawn;
@@ -929,11 +972,14 @@ public partial class DemoPlayer : CharacterBody3D
         // (~1.1 KB/frame at idle, perf hunt 2026-12-26). Text is identical.
         var hud = _hudBuilder;
         hud.Clear();
-        hud.Append(_hudHead);
-        hud.Append("Speed ");
-        AppendNum(hud, flat.Length(), "0.0");
-        hud.Append(" m/s");
-        hud.Append(_hudStats);
+        if (!Bare)
+        {
+            hud.Append(_hudHead);
+            hud.Append("Speed ");
+            AppendNum(hud, flat.Length(), "0.0");
+            hud.Append(" m/s");
+            hud.Append(_hudStats);
+        }
         if (MetersOnScreen && Motor.UseStamina && Motor.Stamina < 1f)
         { hud.Append("Stamina "); AppendNum(hud, Motor.Stamina * 100f, "0"); hud.Append("%\n"); }
         if (MetersOnScreen && Motor.LimitedGrip && Motor.Grip < 1f)
@@ -963,7 +1009,7 @@ public partial class DemoPlayer : CharacterBody3D
         }
         if (Classes.Kit != null && UseFamiliarity) hud.Append($"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n");
         if (SlowMotion.IsSlow) hud.Append("SLOW MOTION\n");
-        hud.Append(MomentumLines[Mathf.Clamp(Mathf.RoundToInt(Motor.Momentum * 20f), 0, 20)]);
+        if (!Bare) hud.Append(MomentumLines[Mathf.Clamp(Mathf.RoundToInt(Motor.Momentum * 20f), 0, 20)]);
         if (MetersOnScreen) hud.Append(LastLine());
         if (Task != "") { hud.Append("\n"); hud.Append(MoveList.Fill(Task, _usingPad)); }
         if (!BuilderEquals(hud, _hudText)) Hud.Text = _hudText = hud.ToString();
@@ -1028,7 +1074,7 @@ public partial class DemoPlayer : CharacterBody3D
 
     private string Help()
     {
-        var key = (_usingPad, Classes.Kit == null, ButtonMap.Version, PadButtons.NintendoStyle);
+        var key = (_usingPad, Classes.Kit == null, ButtonMap.Version * 2 + (Bare ? 1 : 0), PadButtons.NintendoStyle);
         if (_helpText != null && _helpFor == key) return _helpText;
         _helpFor = key;
         return _helpText = HelpText();
@@ -1036,6 +1082,7 @@ public partial class DemoPlayer : CharacterBody3D
 
     private string HelpText()
     {
+        if (Bare) return _usingPad ? "Left stick moves, right stick looks" : $"{string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)))} move, mouse looks";
         string walk = string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)));
         string camera = !ButtonMap.Of("reset", _usingPad).Any(e => e.IsAction("camera_view")) ? "{camera_view} camera, {reset} start over" : "{camera_view} camera, hold it to start over";
         return MoveList.Fill(_usingPad

@@ -24,6 +24,7 @@ public partial class ClassAlly : ClassEnemy
     public override void _Ready()
     {
         (Combatant.Team, Combatant.Leader) = (Squad.Leader.Team, Squad.Leader);
+        Human = false;      // whether they can fall is up to the orders
         base._Ready();
         Player.Weapons.Ignore(GetRid(), true);      // the player's shots and knives go past
         _paint = CombatFx.Glow(Green);

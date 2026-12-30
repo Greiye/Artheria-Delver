@@ -61,7 +61,6 @@ public partial class TavernCampaign : Node3D
 
     public override void _Ready()
     {
-        Player.Classes.Spared += Spared;
         AddChild(new StaticBody3D { Name = "Ground", Position = Vector3.Down * 0.52f });
         var ground = GetNode<StaticBody3D>("Ground");
         ground.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(90f, 1f, 130f) } });
@@ -90,7 +89,6 @@ public partial class TavernCampaign : Node3D
 
     public override void _ExitTree()
     {
-        if (IsInstanceValid(Player)) Player.Classes.Spared -= Spared;
         Night(false);
     }
 
@@ -224,18 +222,14 @@ public partial class TavernCampaign : Node3D
         }
     }
 
-    private void Spared(Combatant foe)
-    {
-        if (!_foes.Any(f => f.Combatant == foe)) return;
-        foe.Yielded = ForGood;
-        Beaten++;
-    }
-
     private ClassEnemy Add(string kind, Vector3 at, EnemySquad squad, float size = 1f, bool leader = false)
     {
         Tune();
         var foe = Player.MakeFoe(kind, GlobalPosition + at + Vector3.Up * 0.05f, squad, at.X > 3f ? Mathf.Pi * 0.5f : at.X < -3f ? -Mathf.Pi * 0.5f : 0f, size, leader);
-        foe.Combatant.Died += () => { if (_foes.Contains(foe)) Beaten++; };
+        bool counted = false;
+        void Count() { if (!counted && _foes.Contains(foe)) { counted = true; Beaten++; } }
+        foe.Combatant.WentDown += Count;
+        foe.Combatant.Died += Count;
         _foes.Add(foe);
         foe.Brain.Notice(Player.Classes.Self);
         return foe;

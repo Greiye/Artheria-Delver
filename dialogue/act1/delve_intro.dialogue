@@ -1,91 +1,147 @@
 ~ gossip
-patron: New in town? Get something sharp before you go in the tavern. The Dealmaker's boys are in a mood tonight.
+patron: New in town? Get something sharp before you go in the tavern. The Dealmaker's boys are in a mood tonight. [#mood=worried]
 patron: The stall with the red awning. She sells to anyone.
 => END
 
+~ stall
+shopkeeper: What weapon tonight? [#mood=pleased]
+- "The longsword." => longsword
+- "The twin daggers." => daggers
+- "The carved staff." => staff
+- "The spear." => spear
+- "The axe." => axe
+=> END
+
+~ another
+shopkeeper: Looking is free. Which one? [#mood=neutral]
+- "The longsword." => longsword
+- "The twin daggers." => daggers
+- "The carved staff." => staff
+- "The spear." => spear
+- "The axe." => axe
+=> END
+
 ~ longsword
-if HasFlag("tried_other")
-	shopkeeper: Back to steel, then. Nobody regrets steel.
-shopkeeper: Longsword. That makes you a Fighter. A string of cuts, one heavy swing, and a shove for when the wall is close.
+if HasFlag("saw_longsword")
+	shopkeeper: Back to steel, then. Nobody regrets steel. [#mood=pleased, #show=longsword]
+shopkeeper: Longsword. That makes you a Fighter. A string of cuts, one heavy swing, and a shove for when the wall is close. [#mood=neutral, #show=longsword]
 - "I'll take it." (50 gold) [if Gold >= 50 /]
-	shopkeeper: Edge toward them. You'd be surprised how many forget.
+	shopkeeper: Edge toward them. You'd be surprised how many forget. [#mood=pleased]
 	$> TakeGold(50)
-	$> SetFlag("bought")
-- "Let me look around."
-	shopkeeper: Looking is free.
+	$> Pick("longsword")
+- "Show me another."
 	$> SetFlag("tried_other")
+	$> SetFlag("saw_longsword")
+	=> another
 => END
 
 ~ daggers
 if HasFlag("tried_other")
-	shopkeeper: Changed your mind for something quieter. I saw nothing.
-shopkeeper: Twin daggers. A Rogue's trade. Left hand, right hand, and a throw for the one running away.
+	shopkeeper: Changed your mind for something quieter. I saw nothing. [#mood=pleased, #show=daggers]
+shopkeeper: Twin daggers. A Rogue's trade. Left hand, right hand, and a throw for the one running away. [#mood=suspicious, #show=daggers]
 - "I'll take them." (50 gold) [if Gold >= 50 /]
-	shopkeeper: Then I never sold them to you.
+	shopkeeper: Then I never sold them to you. [#mood=suspicious]
 	$> TakeGold(50)
-	$> SetFlag("bought")
-- "Let me look around."
-	shopkeeper: Hands where I can see them.
+	$> Pick("daggers")
+- "Show me another."
 	$> SetFlag("tried_other")
+	$> SetFlag("saw_daggers")
+	=> another
 => END
 
 ~ staff
 if HasFlag("tried_other")
-	shopkeeper: So the plain ones didn't sing to you. This one does.
-shopkeeper: Carved staff. For a Wizard. Call fire, air, water or earth, mix two, then let it go. Stay out of arm's reach.
+	shopkeeper: So the plain ones didn't sing to you. This one does. [#mood=pleased, #show=staff]
+shopkeeper: Carved staff. For a Wizard. Call fire, air, water or earth, mix two, then let it go. Stay out of arm's reach. [#mood=thinking, #show=staff]
 - "I'll take it." (50 gold) [if Gold >= 50 /]
-	shopkeeper: Not at my awning. Please.
+	shopkeeper: Not at my awning. Please. [#mood=worried]
 	$> TakeGold(50)
-	$> SetFlag("bought")
-- "Let me look around."
-	shopkeeper: It will wait. It has waited longer than you've lived.
+	$> Pick("staff")
+- "Show me another."
 	$> SetFlag("tried_other")
+	$> SetFlag("saw_staff")
+	=> another
 => END
 
 ~ spear
 if HasFlag("tried_other")
-	shopkeeper: Ah. You counted how far the others reach.
-shopkeeper: Spear. Fought like a staff, so you'd be a Staff Fighter. Wide sweeps, a hard smash, and you can vault on it.
+	shopkeeper: Ah. You counted how far the others reach. [#mood=pleased, #show=spear]
+shopkeeper: Spear. Fought like a staff, so you'd be a Staff Fighter. Wide sweeps, a hard smash, and you can vault on it. [#mood=neutral, #show=spear]
 - "I'll take it." (50 gold) [if Gold >= 50 /]
-	shopkeeper: Keep them at the far end and you'll keep your teeth.
+	shopkeeper: Keep them at the far end and you'll keep your teeth. [#mood=pleased]
 	$> TakeGold(50)
-	$> SetFlag("bought")
-- "Let me look around."
-	shopkeeper: Mind the lantern when you turn.
+	$> Pick("spear")
+- "Show me another."
 	$> SetFlag("tried_other")
+	$> SetFlag("saw_spear")
+	=> another
 => END
 
 ~ axe
 if HasFlag("tried_other")
-	shopkeeper: Done with the pretty ones? Good.
-shopkeeper: Axe. A Brawler's friend. Swing it, throw it, and when it's gone use a chair. Or your boots.
+	shopkeeper: Done with the pretty ones? Good. [#mood=pleased, #show=axe]
+shopkeeper: Axe. A Brawler's friend. Swing it, throw it, and when it's gone use a chair. Or your boots. [#mood=pleased, #show=axe]
 - "I'll take it." (50 gold) [if Gold >= 50 /]
-	shopkeeper: Ha! The tavern's that way. You'll fit right in.
+	shopkeeper: Ha! The tavern's that way. You'll fit right in. [#mood=pleased]
 	$> TakeGold(50)
-	$> SetFlag("bought")
-- "Let me look around."
-	shopkeeper: Don't take long. It gets bored.
+	$> Pick("axe")
+- "Show me another."
 	$> SetFlag("tried_other")
+	$> SetFlag("saw_axe")
+	=> another
 => END
 
 ~ bar
-barkeeper: You're not from here. What'll it be?
+barkeeper: You're not from here. What'll it be? [#mood=suspicious]
 - Put a coin on the bar. "I'm looking for the Dealmaker."
-	barkeeper: Not so loud.
+	barkeeper: Not so loud. [#mood=worried]
 - "Something strong. And the Dealmaker."
-	barkeeper: You get the first one. The second one gets you.
+	barkeeper: You get the first one. The second one gets you. [#mood=worried]
 patron: ...
-thug: Who's asking for the boss?
-barkeeper: Take it outside, lads.
-thug: No. Here's fine.
+thug: Who's asking for the boss? [#mood=angry]
+barkeeper: Take it outside, lads. [#mood=worried]
+thug: No. Here's fine. [#mood=angry]
 => END
 
 ~ offer
-dealmaker: He was called the Dealbreaker. When I regretted a deal, he broke it.
-dealmaker: And you broke him. So now I'm a man down, and you're a stranger with quick hands.
+dealmaker: He was called the Dealbreaker. When I regretted a deal, he broke it. [#mood=thinking]
+dealmaker: And you broke him. So now I'm a man down, and you're a stranger with quick hands. [#mood=pleased]
 - "What's the job?"
-	dealmaker: There's a temple past the old road. Something in it hums. I want it.
+	dealmaker: There's a temple past the old road. Something in it hums. I want it. [#mood=suspicious]
 - "What does it pay?"
-	dealmaker: You keep what gold you can carry. I keep the thing that hums.
-dealmaker: Nobody I've sent has come back up. Let's talk about what I lend you.
+	dealmaker: You keep what gold you can carry. I keep the thing that hums. [#mood=pleased]
+dealmaker: Nobody I've sent has come back up. Let's talk about what I lend you. [#mood=worried]
+=> END
+
+~ loan
+dealmaker: A torch, a rope, a grapple. Which of them am I never seeing again? [#mood=thinking]
+=> terms
+
+~ terms
+dealmaker: Fetch me the thing that hums, and pick what you want on your back when you go in. [#mood=neutral]
+- "Torch, rope and the grapple." (Charisma 14) [if Rate >= 2 /]
+	$> Agree(2)
+- "The torch and the rope." (Charisma 10) [if Rate >= 1 /]
+	$> Agree(1)
+- "Just the torch."
+	$> Agree(0)
+- "You can do better than that." (risks what he offers) [if Pushes < 1 /]
+	$> Push()
+	dealmaker: Fine. New terms, delver. [#mood=suspicious]
+	=> terms
+dealmaker: Then we have a deal. I don't regret many. [#mood=pleased]
+=> END
+
+~ reward
+dealmaker: You came back up. I had money on the other thing. [#mood=surprised]
+dealmaker: {{Gold}} gold, and you knew it was a battery. So. What does a rich delver do with it? [#mood=pleased]
+- "I keep the gear you lent me." (200 gold) [if Gold >= 200 /]
+	$> Spend("buyout")
+	dealmaker: Then it was never a loan. I like you less already. [#mood=suspicious]
+- "Put it into The Last Coin." (300 gold) [if Gold >= 300 /]
+	$> Spend("upgrade")
+	dealmaker: New tables. You did break the old ones. [#mood=pleased]
+- "The gold stays with me."
+	dealmaker: Gold always says that. [#mood=thinking]
+dealmaker: Get some sleep. That thing you woke up was the small one. [#mood=worried]
 => END

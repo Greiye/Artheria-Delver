@@ -269,6 +269,7 @@ public partial class SoldierAnimator : Node
         skeleton.AddChild(Slip = new ParkourClasses.SlipBody());
         var legs = StepFeet.LegIk();
         skeleton.AddChild(Kicks = new ParkourClasses.KickLegs { Ik = legs, Offset = () => Player.Smoother.Offset });
+        ClimbPose.Add(skeleton, motor);
         var ik = new HandIK();
         skeleton.AddChild(ik);
         skeleton.AddChild(Sway = new HandSway { Amount = WeaponWeight, Tired = () => Mathf.Max(motor.Exertion, 1f - Player.Classes.Self.Stamina / Player.Classes.Self.FullStamina), Grip = () => motor.LimitedGrip && motor.IsGripping ? motor.Grip : 1f });

@@ -39,7 +39,7 @@ public sealed record EnemyPlaybook(float Stand, EnemyMove[] Moves, string Guard 
         ["Sorcerer"] = new(8f, [new("X X X", 3f, 20f, 2f), new("RT*0.95", 4f, 20f, 2f, 3f), new("Y X X", 4f, 16f, 1f, 9f), new("B", 0f, 2.6f, 5f, 3f)]),
         ["Wizard"] = new(9f, [new("X Y RT", 4f, 20f, 2f, 2f), new("B Y RT", 4f, 18f, 2f, 3f), new("X B B RT", 4f, 14f, 1f, 6f), new("LB Y RT", 4f, 16f, 1f, 5f), new("Y X RT", 0f, 3.5f, 4f, 2f)]),
         ["Cartomancer"] = new(6f, [new("RT", 2f, 16f, 3f), new("LT", 3f, 16f, 2f), new("B", 2f, 12f, 1f, 5f), new("X X", 0f, 1.7f, 5f)]),
-        ["Bard"] = new(3.4f, [new("X X", 0f, 1.5f, 4f), new(Sung(Song.March), 0f, 14f, 2f, 12f), new(Sung(Song.Anthem, 4), 0f, 14f, 2f, 12f), new(Sung(Song.Lullaby), 0f, 11f, 2f, 12f), new(Sung(Song.Drums, 8), 0f, 5f, 3f, 10f), new("RT", 0f, 4f, 2f, 8f)]),
+        ["Bard"] = new(3.4f, [new("X X", 0f, 1.5f, 4f), new(Sung(Song.March), 0f, 14f, 2f, 12f), new(Sung(Song.Anthem, 4), 0f, 14f, 2f, 12f), new(Sung(Song.Lullaby), 0f, 11f, 2f, 12f), new(Sung(Song.Drums, 8), 0f, 5f, 3f, 10f), new(Sung(Song.WarDrums, 6), 0f, 6f, 2f, 14f), new("RT", 0f, 4f, 2f, 8f)]),
         ["Trapper"] = new(4.5f, [new("RT", 2.5f, 9f, 2f, 3f), new("Y", 0f, 6f, 1f, 5f), new("X X", 0f, 1.7f, 4f)]),
         ["Tinkerer"] = new(6f, [new("RT", 0f, 14f, 2f, 16f), new("Y", 0f, 14f, 2f, 16f), new("X", 0f, 1.6f, 3f), new("B", 3f, 14f, 0.5f, 9f)]),
         ["Stick Fighter"] = new(2.5f, [new("X Y X Y", 0f, 1.5f, 3f), new("X X Y", 0f, 1.5f, 2f), new("Y Y X", 0f, 1.5f, 2f), new("RT*0.7", 0f, 1.45f, 1f, 5f), new("B", 0f, 1.5f, 1f, 4f), new("LB", 0f, 1.7f, 0.5f, 8f)], "LT*0.7"),

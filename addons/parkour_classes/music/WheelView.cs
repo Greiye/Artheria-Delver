@@ -18,11 +18,11 @@ public partial class WheelView : Control
     public (int Step, string Name)[] Starts { get; set; } = [];      // where each tune begins, while none has been
     public Tune Tune { get; set; }
     public int Place { get; set; }
-    public readonly record struct Bead(int Step, float At, float Length, int Done);      // At in beats from now. Done is 1 played, -1 missed
+    public readonly record struct Bead(int Step, float At, float Length, int Done, string Mark = "");      // At in beats from now. Done is 1 played, -1 missed
     public const float Ahead = 5.5f;                // beats of the verse in sight
     public List<Bead> Lane { get; set; }            // instead of the tune: notes that slide to a line, a beat as wide as it is long
     public float LaneBar { get; set; }              // where some bar begins, from now
-    public int LaneMeter { get; set; } = 4;
+    public float LaneMeter { get; set; } = 4;
     public bool Strong { get; set; }                // the first beat of a bar
     public string Title { get; set; } = "";
     public float Pulse { get; set; }                // 0 on the beat, to 1 at the next
@@ -100,6 +100,7 @@ public partial class WheelView : Control
             float tail = Mathf.Min(bead.Length - 0.35f, end - bead.At) * beat;
             if (bead.Length > 1.2f && tail > 11f) DrawLine(spot + new Vector2(11f, 0f), spot + new Vector2(tail, 0f), ink with { A = ink.A * 0.45f }, 5f, true);
             Arrow(spot, bead.Step, ink);
+            if (bead.Mark != "") Text(spot + new Vector2(11f, -5f), bead.Mark, 11, ink);
         }
     }
 

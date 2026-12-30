@@ -170,6 +170,7 @@ public class MonkKit : ClassKit
         var (distance, time, untouchable, wait) = SlipStep(wishDir);
         bool step = wishDir.LengthSquared() > 0.01f;
         if (step && !Go(new(distance, time), wishDir)) return false;
+        if (step && this is not BoxerKit) Host.Stepped(wishDir);
         if (!Self.Spend(SlipCost)) return false;
         Striker.Cancel();
         Self.Guarding = false;

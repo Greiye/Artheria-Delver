@@ -108,6 +108,8 @@ public class RangerKit : ClassKit
         _ => "",
     };
 
+    internal protected override bool QuickPick(int which) { _now = which; return true; }
+
     public override void Tick(float dt, Vector3 wishDir)
     {
         _now = Choose("ranger_arrow", _now, 4, dt);

@@ -63,7 +63,7 @@ public partial class UpperBody : SkeletonModifier3D
         _ray ??= new PhysicsRayQueryParameters3D { Exclude = new Godot.Collections.Array<Rid> { Motor.Body.GetRid() } };
         (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, Motor.WorldMask);
         using var hit = Motor.Body.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
-        return hit.Count == 0 ? null : (hit["position"].AsVector3(), hit["normal"].AsVector3());
+        return hit.Count == 0 ? null : (hit[RayHit.Position].AsVector3(), hit[RayHit.Normal].AsVector3());
     }
 
     public override void _ProcessModificationWithDelta(double delta)

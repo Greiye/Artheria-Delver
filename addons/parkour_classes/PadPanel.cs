@@ -35,7 +35,7 @@ public partial class PadPanel : Control
     public System.Func<string> Extra { get; set; }                          // at the right end of that line
 
     // L3 stays the host's sprint unless the class takes it
-    public string TextFor(PadSlot slot) => slot == ClassController.ContextSlot && Classes.Context is { } move ? move.Name : Classes.SwordLabel(slot) ?? (Classes.KitListens ? (slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle ? Classes.Kit.TextFor(slot) : Parkour(slot)) : TriggerActs(slot) ? Classes.Kit.TextFor(slot) : Parkour(slot));
+    public string TextFor(PadSlot slot) => slot == ClassController.ContextSlot && Classes.Context is { } move ? move.Name : Classes is { Fighting: true, KitListens: true } && slot != PadSlot.L3 ? Classes.FightText(slot) : Classes.SwordLabel(slot) ?? (Classes.KitListens ? (slot != PadSlot.L3 || Classes.ClaimsSprint ? Classes.Kit.TextFor(slot) : Parkour(slot)) : TriggerActs(slot) ? Classes.Kit.TextFor(slot) : Parkour(slot));
     private string Parkour(PadSlot slot) => TextNow?.Invoke(slot) ?? ParkourText.GetValueOrDefault(slot, "");
     // The class's triggers, also from traversal and in the middle of a move. On a keyboard RT's key is parkour's until weapons are out
     private bool TriggerActs(PadSlot slot) => (slot == PadSlot.LT || (slot == PadSlot.RT && (UsingPad || Classes.InCombat))) && (Classes.DrawsAndActs(slot) || Classes is { TriggersLive: true, Kit.TriggersInMotion: true });
@@ -142,7 +142,7 @@ public partial class PadPanel : Control
     }
 
     // The action TextFor speaks of
-    public string ActionFor(PadSlot slot) => (slot == ClassController.ContextSlot && Classes.Context != null) || Classes.SwordLabel(slot) != null || (Classes.KitHasButtons ? slot != PadSlot.L3 || Classes.Kit.ClaimsSprintToggle : TriggerActs(slot)) ? PadLayout.ActionOf(slot) : ActionNow?.Invoke(slot) ?? PadLayout.ActionOf(slot);
+    public string ActionFor(PadSlot slot) => (slot == ClassController.ContextSlot && Classes.Context != null) || Classes.SwordLabel(slot) != null || (Classes.KitHasButtons ? slot != PadSlot.L3 || Classes.ClaimsSprint : TriggerActs(slot)) ? PadLayout.ActionOf(slot) : ActionNow?.Invoke(slot) ?? PadLayout.ActionOf(slot);
 
     private void Bars(Vector2 o, Combatant self)
     {

@@ -532,6 +532,7 @@ public partial class DemoPlayer : CharacterBody3D
     {
         Loadout = loadout;
         Classes.Use(loadout?.Kit(KitNamed));
+        RecallLayout();
         if (GameMode.Debug) ApplyMode();
         Motor.Mode = Classes.Kit is ParkourKit || Classes.Kit?.Definition.Agility >= 12 ? LocomotionMode.Parkour : LocomotionMode.Default;
         if (Classes.Kit?.As<RangerKit>() is { } ranger) ranger.Bow = Weapons.Pick(Weapon.Bow);     // one made at the bench, if there is any
@@ -621,7 +622,7 @@ public partial class DemoPlayer : CharacterBody3D
         }
         else if (ButtonMap.Hit(e, "camera_view")) NextView();
         else if (ButtonMap.Hit(e, "reset")) Respawn();
-        if (ButtonMap.Hit(e, "sprint_toggle") && !(Classes.KitHasButtons && Classes.Kit.ClaimsSprintToggle)) _sprintToggled = !_sprintToggled;
+        if (ButtonMap.Hit(e, "sprint_toggle") && !Classes.ClaimsSprint) _sprintToggled = !_sprintToggled;
     }
 
     private void NextView()
@@ -637,6 +638,7 @@ public partial class DemoPlayer : CharacterBody3D
         if (_backHeld >= 0f && (_backHeld += (float)delta) >= HoldToReset) { _backHeld = -1f; Respawn(); }
         float dt = (float)delta;
         ReadHeal(dt);
+        ReadLayout();
         ReadOverlayKeys();
         if (Input.IsActionJustPressed(ButtonMap.Id("hud_all")))
         {

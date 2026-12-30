@@ -20,6 +20,16 @@ public partial class Combatant : Node3D
     [Export] public int Team { get; set; }
     // An ally's leader: its looks and shots go past them
     public Combatant Leader { get; set; }
+    // One query for all the rays of this fighter, past their own body and whoever leads them
+    internal PhysicsRayQueryParameters3D RayPast(Vector3 from, Vector3 to, uint mask)
+    {
+        if (_ray == null || _rayLeader != Leader || _rayBody != Body) (_ray, _rayLeader, _rayBody) = (new PhysicsRayQueryParameters3D { Exclude = Own }, Leader, Body);
+        (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, mask);
+        return _ray;
+    }
+    private PhysicsRayQueryParameters3D _ray;
+    private Combatant _rayLeader;
+    private CharacterBody3D _rayBody;
     internal Godot.Collections.Array<Rid> Own => Leader == null ? new() { Body.GetRid() } : new() { Body.GetRid(), Leader.Body.GetRid() };
     [Export] public float MaxHealth { get; set; } = 100f;
     [Export] public float Radius { get; set; } = 0.35f;

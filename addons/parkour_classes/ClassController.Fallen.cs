@@ -45,7 +45,7 @@ public partial class ClassController
         if (Fallen == null) return;
         foreach (var slot in new[] { KillSlot, KnockOutSlot })
         {
-            Kit.Forget(slot);
+            ForgetButton(slot);
             if (Pad == null ? Input.IsActionJustPressed(PadLayout.ActionOf(slot)) : Pad.IsPressed(slot)) (Ending, _endHeld) = (slot, 0f);
         }
         if (Ending is not { } on) return;

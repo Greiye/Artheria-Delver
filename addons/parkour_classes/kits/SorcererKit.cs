@@ -90,6 +90,8 @@ public class SorcererKit : ClassKit
         _ => "",
     };
 
+    internal protected override bool QuickPick(int which) { _form = which; return true; }
+
     public override void Tick(float dt, Vector3 wishDir)
     {
         _form = Choose("sorcerer_shape", _form, 3, dt);

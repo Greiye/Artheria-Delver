@@ -78,6 +78,8 @@ public class TrapperKit : ClassKit
         _ => "",
     };
 
+    internal protected override bool QuickPick(int which) { Picked = which; return true; }
+
     public override void Tick(float dt, Vector3 wishDir)
     {
         Materials = Mathf.Min(MostMaterials, Materials + Scavenge * dt);

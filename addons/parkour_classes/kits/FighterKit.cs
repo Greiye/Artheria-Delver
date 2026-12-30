@@ -23,7 +23,7 @@ public class FighterKit : ClassKit
 
     private const string Knife = ParkourWeapons.WeaponFamiliarity.Knife, Fists = ParkourWeapons.WeaponFamiliarity.Unarmed;
 
-    private static readonly Strike
+    internal static readonly Strike
         Light = new(1.45f, 1.6f, 8f, 0.07f, 0.16f) { Poise = 6f, Blade = true, Weapon = Knife },
         LastLight = new(1.45f, 1.6f, 12f, 0.07f, 0.3f) { Poise = 12f, Knockback = 5.5f, Blade = true, Depth = Depths.Stab, Weapon = Knife, Xp = 15f },
         Heavy = new(1.65f, 1.8f, 20f, 0.26f, 0.34f) { Poise = 20f, Knockback = 8.25f, Weapon = Fists, Xp = 25f },

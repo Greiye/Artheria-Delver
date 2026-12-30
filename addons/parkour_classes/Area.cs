@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using ParkourMovement;
 
 namespace ParkourClasses;
 
@@ -49,10 +50,9 @@ public static class Area
     // The first solid thing between two points
     public static bool Ray(Combatant self, Vector3 from, Vector3 to, out Vector3 point, out Vector3 normal, out GodotObject what, uint mask = 1)
     {
-        using var query = PhysicsRayQueryParameters3D.Create(from, to, mask, self.Own);
-        using var hit = self.Body.GetWorld3D().DirectSpaceState.IntersectRay(query);
+        using var hit = self.Body.GetWorld3D().DirectSpaceState.IntersectRay(self.RayPast(from, to, mask));
         bool any = hit.Count > 0;
-        (point, normal, what) = any ? (hit["position"].AsVector3(), hit["normal"].AsVector3(), hit["collider"].AsGodotObject()) : (to, Vector3.Up, null);
+        (point, normal, what) = any ? (hit[RayHit.Position].AsVector3(), hit[RayHit.Normal].AsVector3(), hit[RayHit.Collider].AsGodotObject()) : (to, Vector3.Up, null);
         return any;
     }
 

@@ -198,11 +198,19 @@ public partial class LiquidsTest : Node
             bool wet = false;
             bool there = await Until(() => { wet |= name == "deep water" ? foe.Combatant.Swims : foe.Combatant.Wading < 1f; return foe.GlobalPosition.DistanceTo(_player.GlobalPosition) < 2.2f; }, 900);
             Check($"An enemy goes round {name}", there && !wet, $"{Local(foe.GlobalPosition)}, in it: {wet}, {foe.Brain.Doing}");
+            if (name == "lava")
+            {
+                foe.GlobalPosition = World(-0.7f, 2f, 2.8f);
+                await Until(() => foe.IsOnFloor() && foe.Motor.FreeToAct && !foe.Striker.IsBusy, 60);
+                Vector3 over = World(-3.75f, 2f, 0f) - World(-0.7f, 2f, 2.8f), along = World(2f, 2f, 2.8f) - World(-0.7f, 2f, 2.8f);
+                bool leapt = foe.Motor.TryDodgeStep(over, 4.25f, 0.2f), rolled = foe.Motor.TryDodgeRoll(over, 3f), free = foe.Motor.TryDodgeStep(along, 1.5f, 0.2f);
+                Check("Nor does it leap or roll across, only where there is ground", !leapt && !rolled && free, $"leapt {leapt}, rolled {rolled}, along the edge {free}");
+            }
             if (name == "deep water")
             {
                 foe.GlobalPosition = World(-6f, 0.5f, 1f);
                 bool swims = await Until(() => foe.Combatant.Swims, 30);
-                bool climbs = await Until(() => Local(foe.GlobalPosition).Y > 1.9f && foe.IsOnFloor(), 900);
+                bool climbs = await Until(() => foe.Combatant.Wading == 1f && foe.IsOnFloor(), 900);
                 Check("Knocked into it, it swims out", swims && climbs, $"{swims}, {Local(foe.GlobalPosition)}");
                 foe.GlobalPosition = World(0f, 1f, 1.5f);
                 float before = foe.Combatant.Health;

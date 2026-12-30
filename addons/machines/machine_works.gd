@@ -10,6 +10,12 @@ extends Node3D
 signal harmed(id: int, body: int, harm: String, amount: float, first: bool)
 ## A trapdoor starts to open under a body.
 signal dropped(id: int, body: int)
+## Something made a noise at a place in this node's space. what: click (a plate or tripwire), lever, chest, warn (a trap about
+## to strike), spikes, darts, flame, blade, crush, boulder (it ran into something), shot, door, door_shut, gate, gate_shut or lid.
+signal heard(id: int, what: String, at: Vector3)
+## A noise that runs on starts, or ends when what is empty: saw, wall, boulder or shock. from: what it comes from. After a new
+## set_up those that still run start again, as the old nodes are gone.
+signal droned(id: int, what: String, from: Node3D)
 
 const Part := MachineCatalog.Kind
 const ACCENT := Color(0.16, 0.75, 0.72)
@@ -61,6 +67,10 @@ var _secret: Dictionary[int, bool] = {}  # no lamp in Play
 var _levers: Dictionary[int, Node3D] = {}
 var _plates: Dictionary[int, AABB] = {}
 var _wheels: Dictionary[int, AABB] = {}  # where to walk in each treadwheel
+var _triggers: Dictionary[int, String] = {}  # their noise
+var _were_on: Dictionary[int, bool] = {}  # triggers, when last heard
+var _were_open: Dictionary[int, float] = {}  # doors
+var _droning: Dictionary[int, bool] = {}
 var _lamp_on := StandardMaterial3D.new()
 var _lamp_off := StandardMaterial3D.new()
 
@@ -103,7 +113,7 @@ func set_up(new_site: MachineSite, night := false) -> void:
 	_root.queue_free()
 	_root = Node3D.new()
 	add_child(_root)
-	for known: Dictionary in [_nodes, _lamps, _movers, _doors, _lids, _chests, _secret, _levers, _plates, _wheels]:
+	for known: Dictionary in [_nodes, _lamps, _movers, _doors, _lids, _chests, _secret, _levers, _plates, _wheels, _triggers, _were_on, _were_open, _droning]:
 		known.clear()
 	traps.clear()
 	wiring.clear()
@@ -121,6 +131,12 @@ func set_up(new_site: MachineSite, night := false) -> void:
 			node.rotation.y = PartShape.yaw_of(d)
 		_root.add_child(node)
 		_nodes[id] = node
+		if def.kind in [Part.PLATE, Part.TRIPWIRE]:
+			_triggers[id] = "click"
+		elif def.kind in [Part.LEVER, Part.BUTTON]:
+			_triggers[id] = "lever"
+		elif def.kind == Part.CHEST:
+			_triggers[id] = "chest"
 		_build(node, id, def, d, box)
 	traps.finish()
 	wiring.finish()
@@ -263,6 +279,11 @@ func _show_signals() -> void:
 		traps.open_chest(id, sim.signal_of(id))
 	for id in _levers:
 		_levers[id].rotation_degrees.x = 40 if sim.signal_of(id) else -40
+	for id in _triggers:
+		var on := sim.signal_of(id)
+		if _were_on.has(id) and _were_on[id] != on and (on or _triggers[id] != "click"):
+			say(id, _triggers[id])
+		_were_on[id] = on
 	_signals_shown()
 
 
@@ -308,6 +329,7 @@ func _step_signals(delta: float) -> void:
 	for id in _movers:
 		var open := sim.openness(id)
 		var node := _movers[id]
+		_hear_door(id, open)
 		if _lids.has(id):
 			if open > 0 and traps.is_shut(id):
 				var above := PartShape.saved_bounds(site.part(id)).grow(0.1)
@@ -321,6 +343,31 @@ func _step_signals(delta: float) -> void:
 		elif node.position.y != open * Movers.GATE_LIFT:
 			node.position.y = open * Movers.GATE_LIFT
 	_show_signals()
+
+
+## A door is heard as it sets off and as it falls shut.
+func _hear_door(id: int, open: float) -> void:
+	var was: float = _were_open.get(id, open)
+	_were_open[id] = open
+	if was == open:
+		return
+	var kind := "lid" if _lids.has(id) else "door" if _doors.has(id) else "gate"
+	if open == 0:
+		say(id, kind if kind == "lid" else kind + "_shut")
+	elif was == 0 or was == 1 and kind != "lid":
+		say(id, kind)
+
+
+## at: the middle of the part unless given.
+func say(id: int, what: String, at := Vector3.INF) -> void:
+	heard.emit(id, what, at if at != Vector3.INF else PartShape.saved_bounds(site.part(id)).get_center())
+
+
+## Every frame if you like: only the changes are passed on.
+func drone(id: int, what: String, on: bool, from: Node3D) -> void:
+	if _droning.get(id, false) != on:
+		_droning[id] = on
+		droned.emit(id, what if on else "", from)
 
 
 ## Drawbridges, lifts and winches.

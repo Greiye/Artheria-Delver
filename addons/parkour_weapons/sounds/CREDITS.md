@@ -46,7 +46,16 @@ Every recording is offered under CC0 (public domain) on OpenGameArt or Freesound
 | Interface sounds by Kenney | https://opengameart.org/content/interface-sounds | glyphs |
 | Different steps on wood, stone, leaves, gravel and mud | https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud | arrows in straw |
 | Cinematic percussion loop | https://opengameart.org/content/cinematic-percussion-loop | the bard's beat |
+| 100 CC0 metal and wood SFX, 68 workshop sounds, 75 CC0 breaking / falling / hit sfx | see above | trap spikes, crusher, trapdoor, lever, gate, door |
+| 100 CC0 SFX | https://opengameart.org/content/100-cc0-sfx | trap plate, lever, trapdoor, darts |
+| Chain winch sounds by HaelDB | https://opengameart.org/content/chain-winch-sounds | gate chain |
+| Flare ignition | https://opengameart.org/content/flare-ignition | trap flame |
+| Catching fire by frances | https://opengameart.org/content/catching-fire | trap flame |
+| 30 CC0 SFX loops | https://opengameart.org/content/30-cc0-sfx-loops | trap flame |
+| Iron door | https://opengameart.org/content/iron-door | gate shutting |
+| Moving boulder by yosoychiro | https://opengameart.org/content/moving-boulder | crusher |
 
+Trap blades, darts, spikes and the gate also use the pack's own swing, bow_shot, hammer_stone and slam takes.
 Synthesised for this pack: the ringing tail of ring, a struck steel plate. glass_break, for bottles: bursts of noise and small ringing pieces.
 Cloth, hand and step layers come from the movement sounds in `addons/parkour_movement/sounds`. Synthesised too: low body thumps, and the air of hammer swings.
 Freesound files were taken from its public high-quality MP3 previews, not the original uploads.

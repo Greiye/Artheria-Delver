@@ -27,6 +27,9 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
   `Bodies`, works levers with `Use(id)` (`Parts` lists them) and decides what a trap
   does in `Hurt`, and what a boulder does to the wall it runs into in `Rammed`.
   `Repair()` makes them anew, so wire them again on `Building.Repaired`. The demo does this in `demo/TrapHarm.cs`.
+  `Heard` and `Droned` say what makes a noise and where; `demo/TrapSounds.cs` plays it.
+- `MachineTable`: machine parts laid out in code, for places that are no building
+  file (Chapter 1's floors). `BuildingMachines.Of(table, …)` runs it.
 - `BuildingFile`: parsing (blocks, walls, fittings, prop decor).
 - `DeltaTextures`: Delta-style atlas materials (512x512, 32 texels/m,
   world-space shader, cached). Building pieces + placeholder props are

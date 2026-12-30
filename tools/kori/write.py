@@ -5,10 +5,13 @@ from scene import *
 from glb import load as gl,acc,styled,restyle
 import json,struct,io
 from PIL import Image,ImageFilter
-OLD,BLEND,OUT=sys.argv[1:4];U=.62
+OLD,BLEND,OUT=sys.argv[1:4];FITTED='fitted' in sys.argv[4:]     # fitted: an outfit to put on the same skeleton (Outfits.cs), so without the clips
+U=.62
 bpy.ops.wm.open_mainfile(filepath=os.path.abspath(BLEND));arm=bpy.data.objects['KORI']
 g3=lambda v:np.array([v[0],v[2],-v[1]])
-j,raw=gl(OLD);raw=bytes(raw);skin=j['skins'][0];jn=[j['nodes'][n]['name'].split(':')[-1] for n in skin['joints']]
+j,raw=gl(OLD);raw=bytes(raw)
+if FITTED:j['animations']=[]
+skin=j['skins'][0];jn=[j['nodes'][n]['name'].split(':')[-1] for n in skin['joints']]
 ib=acc(j,raw,skin['inverseBindMatrices']).reshape(-1,4,4).transpose(0,2,1).astype(float);W0={n:np.linalg.inv(m) for n,m in zip(jn,ib)}
 idx={n:k for k,n in enumerate(jn)};nodeof={n:i for n,i in zip(jn,skin['joints'])}
 hips=1.
@@ -127,6 +130,8 @@ for key in order:
 mn=next(n for n in j['nodes'] if 'mesh' in n);j['meshes']=[{'name':'KORI','primitives':P}];mn['mesh']=0
 j['materials']=mats;j['images']=images;j['textures']=textures;j['samplers']=[{'magFilter':9729,'minFilter':9987}];j['accessors']=accs;j['bufferViews']=views
 while len(buf)%4:buf.append(0)
-j['buffers']=[{'byteLength':len(buf)}];s=json.dumps(j,separators=(',',':')).encode();s+=b' '*(-len(s)%4)
+j['buffers']=[{'byteLength':len(buf)}]
+if not j['animations']:del j['animations']
+s=json.dumps(j,separators=(',',':')).encode();s+=b' '*(-len(s)%4)
 open(OUT,'wb').write(struct.pack('<4sII',b'glTF',2,28+len(s)+len(buf))+struct.pack('<I4s',len(s),b'JSON')+s+struct.pack('<I4s',len(buf),b'BIN\0')+bytes(buf))
-print('joints',len(jn),'anims',len(j['animations']),'bytes',28+len(s)+len(buf),mn)
+print('joints',len(jn),'anims',len(j.get('animations',[])),'bytes',28+len(s)+len(buf),mn)

@@ -71,7 +71,7 @@ height of a view in metres, `Turn` makes the views turn with the body,
 `await rig.Still(folder, name)` saves the sheet and each view as PNG.
 
 ```sh
-tools/film.sh angle_film sword /tmp/out        # also stand, run, jump, backflip
+tools/film.sh angle_film sword /tmp/out        # also stand, run, jump, backflip, ledge, climbdown, vault
 ```
 
 writes `sword.mp4` (the grid), a clip of each view and the stills. It

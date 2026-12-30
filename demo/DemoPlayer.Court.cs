@@ -20,7 +20,7 @@ public partial class DemoPlayer
         _borrowed = kit;
         KeepHealth(() => Classes.Use(kit));
         Motor.Mode = LocomotionMode.Default;
-        CombatDummy.Dress(Visual, kit.Definition.Shirt);
+        Dress();
     }
 
     public void ReturnClass()

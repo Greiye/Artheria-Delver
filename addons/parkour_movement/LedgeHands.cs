@@ -74,7 +74,7 @@ public partial class LedgeHands : Node
 
     private void Place(float dt)
     {
-        float goal = Motor.IsMantling ? 1f - Mathf.SmoothStep(0.45f, 0.7f, Motor.MantleProgress) : Motor.IsLedgeClimbing ? Mathf.Clamp(1f - Motor.LedgeProgress / 0.3f, 0f, 1f) : Motor.IsLowering ? Mathf.SmoothStep(0.4f, 0.65f, Motor.LedgeProgress) : Motor.IsOnLedge ? 1f : 0f;
+        float goal = Motor.IsMantling ? 1f - Mathf.SmoothStep(0.45f, 0.7f, Motor.MantleProgress) : Motor.IsLedgeClimbing ? 1f - Mathf.SmoothStep(0.56f, 0.7f, Motor.LedgeProgress) : Motor.IsLowering ? Mathf.SmoothStep(0.3f, 0.44f, Motor.LedgeProgress) : Motor.IsOnLedge ? 1f : 0f;
         _weight = Mathf.MoveToward(_weight, goal, dt * (Motor.IsMantling ? 16f : 9f));
 
         if (Motor.IsLedgeJumping)

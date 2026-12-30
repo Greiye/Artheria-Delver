@@ -14,7 +14,7 @@ public partial class KeptItem : Node3D, ICellState
     {
         if (Taken) { Visible = false; return; }
         AddChild(new MeshInstance3D { Mesh = Looks });
-        AddChild(new Interactable { Prompt = () => $"Take {What.ToLower()}", Enabled = () => !Taken, Act = Take, AnchorHeight = 0.6f });
+        AddChild(new Interactable { Called = What, Prompt = () => $"Take {What.ToLower()}", Enabled = () => !Taken, Act = Take, AnchorHeight = 0.6f });
     }
 
     public void Take()

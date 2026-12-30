@@ -10,6 +10,12 @@ namespace ParkourClasses;
 // A WeaponItem is one of these by the kind in its Id, and is held with Slot Weapon.Sword.
 public sealed record SteeredWeapon(string Id, string Name, float Guard, float Tip, bool Cuts, Func<Node3D> Model)
 {
+    public SteerPath Path { get; init; } = SteerPath.Blade;
+    public SteeredLimb Body { get; init; }      // set for a fist or a foot: it strikes the body where it touches it, and stops there
+    public bool Locks { get; init; } = true;    // binds with another that is swung into it, and catches one near the hand
+    public Func<Vector2, SwordWork> Strikes { get; init; }      // the numbers of a strike from each spot. Null is the sword's for all
+    // Whether it stops that one when it is in its way
+    public bool Stops(SteeredWeapon other) => Body == null || other.Body != null || (Body.StopsWeapons && !other.Cuts);
     public bool Twin { get; init; }             // one in each hand. Each has its half of the stick, and the other keeps a guard by itself
 
     public static readonly SteeredWeapon Sword = new(WeaponFamiliarity.Sword, "Sword", BladePose.Guard, BladePose.Tip, true, WeaponModels.Sword);

@@ -88,6 +88,7 @@ public partial class OpenWorld : Node3D
         AddChild(map);
         foreach (var post in map.FindChildren("Lamp*", "Marker3D", true, false).Cast<Marker3D>()) Lamp(post);
         AddChild(Town = new TownLife { Name = "TownLife", Map = map, Around = () => Player.GlobalPosition, Movers = Movers, Fights = Fights });
+        AddChild(new TownArea { Name = "TownArea", Position = new(99f, 0f, 81f), Size = new(58f, 25f, 142f) });      // from the church to the tavern, west side to dock
         Bell(map.GetNode<Marker3D>("Bell"));
         MakeJournal();
         AsDog(false);
@@ -168,14 +169,14 @@ public partial class OpenWorld : Node3D
         Motorcycle.Fell += hard => { Player.HitSounds.Play("gate_chain", Motorcycle.GlobalPosition, Mathf.Min(hard - 12f, 2f), 1.3f); if (hard > 3f) Player.Camera.Knock(1f); };
         Player.Mounted += ride => steel.Lit |= ride == Motorcycle;
         Player.Dismounted += ride => steel.Lit &= ride != Motorcycle;
-        Offer(Motorcycle, "Ride", 1f, 2.4f);
+        Offer(Motorcycle, "Steam motorcycle", "Ride", 1f, 2.4f);
         Motorcycle.AddChild(new Interactable { Prompt = () => "Pick up", Act = () => Motorcycle.PickUp(), Enabled = () => Player.Ride == null && Motorcycle.Down && Motorcycle.Speed == 0f, AnchorHeight = 0.7f, Range = 2.6f });
         AddChild(Wagon = new SteamWagon.Wagon { Name = "SteamWagon", Shuns = Horse.Shuns, Position = WagonYard.Stand, Rotation = Vector3.Zero });
         Wagon.People = Combatant.FighterLayer;
         AddChild(new WagonYard { Name = "WagonYard", Wagon = Wagon, Motorcycle = Motorcycle, Player = Player });
-        Offer(Wagon, "Drive", 1f, 3f);
-        Offer(Horse, "Ride", 1.6f, 2.6f);
-        Offer(Boat, "Row", 0.7f, 3.2f);
+        Offer(Wagon, "Steam wagon", "Drive", 1f, 3f);
+        Offer(Horse, "Horse", "Ride", 1.6f, 2.6f);
+        Offer(Boat, "Rowboat", "Row", 0.7f, 3.2f);
         var takes = new AudioStreamRandomizer { RandomPitch = 1.1f };
         for (int i = 1; i <= 5; i++) takes.AddStream(-1, GD.Load<AudioStream>($"res://addons/parkour_movement/sounds/footsteps/grass_dirt/sprint_grass_dirt_{i:00}.wav"));
         var hoof = new AudioStreamPlayer3D { Stream = takes, PitchScale = 0.62f, UnitSize = 6f, MaxDistance = 45f, MaxPolyphony = 4 };
@@ -204,8 +205,8 @@ public partial class OpenWorld : Node3D
 
     private void Took(IRideable ride) { if (ride is Mount or SteamWagon.Wagon) _last = ride; }
 
-    private void Offer(IRideable ride, string says, float height, float range)
-        => ((Node3D)ride).AddChild(new Interactable { Prompt = () => says, Act = () => Player.GetOn(ride), Enabled = () => Player.Ride == null && ride.CanEnter(Player), AnchorHeight = height, Range = range });
+    private void Offer(IRideable ride, string called, string says, float height, float range)
+        => ((Node3D)ride).AddChild(new Interactable { Called = called, Prompt = () => says, Act = () => Player.GetOn(ride), Enabled = () => Player.Ride == null && ride.CanEnter(Player), AnchorHeight = height, Range = range });
 
     private Path3D Way(string name, params Vector3[] points)
     {
@@ -231,7 +232,7 @@ public partial class OpenWorld : Node3D
         Ferry.Fit(new(0f, -0.55f, 0f), new(5f, 0.3f, 6f), dark, false);
         Ferry.AddChild(FerryBench = new Bench { Name = "Bench", Position = new(0f, 0f, 2.7f) });
         Ferry.Fit(new(0f, 0.24f, 2.8f), new(1.8f, 0.48f, 0.5f), wood);
-        Offer(FerryBench, "Sit", 0.8f, 1.7f);
+        Offer(FerryBench, "Bench", "Sit", 0.8f, 1.7f);
         // The rope it is drawn along
         AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(25f, 0.05f, 0.05f), Material = dark }, Position = new(140f, 1.25f, 92.45f) });
         foreach (float x in new[] { 127.4f, 152.6f }) AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(0.3f, 1.6f, 0.3f), Material = dark }, Position = new(x, 0.8f, 92.45f) });
@@ -259,7 +260,7 @@ public partial class OpenWorld : Node3D
     // ---------- the segment ----------
     private void Bell(Marker3D at)
     {
-        at.AddChild(new Interactable { Prompt = () => $"Ring the bell: {Next(Segment).ToString().ToLower()}", Act = () => { Player.HitSounds.Play("ring", at.GlobalPosition, 0f, 0.45f); Segment = Next(Segment); }, AnchorHeight = 1.4f });
+        at.AddChild(new Interactable { Called = "Market bell", Prompt = () => $"Ring the bell: {Next(Segment).ToString().ToLower()}", Act = () => { Player.HitSounds.Play("ring", at.GlobalPosition, 0f, 0.45f); Segment = Next(Segment); }, AnchorHeight = 1.4f });
     }
     public static Segment Next(Segment now) => (Segment)(((int)now + 1) % 4);
 
@@ -330,7 +331,7 @@ public partial class OpenWorld : Node3D
         if (Engine.GetPhysicsFrames() % ClearsEvery == 0) GC.Collect(0);
         if (Journal.IsOpen && !Player.Reading) Journal.Close();
         bool ask = Input.IsActionPressed(ButtonMap.Id(JournalAction));
-        if (ask && !_bookWas) { if (Journal.IsOpen) { if (Input.IsPhysicalKeyPressed(Key.U)) Journal.Close(); } else OpenJournal(); }
+        if (ask && !_bookWas && !(Player.InTown && Input.IsActionPressed(ButtonMap.Id(DemoPlayer.TownTool)))) { if (Journal.IsOpen) { if (Input.IsPhysicalKeyPressed(Key.U)) Journal.Close(); } else OpenJournal(); }
         _bookWas = ask;
         Vector3 at = Player.GlobalPosition - GlobalPosition;
         if (at.Y < -12f && Mine(Player.GlobalPosition)) Player.Respawn();

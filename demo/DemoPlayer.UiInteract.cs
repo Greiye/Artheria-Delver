@@ -14,6 +14,9 @@ public partial class DemoPlayer
     public Dojo Dojo { get; private set; }
     public string InteractPrompt { get; private set; } = "";
     private bool _interactFired;
+    public Interactable InReach { get; private set; }       // what the button would use now
+    public Prop PropInReach { get; private set; }
+    public bool OnPad => _usingPad;
     private Vector3 _promptAnchor;
     private string _promptText = "";
 
@@ -94,6 +97,8 @@ public partial class DemoPlayer
     private void TickInteract()
     {
         _interactFired = false;
+        (InReach, PropInReach) = (null, null);
+        if (InTown) { Classes.Mute(PadSlot.X); Classes.Mute(PadSlot.LT); Classes.Mute(PadSlot.LB); }      // the classes without a fight use these on foot
         _candidates.Clear();
         foreach (var target in Interactable.All)
             if (target.Live)
@@ -109,9 +114,11 @@ public partial class DemoPlayer
             return;
         }
         var chosen = _candidates[pick];
+        (InReach, PropInReach) = (chosen.Target, chosen.Prop);
         _promptAnchor = chosen.At;
         string prompt = chosen.Target != null ? chosen.Target.Prompt() : $"Pick up {chosen.Prop.Kind.Name}";
         InteractPrompt = _promptText = $"[{MoveList.ButtonFor(InteractAction, _usingPad)}] {prompt}";
+        if (TownSight.LookedAt is { } seen && (seen == InReach || seen == PropInReach || (seen as Townsfolk)?.Talk == InReach && InReach != null)) _promptText = "";      // the close look says it
         // The same button on a pad ends whoever is on their knees in front of you
         if (Classes.Fallen != null) _promptText = "";       // and the words over their head stay readable
         if (Classes.Fallen != null && _usingPad) { InteractPrompt = ""; return; }
@@ -123,10 +130,6 @@ public partial class DemoPlayer
         if (holds) chosen.Target.Held((float)GetPhysicsProcessDeltaTime()); else if (chosen.Target != null) chosen.Target.Act(); else PropHands.TakeContext(chosen.Prop);
     }
 
-    // After Classes.Tick, before Motor.Step: dash shares the button.
-    private void FinishInteract()
-    {
-        if (_interactFired) Motor.DashAction = ClassController.Unused;
-        Classes.UnmuteAll();
-    }
+    // After Classes.Tick
+    private void FinishInteract() => Classes.UnmuteAll();
 }

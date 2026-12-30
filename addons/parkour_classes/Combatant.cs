@@ -52,6 +52,7 @@ public partial class Combatant : Node3D
     public Func<HitInfo, bool> Covers { get; set; }             // which blows from the front a guard stops. Null is all of them
     public float Leak { get; set; } = CombatRules.BlockedDamage;    // the share of a blocked blow's damage that still hurts
     public float BlockCost { get; set; } = 1f;      // times the stamina a block takes
+    public Sword Limb { get; set; }                 // a fist or foot of its own that is steered, the right one of the pair
     public Sword Sword { get; set; }                // with one drawn, only its blade stops a blow
     public bool Resting { get; set; } = true;       // false stops stamina growing back
 
@@ -224,12 +225,12 @@ public partial class Combatant : Node3D
             hit = hit with { Damage = hit.Damage * CombatRules.UnderWater(hit) };
         }
         bool atHead = hit.On is [BodyZone.Head] || (hit.On == null && hit.At is { } aimed && ZoneAt(aimed) == BodyZone.Head);
-        if (Invulnerable > 0f || (HeadOffLine && atHead) || Avoids(hit) || (Ducking && hit is { Ranged: false, Swept: false, OnBlade: false } && hit.On is not [BodyZone.LeftLeg or BodyZone.RightLeg, ..])) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
+        if (Invulnerable > 0f || (HeadOffLine && atHead && !hit.Touched) || Avoids(hit) || (Ducking && hit is { Ranged: false, Swept: false, OnBlade: false } && hit.On is not [BodyZone.LeftLeg or BodyZone.RightLeg, ..])) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
 
         Vector3 here = Body.GlobalPosition, from = hit.Source?.Body.GlobalPosition ?? here - hit.Direction;
         if (Cover is { IsAlive: true } cover && CombatRules.GuardCovers(from, here, Facing)) { cover.Take(hit with { Source = this, Unblockable = true, Knockback = 0f }); return HitResult.Blocked; }
         if (Screen != null && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing) && Screen(hit)) { Struck?.Invoke(hit, HitResult.Blocked, 0f); return HitResult.Blocked; }
-        var (blade, turned) = hit.Swept || hit.Unblockable || Sword is not { Drawn: true } ? default : Sword.Answer(hit);
+        var (blade, turned) = hit.Swept || hit.Unblockable ? default : Sword is { Drawn: true } ? Sword.Answer(hit) : Limb is { Drawn: true, Kind.Body.AnswersBlows: true } && !hit.Ranged && !hit.Cuts ? Limb.Answer(hit) : default;
         bool opens = KickOpens && hit.Kick;
         if ((Parrying > 0f && !hit.Unblockable && !opens && CombatRules.GuardCovers(from, here, Facing)) || turned)
         {

@@ -185,6 +185,7 @@ public partial class DelveIntro : Node3D
     {
         Block(-45f, 45f, -1f, 0f, -20f, 145f, Cobble);
         Block(-15f, 15f, 0f, 6f, -5f, -4f, Stone);
+        AddChild(new TownArea { Name = "TownArea", Position = new(0f, 0f, 47f), Size = new(30f, 20f, 106f), Peaceful = () => Now is Beat.Street or Beat.Tavern });
         Color[] walls = [Plaster, new(0.42f, 0.33f, 0.27f), new(0.36f, 0.38f, 0.4f)];
         for (int i = 0; i < 6; i++)
             foreach (float side in new[] { -1f, 1f })
@@ -205,7 +206,7 @@ public partial class DelveIntro : Node3D
             Vector3 from = new(x, 0f, z);
             AddChild(new Townsfolk { Shirt = shirts[i % 4], Position = from, To = new Vector3(x + (i % 3 - 1) * 0.8f, 0f, Mathf.Clamp(z + far, 1f, 58f)), Avoid = () => Player.GlobalPosition });
         }
-        _talker = new Townsfolk { Shirt = shirts[1], Position = new(2.6f, 0f, 11f), Rotation = new(0f, 0.4f, 0f) };
+        _talker = new Townsfolk { Called = "Market gossip", Shirt = shirts[1], Position = new(2.6f, 0f, 11f), Rotation = new(0f, 0.4f, 0f) };
         AddChild(_talker);
         _talker.AddChild(new Interactable { Prompt = () => "Talk", Enabled = () => Now == Beat.Street, Act = () => Say("gossip", null, ("patron", _talker)) });
     }
@@ -216,7 +217,7 @@ public partial class DelveIntro : Node3D
         Box(at + Vector3.Up * 0.45f, new(1f, 0.9f, 3.6f), Plank, "wood");
         foreach (float z in new[] { -1.8f, 1.8f }) Box(at + new Vector3(-side * 0.6f, 1.25f, z), new(0.1f, 2.5f, 0.1f), Plank, "wood");
         AddChild(new MeshInstance3D { Position = at + new Vector3(side * 0.2f, 2.6f, 0f), Rotation = new(0f, 0f, side * 0.2f), Mesh = new BoxMesh { Size = new(2.2f, 0.08f, 4.2f), Material = TavernCampaign.Paint(cloth) } });
-        if (at.X > 0f || Mathf.Abs(at.Z - 34f) > 1f) AddChild(new Townsfolk { Position = at + new Vector3(side * 1.1f, 0f, 0f), Rotation = new(0f, side * Mathf.Pi / 2f, 0f) });
+        if (at.X > 0f || Mathf.Abs(at.Z - 34f) > 1f) AddChild(new Townsfolk { Called = "Stallholder", Position = at + new Vector3(side * 1.1f, 0f, 0f), Rotation = new(0f, side * Mathf.Pi / 2f, 0f) });
     }
 
     // The five weapons lie on the counter side by side
@@ -225,7 +226,7 @@ public partial class DelveIntro : Node3D
         Vector3 at = new(-5.2f, 0f, 34f);
         Booth(at, new(0.6f, 0.1f, 0.08f));
         Lamp(at + new Vector3(0.3f, 2.3f, 0f), 7f, 1.8f);
-        _seller = new Townsfolk { Name = "Shopkeeper", Shirt = new(0.55f, 0.15f, 0.12f), Position = at + new Vector3(-1.1f, 0f, 0f), Rotation = new(0f, -Mathf.Pi / 2f, 0f) };
+        _seller = new Townsfolk { Name = "Shopkeeper", Called = "Weapon seller", Shirt = new(0.55f, 0.15f, 0.12f), Position = at + new Vector3(-1.1f, 0f, 0f), Rotation = new(0f, -Mathf.Pi / 2f, 0f) };
         AddChild(_seller);
         _seller.AddChild(new Interactable { Name = "Seller", Range = 3f, Prompt = () => "Buy a weapon", Enabled = Shopping, Act = AskTheSeller });
         for (int i = 0; i < Wares.Length; i++)
@@ -274,9 +275,9 @@ public partial class DelveIntro : Node3D
         AddChild(new Label3D { Position = new(0f, 3.4f, Doorway - 0.15f), Rotation = new(0f, Mathf.Pi, 0f), Text = "The Last Coin", PixelSize = 0.006f, FontSize = 72, OutlineSize = 10, Modulate = new(1f, 0.85f, 0.5f) });
 
         // Whoever would rather not get involved is behind the bar and beyond it
-        _barkeeper = new Townsfolk { Name = "Barkeeper", Shirt = new(0.5f, 0.48f, 0.4f), Position = new(-6.6f, 0f, Bar.Z), Rotation = new(0f, -Mathf.Pi / 2f, 0f) };
+        _barkeeper = new Townsfolk { Name = "Barkeeper", Called = "Barkeeper", Shirt = new(0.5f, 0.48f, 0.4f), Position = new(-6.6f, 0f, Bar.Z), Rotation = new(0f, -Mathf.Pi / 2f, 0f) };
         AddChild(_barkeeper);
-        AddChild(new Interactable { Name = "Bar", Position = Bar, Range = 2.6f, Prompt = () => "Ask for the Dealmaker", Enabled = () => Now == Beat.Tavern && _wait < 0f, Act = AskAtTheBar });
+        AddChild(new Interactable { Name = "Bar", Called = "The bar", Position = Bar, Range = 2.6f, Prompt = () => "Ask for the Dealmaker", Enabled = () => Now == Beat.Tavern && _wait < 0f, Act = AskAtTheBar });
         foreach (var (x, z, yaw) in new[] { (-6.6f, 68f, -1.6f), (-6.6f, 73.4f, -1.4f), (5.4f, 79f, 0.7f) })
         {
             var patron = new Townsfolk { Shirt = new(0.4f, 0.42f, 0.34f), Position = new(x, 0f, z), Rotation = new(0f, yaw, 0f) };
@@ -570,7 +571,7 @@ public partial class DelveIntro : Node3D
         _screen.Say(ClassDefinition.LabelOf(ware.Class), char.ToUpper(ware.Name[0]) + ware.Name[1..]);
         Now = Beat.Tavern;
         Gather();
-        Task($"Go into The Last Coin at the end of the street and ask at the bar. {ware.Tip(Player.Classes)}");
+        Task($"Go into The Last Coin at the end of the street and ask at the bar. {{shared_lock}} held draws your weapon. {ware.Tip(Player.Classes)}");
     }
 
     // What the shop's weapon makes of whoever has it, and nothing else to carry
@@ -803,7 +804,7 @@ public partial class DelveIntro : Node3D
     }
 
     public static Townsfolk MakeDealmaker(Vector3 at, Vector3? to = null)
-        => new() { Name = "Dealmaker", Shirt = new(0.12f, 0.35f, 0.16f), Pants = new(0.08f, 0.08f, 0.1f), Position = at, To = to, Stays = true };
+        => new() { Name = "Dealmaker", Called = "The Dealmaker", Shirt = new(0.12f, 0.35f, 0.16f), Pants = new(0.08f, 0.08f, 0.1f), Position = at, To = to, Stays = true };
 
     // What he lends goes by how good the player is with people. They may push it once
     public void Bargain(int charisma, Chapter1Rules.Tier rate)

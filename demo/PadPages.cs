@@ -9,7 +9,7 @@ public static class PadPages
 {
     public const string PrintedAt = "res://docs/gamepad-sheet.html";
 
-    public static PadPage[] All() => [OnFoot(), Climbing(), FightingButtons(), Swordplay(), Delve(), Described(new ParkourSports.BasketballKit()), .. DemoPlayer.ClassNames.Select(DemoPlayer.KitNamed).Where(k => k != null).Select(Described)];
+    public static PadPage[] All() => [OnFoot(), Town(), Climbing(), FightingButtons(), Swordplay(), Delve(), Described(new ParkourSports.BasketballKit()), .. DemoPlayer.ClassNames.Select(DemoPlayer.KitNamed).Where(k => k != null).Select(Described)];
 
     public static string Printed()
     {
@@ -46,6 +46,13 @@ public static class PadPages
             PadLayer.Bound("Free", "free-running on", ("jump", "Front flip, webster, wallspin"), ("flip", "Handspring at a run")),
         ]);
     }
+
+    private static PadPage Town() => new("Town", "In a town, with weapons away and nobody after you, it comes on by itself. No button hurts anyone, and what isn't here stays as it is on foot. Drawing weapons or being hit ends it.",
+    [
+        PadLayer.Bound("", "In town", ("forward", "Move: tilt to walk or run"), ("look_up", "Look"), (DemoPlayer.InteractAction, "Talk, buy, pick up, open, get on a ride. Nothing near: nothing"),
+            ("aim", "Hold: look closely at a person or thing. Shows a name and what {interact} would do"), (DemoPlayer.TownTool, "Tap: the journal, where there is one. Hold: senses. Gold marks people to talk to, blue things to use, green edges to climb"),
+            (ClassController.LockAction, $"Hold {DemoPlayer.HoldToDraw:0.0} s: draw weapons"), ("weapon_next", "Hold: weapon wheel, to choose what {shared_lock} draws")),
+    ]);
 
     private static PadPage FightingButtons()
     {

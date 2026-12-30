@@ -38,7 +38,7 @@ public partial class Sword : Node
     public Combatant Fighter { get; set; }
     public WeaponFamiliarity Familiarity { get; set; }              // optional
     public WeaponItem Item { get => _item; set { _item = value; Kind = SteeredWeapon.Of(value); } }
-    public SteeredWeapon Kind { get; private set; } = SteeredWeapon.Sword;      // what is steered: its model and where along it the striking part is
+    public SteeredWeapon Kind { get; set; } = SteeredWeapon.Sword;      // what is steered: its model and where along it the striking part is
     private WeaponItem _item = WeaponItem.Own(Weapon.Sword);
 
     public bool Left { get; init; }             // the one in the left hand of a pair: everything about it is the mirror image, Steer and Spot too
@@ -49,6 +49,9 @@ public partial class Sword : Node
     public (Vector2 From, BodyZone Part, AimSpot Spot)? Called { get; set; }  // the part a swing goes for with Steering off, and the side to cut from
     public bool Able { get; set; } = true;      // false while its holder's hands or feet are busy with something else
     public float Pushing { get; set; } = 0.5f;  // how hard it leans into a blade lock, on top of the holder's strength
+
+    // Drawn back along the path of a strike to come, instead of where Steer says
+    public (SteerPath Path, Vector2 From, float T)? Cocked { get; set; }
 
     public SwordState State { get; private set; }
     public Vector2 Spot { get; private set; }               // where the blade is, as Steer
@@ -66,6 +69,7 @@ public partial class Sword : Node
     public event Action<bool> Swung;                                    // a thrust?
     public event Action<BladeMeeting, bool, Vector3> Met;               // was it this one's swing, and where
     public event Action<Combatant, HitResult, float> Cut;               // the damage
+    public event Action<SwordWork> Missed;                              // a fist or foot that met nothing
     public event Action<bool> LockEnded;                                // did this one win?
     public event Action<bool> Disarmed;                                 // did this one do it?
 
@@ -96,7 +100,8 @@ public partial class Sword : Node
 
     private static readonly Basis Mirror = Basis.FromScale(new(-1f, 1f, 1f));
     private Transform3D Body => new(Left ? Fighter.Body.GlobalBasis.Orthonormalized() * Mirror : Fighter.Body.GlobalBasis.Orthonormalized(), Fighter.Body.GlobalPosition);
-    private bool InTheWay => Usable && (Steering || IsBusy);        // held loosely it stops nothing
+    private bool InTheWay => Usable && (Steering || IsBusy) && (Kind.Body == null || State is SwordState.Ready or SwordState.Recover);        // held loosely it stops nothing, and nor does a fist on its way
+    private SteerPath Path => _work.Path ?? Kind.Path;
     public Vector3 On(float along) => Body * Kind.On(Pose, along);
     private bool Usable => Drawn && Able && Fighter.IsAlive && Fighter.Stunned <= 0f && Fighter.HeldBy == null && Fighter.Floored <= 0f;
 
@@ -109,16 +114,18 @@ public partial class Sword : Node
         if (HasCaught) Release();
         if (State is SwordState.WindUp or SwordState.Swing or SwordState.Bounce || (State == SwordState.Recover && _time < _length * 0.45f)) { _queued = true; return true; }
         // The stick in the middle thrusts. Let go of, the blade cuts down from the right, then back again
-        return Begin(!Steering && Called is { } called ? called.From : Steering && Spot.Length() <= 0.35f ? Vector2.Zero : Side, Plain);
+        return Begin(!Steering && Called is { } called ? called.From : Steering && Spot.Length() <= 0.35f ? Vector2.Zero : Side, null);
     }
 
     private bool Begin(Vector2 from, SwordWork work)
     {
+        work ??= Kind.Strikes?.Invoke(from) ?? Plain;
         if (!Fighter.Spend(work.Stamina)) return false;
         (_from, _for, _work, _feint) = (from, Steering ? null : Called?.Part, work, false);
         _spot = Called?.Spot ?? AimSpot.Middle;
         _pace = work.Pace * (Familiarity?.Time(Item.Id) ?? 1f) / CharacterStats.Scale(Fighter.Stats.Strength, 0.9f, 1.1f) * (Fighter.Tired ? CombatTempo.Tired : 1f) / Fighter.Quicken;
         Fighter.Coming = from == Vector2.Zero || Mathf.Abs(from.Y) > Mathf.Abs(from.X) ? (Low ? StrikeHeight.Low : StrikeHeight.Middle, false) : (Low ? StrikeHeight.Low : StrikeHeight.High, true);
+        if (work.Coming is { } coming) Fighter.Coming = coming;
         _queued = _hurt = false;
         _struck.Clear();
         _start = Pose;
@@ -127,9 +134,9 @@ public partial class Sword : Node
     }
 
     // Seconds, with the weight of combat on them
-    private float WindUpNow => CombatTempo.Sword(WindUpTime, 0.147f, Fighter);
-    private float SwingNow => CombatTempo.Sword(SwingTime, 0.053f, Fighter);
-    private float RecoverNow => CombatTempo.Sword(RecoverTime, 0.207f, Fighter);
+    private float WindUpNow => _work.WindUp is { } set ? set * CombatTempo.Quickness(Fighter.Agility) : CombatTempo.Sword(WindUpTime, 0.147f, Fighter);
+    private float SwingNow => _work.Swing is { } set ? set * CombatTempo.Quickness(Fighter.Agility) : CombatTempo.Sword(SwingTime, 0.053f, Fighter);
+    private float RecoverNow => _work.Recover is { } set ? set * CombatTempo.Quickness(Fighter.Agility) : CombatTempo.Sword(RecoverTime, 0.207f, Fighter);
     public float CutsIn => State == SwordState.WindUp ? _length - _time + SwingNow * _pace * 0.5f : 0f;
     private bool Low => _for is BodyZone.LeftLeg or BodyZone.RightLeg;
 
@@ -177,7 +184,7 @@ public partial class Sword : Node
     {
         WasPose = Pose;
         if (!Drawn) return;
-        if (!Usable) { if (State != SwordState.Ready) Cancel(); Follow(BladePose.Slack, dt, 0.8f); return; }
+        if (!Usable) { if (State != SwordState.Ready) Cancel(); Follow(Kind.Path.Slack, dt, 0.8f); return; }
         if (_bind != null) { Hold(dt); return; }
 
         _time += dt;
@@ -187,7 +194,7 @@ public partial class Sword : Node
         switch (State)
         {
             case SwordState.WindUp:
-                Pose = _start.InterpolateWith(BladePose.Cut(_from, 0f), Mathf.SmoothStep(0f, 1f, t));
+                Pose = _start.InterpolateWith(Path.Strike(_from, _work.StartsAt), Mathf.SmoothStep(0f, 1f, t));
                 if (t < 1f) break;
                 if (_feint) { CallOff(); break; }
                 Enter(SwordState.Swing, SwingNow * _pace);
@@ -196,12 +203,13 @@ public partial class Sword : Node
                 break;
             case SwordState.Swing:
                 float was = Mathf.Clamp((_time - dt) / _length, 0f, 1f);
-                Sweep(was, t, dt);
+                Sweep(Mathf.Lerp(_work.StartsAt, 1f, was), Mathf.Lerp(_work.StartsAt, 1f, t), dt);
                 if (State != SwordState.Swing || t < 1f) break;
-                Finish(-_from.LimitLength(0.9f), RecoverNow * _pace);
+                if (Kind.Body != null && _struck.Count == 0) PassBy();
+                Finish(Kind.Body != null ? Vector2.Zero : -_from.LimitLength(0.9f), RecoverNow * _pace * (Kind.Body != null && _struck.Count == 0 ? CombatTempo.Miss : 1f));
                 break;
             case SwordState.Bounce:
-                Pose = BladePose.Cut(_from, Mathf.Max(0f, _bounced - 0.45f * Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, t * 2.5f))));
+                Pose = Path.Strike(_from, Mathf.Max(0f, _bounced - 0.45f * Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, t * 2.5f))));
                 if (t >= 1f) Finish(_from, 0.08f);
                 break;
             default:
@@ -226,7 +234,9 @@ public partial class Sword : Node
         Vector2 goal = Steering ? Steer.LimitLength(1f) : (_rest -= dt) > 0f ? Spot : Vector2.Zero;
         float quick = Quickness / Mathf.Max(Familiarity?.Time(Item.Id) ?? 1f, 0.1f);
         Spot = Spot.MoveToward(goal, 7f * quick * dt);
-        Follow(BladePose.At(Spot, ref _flipped, Kind.Middle), dt, quick);
+        var at = Cocked is { } back ? back.Path.Strike(back.From, back.T) : Kind.Path.Rest(Spot, ref _flipped, Kind.Middle);
+        if (Kind.Path.WithHead > 0f && Cocked == null) at.Origin += Body.Basis.Transposed() * Fighter.HeadShift * Kind.Path.WithHead;
+        Follow(at, dt, quick);
         _swept = Steering && SpeedAt(1f, dt).Length() > ParrySpeed ? ParryTime : _swept - dt;
     }
 
@@ -246,12 +256,12 @@ public partial class Sword : Node
         for (int i = 1; i <= Steps; i++)
         {
             float t = Mathf.Lerp(from, to, i / (float)Steps);
-            Pose = BladePose.Cut(_from, t);
+            Pose = Path.Strike(_from, t);
             Vector3 hilt = body * Kind.On(Pose, 0f), tip = body * Kind.On(Pose, 1f);
             foreach (var other in All)
             {
-                if (other == this || !other.InTheWay || other.Fighter.Team == Fighter.Team || other.Fighter.Body.GlobalPosition.DistanceTo(body.Origin) > 3.5f) continue;
-                if (BladePose.Gap(hilt, tip, other.On(0f), other.On(1f), out float mine, out float theirs) > Thickness * (other.State is SwordState.WindUp or SwordState.Swing || _from == Vector2.Zero ? 2.5f : 1f)) continue;
+                if (other == this || !other.InTheWay || !other.Kind.Stops(Kind) || other.Fighter.Team == Fighter.Team || other.Fighter.Body.GlobalPosition.DistanceTo(body.Origin) > 3.5f) continue;
+                if (BladePose.Gap(hilt, tip, other.On(0f), other.On(1f), out float mine, out float theirs) > (Kind.Body is { } skin && other.Kind.Body is { } theirSkin ? skin.At(mine) + theirSkin.At(theirs) : Thickness * (other.State is SwordState.WindUp or SwordState.Swing || _from == Vector2.Zero ? 2.5f : 1f))) continue;
                 _bounced = t;
                 Meet(other, mine, theirs, dt);
                 return;
@@ -260,11 +270,19 @@ public partial class Sword : Node
             {
                 if (node is not Combatant foe || foe == Fighter || foe.Team == Fighter.Team || !foe.IsAlive || _struck.Contains(foe)) continue;
                 Vector3 feet = foe.Body.GlobalPosition;
+                if (Kind.Body is { } limb)
+                {
+                    if (feet.DistanceTo(body.Origin) > 3.5f || !foe.Touched(body * Kind.On(Pose, limb.StrikesFrom), tip, limb.Thick, out var touch)) continue;
+                    _bounced = t;
+                    Land(foe, touch, body.Basis * (Kind.On(Pose, 1f) - Kind.On(Path.Strike(_from, Mathf.Max(0f, t - 0.02f)), 1f)) / 0.02f);
+                    Rebound(0.12f);
+                    return;
+                }
                 if (feet.DistanceTo(body.Origin) > 3.5f || BladePose.Gap(hilt, tip, feet + Vector3.Up * 0.25f, feet + Vector3.Up * Mathf.Max(0.3f, foe.Height - 0.2f), out float along, out _) > foe.Radius * 0.85f) continue;
-                Strike(foe, body * Kind.On(Pose, along), _from == Vector2.Zero ? null : body.Basis * (Kind.On(Pose, along) - Kind.On(BladePose.Cut(_from, t - 0.05f), along)));
+                Strike(foe, body * Kind.On(Pose, along), _from == Vector2.Zero ? null : body.Basis * (Kind.On(Pose, along) - Kind.On(Path.Strike(_from, t - 0.05f), along)));
             }
-            if (!Wall(body * Pose.Origin, tip, out Vector3 at, out Vector3 normal)) continue;
-            if (_met is Prop prop) { prop.TakeBlow(_from == Vector2.Zero ? ThrustDamage : Damage, at, -normal); if (prop.IsBroken || !prop.Kind.Solid) continue; }
+            if (!Wall(Kind.Body is { } fist ? body * Kind.On(Pose, fist.StrikesFrom) : body * Pose.Origin, tip, out Vector3 at, out Vector3 normal)) continue;
+            if (_met is Prop prop) { prop.TakeBlow(_work.Deals ?? (_from == Vector2.Zero ? ThrustDamage : Damage), at, -normal); if (prop.IsBroken || !prop.Kind.Solid) continue; }
             _bounced = t;
             CombatFx.Burst(Fighter.Body.GetParent(), at, CombatFx.Gold, 14, 3f, 0.08f, normal);
             Met?.Invoke(BladeMeeting.Wall, true, at);
@@ -296,8 +314,38 @@ public partial class Sword : Node
     private HitInfo Blow(Combatant foe) => new()
     {
         Source = Fighter, Direction = ((foe.Body.GlobalPosition - Fighter.Body.GlobalPosition) with { Y = 0f }).Normalized(), Swept = true, Poise = _work.Poise, Recover = RecoverNow * _pace, Height = Fighter.Coming.Height, Round = Fighter.Coming.Round,
-        Damage = (_from == Vector2.Zero ? ThrustDamage : Damage) * _work.Damage * Fighter.Wounds.Force * (Familiarity?.Damage(Item.Id) ?? 1f), Knockback = Knockback * _work.Knockback, Stun = 0.15f, BackstabMult = _from == Vector2.Zero ? 2f : 1f,
+        Damage = (_work.Deals ?? (_from == Vector2.Zero ? ThrustDamage : Damage)) * _work.Damage * Fighter.Wounds.Force * (Familiarity?.Damage(Item.Id) ?? 1f), Knockback = (_work.Pushes ?? Knockback) * _work.Knockback, Stun = 0.15f, BackstabMult = _from == Vector2.Zero ? 2f : 1f,
     };
+
+    // How well the latest strike of a fist or a foot landed, 0..1: full speed, and square on. It is the share of its damage that gets through, from Glancing up
+    public float Clean { get; private set; }
+    public BodyZone Reached { get; private set; }
+    public const float Glancing = 0.35f;
+
+    private void Land(Combatant foe, Touch touch, Vector3 speed)
+    {
+        _struck.Add(foe);
+        float fastest = 0.01f;
+        for (int i = 1; i <= 20; i++) fastest = Mathf.Max(fastest, (Kind.On(Path.Strike(_from, i / 20f), 1f) - Kind.On(Path.Strike(_from, (i - 1) / 20f), 1f)).Length() * 20f);
+        Clean = Mathf.Clamp(speed.Length() / fastest * 1.15f, 0f, 1f) * Mathf.Clamp(-speed.Normalized().Dot(touch.Normal) * 1.25f, 0f, 1f) / Mathf.Max(1f, _work.Pace);
+        Reached = touch.Zone;
+        float share = Mathf.Lerp(Glancing, 1f, Clean), health = foe.Health;
+        var blow = Blow(foe);
+        blow = blow with { At = touch.At, On = [touch.Zone], Touched = true, Cuts = Kind.Cuts, Damage = blow.Damage * share, Knockback = blow.Knockback * share, Poise = blow.Poise * share, BackstabMult = 1f, Unblockable = foe.Limb is { Drawn: true } };     // whoever steers a guard has only that one
+        if (_work.Against is { } against) blow = blow with { Damage = blow.Damage * against(foe) };
+        var result = foe.Take(_work.Shape?.Invoke(blow) ?? blow);
+        _hurt |= foe.Health < health;
+        CombatFx.Burst(Fighter.Body.GetParent(), touch.At, result == HitResult.Hit ? CombatFx.Blood : CombatFx.Steel, 6 + (int)(8f * Clean), 3f, 0.08f);
+        Cut?.Invoke(foe, result, health - foe.Health);
+    }
+
+    // Whoever it would have met but for a slip is told, as they are of any blow they get out of the way of
+    private void PassBy()
+    {
+        foreach (var foe in Combatant.All)
+            if (foe != Fighter && foe.Team != Fighter.Team && foe.IsAlive && foe.HeadOffLine && CombatRules.InReach(Fighter.Body.GlobalPosition, Fighter.Facing, 1.1f, 1.3f, foe.Body.GlobalPosition, foe.Radius)) { foe.Escape(Blow(foe)); break; }
+        Missed?.Invoke(_work);
+    }
 
     private void Strike(Combatant foe, Vector3 at, Vector3? way)
     {
@@ -321,11 +369,12 @@ public partial class Sword : Node
     {
         var foe = other.Fighter;
         Vector3 at = (On(mine) + other.On(theirs)) * 0.5f;
-        Vector3 my = Body.Basis * (Kind.On(BladePose.Cut(_from, _bounced), mine) - Kind.On(BladePose.Cut(_from, _bounced - 0.05f), mine));
+        Vector3 my = Body.Basis * (Kind.On(Path.Strike(_from, _bounced), mine) - Kind.On(Path.Strike(_from, _bounced - 0.05f), mine));
         bool ready = other.State is SwordState.Ready or SwordState.Recover;
-        BladeMeeting kind = _work.Beats && other.State != SwordState.Swing ? BladeMeeting.Beat : other.State is SwordState.Swing or SwordState.WindUp ? BladeMeeting.Lock
+        bool binds = Kind.Locks && other.Kind.Locks;
+        BladeMeeting kind = _work.Beats && other.State != SwordState.Swing ? BladeMeeting.Beat : binds && other.State is SwordState.Swing or SwordState.WindUp ? BladeMeeting.Lock
             : ready && other.Parries && other.Steering && (other._swept > 0f || other.SpeedAt(theirs, dt).Dot(-my.Normalized()) > other.ParrySpeed) ? BladeMeeting.Parry
-            : ready && other.Catches && other.Steering && theirs < other.HiltReach && other._bind == null ? BladeMeeting.Catch : BladeMeeting.Block;
+            : binds && ready && other.Catches && other.Steering && theirs < other.HiltReach && other._bind == null ? BladeMeeting.Catch : BladeMeeting.Block;
         CombatFx.Burst(Fighter.Body.GetParent(), at, kind == BladeMeeting.Parry ? CombatFx.Steel : CombatFx.Gold, kind == BladeMeeting.Block ? 18 : 32, 4.5f, 0.1f);
         _struck.Add(foe);
         switch (kind)

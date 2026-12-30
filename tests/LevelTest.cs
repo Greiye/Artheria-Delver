@@ -222,6 +222,8 @@ public partial class LevelTest : Node
             return;
         }
         Put(0f, 52.4f);
+        await Frames(2);
+        _chapter.Company.Companion.GlobalPosition = _player.GlobalPosition + Vector3.Back;       // left behind, it holds the runner up with a fight now and then
         bool leapt = false, high = false;
         for (int i = 0; i < 600 && Local(chaser).Z < Chapter1.LeapTo; i++) { await Frames(1); leapt |= chaser.Runner?.On?.Move == RouteMove.Jump; high |= leapt && Local(chaser).Y > -11.2f; }
         Check("Left alone it jumps the gap after you", leapt && high && Local(chaser).Z > Chapter1.LeapTo && Local(chaser).Y > -12.5f, $"{Local(chaser)}");

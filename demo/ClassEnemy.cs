@@ -43,6 +43,7 @@ public partial class ClassEnemy : CombatDummy
         Combatant.MaxHealth = Combatant.Health = Most;
         Classes.Performed += (clip, seconds) => OneShot(clip, 0f, 0.99f, seconds);
         Striker.Thrown += strike => { if (strike.Lands > 0f && Current == strike.Clip) OneShot(strike.Clip, strike.Lands, 0.99f, strike.Recover, 0f); };
+        Motor.Refuses = (way, far) => Brain?.Crosses(way, far) == true;
         Motor.Dashed += StepAside;
         Motor.Rolled += () => OneShot(Motor.Roll == RollKind.Back ? "back_roll" : "forward_roll", 0f, 0.99f, Motor.RollDuration);
         Motor.CartwheelKicked += () => { var (clip, _, to, blend) = FlipPose.Of(Motor); OneShot(clip, Motor.FlipProgress, to, Motor.FlipDuration * (1f - Motor.FlipProgress), blend); };
@@ -128,6 +129,11 @@ public partial class ClassEnemy : CombatDummy
             Motor.BreakFall();
         }
         else if (IsOnFloor() && Brain.Hop && !Classes.BlocksJump) v = v with { Y = HopSpeed } + wish.Normalized() * 1.5f;
+        if (IsOnFloor() && !Combatant.Swims)
+        {
+            v = Brain.Heed(v);
+            if (Combatant.Lunge != Vector3.Zero) Combatant.Lunge = Brain.Heed(Combatant.Lunge);
+        }
         v += _push = Combatant.Push;
 
         Motor.FaceView = true;

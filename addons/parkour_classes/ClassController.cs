@@ -376,6 +376,7 @@ public partial class ClassController : Node
     {
         // Boxer: R3 only toggles the lock. Deselect keeps the stance;
         // clicking again acquires. It never stands down or retargets.
+        // Taekwondo is the same, but with nobody near R3 puts the stance away.
         if (SteersByStick)
         {
             if (BoxerLock.OnR3(InCombat, Target != null) == BoxerLock.Press.Deselect)
@@ -383,6 +384,7 @@ public partial class ClassController : Node
             Target = Nearest(LockRange);
             _hadTarget = Target != null;
             if (!InCombat) Draw();
+            else if (Target == null && Kit is not BoxerKit) StandDown();
             return;
         }
         if (InCombat && Target != null) { StandDown(); return; }

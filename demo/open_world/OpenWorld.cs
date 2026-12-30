@@ -91,7 +91,7 @@ public partial class OpenWorld : Node3D
         AddChild(new TownArea { Name = "TownArea", Position = new(99f, 0f, 81f), Size = new(58f, 25f, 142f) });      // from the church to the tavern, west side to dock
         Bell(map.GetNode<Marker3D>("Bell"));
         MakeJournal();
-        AsDog(false);
+        OnlyHuman(true);
 
         _world = GetParent().GetNodeOrNull<WorldEnvironment>("WorldEnvironment");
         _sun = GetParent().GetNodeOrNull<DirectionalLight3D>("Sun");
@@ -114,10 +114,10 @@ public partial class OpenWorld : Node3D
     }
 
     // Riding, rowing, sitting and reading are poses of the human body, so that is the one shown here
-    private void AsDog(bool on)
+    private void OnlyHuman(bool on)
     {
-        if (Player.Dog == null) return;
-        (Player.Dog.Visible, Player.Visual.Visible, Player.Dog.ProcessMode) = (on, !on, on ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled);
+        Player.HumanOnly = on;
+        Player.Dress();
     }
 
     private void Tune(Vector2I at, Node3D cell)
@@ -354,7 +354,7 @@ public partial class OpenWorld : Node3D
             (_sun.Transform, _sun.LightEnergy, _sun.LightColor) = (_sunWas, _lightWas.Energy, _lightWas.Color);
         }
         if (!IsInstanceValid(Player)) return;
-        AsDog(true);
+        OnlyHuman(false);
         Player.Mounted -= Took;
         _book?.QueueFree();
         Player.ThrowOff();

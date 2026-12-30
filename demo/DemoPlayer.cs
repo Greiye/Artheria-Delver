@@ -136,7 +136,7 @@ public partial class DemoPlayer : CharacterBody3D
         Input.MouseMode = Input.MouseModeEnum.Captured;
         // Skinned mesh AABBs ignore the skeleton's scale, so size from the known model height
         Visual.Scale = Vector3.One * (VisualHeight / ModelHeight);
-        if (PlayAsDog) AddChild(Dog = new DogBody { Name = "DogBody", Player = this });
+        Dress();
 
         if (Capture != null)
             Capture.Tag = () => $"agility{Motor.Row.Rating}" + (_eventTimer > 0f ? "-" + _lastEvent.ToLower().Replace(' ', '-') : "");
@@ -538,7 +538,7 @@ public partial class DemoPlayer : CharacterBody3D
         RecallLayout();
         if (GameMode.Debug) ApplyMode();
         Motor.Mode = Classes.Kit is ParkourKit || Classes.Kit?.Definition.Agility >= 12 ? LocomotionMode.Parkour : LocomotionMode.Default;
-        CombatDummy.Dress(Visual, Classes.Kit?.Definition.Shirt);
+        Dress();
         if (Classes.Kit?.As<GunslingerKit>() is { } gunslinger) gunslinger.Time = SlowMotion;
         foreach (var kit in Classes.Kit is MixKit mix ? mix.Kits : [Classes.Kit]) if (kit?.Hold is { } hold) Follow(kit, hold);
     }

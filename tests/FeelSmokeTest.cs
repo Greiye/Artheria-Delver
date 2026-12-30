@@ -63,6 +63,8 @@ public partial class FeelSmokeTest : Node
         MeshInstance3D mine = Piece(_player.Visual, "KORI"), theirs = Piece(foes[0], "body_Cube");
         static Color? Coat(MeshInstance3D of) => of.GetSurfaceOverrideMaterial(0) is StandardMaterial3D { DetailEnabled: true } paint ? paint.DetailAlbedo.GetImage().GetPixel(0, 0) : null;
         var red = (theirs?.GetSurfaceOverrideMaterial(0) as StandardMaterial3D)?.AlbedoColor ?? Colors.Black;
+        _player.Outfit = Outfit.LabCoat;     // the coat first; closet_test has the fitted outfit
+        _player.Dress();
         Check("The player is KORI, and they are soldiers in red shirts", mine != null && Coat(mine) == null && foes.All(f => Piece(f, "KORI") == null && Piece(f, "body_Cube") != null) && red.R > 3f * red.G && red.R > 3f * red.B, $"{red}");
         var springs = _player.Visual.FindChildren("*", "SpringBoneSimulator3D", true, false).Cast<SpringBoneSimulator3D>().ToDictionary(x => x.Name.ToString(), x => x.SettingCount);
         Check("KORI's hair, coat and chest swing on springs", springs.GetValueOrDefault("HairSprings") == 15 && springs.GetValueOrDefault("CoatSprings") == 10 && springs.GetValueOrDefault("ChestSprings") == 2, string.Join(", ", springs));

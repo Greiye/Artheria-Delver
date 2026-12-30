@@ -117,6 +117,8 @@ public partial class PauseMenu : CanvasLayer
         var systems = new SystemsScreen();
         systems.LiveChanged = () => { SystemRegistry.Enforce(Player, liveFlip: true); Refresh(); };
         AddChild(systems);
+        Player.KeepLooks();
+        Press(left, "Closet", () => { Close(); Closet.Open(Player); });
         Press(left, "Systems", () => systems.Open());
         Press(left, "Reset options to defaults", () => { OptionsStore.Reset(); Refresh(); });
         Press(left, "Main menu", () => StartMenu.Back(GetTree()));

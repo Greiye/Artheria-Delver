@@ -5,7 +5,7 @@ using Godot;
 using ParkourMovement;
 
 // Stills of the open-world area, and with --write-movie a clip of it. Needs a window (xvfb-run and Vulkan).
-//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|wagon|boat|ferry|lift|town|journal]
+//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|motorcycle|wagon|boat|ferry|lift|town|journal]
 public partial class OpenWorldShots : OpenWorldProbe
 {
     private string _dir, _only;
@@ -70,6 +70,20 @@ public partial class OpenWorldShots : OpenWorldProbe
             Vector3 h = Local(World.Horse.GlobalPosition);
             await Shot("3_horse_behind"); await Shot("3_horse_side", h + new Vector3(4.2f, 1.6f, -1f), h + new Vector3(0f, 1.2f, 0f));
             Player.ThrowOff();
+        }
+        if (Wants("3_motorcycle"))
+        {
+            var bike = World.Motorcycle;
+            async Task Around(string name) { if (name == "lean") Engine.TimeScale = 0.001; Vector3 b = Local(bike.GlobalPosition); foreach (var (from, side) in new[] { ("left", new Vector3(-1.9f, 1.2f, -1.1f)), ("right", new(2.1f, 1f, 0.2f)), ("front", new(-0.7f, 1.2f, -2.8f)) }) await Shot($"3_motorcycle_{name}_{from}", b + side.Rotated(Vector3.Up, bike.Rotation.Y), b + new Vector3(0f, 0.8f, 0f)); Engine.TimeScale = 1.0; }
+            await Put(96f, 180f, 0f);
+            bike.GlobalPosition = World.At(96f, 0.05f, 190f); bike.Rotation = Vector3.Zero;
+            await Frames(20); await Around("stand");
+            Player.GetOn(bike);
+            await Frames(40); GetViewport().Disable3D = false; await Frames(40); await Around("on");
+            for (int i = 0; i < 150; i++) { Steer(new(96f, 0f, 20f), true); await Frames(1); }
+            for (int i = 0; i < 26; i++) { Steer(Me + new Vector3(-10f, 0f, 0f), true); await Frames(1); }
+            await Around("lean"); await Shot("3_motorcycle_behind");
+            Loose(); Player.ThrowOff();
         }
         if (Wants("w_wagon"))
         {
@@ -161,6 +175,26 @@ public partial class OpenWorldShots : OpenWorldProbe
                 await Roll(3.5f);
                 Loose();
                 await Roll(1f);
+                break;
+            case "motorcycle":
+                var bike = World.Motorcycle;
+                bike.GlobalPosition = World.At(96f, 0.05f, 186f);
+                bike.Rotation = Vector3.Zero;
+                await Put(97.4f, 187f, 0.3f, 0.1f, 20);
+                Player.GetOn(bike);
+                void Beside(float x, float up, float z) { Vector3 b = Local(bike.GlobalPosition); See(b + new Vector3(x, up, z), b + new Vector3(0f, 0.8f, 0f)); }
+                await Roll(1.2f, () => Beside(-2.6f, 1.1f, -1.6f));
+                await Roll(3.4f, () => { Steer(new(96f, 0f, 20f), true); Beside(-3.4f, 1.2f, -2.2f); });
+                See(null, default);
+                int weave = 0;
+                await Roll(3f, () => Steer(Me + new Vector3(Mathf.Sin(weave++ * 0.07f) * 6f, 0f, -10f), false));
+                // And into a wall
+                var wall = new StaticBody3D { Position = Local(bike.GlobalPosition) + new Vector3(0f, 0.6f, -14f) };
+                wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(9f, 1.2f, 0.6f) } });
+                wall.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(9f, 1.2f, 0.6f), Material = GD.Load<Material>(OpenWorld.Folder + "/textures/planks.tres") } });
+                World.AddChild(wall);
+                Vector3 there = wall.Position;
+                await Roll(3.6f, () => { if (Player.Ride != null) Steer(there, true); else Loose(); See(there + new Vector3(-7f, 2.2f, 3f), there + new Vector3(0f, 0.8f, 1f)); });
                 break;
             case "horse":
                 World.Horse.GlobalPosition = World.At(96f, 0.05f, 176f);

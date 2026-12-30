@@ -28,6 +28,7 @@ NAMESPACES = {
     "world_stream": "WorldStream",
     "rideables": "Rideables",
     "paper_journal": "PaperJournal",
+    "steam_motorcycle": "SteamMotorcycles",
     "steam_power": "SteamPower",
     "steam_wagon": "SteamWagon",
 }
@@ -44,6 +45,7 @@ ALLOWED = {
     "world_stream": set(),
     "rideables": set(),
     "paper_journal": set(),
+    "steam_motorcycle": {"rideables", "steam_power"},
     "steam_power": set(),
     "steam_wagon": {"steam_power", "rideables"},
     "parkour_weapons": {"parkour_movement"},

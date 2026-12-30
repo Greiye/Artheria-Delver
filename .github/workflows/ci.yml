@@ -118,6 +118,7 @@ jobs:
           - menu_test
           - mix_test
           - mocap_boxing_test
+          - motorcycle_test
           - music_test
           - no_enemy_test
           - organ_test

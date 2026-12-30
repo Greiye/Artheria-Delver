@@ -23,8 +23,8 @@ public partial class RideablesTest : OpenWorldProbe
         string wrong = "";
         for (int i = 0; i < places.Length; i++)
         {
-            await Bring(mount, places[i], mount is Horse ? i * 0.7f : i % 2 * Mathf.Pi);
-            if (Player.GetOn(mount)) on++;
+            await Bring(mount, places[i], mount is Rowboat ? i % 2 * Mathf.Pi : i * 0.7f);
+            if (Player.GetOn(mount)) on++; else wrong += $" [{i}] refused at {Local(mount.GlobalPosition)}, down {mount is SteamMotorcycles.SteamMotorcycle { Down: true }}";
             await Frames(12);
             await Tap("interact");
             if (Player.Ride != null) { wrong += $" [{i}] stayed on: {Player.RideNote}"; Player.ThrowOff(); continue; }
@@ -116,6 +116,63 @@ public partial class RideablesTest : OpenWorldProbe
         await Frames(20);
 
         await TenTimes("Horse", horse, [new(96f, 0.05f, 150f), new(108f, 0.05f, 150f), new(96f, 0.1f, 90f), new(30f, 0.05f, 96f), new(47f, 0.05f, 150f), new(28f, 0.05f, 230f), new(140f, 0.12f, 224f), new(180f, 0.05f, 96f), new(224f, 14.12f, 96f), new(212f, 14.12f, 150f)]);
+
+        // The motorcycle
+        var bike = World.Motorcycle;
+        await Bring(bike, new(96f, 0.05f, 190f), 0f);
+        Player.GoTo(World.At(94.6f, 0.1f, 190f), -Mathf.Pi * 0.5f, 8);
+        await Until(() => Player.InteractPrompt.Contains("Ride"), 3f);
+        await Tap("interact");
+        await Frames(10);
+        Check("the button gets on the motorcycle", Player.Ride == bike && Player.WipClip == "ride_motorcycle", Player.InteractPrompt);
+        var bones = (Skeleton3D)Player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
+        Vector3 hand = default;
+        void Look() { for (int i = 0; i < bones.GetBoneCount(); i++) if (bones.GetBoneName(i).EndsWith("LeftHand")) hand = bike.Body.ToLocal(bones.ToGlobal(bones.GetBoneGlobalPose(i).Origin)); }
+        bones.SkeletonUpdated += Look;
+        await Frames(60);
+        bones.SkeletonUpdated -= Look;
+        Check("sits with the hands on the bars", hand.DistanceTo(new(-0.33f, 0.98f, -0.1f)) < 0.07f, $"{hand}");
+        await Tap("interact");
+        // The horse's places, but for the one inside a tree: the horse is pushed out of it sideways, this stays
+        await TenTimes("Motorcycle", bike, [new(96f, 0.05f, 150f), new(108f, 0.05f, 150f), new(96f, 0.1f, 90f), new(30f, 0.05f, 96f), new(50f, 0.05f, 150f), new(28f, 0.05f, 230f), new(140f, 0.12f, 224f), new(180f, 0.05f, 96f), new(224f, 14.12f, 96f), new(212f, 14.12f, 150f)]);
+        await Bring(bike, new(96f, 0.05f, 190f), 0f);
+        Player.GetOn(bike);
+        Player.Rotation = Vector3.Zero;
+        for (int i = 0; i < 180; i++) { Steer(new(96f, 0f, 20f), true); await Frames(1); }
+        Check("up the road at full steam, faster than the horse", bike.Speed > 12f && Player.Ride == bike, $"{bike.Speed:0.0} m/s");
+        var block = new StaticBody3D { Position = Local(bike.GlobalPosition) + new Vector3(0f, 1.5f, -12f) };
+        block.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(8f, 3f, 1f) } });
+        World.AddChild(block);
+        bool flung = false;
+        for (int i = 0; i < 90 && !flung; i++) { Steer(new(96f, 0f, 20f), true); await Frames(1); flung = Player.Ride == null && Player.Motor.IsRagdolling; }
+        Loose();
+        Check("into a wall it throws the rider, who goes limp", flung && bike.Down && !bike.Occupied && Player.CollisionMask != 0);
+        block.QueueFree();
+        await Until(() => !Player.Motor.IsRagdolling && !Player.Motor.IsFallen, 12f);
+        Check("and gets up again", Player.Classes.Self.IsAlive && !Player.Motor.IsRagdolling && Player.WipClip == null && Player.WipVisualPose == null, $"{Me}");
+        Vector3 lies = Local(bike.GlobalPosition);
+        Player.GoTo(World.At(lies.X + 1.4f, lies.Y + 0.1f, lies.Z), Mathf.Pi * 0.5f, 8);
+        await Until(() => Player.InteractPrompt.Contains("Pick up"), 3f);
+        Check("the fallen motorcycle can be picked up", Player.InteractPrompt.Contains("Pick up"), Player.InteractPrompt);
+        await Tap("interact");
+        await Until(() => bike.CanEnter(Player), 3f);
+        Check("and ridden on", !bike.Down && Player.GetOn(bike));
+        await Frames(5);
+        for (int i = 0; i < 1200 && Player.Ride == bike; i++) { Steer(new(140f, 0f, 206f), false); if (i == 0) { await Bring(bike, new(112f, 0.05f, 206f), -Mathf.Pi * 0.5f); } await Frames(1); }
+        Loose();
+        await Frames(10);
+        Check("ridden into the river it is back on the bank", Player.Ride == null && Local(bike.GlobalPosition).Y > -0.3f && !bike.Occupied, $"{Local(bike.GlobalPosition)}");
+
+        await Bring(bike, new(106.5f, 0.05f, 155.4f), 0f);
+        var boiler = bike.Engine.Boiler;
+        boiler.TakeWater(-20f);
+        float low = boiler.TankLevel;
+        Player.GoTo(World.At(103.6f, 0.1f, 153.9f), Mathf.Pi, 8);
+        await Until(() => Player.InteractPrompt.Contains("fill the tank"), 3f);
+        Input.ActionPress(ButtonMap.Id("interact"));
+        await Until(() => boiler.TankLevel > 0.95f, 5f);
+        Input.ActionRelease(ButtonMap.Id("interact"));
+        Check("the wagon's water butt fills it too", low < 0.5f && boiler.TankLevel > 0.95f, $"{low * 100f:0}% to {boiler.TankLevel * 100f:0}%, {Player.InteractPrompt}");
 
         // The boat
         await TenTimes("Rowboat", boat, [new(145.6f, -0.6f, 156.6f), new(145.6f, -0.6f, 157.6f), new(149.5f, -0.6f, 150f), new(130.5f, -0.6f, 24f), new(130.5f, -0.6f, 60f), new(149.5f, -0.6f, 112f), new(130.5f, -0.6f, 130f), new(149.5f, -0.6f, 180f), new(130.5f, -0.6f, 200f), new(149.5f, -0.6f, 236f)]);

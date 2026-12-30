@@ -12,6 +12,8 @@ Start menu, Works In Progress. 256 x 256 m in 16 cells, nothing generated: every
 
 `OpenWorld.Now.Segment` is the part of the day the story has reached: Morning, Market, Dusk or Night. Nothing counts time. The bell in the market sets it here until the story does.
 
+The motorcycle stands by the road at the start, on the left. Roads and squares hold it better than grass: `OpenWorld.GripAt`.
+
 Things that stay as they were left are nodes with `ICellState`: `KeptDoor`, `KeptItem`, `KeptFoe`. They last until the area is closed; `CellStreamer.Export` is there for the save file the game doesn't have yet. Journal pages are saved on disk.
 
 `TownLife`: 24 people at most within 50 m, let go past 60 m, swapped only out of sight. They step 1.3 m aside, foresee 1.3 s, run from a fight within 15 m and come back 5 s after it.

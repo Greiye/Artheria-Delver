@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ck1levy22bw8"
-path="res://.godot/imported/sword.glb-14a169e4acf55af9863dc6379b8a6ed2.scn"
+uid="uid://ck85g5w167w05"
+path="res://.godot/imported/dagger.glb-4bbf4b349448695aeaa918016f001b6f.scn"
 
 [deps]
 
-source_file="res://addons/parkour_weapons/models/sword.glb"
-dest_files=["res://.godot/imported/sword.glb-14a169e4acf55af9863dc6379b8a6ed2.scn"]
+source_file="res://addons/parkour_weapons/models/dagger.glb"
+dest_files=["res://.godot/imported/dagger.glb-4bbf4b349448695aeaa918016f001b6f.scn"]
 
 [params]
 

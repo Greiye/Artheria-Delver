@@ -58,7 +58,7 @@ public partial class ClassEnemy : CombatDummy
         _skeleton.AddChild(new HandSway { Amount = () => !(Classes.InCombat || Classes.KeepsWeaponOut) || !Combatant.IsAlive || Striker.IsBusy || Classes.Sword.IsBusy || Classes.LimbsOut ? 0f : Classes.Sword.Drawn ? 1f : Classes.Kit.Prop != KitProp.None ? 0.8f : 0f, Tired = () => 1f - Combatant.Stamina / Combatant.FullStamina });
         AddChild(new StrikeArms { Classes = Classes, Ik = arms, Skeleton = _skeleton, Slip = _bend });
         AddChild(new SwordArms { Sword = Classes.Sword, Ik = arms, Skeleton = _skeleton, Offset = () => Vector3.Down * Sunk });
-        AddChild(new GloveArms { Classes = Classes, Ik = arms, Offset = () => Vector3.Down * Sunk });
+        AddChild(new GloveArms { Classes = Classes, Ik = arms, Tuck = 0.16f, Offset = () => Vector3.Down * Sunk });
         AddChild(new KitProps { Classes = Classes, Skeleton = _skeleton });
         AddChild(new StaffArms { Classes = Classes, Ik = arms, Skeleton = _skeleton, Owns = true });
         LimpLimbs.On(Combatant, _skeleton);

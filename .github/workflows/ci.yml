@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0      # the version is counted from the commits
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -90,6 +92,7 @@ jobs:
           - diegetic_test
           - dojo_interact_test
           - duelist_test
+          - enemy_spacing_test
           - enemy_test
           - familiarity_play_test
           - familiarity_test
@@ -140,6 +143,8 @@ jobs:
           - wip_professions_test
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0      # the version is counted from the commits
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -168,6 +173,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0      # the version is counted from the commits
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -212,6 +219,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0      # the version is counted from the commits
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x

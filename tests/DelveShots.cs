@@ -67,6 +67,10 @@ public partial class DelveShots : Node
 
     private async Task Go(bool film)
     {
+        await Frames(200);
+        await Shot("0_opening");
+        _intro.Shot.End();
+        await Frames(20);
         await Shot("1_street");
         if (film) { Input.ActionPress("forward"); await Frames(200); Input.ActionRelease("forward"); }
         Put(new(-3.4f, 0.1f, 32.6f), Mathf.Pi / 2f);
@@ -76,17 +80,33 @@ public partial class DelveShots : Node
         await Tap("interact");
         await Frames(film ? 60 : 30);
         await Shot("3_shop_talk");
-        await Talk(0, film);
-        Put(new(4f, 0.1f, 74f), -Mathf.Pi / 2f);
+        await Pick(1);
+        await Frames(film ? 60 : 40);
+        await Shot("3_weapon_in_focus");
+        await Pick(0);
+        for (int i = 0; i < 40 && _intro.Taking == null; i++) { _intro.Dialogue.Balloon?.CompleteTyping(); if (_intro.Dialogue.IsActive) _intro.Dialogue.Balloon?.Advance(); await Frames(4); }
+        await Frames(120);
+        await Shot("3_hand_over");
+        while (_intro.Taking is { Over: false }) await Frames(3);
+        await Frames(5);
+        Put(new(0f, 0.1f, 57f), Mathf.Pi);
+        await Frames(20);
+        await Shot("4_tavern_front");
+        Put(new(-3.6f, 0.1f, 70.6f), Mathf.Pi / 2f);
         await Frames(film ? 40 : 20);
-        await Shot("4_tavern", new(8f, 3.6f, 64f), new(-2f, 0.8f, 78f));
+        await Shot("4_tavern", new(6.8f, 3.4f, 63f), new(-3f, 0.8f, 74f));
+        await Shot("4_back_room", new(0f, 2.4f, 81f), new(0f, 1f, 95f));
         await Tap("interact");
+        await Frames(film ? 60 : 40);
+        await Shot("4_bar_talk");
         await Talk(0, film);
         await Frames(60);
         _player.Classes.Self.MaxHealth = _player.Classes.Self.Health = 9999f;
         await Fight(film ? 240 : 200);
         await Shot("5_brawl");
-        foreach (var foe in _intro.Foes.Where(f => f.Combatant.IsAlive).Skip(1)) foe.Combatant.Take(new HitInfo { Damage = 999f, Unblockable = true });
+        foreach (var foe in _intro.Foes.Where(f => f.Combatant.IsAlive).Skip(1)) foe.Combatant.Take(new HitInfo { Damage = 999f, Unblockable = true, Source = _player.Classes.Self });
+        await Kneeling();
+        while (_intro.Left > 1) { foreach (var foe in _intro.Foes.Where(f => !f.Combatant.Downed).Skip(1)) foe.Combatant.Take(new HitInfo { Damage = 999f, Unblockable = true, Source = _player.Classes.Self }); await Frames(5); }
         while (_intro.Now != DelveIntro.Beat.WaveTwo) await Frames(5);
         await Frames(film ? 90 : 170);
         await Shot("6_second_wave");
@@ -115,9 +135,6 @@ public partial class DelveShots : Node
         await Frames(30);
         await Shot("10_offer");
         await Talk(0, film);
-        await Frames(film ? 90 : 30);
-        await Shot("11_haggle");
-        _chapter.FindChildren("HaggleCard*", "Button", true, false).Cast<Button>().Last(b => !b.Disabled).EmitSignal(BaseButton.SignalName.Pressed);
         while (_intro.Now != DelveIntro.Beat.Climb) await Frames(5);
         await Frames(film ? 100 : 80);
         await Shot("12_temple");
@@ -130,6 +147,31 @@ public partial class DelveShots : Node
         await Frames(film ? 360 : 240);
         await Shot("13_climb");
         Input.ActionRelease("forward");
+    }
+
+    private async Task Pick(int answer)
+    {
+        for (int i = 0; i < 60 && _intro.Dialogue.IsActive; i++)
+        {
+            if (_intro.Dialogue.Balloon is { } balloon && IsInstanceValid(balloon)) { balloon.CompleteTyping(); if (balloon.ResponseCount > 0) { balloon.ChooseResponse(answer); return; } balloon.Advance(); }
+            await Frames(4);
+        }
+    }
+
+    // One of them on their knees, and the button half held
+    private async Task Kneeling()
+    {
+        var foe = _intro.Foes.FirstOrDefault(f => f.Combatant.Downed);
+        if (foe == null) return;
+        await Frames(50);
+        _player.GlobalPosition = foe.GlobalPosition + new Vector3(0f, 0.05f, 1.5f);
+        Face(foe.GlobalPosition);
+        await Frames(20);
+        Input.ActionPress("class_x");
+        await Frames(22);
+        await Shot("5_on_their_knees");
+        await Frames(50);
+        Input.ActionRelease("class_x");
     }
 
     private void Face(Vector3 at) => _player.Rotation = new(0f, Mathf.Atan2(_player.GlobalPosition.X - at.X, _player.GlobalPosition.Z - at.Z), 0f);

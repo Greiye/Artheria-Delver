@@ -36,7 +36,7 @@ public partial class MoveHint : CanvasLayer
 
 	public override void _PhysicsProcess(double delta)
 	{
-		if (!Enabled) { Next = null; return; }
+		if (!Enabled || Motor.WalkOnly) { Next = null; return; }
 		if (--_wait > 0) return;
 		_wait = 4;
 		var body = Motor.Body;

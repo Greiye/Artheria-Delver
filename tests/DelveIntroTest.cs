@@ -141,14 +141,16 @@ public partial class DelveIntroTest : Node
         Vector3 from = At;
         Input.ActionPress("forward"); await Frames(60); Input.ActionRelease("forward"); await Frames(20);
         Check("Walks", At.Z > from.Z + 1.5f, $"{At}");
+        Vector3 stood = At;
         float high = At.Y, tall = ((CapsuleShape3D)_player.Motor.Collider.Shape).Height;
-        foreach (string action in new[] { "jump", "crouch", "dash", "fighter_light", "fighter_heavy", "attack", "slide" })
+        foreach (string action in new[] { "jump", "crouch", "dash", "fighter_light", "fighter_heavy", "attack", "slide", "roll", "flip", "prime_stance", "spin_modifier" })
         {
             if (!InputMap.HasAction(action)) continue;
             Input.ActionPress(action);
             for (int i = 0; i < 12; i++) { await Frames(1); high = Mathf.Max(high, At.Y); tall = Mathf.Min(tall, ((CapsuleShape3D)_player.Motor.Collider.Shape).Height); }
             Input.ActionRelease(action); await Frames(4);
         }
+        Check("Nor does any of it move the player", ((At - stood) with { Y = 0f }).Length() < 0.1f, $"{At - stood}");
         Check("No jump, no crouch, nothing drawn, no blow", high < 0.25f && tall > 1.5f && !_player.Weapons.IsRaised && _player.Weapons.Items.Count == 0 && _player.Classes.Kit == null, $"{high:0.00} {tall:0.00} {_player.Weapons.Items.Count}");
     }
 
@@ -276,7 +278,7 @@ public partial class DelveIntroTest : Node
         _intro.Taking.End();
         await Frames(4);
         Check("Three of them wait in the tavern without a fight", _intro.Now == DelveIntro.Beat.Tavern && _intro.Left == 3);
-        await Use(new(4f, 0.1f, 74f), Vector3.Right);
+        await Use(new(-3.8f, 0.1f, 70.6f), Vector3.Right * -1f);
         await Frames(120);
         Check("Nobody swings before the question", Self.Health >= Self.MaxHealth || _intro.Dialogue.IsActive);
         await Converse(0);
@@ -300,6 +302,8 @@ public partial class DelveIntroTest : Node
         Check("And gets to the door to call it", await Until(() => _intro.Now == DelveIntro.Beat.WaveTwo, 330) && runner.GlobalPosition.Z - DelveIntro.Site.Z < 66f, $"{runner.GlobalPosition - DelveIntro.Site}");
         Check("Five more, and him", _intro.Left == 6, $"{_intro.Left}");
         Check("They come in at the door", await Until(() => _intro.Foes.All(f => f.GlobalPosition.Z - DelveIntro.Site.Z > 62f), 900), string.Join(" ", _intro.Foes.Select(f => (f.GlobalPosition - DelveIntro.Site).ToString("0.0"))));
+        _player.GlobalPosition = DelveIntro.Site + new Vector3(4f, 0.1f, 92f);
+        Check("And follow into the back room", await Until(() => _intro.Foes.All(f => !f.Combatant.IsAlive || f.Combatant.Downed || f.GlobalPosition.Z - DelveIntro.Site.Z > 80f), 900), string.Join(" ", _intro.Foes.Select(f => (f.GlobalPosition - DelveIntro.Site).ToString("0.0"))));
         foreach (var foe in _intro.Foes.ToArray()) Fell(foe);
         Check("The last of them down, the Dealbreaker comes in", await Until(() => _intro.Now == DelveIntro.Beat.BossEntry, 240) && _player.ProcessMode == ProcessModeEnum.Disabled);
         Check("The scene ends by itself", await Until(() => _intro.Now == DelveIntro.Beat.Boss, 400) && _player.ProcessMode == ProcessModeEnum.Inherit && _player.Camera.Camera.Current);

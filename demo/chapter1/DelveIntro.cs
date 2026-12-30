@@ -1,3 +1,4 @@
+using BuildingModule;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -47,7 +48,7 @@ public partial class DelveIntro : Node3D
     public int Falls { get; private set; }
     public int Rest { get; private set; }               // the last ledge of the climb that was reached
 
-    private const float ForGood = 1000f, BossSize = 1.3f, Dark = 0.8f, Doorway = 62f, YardDoor = 86f, Drop = 2.7f;
+    private const float ForGood = 1000f, BossSize = 1.3f, Dark = 0.8f, Doorway = 62f, Hall = 80.08f, YardDoor = 100f, Drop = 2.7f;
     private static readonly Color Lamplight = new(1f, 0.72f, 0.42f), Plank = new(0.36f, 0.22f, 0.12f), Plaster = new(0.5f, 0.45f, 0.37f),
         Stone = new(0.42f, 0.43f, 0.45f), Old = new(0.5f, 0.52f, 0.46f), Cobble = new(0.2f, 0.2f, 0.22f);
     // Only the hammer gets through one, or an ordinary blow would use up the opening
@@ -61,6 +62,7 @@ public partial class DelveIntro : Node3D
     private readonly EnemyTuning _thugs = new() { GetUp = false, Sight = 0f, Attack = false, Chase = false, Mind = false }, _breaker = new() { GetUp = false, Sight = 40f, Aggression = 0.45f, BlockChance = 0.15f, Dodge = false, Health = 1.6f };
     private readonly List<ClassEnemy> _foes = new();
     private CampaignScreen _screen;
+    private Building _house;                            // The Last Coin
     private CampaignDoor _front, _back;
     private ColorRect _black;
     private Camera3D _film;
@@ -177,7 +179,7 @@ public partial class DelveIntro : Node3D
 
     private void Street()
     {
-        Block(-45f, 45f, -1f, 0f, -20f, 130f, Cobble);
+        Block(-45f, 45f, -1f, 0f, -20f, 145f, Cobble);
         Block(-15f, 15f, 0f, 6f, -5f, -4f, Stone);
         Color[] walls = [Plaster, new(0.42f, 0.33f, 0.27f), new(0.36f, 0.38f, 0.4f)];
         for (int i = 0; i < 6; i++)
@@ -249,34 +251,29 @@ public partial class DelveIntro : Node3D
     };
     private static Node3D Off(Node3D model, float z) { model.Position = Vector3.Back * z; return model; }
 
-    // Along the street and the hall behind it: a wall across with a doorway 2 m wide
-    private void Front(float z, Color color)
-    {
-        Block(-9.3f, -1f, 0f, 5f, z - 0.3f, z, color);
-        Block(1f, 9.3f, 0f, 5f, z - 0.3f, z, color);
-        Block(-1f, 1f, 2.5f, 5f, z - 0.3f, z, color);
-    }
-
+    // The first two rooms of the tavern the Building module made: the taproom from the street, the back room through the opening
+    // behind it, and the yard where its hall would be. Its markers say where the lights, tables and loose things go
     private void Tavern()
     {
-        Front(Doorway, Plaster);
-        Front(YardDoor, Plaster);
-        foreach (float x in new[] { -9.15f, 9.15f }) Box(new(x, 2.5f, 74f), new(0.3f, 5f, 24f), Plaster);
-        Block(-9.3f, 9.3f, 5f, 5.3f, Doorway - 0.3f, YardDoor, Plank, "wood");
-        Block(-9f, 9f, 0f, 0.02f, Doorway, YardDoor - 0.3f, Plank, "wood");
-        for (int i = 0; i < 4; i++) Box(new(0f, 4.7f, 65f + i * 6f), new(18f, 0.3f, 0.3f), new(0.2f, 0.13f, 0.08f), "wood");
-        foreach (var (x, z) in new[] { (-5f, 67f), (5f, 67f), (-5f, 80f), (5f, 80f) }) Lamp(new(x, 3.7f, z), 10f, 1.9f);
-        AddChild(_front = new CampaignDoor { Name = "FrontDoor", Position = new(0f, 0f, Doorway - 0.15f) });
-        AddChild(_back = new CampaignDoor { Name = "YardDoor", Position = new(0f, 0f, YardDoor - 0.15f) });
-        _front.Open = true;
-        AddChild(new Label3D { Position = new(0f, 3.4f, Doorway - 0.34f), Rotation = new(0f, Mathf.Pi, 0f), Text = "The Last Coin", PixelSize = 0.008f, FontSize = 72, OutlineSize = 10, Modulate = new(1f, 0.85f, 0.5f) });
+        AddChild(_house = new Building { Name = "LastCoin", File = TavernCampaign.File, Rooms = new(0f, 38.1f) });
+        const float floor = 0.5f;
+        _house.Position = new Vector3(0f, 0.02f - floor, Doorway + 0.08f) - _house.Data.Settled.Origin;
+        Vector3 Spot(BuildingMarker mark) => _house.Position + mark.Position;
+        IEnumerable<Vector3> Marks(string kind) => _house.Data.Markers.Where(m => m.Kind == kind).Select(Spot);
 
-        // The bar on the left, and whoever would rather not get involved behind and beyond it
-        Box(new(5.4f, 0.55f, 74f), new(0.8f, 1.1f, 9f), Plank, "wood");
-        _barkeeper = new Townsfolk { Name = "Barkeeper", Shirt = new(0.5f, 0.48f, 0.4f), Position = new(6.7f, 0f, 74f), Rotation = new(0f, Mathf.Pi / 2f, 0f) };
+        foreach (var lamp in _house.Data.Markers.Where(m => m.Kind == "light"))
+            AddChild(new OmniLight3D { Position = Spot(lamp) + Vector3.Up * 3.4f, OmniRange = lamp.Number("range", 9f), LightColor = Lamplight, LightEnergy = 2.2f });
+        AddChild(_front = new CampaignDoor { Name = "FrontDoor", Position = new(0f, 0f, Doorway + 0.08f) });
+        AddChild(_back = new CampaignDoor { Name = "YardDoor", Position = new(0f, 0f, YardDoor + 0.08f) });
+        _front.Open = true;
+        Box(new(0f, 3.4f, Doorway - 0.08f), new(3.6f, 0.8f, 0.1f), new(0.28f, 0.17f, 0.09f), "wood");
+        AddChild(new Label3D { Position = new(0f, 3.4f, Doorway - 0.15f), Rotation = new(0f, Mathf.Pi, 0f), Text = "The Last Coin", PixelSize = 0.006f, FontSize = 72, OutlineSize = 10, Modulate = new(1f, 0.85f, 0.5f) });
+
+        // Whoever would rather not get involved is behind the bar and beyond it
+        _barkeeper = new Townsfolk { Name = "Barkeeper", Shirt = new(0.5f, 0.48f, 0.4f), Position = new(-6.6f, 0f, Bar.Z), Rotation = new(0f, -Mathf.Pi / 2f, 0f) };
         AddChild(_barkeeper);
-        AddChild(new Interactable { Name = "Bar", Position = new(5.4f, 0f, 74f), Range = 2.6f, Prompt = () => "Ask for the Dealmaker", Enabled = () => Now == Beat.Tavern && _wait < 0f, Act = AskAtTheBar });
-        foreach (var (x, z, yaw) in new[] { (8.2f, 71f, 1.6f), (8.2f, 77f, 1.4f), (-8.3f, 84.4f, -0.7f) })
+        AddChild(new Interactable { Name = "Bar", Position = Bar, Range = 2.6f, Prompt = () => "Ask for the Dealmaker", Enabled = () => Now == Beat.Tavern && _wait < 0f, Act = AskAtTheBar });
+        foreach (var (x, z, yaw) in new[] { (-6.6f, 68f, -1.6f), (-6.6f, 73.4f, -1.4f), (5.4f, 79f, 0.7f) })
         {
             var patron = new Townsfolk { Shirt = new(0.4f, 0.42f, 0.34f), Position = new(x, 0f, z), Rotation = new(0f, yaw, 0f) };
             AddChild(patron);
@@ -284,26 +281,30 @@ public partial class DelveIntro : Node3D
         }
 
         float top = PropKind.Table.Mesh.GetAabb().Size.Y;
-        foreach (var (x, z) in new[] { (-5.6f, 67.5f), (-5.6f, 74f), (-5.6f, 80.5f), (3.6f, 82f), (3.4f, 65.8f) })
+        foreach (var at in Marks("table"))
         {
-            Things.Add(PropKind.Table, GlobalPosition + new Vector3(x, 0.02f, z));
-            Things.Add(PropKind.Chair, GlobalPosition + new Vector3(x - 0.4f, 0.02f, z + 1f), Mathf.Pi);
-            Things.Add(PropKind.Stool, GlobalPosition + new Vector3(x + 0.4f, 0.02f, z - 1f));
-            Things.Add(PropKind.Bottle, GlobalPosition + new Vector3(x + 0.3f, top + 0.04f, z));
+            Things.Add(PropKind.Table, GlobalPosition + at);
+            Things.Add(PropKind.Chair, GlobalPosition + at + new Vector3(-0.4f, 0f, 1f), Mathf.Pi);
+            Things.Add(PropKind.Stool, GlobalPosition + at + new Vector3(0.4f, 0f, -1f));
+            Things.Add(PropKind.Bottle, GlobalPosition + at + new Vector3(0.3f, top + 0.02f, 0f));
         }
-        foreach (float z in new[] { 72f, 76f }) Things.Add(PropKind.Bottle, GlobalPosition + new Vector3(5.4f, 1.12f, z));
+        foreach (var at in Marks("bar")) Things.Add(PropKind.Bottle, GlobalPosition + at + Vector3.Up * 0.02f);
+        PropKind[] loose = [PropKind.Stool, PropKind.Crate, PropKind.Bottle, PropKind.Barrel, PropKind.Chair, PropKind.Box];
+        foreach (var (at, i) in Marks("prop").Select((at, i) => (at, i))) Things.Add(loose[i % loose.Length], GlobalPosition + at, i * 0.7f);
     }
 
-    private static readonly Vector3 YardMiddle = new(0f, 0f, 100f);
+    private static readonly Vector3 Bar = new(-5.25f, 0f, 70.6f), AtTheBar = new(-2.5f, 0.1f, 70.6f);
+
+    private static readonly Vector3 YardMiddle = new(0f, 0f, 114f);
 
     private void Yard()
     {
-        foreach (float x in new[] { -12.2f, 12.2f }) Box(new(x, 2f, 100f), new(0.4f, 4f, 28f), Stone);
-        Block(-12f, -9.3f, 0f, 4f, 85.7f, 86f, Stone);
-        Block(9.3f, 12f, 0f, 4f, 85.7f, 86f, Stone);
-        Block(-12.4f, 12.4f, 0f, 4f, 114f, 114.4f, Stone);
-        foreach (var (x, z) in new[] { (-10.5f, 92f), (10.5f, 92f), (-10.5f, 109f), (10.5f, 109f) }) Lamp(new(x, 3f, z), 13f, 2.4f);
-        foreach (var (x, z) in new[] { (-5.5f, 94f), (5.5f, 94f), (-6.5f, 101f), (6.5f, 101f), (-4f, 108f), (4f, 108f) }) Things.Add(Post, GlobalPosition + new Vector3(x, 0f, z));
+        foreach (float x in new[] { -12.2f, 12.2f }) Box(new(x, 2f, 114f), new(0.4f, 4f, 28f), Stone);
+        Block(-12f, -10f, 0f, 4f, 99.9f, 100.2f, Stone);
+        Block(10f, 12f, 0f, 4f, 99.9f, 100.2f, Stone);
+        Block(-12.4f, 12.4f, 0f, 4f, 128f, 128.4f, Stone);
+        foreach (var (x, z) in new[] { (-10.5f, 106f), (10.5f, 106f), (-10.5f, 123f), (10.5f, 123f) }) Lamp(new(x, 3f, z), 13f, 2.4f);
+        foreach (var (x, z) in new[] { (-5.5f, 122f), (5.5f, 122f), (-6.5f, 115f), (6.5f, 115f), (-4f, 122f), (4f, 122f) }) Things.Add(Post, GlobalPosition + new Vector3(x, 0f, z));
     }
 
     // Limb by limb up the first wall, over the gap in the colonnade, up the second or the quick way beside it, over the broken bridge, and the stairs
@@ -484,6 +485,7 @@ public partial class DelveIntro : Node3D
         if (Now == Beat.Done) return;
         if (Now != Beat.Leaving && Mathf.Abs(At.X) > 90f) { Leave(); return; }       // gone elsewhere from the pause menu
         Things.On = Player.PropSpots?.On ?? true;
+        _screen.Visible = !Dialogue.IsActive && Taking == null;     // a talk has the screen to itself
 
         if (!Self.IsAlive) { if (!_out) { _out = true; Falls++; _screen.Say("You are down", ""); } }
         else if (_out) { _out = false; Retry(); }
@@ -601,16 +603,16 @@ public partial class DelveIntro : Node3D
     private void Gather()
     {
         var squad = new EnemySquad(_thugs) { Spares = Player.OffLimits };
-        Add("Brawler", new(-3.2f, 0.05f, 72f), squad, -Mathf.Pi / 2f);
-        Add("Boxer", new(-3.4f, 0.05f, 76.5f), squad, -Mathf.Pi / 2f);
-        Add("Brawler", new(-2f, 0.05f, 82f), squad, 0f);
+        Add("Brawler", new(2.6f, 0.05f, 68.6f), squad, Mathf.Pi / 2f);
+        Add("Boxer", new(3.2f, 0.05f, 72.6f), squad, Mathf.Pi / 2f);
+        Add("Brawler", new(1.6f, 0.05f, 77.6f), squad, 0f);
     }
 
     private bool Threatened => _foes.Any(f => f.Combatant.Health < f.Combatant.MaxHealth);
 
     private void AskAtTheBar()
     {
-        Player.Checkpoint(GlobalPosition + new Vector3(2.5f, 0.1f, 73f), Mathf.Pi / 2f);
+        Player.Checkpoint(GlobalPosition + AtTheBar, -Mathf.Pi / 2f);
         var thug = _foes.Where(Fights).MinBy(f => f.GlobalPosition.DistanceSquaredTo(Player.GlobalPosition));
         Say("bar", () => _wait = 0.4f, ("barkeeper", _barkeeper), ("patron", _patrons.FirstOrDefault()), ("thug", thug));
     }
@@ -620,7 +622,7 @@ public partial class DelveIntro : Node3D
         _wait = -1f;
         Now = Beat.WaveOne;
         _front.Open = false;
-        Player.Checkpoint(GlobalPosition + new Vector3(2.5f, 0.1f, 73f), Mathf.Pi / 2f);
+        Player.Checkpoint(GlobalPosition + AtTheBar, -Mathf.Pi / 2f);
         Rouse();
         _screen.Say("\"Here's fine.\"", "");
     }
@@ -668,18 +670,32 @@ public partial class DelveIntro : Node3D
         return foe;
     }
 
-    // They know who they are after. Through a door it is by way of the doorway, as they walk straight
+    // Which room of the tavern someone is in: 0 the street, 1 the taproom, 2 the back room. Its side rooms are 3 and 4
+    private int Room(Vector3 at) => at.Z < Doorway + 0.5f ? 0 : at.Z < Hall ? 1 : at.X < -10f ? 3 : at.X > 10f ? 4 : 2;
+
+    // They know who they are after. From one room to another it is by way of the doorway, as they walk straight
     private void Hunt(float dt)
     {
         if ((_heed -= dt) > 0f || !Self.IsAlive) return;
         _heed = 0.5f;
-        bool here = At.Z > Doorway;
+        int there = Room(At);
         foreach (var foe in _foes)
         {
             if (!Fights(foe)) continue;
-            if (Now != Beat.Boss && foe.GlobalPosition.Z - GlobalPosition.Z > Doorway + 0.5f != here) (foe.Combatant.Lured, foe.Combatant.LuredTo) = (0.8f, GlobalPosition + new Vector3(0f, 0f, Doorway + (here ? 2.5f : -2.5f)));
-            else if (!foe.Brain.Fighting) foe.Brain.Notice(Self);
+            int here = Room(foe.GlobalPosition - GlobalPosition);
+            foe.RunsTo = Now != Beat.Boss && here != there ? GlobalPosition + Way(here, there) : null;
+            if (here != there && Now != Beat.Boss) continue;
+            if (!foe.Brain.Fighting) foe.Brain.Notice(Self);
         }
+    }
+
+    private static Vector3 Way(int from, int to)
+    {
+        const float den = 90.1f;
+        if (from > 2) return new(from == 3 ? -8f : 8f, 0f, den);
+        if (to > 2 && from == 2) return new(to == 3 ? -11f : 11f, 0f, den);
+        int on = Math.Min(to, 2) > from ? 1 : -1;
+        return new(0f, 0f, (Math.Max(from, from + on) == 1 ? Doorway : Hall) + on * 2f);
     }
 
     private void Dismiss()

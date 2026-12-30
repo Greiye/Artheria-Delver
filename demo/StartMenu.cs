@@ -184,7 +184,7 @@ public partial class StartMenu : Control
         }
         foreach (var ware in DelveIntro.Wares)
         {
-            var button = Entry(char.ToUpper(ware.Name[0]) + ware.Name[1..], $"Fight as the {ClassDefinition.LabelOf(ware.Class)}.", "Ware_" + ware.Cue);
+            var button = Entry(char.ToUpper(ware.Name[0]) + ware.Name[1..], $"Fight as the {ParkourClasses.ClassDefinition.LabelOf(ware.Class)}.", "Ware_" + ware.Cue);
             button.Pressed += () => { Ware = ware.Cue; Pick(_pendingModule, chosen: true); };
             PageOf(WeaponPage).AddChild(button);
         }

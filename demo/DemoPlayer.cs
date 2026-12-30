@@ -352,6 +352,7 @@ public partial class DemoPlayer : CharacterBody3D
     private string ButtonNow(PadSlot slot) => slot switch
     {
         _ when Classes.Self.HeldBy != null || !Classes.Self.IsAlive => "",
+        _ when Bare => slot switch { PadSlot.L3 => "Sprint", PadSlot.X when _usingPad => InteractPrompt == "" ? "" : "Interact", _ => "" },
         PadSlot.A when Motor.IsRagdolling => "Tuck",
         PadSlot.LT when MovesLimbs => "Left hand",
         PadSlot.RT when MovesLimbs => "Right hand",
@@ -808,7 +809,12 @@ public partial class DemoPlayer : CharacterBody3D
     }
 
     // Nothing over the picture during a camera shot, unless it was hidden already
-    public void Cinematic(bool on) { if (_allHudVisible) SetHudLayersVisible(!on); }
+    public void Cinematic(bool on)
+    {
+        if (_allHudVisible) SetHudLayersVisible(!on);
+        if (FloatingLabels.Instance is { } labels && IsInstanceValid(labels)) labels.Visible = !on;
+        if (Animator?.Hints is { } hints) hints.Visible = !on && Ui.Effective == UiMode.Full;
+    }
 
     private void SetHudLayersVisible(bool visible)
     {
@@ -943,11 +949,14 @@ public partial class DemoPlayer : CharacterBody3D
         // (~1.1 KB/frame at idle, perf hunt 2026-12-26). Text is identical.
         var hud = _hudBuilder;
         hud.Clear();
-        hud.Append(_hudHead);
-        hud.Append("Speed ");
-        AppendNum(hud, flat.Length(), "0.0");
-        hud.Append(" m/s");
-        hud.Append(_hudStats);
+        if (!Bare)
+        {
+            hud.Append(_hudHead);
+            hud.Append("Speed ");
+            AppendNum(hud, flat.Length(), "0.0");
+            hud.Append(" m/s");
+            hud.Append(_hudStats);
+        }
         if (MetersOnScreen && Motor.UseStamina && Motor.Stamina < 1f)
         { hud.Append("Stamina "); AppendNum(hud, Motor.Stamina * 100f, "0"); hud.Append("%\n"); }
         if (MetersOnScreen && Motor.LimitedGrip && Motor.Grip < 1f)
@@ -975,7 +984,7 @@ public partial class DemoPlayer : CharacterBody3D
         }
         if (Classes.Kit != null && UseFamiliarity) hud.Append($"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n");
         if (SlowMotion.IsSlow) hud.Append("SLOW MOTION\n");
-        hud.Append(MomentumLines[Mathf.Clamp(Mathf.RoundToInt(Motor.Momentum * 20f), 0, 20)]);
+        if (!Bare) hud.Append(MomentumLines[Mathf.Clamp(Mathf.RoundToInt(Motor.Momentum * 20f), 0, 20)]);
         if (MetersOnScreen) hud.Append(LastLine());
         if (Task != "") { hud.Append("\n"); hud.Append(MoveList.Fill(Task, _usingPad)); }
         if (!BuilderEquals(hud, _hudText)) Hud.Text = _hudText = hud.ToString();
@@ -1040,7 +1049,7 @@ public partial class DemoPlayer : CharacterBody3D
 
     private string Help()
     {
-        var key = (_usingPad, Classes.Kit == null, ButtonMap.Version, PadButtons.NintendoStyle);
+        var key = (_usingPad, Classes.Kit == null, ButtonMap.Version * 2 + (Bare ? 1 : 0), PadButtons.NintendoStyle);
         if (_helpText != null && _helpFor == key) return _helpText;
         _helpFor = key;
         return _helpText = HelpText();
@@ -1048,6 +1057,7 @@ public partial class DemoPlayer : CharacterBody3D
 
     private string HelpText()
     {
+        if (Bare) return _usingPad ? "Left stick moves, right stick looks" : $"{string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)))} move, mouse looks";
         string walk = string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)));
         string camera = !ButtonMap.Of("reset", _usingPad).Any(e => e.IsAction("camera_view")) ? "{camera_view} camera, {reset} start over" : "{camera_view} camera, hold it to start over";
         return MoveList.Fill(_usingPad

@@ -12,6 +12,7 @@ public partial class Building : Node3D
 {
     [Export(PropertyHint.File, "*.json")] public string File { get; set; } = "";
     [Export(PropertyHint.Layers3DPhysics)] public uint Layer { get; set; } = 1;
+    [Export] public Vector2 Rooms { get; set; }                 // only from here to here, front to back in the file's metres. None: all of it
     [Export] public bool Furniture { get; set; } = true;
     // Dungeon props as real GLB models; off draws placeholder boxes instead (A/B benchmark,
     // any-device fallback). Either way props keep their box collision.
@@ -38,7 +39,7 @@ public partial class Building : Node3D
         {
             string text = FileAccess.GetFileAsString(path);
             if (text == "") throw new FormatException($"Can't read it ({FileAccess.GetOpenError()})");
-            Show(BuildingFile.Parse(text));
+            Show(BuildingFile.Parse(text, Rooms == Vector2.Zero ? null : Rooms));
             return true;
         }
         catch (Exception e)

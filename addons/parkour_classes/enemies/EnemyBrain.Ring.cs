@@ -16,20 +16,20 @@ public sealed partial class EnemyBrain
     private bool IsBard => _host.Kit?.As<BardKit>() != null;
 
     private const float Settled = 14f, Hurry = 50f, Patient = 4f;       // degrees off its place that will do, and from which it runs; seconds before it attacks from where it is
-    private float _round;
+    private float _flank;
     private int _pace = 1;
 
     // From the foe: how far round it still has to go, in degrees, positive to the left
     private float Off => Post == null ? 0f : Mathf.RadToDeg((-ToFoe).SignedAngleTo(Post.Way, Vector3.Up));
 
     // On its way to their back. It doesn't attack from the front in the meantime, unless there is no getting there
-    public bool GoingRound => Post is { Role: "back" } && Mathf.Abs(Off) > Hurry && _round < Patient;
+    public bool GoingRound => Post is { Role: "back" } && Mathf.Abs(Off) > Hurry && _flank < Patient;
 
     private void TakePost(float dt)
     {
         float off = Off, far = ToFoe.Length(), stand = HasTurn && !GoingRound ? Mathf.Min(_book.Stand + 0.3f, Post.Far) : Post.Far;
         bool back = Post.Role == "back", going = Mathf.Abs(off) > Hurry;
-        _round = back && going ? _round + dt : Mathf.Max(0f, _round - dt * 0.5f);
+        _flank = back && going ? _flank + dt : Mathf.Max(0f, _flank - dt * 0.5f);
         Doing = back ? going ? "getting behind" : "behind" : Post.Role == "front" ? "holding the front" : "circling";
         Face = ToFoe;
         Vector3 to = ToFoe.Normalized(), left = to.Rotated(Vector3.Up, Mathf.Pi * 0.5f) * -1f;     // round them with the angle growing

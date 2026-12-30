@@ -28,6 +28,14 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
   `Bodies`, works levers with `Use(id)` (`Parts` lists them) and decides what a trap
   does in `Hurt`, and what a boulder does to the wall it runs into in `Rammed`.
   `Repair()` makes them anew, so wire them again on `Building.Repaired`. The demo does this in `demo/TrapHarm.cs`.
+- `BuildingLiquids` (`Building.Liquids`, null when the file has none): the still water,
+  lava and acid of `world.liquids`. `BuildingLiquids.Touching(feet, height)` says what
+  someone is in and how deep, in any building; the host decides what that does. The
+  demo's `demo/LiquidHarm.cs` slows, floats and hurts people, and tells enemies what to
+  go round. Liquids have no body, hold nothing up, can't be broken and don't flow: when
+  a basin breaks, its water stays. The skins are `SKINS` of Artheria-Architect's
+  `core/liquids.gd`; if they disagree, Architect wins. `liquids/*.gdshader` are its
+  shaders without the cutaway.
 - `BuildingFile`: parsing (blocks, walls, fittings, prop decor). Pieces of
   several boxes (Artheria: Architect's ruins) carry their boxes and solid
   shape in the file, so new ones need no change here. A host may read a file
@@ -58,6 +66,7 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
 godot --headless --fixed-fps 60 --path . res://tests/building_test.tscn
 godot --headless --fixed-fps 60 --path . res://tests/block_hp_test.tscn
 godot --headless --fixed-fps 60 --path . res://tests/machines_test.tscn
+godot --headless --fixed-fps 60 --path . res://tests/liquids_test.tscn
 ```
 
 ## Changing this module

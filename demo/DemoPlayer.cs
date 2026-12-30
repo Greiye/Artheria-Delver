@@ -707,6 +707,13 @@ public partial class DemoPlayer : CharacterBody3D
         v.X = Mathf.Lerp(v.X, target.X, 1f - Mathf.Exp(-lerp * dt));
         v.Z = Mathf.Lerp(v.Z, target.Z, 1f - Mathf.Exp(-lerp * dt));
         if (!IsOnFloor()) v.Y -= _gravity * dt;
+        if (Classes.Self.Swims)
+        {
+            // At the side a jump goes up and out
+            bool up = Input.IsActionPressed(ButtonMap.Id("jump"));
+            v.Y = up && IsOnWall() && wishDir != Vector3.Zero ? JumpVelocity : LiquidHarm.Swim(v.Y, up, dt);
+            Motor.BreakFall();
+        }
         if (WipVelocity is { } wipV && WipOwnsVertical) v.Y = wipV.Y;
         v += _push = Classes.Self.Push;
 

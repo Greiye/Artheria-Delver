@@ -42,6 +42,7 @@ public sealed class BuildingFile
     public List<BuildingBox> FittingSolids { get; } = new();
     public List<BuildingMarker> Markers { get; } = new();
     public List<BuildingProp> Props { get; } = new();
+    public List<BuildingLiquid> Liquids { get; } = new();   // in blocks of the file's own coordinates, for BuildingLiquids
     public string Machines { get; private set; } = "";      // the table of machine parts as JSON, for BuildingMachines
     public Transform3D Settled { get; private set; } = Transform3D.Identity;     // from the file's own coordinates to these
     public List<string> Skipped { get; } = new();           // pieces this reader doesn't know
@@ -85,6 +86,7 @@ public sealed class BuildingFile
         if (file.Solids.Count == 0) throw new FormatException("The building file has no blocks, walls or pieces");
         if (wrapped && root.TryGetProperty("fittings", out var fittings)) file.ReadFittings(fittings);
         file.ReadProps(world);
+        file.ReadLiquids(world);
         if (wrapped && root.TryGetProperty("machines", out var machines)) file.Machines = machines.GetRawText();
         foreach (var m in Rows(world, "markers"))
             if (m.ValueKind == JsonValueKind.Object && file.Within(Number(m, "z"))) file.Markers.Add(new(Text(m, "kind"), new(Number(m, "x"), Number(m, "y"), Number(m, "z")), m.Clone()));
@@ -216,6 +218,21 @@ public sealed class BuildingFile
             Vector3 pos = d.TryGetProperty("pos", out var p) && p.ValueKind == JsonValueKind.Object
                 ? new(Number(p, "x"), Number(p, "y"), Number(p, "z")) : Vector3.Zero;
             Props.Add(new(type, new(new Basis(Vector3.Up, Number(d, "yaw")), pos), def));
+        }
+    }
+
+    // Rows of [skin, x, y, z, how many each way]. They don't count towards the size of the building
+    private void ReadLiquids(JsonElement world)
+    {
+        long most = 1_000_000;      // blocks: a damaged file must not hang the game
+        foreach (var row in Rows(world, "liquids"))
+        {
+            if (row.ValueKind != JsonValueKind.Array || row.GetArrayLength() != 7 || row[0].ValueKind != JsonValueKind.String) continue;
+            float[] v = Floats(row, 1);
+            Vector3I from = new((int)v[0], (int)v[1], (int)v[2]), count = new((int)v[3], (int)v[4], (int)v[5]);
+            if (count.X < 1 || count.Y < 1 || count.Z < 1 || (most -= (long)count.X * count.Y * count.Z) < 0) continue;
+            if (BuildingLiquids.Skin(row[0].GetString()) is { } skin) Liquids.Add(new(skin, from, count));
+            else Skipped.Add(row[0].GetString());
         }
     }
 

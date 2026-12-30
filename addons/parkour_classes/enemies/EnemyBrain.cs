@@ -8,6 +8,7 @@ namespace ParkourClasses;
 // ClassController.Tick, and then goes the way of Wish and turns to Face.
 public sealed partial class EnemyBrain
 {
+    public static System.Func<Vector3, bool> Shuns { get; set; }       // ground it won't step on of itself, as under lava. The host knows; null is none
     public Vector3 Wish { get; private set; }           // which way to walk, along the ground. Its length is the share of full speed
     public bool Run { get; private set; }
     public Vector3 Face { get; private set; }
@@ -35,7 +36,7 @@ public sealed partial class EnemyBrain
     private float _doubting;
     private Vector3 _home, _facing, _lastSeen, _way;
     private EnemyMove _next;
-    private float _clock, _look, _unseen, _rest, _tryFor, _circle, _stuck, _search, _steer, _react = -1f, _guard, _calm, _known = 1f;
+    private float _clock, _look, _unseen, _rest, _tryFor, _circle, _stuck, _search, _steer, _react = -1f, _guard, _calm, _known = 1f, _round;
     private int _turn = 1, _blows;
     private int _boxHead, _boxBody;                  // where the foe's punches have been going
     private float _boxClinch, _boxCounter;           // clinch time, counter window after a guard/parry
@@ -605,6 +606,12 @@ public sealed partial class EnemyBrain
         if (aside.Dot(wish) < 0f && (aside -= wish * aside.Dot(wish)).Length() is var left) aside = left > 0.3f ? aside / left : wish.Rotated(Vector3.Up, Mathf.Pi * 0.5f) * _side;
         apart += aside;
         wish = Flat(wish + apart * 1.2f).Normalized();
+        // Lava and the like it goes round by one side. By turns, as round a wall, it would walk to and fro before a wide pool
+        bool wet = Shunned(wish);
+        _round = wet ? 2f : _round - 0.1f;
+        if (_round > 0f)
+            foreach (float turn in new[] { 0f, 35f, 75f, 115f, 150f })
+                if (wish.Rotated(Vector3.Up, Mathf.DegToRad(turn * _side)) is var round && Clear(round)) return round;
         foreach (float turn in new[] { 0f, 35f * _turn, -35f * _turn, 75f * _turn, -75f * _turn, 115f * _turn, -115f * _turn })
         {
             Vector3 way = wish.Rotated(Vector3.Up, Mathf.DegToRad(turn));
@@ -622,12 +629,20 @@ public sealed partial class EnemyBrain
         float chest = Self.Crawling ? 0.4f : 1.25f;
         // At the chest: what is lower can be hopped over
         if (Area.Ray(Self, feet + Vector3.Up * chest, feet + Vector3.Up * chest + way * 1.3f, out _, out _, out _)) return false;
+        if (Shunned(way)) return false;
         for (float s = 0.9f; ; s = Mathf.Min(s + 0.7f, ahead))
         {
             if (!Edges.Floor(Self, feet + way * s)) return false;
             if (s >= ahead) return true;
         }
     }
+
+    // Twice, for the gaps between stepping stones. Once in it, any way is a way out
+    private bool Shunned(Vector3 way)
+        => Shuns != null && !Shuns(Here) && ((Ground(way * 0.45f, out var near) && Shuns(near)) || (Ground(way * 0.9f, out var far) && Shuns(far)));
+
+    // What there is to step on over there
+    private bool Ground(Vector3 off, out Vector3 at) => Area.Ray(Self, Here + off + Vector3.Up * 1.25f, Here + off + Vector3.Down * 6f, out at, out _, out _);
 }
 
 // Those who fight together: they tell each other who is there, and take turns.

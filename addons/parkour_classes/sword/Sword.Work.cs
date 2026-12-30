@@ -84,7 +84,7 @@ public partial class Sword
         if (LooseWeapon.Drops.Real)
         {
             LooseWeapon.Drop(foe, ClassController.Lost(foe, foe.Holding ?? (foe.Sword is { } was && !foe.Armed ? was.Item : ParkourWeapons.WeaponItem.New(ParkourWeapons.Weapon.Knife))));
-            if (foe.Sword != null) foe.Sword.Item = ParkourWeapons.WeaponItem.Own(ParkourWeapons.Weapon.Sword);
+            if (foe.Sword != null) foe.Sword.Item = foe.Sword.Item.Another(true);
         }
         (foe.Armed, foe.Holding) = (false, null);
         foe.Unbalance(10f, 0.5f);

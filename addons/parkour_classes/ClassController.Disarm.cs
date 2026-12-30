@@ -54,7 +54,7 @@ public partial class ClassController
             if (real)
             {
                 LooseWeapon.Drop(Self, Lost(Self, Sword.Item));
-                Sword.Item = WeaponItem.Own(Weapon.Sword);
+                Sword.Item = Sword.Item.Another(true);
             }
         }
         else
@@ -77,7 +77,7 @@ public partial class ClassController
     public bool IsUnarmed => Kit != null && (Disarmed > 0f || (Kit.Fences && SwordGone > 0f));
 
     // Enemies' own are like any other of theirs. The player's keeps what it has been practised with
-    internal static WeaponItem Lost(Combatant who, WeaponItem item) => item.IsOwn && item.Made == null && Of(who) is not { Pad: null } ? WeaponItem.New(item.Slot, item.Name) : item;
+    internal static WeaponItem Lost(Combatant who, WeaponItem item) => item.IsOwn && item.Made == null && Of(who) is not { Pad: null } ? item.Another(false) : item;
 
     // For a class that fights with one of the usual weapons
     internal WeaponItem HeldItem(ClassKit kit)

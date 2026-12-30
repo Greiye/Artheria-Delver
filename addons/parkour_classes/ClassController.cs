@@ -81,7 +81,7 @@ public partial class ClassController : Node
     public bool LockPutsAway => InCombat && (Target != null || Nearest(LockRange) == null);
 
     private bool Able => Self.IsAlive && Self.Stunned <= 0f && Self.HeldBy == null;
-    public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy && Disarmed <= 0f;
+    public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy && !Off.IsBusy && Disarmed <= 0f;
     public bool CanDodge => KitHasButtons && Able && !Self.Crawling && Sword.State is not (SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded || CombatTempo.Cancellable(Striker.Current));   // a dodge gives up a melee wind-up, or the sword's, before it lands
 
     // An attack out of a wall run, a slide, a hang
@@ -417,7 +417,7 @@ public partial class ClassController : Node
         Target = null;
         _recover = 0f;
         Striker.Cancel();
-        Sword.Drawn = Sword.Steering = false;
+        Sword.Drawn = Sword.Steering = Off.Drawn = Off.Steering = false;
         Self.Guarding = false;
         Kit.Exit();
         Kit.ForgetPresses();

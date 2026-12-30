@@ -12,6 +12,11 @@ public static partial class PoseClips
     // Up and down with the horse's step, twice a stride
     private static readonly Pose[] RideHorse = [OnHorse(0f, 0f, 6f), OnHorse(0.25f, 0.035f, 9f), OnHorse(0.5f, 0f, 6f), OnHorse(0.75f, 0.035f, 9f), OnHorse(1f, 0f, 6f)];
 
+    // Leaning on the bars, knees against the tank. It leans further with the speed: how far through the clip is up to the host
+    private static Pose OnMotorcycle(float at, float bend) => new(at, new(74, 12, 88, 4), new(74, 12, 88, 4), Bars, Bars) { Bend = bend, Nod = -bend * 0.7f };
+    private static readonly Arm Bars = A(0.15f, -0.075f, 0.15f, 0.02f, -0.056f, 0.242f);
+    private static readonly Pose[] RideMotorcycle = [OnMotorcycle(0f, 34f), OnMotorcycle(1f, 38f)];
+
     // Facing the bow, the oars pushed away for the stroke, the first half of the clip, and drawn back over the water
     private static Pose Rowing(float at, float bend, float reach) => new(at, new(72, 9, 52), new(72, 9, 52),
         Pulls(reach), Pulls(reach)) { Bend = bend, Nod = -bend * 0.6f };
@@ -29,7 +34,7 @@ public static partial class PoseClips
     private static readonly Pose[] ReadBook = [Book(0f, 20f), Book(1f, 26f)];
 
     private static readonly (string Name, Pose[] Poses, bool Loop)[] Riding =
-        [("ride_horse", RideHorse, true), ("row_boat", RowBoat, true), ("sit_bench", SitBench, true), ("read_book", ReadBook, false), ("drive_wagon", DriveWagon, false)];
+        [("ride_horse", RideHorse, true), ("ride_motorcycle", RideMotorcycle, false), ("row_boat", RowBoat, true), ("sit_bench", SitBench, true), ("read_book", ReadBook, false), ("drive_wagon", DriveWagon, false)];
 
     // For bystanders: talking with the hands, and looking over a counter. Slow: a fifth of the speed or so
     private static Pose Chat(float at, Arm left, Arm right, float nod, float side) => new(at, new(3, 5, 5), new(-2, 6, 4), left, right) { Nod = nod, Side = side };

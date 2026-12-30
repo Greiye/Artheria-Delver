@@ -71,6 +71,17 @@ public partial class DemoPlayer
         Off(up);
     }
 
+    // Off a motorcycle that fell: the body goes on by itself
+    public void FlungOff(Vector3 velocity)
+    {
+        if (Ride == null) return;
+        Vector3 up = Ride.Seat.GlobalPosition + Vector3.Down * 0.6f;
+        Ride.Leave();
+        Off(up);
+        Velocity = velocity;
+        if (velocity.Length() > 3f) Motor.StartRagdoll(Vector3.Up.Cross(velocity.Normalized()) * 5f);
+    }
+
     private void Off(Vector3 spot)
     {
         var was = Ride;
@@ -124,16 +135,17 @@ public partial class DemoPlayer
         InteractPrompt = $"[{MoveList.ButtonFor(InteractAction, _usingPad)}] {(RideNote == "" ? "Get off" : RideNote)}";
         if (!_justOn && Input.IsActionJustPressed(ButtonMap.Id(InteractAction)) && GetOff()) return;
         _justOn = false;
-        // In a cab one looks round with it, whatever the mouse does. The whistle is on the jump button
+        // In a cab one looks round with it, whatever the mouse does; a mount goes where one looks. The whistle is on the jump button
         var steam = Ride as ISteamDriven;
         if (steam != null)
         {
             steam.Engine.Whistling = Input.IsActionPressed(ButtonMap.Id("jump"));
             float yaw = ((Node3D)Ride).GlobalRotation.Y;
-            if (_cabYaw is { } was) RotateY(Mathf.AngleDifference(was, yaw));
+            if (_cabYaw is { } was && Ride is not Mount) RotateY(Mathf.AngleDifference(was, yaw));
             _cabYaw = yaw;
         }
         Ride.Drive(new(stick, fast, Rotation.Y), dt);
+        if (Ride == null) return;       // thrown
         if (Ride.Going.Length() > 0.5f) RideNote = "";
         Sit();
         // Where one looks from comes round with the animal, unless one looks elsewhere

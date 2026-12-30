@@ -3,15 +3,17 @@
 // Writes a .glb beside each: a node per group below, a surface per material (wood, metal, leather), vertex colours,
 // and texture coordinates with the grain along the weapon. WeaponModels.Part puts the textures on.
 // The same .marmor files make Artheria: Architect's Armory (its tools/marmor); change both.
-// Run: node tools/gen_weapon_models.mjs, then godot --headless --path . --import
+// The vehicles are made the same way: *.marmor in their own addon, with the parts that move as nodes round their own pivot (PIVOTS).
+// Run: node tools/gen_weapon_models.mjs [name], then godot --headless --path . --import
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const MARMOR = process.env.MARMOR?.split(' ') ?? ['npx', '-y', 'marmor-3d@0.8.0'];
-const DIR = new URL('../addons/parkour_weapons/models/', import.meta.url), work = mkdtempSync(tmpdir() + '/marmor-');
-const MADE_OF = { steel: 'metal', iron: 'metal', plate: 'metal', dark: 'metal', brass: 'metal', wood: 'wood', leather: 'leather', string: 'leather', oak: 'wood', hide: 'leather', paint: 'leather', linen: 'leather' };
+const WEAPONS = '../addons/parkour_weapons/models/', DIRS = { motorcycle: '../addons/steam_motorcycle/models/' }, work = mkdtempSync(tmpdir() + '/marmor-');
+const MADE_OF = { steel: 'metal', iron: 'metal', plate: 'metal', dark: 'metal', brass: 'metal', wood: 'wood', leather: 'leather', string: 'leather', oak: 'wood', hide: 'leather', paint: 'leather', linen: 'leather',
+  rubber: 'leather', coal: 'leather', ember: 'ember', lamp: 'lamp', lamp_back: 'lamp_back' };
 const BRIGHTER = 1 / 0.8;  // the textures average 0.8 of white
 const TILES = 4;           // a metre, 64 texels each
 
@@ -31,6 +33,17 @@ const GROUPS = {
     thigh: /pad/, shin: /knee|boot/, foot: /shoe/,
   },
   helmet: { head: /./ },
+  motorcycle: {
+    steering: /steering|grips|gauge|dial|lantern|light_F|guard_F/, wheel_F: /(tyre|rim)_F/, wheel_R: /(tyre|rim)_R|crank/,
+    piston_L: /piston_L/, piston_R: /piston_R/, conrod_L: /conrod_L/, conrod_R: /conrod_R/, body: /./,
+  },
+};
+// Where such a group turns: glTF metres, y up, the front toward +Z
+const PIVOTS = {
+  motorcycle: {
+    steering: [0, 0.79, 0.4375], wheel_F: [0, 0.34, 0.75], wheel_R: [0, 0.34, -0.75],
+    piston_L: [0, 0.34, 0], piston_R: [0, 0.34, 0], conrod_L: [0, 0.34, 0], conrod_R: [0, 0.34, 0],
+  },
 };
 
 const add = (a, b) => a.map((v, i) => v + b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -39,6 +52,7 @@ const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }
 const spin = (v, [a, b, c, w]) => { const t = cross([a, b, c], v).map(q => 2 * q); return add(v.map((q, i) => q + w * t[i]), cross([a, b, c], t)); };
 
 function convert(name, groups) {
+  const DIR = new URL(DIRS[name] ?? WEAPONS, import.meta.url), pivots = PIVOTS[name] ?? {};
   const file = `${work}/${name}.glb`;
   execFileSync(MARMOR[0], [...MARMOR.slice(1), 'eval', '--scene', '--out', file, fileURLToPath(new URL(`${name}.marmor`, DIR))], { stdio: ['ignore', 'ignore', 'inherit'] });
   const b = readFileSync(file), n = b.readUInt32LE(12), g = JSON.parse(b.subarray(20, 20 + n)), bin = b.subarray(28 + n);
@@ -76,11 +90,11 @@ function convert(name, groups) {
   };
   const f = a => new Float32Array(a), names = Object.keys(out), ends = (a, pick) => [0, 1, 2].map(k => pick(...a.filter((_, i) => i % 3 === k)));
   const meshes = names.map(k => ({ name: k, primitives: Object.entries(out[k]).map(([kind, s]) => {
-    tris += s.idx.length / 3; const pos = f(s.pos);
+    tris += s.idx.length / 3; const pos = f(s.pos.map((v, i) => v - (pivots[k]?.[i % 3] ?? 0)));
     return { material: kinds.indexOf(kind), attributes: { POSITION: put(pos, 'VEC3', 5126, 34962, { min: ends([...pos], Math.min), max: ends([...pos], Math.max) }), NORMAL: put(f(s.nor), 'VEC3', 5126, 34962), TEXCOORD_0: put(f(s.uv), 'VEC2', 5126, 34962), COLOR_0: put(f(s.col), 'VEC3', 5126, 34962) }, indices: put(new Uint16Array(s.idx), 'SCALAR', 5123, 34963) };
   }) }));
   let json = Buffer.from(JSON.stringify({
-    asset: { version: '2.0', generator: 'gen_weapon_models.mjs' }, scene: 0, scenes: [{ nodes: names.map((_, i) => i) }], nodes: names.map((k, i) => ({ mesh: i, name: k })),
+    asset: { version: '2.0', generator: 'gen_weapon_models.mjs' }, scene: 0, scenes: [{ nodes: names.map((_, i) => i) }], nodes: names.map((k, i) => ({ mesh: i, name: k, translation: pivots[k] })),
     meshes, materials: kinds.map(k => ({ name: k, pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 1 } })), accessors, bufferViews: views, buffers: [{ byteLength: at }],
   }));
   json = Buffer.concat([json, Buffer.alloc(-json.length & 3, ' ')]);
@@ -90,4 +104,4 @@ function convert(name, groups) {
   writeFileSync(new URL(`${name}.glb`, DIR), Buffer.concat([head, json, mid, ...parts]));
   console.log(name.padEnd(14), String(tris).padStart(5), 'tris', names.map(k => `${k}(${Object.keys(out[k])})`).join(' '));
 }
-for (const [name, groups] of Object.entries(GROUPS)) convert(name, groups);
+for (const [name, groups] of Object.entries(GROUPS)) if (!process.argv[2] || process.argv[2] === name) convert(name, groups);

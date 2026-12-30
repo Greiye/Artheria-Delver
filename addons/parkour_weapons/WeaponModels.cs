@@ -44,7 +44,7 @@ public static class WeaponModels
     }
 
     private static readonly System.Collections.Generic.Dictionary<string, StandardMaterial3D> Stuffs = new();
-    private static StandardMaterial3D MadeOf(string stuff)
+    public static StandardMaterial3D MadeOf(string stuff)
     {
         if (Stuffs.TryGetValue(stuff, out var paint)) return paint;
         bool metal = stuff == "metal";

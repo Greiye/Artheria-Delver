@@ -9,7 +9,7 @@ public partial class TownLife : Node3D
 {
     public const int Most = 24;
     public const float Within = 50f, LetGo = 60f, FleesFrom = 15f, SafeAt = 26f, Unnoticed = 6f;       // metres
-    public const float CalmsAfter = 5f;                                                 // seconds
+    public const float CalmsAfter = 5f, Between = 3f;                                               // seconds
 
     public Func<Vector3> Around { get; init; }                                          // the player
     public Func<IEnumerable<(Vector3 At, Vector3 Going, float Wide)>> Movers { get; init; }
@@ -31,6 +31,8 @@ public partial class TownLife : Node3D
     private readonly List<TownWay> _ways = new();
     private readonly Dictionary<TownWay, List<TownWay>> _next = new();
     private readonly RandomNumberGenerator _dice = new() { Seed = 11 };
+    private readonly Dictionary<TownWay, double> _used = new();
+    private double _clock;
     private float _until, _calm;
 
     private static readonly Color[] Shirts = [new(0.55f, 0.28f, 0.2f), new(0.28f, 0.38f, 0.3f), new(0.62f, 0.52f, 0.34f), new(0.3f, 0.34f, 0.48f), new(0.45f, 0.4f, 0.36f), new(0.5f, 0.42f, 0.2f), new(0.38f, 0.24f, 0.34f)];
@@ -68,6 +70,7 @@ public partial class TownLife : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        _clock += delta;
         Run((float)delta);
         if ((_until -= (float)delta) > 0f) return;
         _until = 0.2f;
@@ -95,8 +98,9 @@ public partial class TownLife : Node3D
             Vector3 at = spot.GlobalPosition;
             if (atOnce || Unseen(at)) { person.Body.Into(at, Facing(spot), spot.Does, spot.Seat); person.Spot = spot; continue; }
             // It would be seen: walks there from the nearest corner that isn't
-            var from = _ways.Where(w => Unseen(w.GlobalPosition)).OrderBy(w => w.GlobalPosition.DistanceSquaredTo(at)).FirstOrDefault();
+            var from = _ways.Where(w => Unseen(w.GlobalPosition) && _clock - _used.GetValueOrDefault(w, -Between) >= Between).OrderBy(w => w.GlobalPosition.DistanceSquaredTo(at)).FirstOrDefault();
             if (from == null) continue;
+            _used[from] = _clock;
             person.Body.Into(from.GlobalPosition, Facing(from), "stand", 0f);
             person.Spot = spot;
             person.Body.Go(Path(from.GlobalPosition, at), Facing(spot), spot.Does, spot.Seat);
@@ -119,7 +123,8 @@ public partial class TownLife : Node3D
 
     private void Leave(Person person)
     {
-        var away = _ways.Where(w => Unseen(w.GlobalPosition)).OrderBy(w => w.GlobalPosition.DistanceSquaredTo(person.Body.Place)).FirstOrDefault()
+        var hidden = _ways.Where(w => Unseen(w.GlobalPosition)).OrderBy(w => w.GlobalPosition.DistanceSquaredTo(person.Body.Place)).Take(3).ToArray();
+        var away = (hidden.Length > 0 ? hidden[_dice.RandiRange(0, hidden.Length - 1)] : null)
             ?? _ways.MaxBy(w => w.GlobalPosition.DistanceSquaredTo(Around()));
         person.Body.Go(Path(person.Body.Place, away.GlobalPosition), Facing(away), "stand", 0f);
     }

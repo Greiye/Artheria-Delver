@@ -37,7 +37,8 @@ public partial class Townsfolk : Node3D
         _anim.Advance(GD.Randf() * 2f);
         AddChild(new SparseAnimation { Player = _anim, Body = this });
         if (To != null) return;
-        var body = new StaticBody3D();      // somebody to bump into
+        // Somebody to bump into. In a crowd that is not a wall: enemies and the camera see past it
+        var body = new StaticBody3D { CollisionLayer = Town ? ParkourClasses.Combatant.FighterLayer : 1u };
         body.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = 1.8f * Size }, Position = Vector3.Up * 0.9f * Size });
         AddChild(body);
     }

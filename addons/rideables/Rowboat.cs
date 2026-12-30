@@ -33,7 +33,7 @@ public partial class Rowboat : Mount
         foreach (float side in new[] { -1f, 1f })
         {
             Board(new(side * 0.6f, 0.12f, 0.35f), new(0.07f, 0.5f, 2.3f));
-            Board(new(side * 0.33f, 0.14f, -1.27f), new(0.07f, 0.52f, 1.12f), -side * 0.52f);
+            Board(new(side * 0.33f, 0.14f, -1.27f), new(0.07f, 0.52f, 1.12f), side * 0.52f);
             Board(new(side * 0.63f, 0.39f, 0.3f), new(0.12f, 0.05f, 2.4f), 0f, light);
             var oar = _oars[side < 0f ? 0 : 1] = new Node3D { Position = new(side * 0.64f, 0.44f, -0.12f) };
             AddChild(oar);

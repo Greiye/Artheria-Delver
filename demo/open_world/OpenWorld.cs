@@ -139,6 +139,7 @@ public partial class OpenWorld : Node3D
     private void Mounts()
     {
         AddChild(Horse = new Horse { Name = "Horse", Model = HorseModel.Make(), Shuns = at => { at -= GlobalPosition; return at.Y < WaterAt - 0.5f && at.X is > RiverFrom and < RiverTo; }, Position = new(103f, 0.05f, 146f), Rotation = new(0f, Mathf.Pi * 0.5f, 0f) });
+        Horse.CollisionMask |= Combatant.FighterLayer;      // people about town
         AddChild(Boat = new Rowboat { Name = "Rowboat", WaterLevel = WaterAt, Position = new(145.2f, WaterAt, 152f) });
         Offer(Horse, "Ride", 1.6f, 2.6f);
         Offer(Boat, "Row", 0.7f, 3.2f);
@@ -252,7 +253,11 @@ public partial class OpenWorld : Node3D
         AddChild(Journal = new Journal { Name = "Journal" });
         Journal.Opened += () => Player.HitSounds.Play("card_hand", Player.GlobalPosition + Vector3.Up, -8f, 1f);
         Journal.Turned += () => Player.HitSounds.Play("card_hand", Player.GlobalPosition + Vector3.Up, -8f, 1.1f);
-        Journal.Closed += () => Player.Reading = false;
+        Journal.Closed += () => { Player.Reading = _book.Visible = false; };
+        // In the hands, open at the middle
+        Player.AddChild(_book = new Node3D { Name = "JournalInHand", Visible = false, Position = new(0.02f, 1.13f, -0.36f), RotationDegrees = new(-38f, 0f, 0f) });
+        void Leaf(float x, float tilt, Vector3 size, Color color, float up) => _book.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size, Material = new StandardMaterial3D { AlbedoColor = color, Roughness = 0.9f } }, Position = new(x, up, 0f), Rotation = new(0f, 0f, tilt) });
+        foreach (float side in new[] { -1f, 1f }) { Leaf(side * 0.095f, side * 0.14f, new(0.2f, 0.012f, 0.27f), new(0.22f, 0.13f, 0.08f), 0f); Leaf(side * 0.092f, side * 0.14f, new(0.18f, 0.016f, 0.25f), new(0.87f, 0.81f, 0.67f), 0.013f); }
     }
 
     public bool OpenJournal()
@@ -261,6 +266,7 @@ public partial class OpenWorld : Node3D
         Player.Reading = true;
         if (!Player.Reading) { Player.Flash("Not while moving or fighting"); return false; }
         Journal.Open();
+        _book.Visible = true;
         return true;
     }
 
@@ -295,6 +301,7 @@ public partial class OpenWorld : Node3D
         }
         if (!IsInstanceValid(Player)) return;
         Player.Mounted -= Took;
+        _book?.QueueFree();
         Player.ThrowOff();
         Player.Camera.Camera.Far = _lightWas.Far > 0f ? _lightWas.Far : Player.Camera.Camera.Far;
         if (Player.Task.StartsWith("Open World Test")) Player.Task = "";

@@ -104,349 +104,349 @@ radius = 0.38
 height = 5.0
 radius = 0.304
 
-[node name="Cell_1_2" type="Node3D" unique_id=2056018398]
+[node name="Cell_1_2" type="Node3D" unique_id=489909760]
 
-[node name="Ground_13" type="StaticBody3D" parent="." unique_id=1428976700 groups=["ground"]]
+[node name="Ground_13" type="StaticBody3D" parent="." unique_id=9334925 groups=["ground"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, -2, 32)
 metadata/surface = "grass_dirt"
 
-[node name="Shape" type="CollisionShape3D" parent="Ground_13" unique_id=730687221]
+[node name="Shape" type="CollisionShape3D" parent="Ground_13" unique_id=191100604]
 shape = SubResource("BoxShape3D_vqrmd")
 
-[node name="Mesh" type="MeshInstance3D" parent="Ground_13" unique_id=341044031]
+[node name="Mesh" type="MeshInstance3D" parent="Ground_13" unique_id=538229794]
 transform = Transform3D(64, 0, 0, 0, 4, 0, 0, 0, 64, 0, 0, 0)
 material_override = ExtResource("1_wle7y")
 mesh = ExtResource("2_jtoud")
 
-[node name="Road_3" type="MeshInstance3D" parent="." unique_id=1940619516]
+[node name="Road_3" type="MeshInstance3D" parent="." unique_id=1301082433]
 transform = Transform3D(5, 0, 0, 0, 0.06, 0, 0, 0, 64, 32, 0, 32)
 material_override = ExtResource("3_2axp5")
 cast_shadow = 0
 mesh = ExtResource("2_jtoud")
 
-[node name="Tavern_1" type="StaticBody3D" parent="." unique_id=899873531]
+[node name="Tavern_1" type="StaticBody3D" parent="." unique_id=1273307549]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 18, 0, 10)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Tavern_1" unique_id=1038187620]
+[node name="Shape" type="CollisionShape3D" parent="Tavern_1" unique_id=1626942385]
 shape = ExtResource("4_xg57t")
 
-[node name="Mesh" type="MeshInstance3D" parent="Tavern_1" unique_id=1566110858]
+[node name="Mesh" type="MeshInstance3D" parent="Tavern_1" unique_id=829321170]
 mesh = ExtResource("5_xuhoh")
 
-[node name="Blacksmith_1" type="StaticBody3D" parent="." unique_id=1433197845]
+[node name="Blacksmith_1" type="StaticBody3D" parent="." unique_id=162396352]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 48, 0, 8)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Blacksmith_1" unique_id=1498736351]
+[node name="Shape" type="CollisionShape3D" parent="Blacksmith_1" unique_id=820003613]
 shape = ExtResource("6_ontax")
 
-[node name="Mesh" type="MeshInstance3D" parent="Blacksmith_1" unique_id=1820240951]
+[node name="Mesh" type="MeshInstance3D" parent="Blacksmith_1" unique_id=1673573155]
 mesh = ExtResource("7_3us5a")
 
-[node name="Barrel_1" type="StaticBody3D" parent="." unique_id=1515097042]
+[node name="Barrel_1" type="StaticBody3D" parent="." unique_id=579750188]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.599998, 0, 6)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Barrel_1" unique_id=372143710]
+[node name="Shape" type="CollisionShape3D" parent="Barrel_1" unique_id=1321485922]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.4836273e-06, 0.5292801, -3.5762787e-07)
 shape = SubResource("BoxShape3D_oduf6")
 
-[node name="Mesh" type="MeshInstance3D" parent="Barrel_1" unique_id=1470191806]
+[node name="Mesh" type="MeshInstance3D" parent="Barrel_1" unique_id=1240013310]
 mesh = ExtResource("8_guqjo")
 
-[node name="Barrel_2" type="StaticBody3D" parent="." unique_id=937627830]
+[node name="Barrel_2" type="StaticBody3D" parent="." unique_id=351243336]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.199997, 0, 14.600006)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Barrel_2" unique_id=896472888]
+[node name="Shape" type="CollisionShape3D" parent="Barrel_2" unique_id=1023315548]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.4836273e-06, 0.5292801, -3.5762787e-07)
 shape = SubResource("BoxShape3D_h8rf8")
 
-[node name="Mesh" type="MeshInstance3D" parent="Barrel_2" unique_id=233199671]
+[node name="Mesh" type="MeshInstance3D" parent="Barrel_2" unique_id=1328930129]
 mesh = ExtResource("8_guqjo")
 
-[node name="Barrel_3" type="StaticBody3D" parent="." unique_id=1534311494]
+[node name="Barrel_3" type="StaticBody3D" parent="." unique_id=1894368110]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.300003, 0, 15.800003)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Barrel_3" unique_id=1934391381]
+[node name="Shape" type="CollisionShape3D" parent="Barrel_3" unique_id=1311734552]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.4836273e-06, 0.5292801, -3.5762787e-07)
 shape = SubResource("BoxShape3D_27bcn")
 
-[node name="Mesh" type="MeshInstance3D" parent="Barrel_3" unique_id=1351567355]
+[node name="Mesh" type="MeshInstance3D" parent="Barrel_3" unique_id=462449153]
 mesh = ExtResource("8_guqjo")
 
-[node name="Crate_1" type="StaticBody3D" parent="." unique_id=892695803]
+[node name="Crate_1" type="StaticBody3D" parent="." unique_id=1892699333]
 transform = Transform3D(0.9396926, 0, 0.34202012, 0, 1, 0, -0.34202012, 0, 0.9396926, 41.6, 0, 3.199997)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Crate_1" unique_id=1049860940]
+[node name="Shape" type="CollisionShape3D" parent="Crate_1" unique_id=1806007514]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5250053, 0)
 shape = SubResource("BoxShape3D_kywy0")
 
-[node name="Mesh" type="MeshInstance3D" parent="Crate_1" unique_id=97525869]
+[node name="Mesh" type="MeshInstance3D" parent="Crate_1" unique_id=1313493663]
 mesh = ExtResource("9_mqbty")
 
-[node name="Weaponrack_1" type="StaticBody3D" parent="." unique_id=1428555807]
+[node name="Weaponrack_1" type="StaticBody3D" parent="." unique_id=804282100]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 42, 0, 13)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Weaponrack_1" unique_id=1783511443]
+[node name="Shape" type="CollisionShape3D" parent="Weaponrack_1" unique_id=671165441]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.6624413e-06, 0.7199999, -0.030000418)
 shape = SubResource("BoxShape3D_w2y6j")
 
-[node name="Mesh" type="MeshInstance3D" parent="Weaponrack_1" unique_id=1702564482]
+[node name="Mesh" type="MeshInstance3D" parent="Weaponrack_1" unique_id=2000655431]
 mesh = ExtResource("10_gjp1n")
 
-[node name="Lumber_1" type="StaticBody3D" parent="." unique_id=164111175]
+[node name="Lumber_1" type="StaticBody3D" parent="." unique_id=1662850049]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 54, 0, 15.5)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Lumber_1" unique_id=1098056964]
+[node name="Shape" type="CollisionShape3D" parent="Lumber_1" unique_id=2064060865]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.007797599, 0.52499515, 0.008071423)
 shape = SubResource("BoxShape3D_tlki0")
 
-[node name="Mesh" type="MeshInstance3D" parent="Lumber_1" unique_id=1815892245]
+[node name="Mesh" type="MeshInstance3D" parent="Lumber_1" unique_id=910560385]
 mesh = ExtResource("11_47r64")
 
-[node name="Fence_1" type="StaticBody3D" parent="." unique_id=1788019820]
+[node name="Fence_1" type="StaticBody3D" parent="." unique_id=705456982]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56.5, 0.13, 18)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Fence_1" unique_id=1821478953]
+[node name="Shape" type="CollisionShape3D" parent="Fence_1" unique_id=1069525672]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.599999, 0.58498347, -1.1920929e-07)
 shape = SubResource("BoxShape3D_qdr4b")
 
-[node name="Mesh" type="MeshInstance3D" parent="Fence_1" unique_id=1733436703]
+[node name="Mesh" type="MeshInstance3D" parent="Fence_1" unique_id=1459470364]
 mesh = ExtResource("12_8a7tn")
 
-[node name="Fence_2" type="StaticBody3D" parent="." unique_id=1984804705]
+[node name="Fence_2" type="StaticBody3D" parent="." unique_id=896230120]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56.5, 0.13, 21)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Fence_2" unique_id=1810076999]
+[node name="Shape" type="CollisionShape3D" parent="Fence_2" unique_id=902712891]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.599999, 0.58498347, -1.1920929e-07)
 shape = SubResource("BoxShape3D_5m1ty")
 
-[node name="Mesh" type="MeshInstance3D" parent="Fence_2" unique_id=16307116]
+[node name="Mesh" type="MeshInstance3D" parent="Fence_2" unique_id=1991179667]
 mesh = ExtResource("12_8a7tn")
 
-[node name="Fence_3" type="StaticBody3D" parent="." unique_id=131794826]
+[node name="Fence_3" type="StaticBody3D" parent="." unique_id=638444959]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56.5, 0.13, 24)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Fence_3" unique_id=571066547]
+[node name="Shape" type="CollisionShape3D" parent="Fence_3" unique_id=690707042]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.599999, 0.58498347, -1.1920929e-07)
 shape = SubResource("BoxShape3D_6o670")
 
-[node name="Mesh" type="MeshInstance3D" parent="Fence_3" unique_id=353113575]
+[node name="Mesh" type="MeshInstance3D" parent="Fence_3" unique_id=75702405]
 mesh = ExtResource("12_8a7tn")
 
-[node name="Fence_4" type="StaticBody3D" parent="." unique_id=1018858508]
+[node name="Fence_4" type="StaticBody3D" parent="." unique_id=156498791]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56.5, 0.13, 27)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Fence_4" unique_id=1530418529]
+[node name="Shape" type="CollisionShape3D" parent="Fence_4" unique_id=1513987777]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.599999, 0.58498347, -1.1920929e-07)
 shape = SubResource("BoxShape3D_k3fqg")
 
-[node name="Mesh" type="MeshInstance3D" parent="Fence_4" unique_id=1655425521]
+[node name="Mesh" type="MeshInstance3D" parent="Fence_4" unique_id=162667953]
 mesh = ExtResource("12_8a7tn")
 
-[node name="Fence_5" type="StaticBody3D" parent="." unique_id=634719798]
+[node name="Fence_5" type="StaticBody3D" parent="." unique_id=493957070]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56.5, 0.13, 30)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Fence_5" unique_id=1273233423]
+[node name="Shape" type="CollisionShape3D" parent="Fence_5" unique_id=1950708685]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.599999, 0.58498347, -1.1920929e-07)
 shape = SubResource("BoxShape3D_f0lcc")
 
-[node name="Mesh" type="MeshInstance3D" parent="Fence_5" unique_id=991557559]
+[node name="Mesh" type="MeshInstance3D" parent="Fence_5" unique_id=1136099032]
 mesh = ExtResource("12_8a7tn")
 
-[node name="Fence_6" type="StaticBody3D" parent="." unique_id=1616446170]
+[node name="Fence_6" type="StaticBody3D" parent="." unique_id=418068886]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 43, 0.13, 32.5)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Fence_6" unique_id=1675037923]
+[node name="Shape" type="CollisionShape3D" parent="Fence_6" unique_id=837480075]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.599999, 0.58498347, -1.1920929e-07)
 shape = SubResource("BoxShape3D_jj4mr")
 
-[node name="Mesh" type="MeshInstance3D" parent="Fence_6" unique_id=1673497740]
+[node name="Mesh" type="MeshInstance3D" parent="Fence_6" unique_id=2056582415]
 mesh = ExtResource("12_8a7tn")
 
-[node name="Fence_7" type="StaticBody3D" parent="." unique_id=1136733527]
+[node name="Fence_7" type="StaticBody3D" parent="." unique_id=973277878]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 46, 0.13, 32.5)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Fence_7" unique_id=352775510]
+[node name="Shape" type="CollisionShape3D" parent="Fence_7" unique_id=807644132]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.599999, 0.58498347, -1.1920929e-07)
 shape = SubResource("BoxShape3D_e0gxu")
 
-[node name="Mesh" type="MeshInstance3D" parent="Fence_7" unique_id=600264621]
+[node name="Mesh" type="MeshInstance3D" parent="Fence_7" unique_id=836855758]
 mesh = ExtResource("12_8a7tn")
 
-[node name="Fence_8" type="StaticBody3D" parent="." unique_id=1324715604]
+[node name="Fence_8" type="StaticBody3D" parent="." unique_id=1662453139]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 49, 0.13, 32.5)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Fence_8" unique_id=1819965770]
+[node name="Shape" type="CollisionShape3D" parent="Fence_8" unique_id=1335361525]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.599999, 0.58498347, -1.1920929e-07)
 shape = SubResource("BoxShape3D_wbmfk")
 
-[node name="Mesh" type="MeshInstance3D" parent="Fence_8" unique_id=99950949]
+[node name="Mesh" type="MeshInstance3D" parent="Fence_8" unique_id=148115775]
 mesh = ExtResource("12_8a7tn")
 
-[node name="Fence_9" type="StaticBody3D" parent="." unique_id=1969358845]
+[node name="Fence_9" type="StaticBody3D" parent="." unique_id=1371543642]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 52, 0.13, 32.5)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Fence_9" unique_id=1342675464]
+[node name="Shape" type="CollisionShape3D" parent="Fence_9" unique_id=1540379130]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.599999, 0.58498347, -1.1920929e-07)
 shape = SubResource("BoxShape3D_0mjwb")
 
-[node name="Mesh" type="MeshInstance3D" parent="Fence_9" unique_id=1804785678]
+[node name="Mesh" type="MeshInstance3D" parent="Fence_9" unique_id=1694140144]
 mesh = ExtResource("12_8a7tn")
 
-[node name="Fence_10" type="StaticBody3D" parent="." unique_id=1648928173]
+[node name="Fence_10" type="StaticBody3D" parent="." unique_id=1481192052]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 55, 0.13, 32.5)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Fence_10" unique_id=1495901938]
+[node name="Shape" type="CollisionShape3D" parent="Fence_10" unique_id=1690797339]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.599999, 0.58498347, -1.1920929e-07)
 shape = SubResource("BoxShape3D_q3h0e")
 
-[node name="Mesh" type="MeshInstance3D" parent="Fence_10" unique_id=1701358362]
+[node name="Mesh" type="MeshInstance3D" parent="Fence_10" unique_id=2116089825]
 mesh = ExtResource("12_8a7tn")
 
-[node name="Sack_1" type="StaticBody3D" parent="." unique_id=988490081]
+[node name="Sack_1" type="StaticBody3D" parent="." unique_id=503997447]
 transform = Transform3D(0.8660254, 0, 0.5, 0, 1, 0, -0.5, 0, 0.8660254, 54.6, 0, 19)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Sack_1" unique_id=1257239397]
+[node name="Shape" type="CollisionShape3D" parent="Sack_1" unique_id=1596565692]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.258488e-05, 0.20923091, -0.041312277)
 shape = SubResource("BoxShape3D_hqfbf")
 
-[node name="Mesh" type="MeshInstance3D" parent="Sack_1" unique_id=621490711]
+[node name="Mesh" type="MeshInstance3D" parent="Sack_1" unique_id=1956138586]
 mesh = ExtResource("13_djqyf")
 
-[node name="Sack_2" type="StaticBody3D" parent="." unique_id=1483334751]
+[node name="Sack_2" type="StaticBody3D" parent="." unique_id=513799683]
 transform = Transform3D(0.17364822, 0, 0.9848077, 0, 1, 0, -0.9848077, 0, 0.17364822, 54.199997, 0, 20.399994)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Sack_2" unique_id=1284033105]
+[node name="Shape" type="CollisionShape3D" parent="Sack_2" unique_id=1815134641]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.258488e-05, 0.20923091, -0.041312277)
 shape = SubResource("BoxShape3D_3hxmo")
 
-[node name="Mesh" type="MeshInstance3D" parent="Sack_2" unique_id=1928495409]
+[node name="Mesh" type="MeshInstance3D" parent="Sack_2" unique_id=444794365]
 mesh = ExtResource("13_djqyf")
 
-[node name="Wheelbarrow_1" type="StaticBody3D" parent="." unique_id=370839643]
+[node name="Wheelbarrow_1" type="StaticBody3D" parent="." unique_id=1054315787]
 transform = Transform3D(-0.64278764, 0, 0.76604444, 0, 1, 0, -0.76604444, 0, -0.64278764, 53, 0, 29.5)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Wheelbarrow_1" unique_id=627601858]
+[node name="Shape" type="CollisionShape3D" parent="Wheelbarrow_1" unique_id=1982068619]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6093254e-06, 0.47103795, 0.20019639)
 shape = SubResource("BoxShape3D_s8xue")
 
-[node name="Mesh" type="MeshInstance3D" parent="Wheelbarrow_1" unique_id=1031998652]
+[node name="Mesh" type="MeshInstance3D" parent="Wheelbarrow_1" unique_id=49243135]
 mesh = ExtResource("14_ol1j2")
 
-[node name="Bucket_1" type="StaticBody3D" parent="." unique_id=1771452709]
+[node name="Bucket_1" type="StaticBody3D" parent="." unique_id=1910861132]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.199997, 0, 21.399994)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="Bucket_1" unique_id=1457636664]
+[node name="Shape" type="CollisionShape3D" parent="Bucket_1" unique_id=577277344]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.21000893, 0)
 shape = SubResource("BoxShape3D_2kpjk")
 
-[node name="Mesh" type="MeshInstance3D" parent="Bucket_1" unique_id=1476561865]
+[node name="Mesh" type="MeshInstance3D" parent="Bucket_1" unique_id=630672017]
 mesh = ExtResource("15_w1t7u")
 
-[node name="HomeA_10" type="StaticBody3D" parent="." unique_id=1106586618]
+[node name="HomeA_10" type="StaticBody3D" parent="." unique_id=2053963355]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 18, 0, 28)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="HomeA_10" unique_id=2146562605]
+[node name="Shape" type="CollisionShape3D" parent="HomeA_10" unique_id=291244201]
 shape = ExtResource("16_2oaje")
 
-[node name="Mesh" type="MeshInstance3D" parent="HomeA_10" unique_id=547484431]
+[node name="Mesh" type="MeshInstance3D" parent="HomeA_10" unique_id=882744120]
 mesh = ExtResource("17_vaxck")
 
-[node name="HomeB_7" type="StaticBody3D" parent="." unique_id=1578700253]
+[node name="HomeB_7" type="StaticBody3D" parent="." unique_id=107457738]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 16, 0, 44)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="HomeB_7" unique_id=7873105]
+[node name="Shape" type="CollisionShape3D" parent="HomeB_7" unique_id=1973803085]
 shape = ExtResource("18_fw6pi")
 
-[node name="Mesh" type="MeshInstance3D" parent="HomeB_7" unique_id=105384871]
+[node name="Mesh" type="MeshInstance3D" parent="HomeB_7" unique_id=287169632]
 mesh = ExtResource("19_whv4k")
 
-[node name="HomeA_11" type="StaticBody3D" parent="." unique_id=1067452297]
+[node name="HomeA_11" type="StaticBody3D" parent="." unique_id=17517496]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 46, 0, 44)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="HomeA_11" unique_id=11001842]
+[node name="Shape" type="CollisionShape3D" parent="HomeA_11" unique_id=1961040671]
 shape = ExtResource("16_2oaje")
 
-[node name="Mesh" type="MeshInstance3D" parent="HomeA_11" unique_id=1532417339]
+[node name="Mesh" type="MeshInstance3D" parent="HomeA_11" unique_id=2028072594]
 mesh = ExtResource("17_vaxck")
 
-[node name="TreeB_26" type="StaticBody3D" parent="." unique_id=542881725]
+[node name="TreeB_26" type="StaticBody3D" parent="." unique_id=2107661877]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6, 0.6, 20)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="TreeB_26" unique_id=892552346]
+[node name="Shape" type="CollisionShape3D" parent="TreeB_26" unique_id=1059184606]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
 shape = SubResource("CylinderShape3D_a5jtk")
 
-[node name="Mesh" type="MeshInstance3D" parent="TreeB_26" unique_id=1289757802]
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_26" unique_id=1386294955]
 mesh = ExtResource("20_ib6vh")
 
-[node name="TreeB_27" type="StaticBody3D" parent="." unique_id=224030115]
+[node name="TreeB_27" type="StaticBody3D" parent="." unique_id=333206091]
 transform = Transform3D(0.76604444, 0, 0.6427876, 0, 1, 0, -0.6427876, 0, 0.76604444, 58, 0.66, 42)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="TreeB_27" unique_id=977512365]
+[node name="Shape" type="CollisionShape3D" parent="TreeB_27" unique_id=1732055306]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
 shape = SubResource("CylinderShape3D_xnsgx")
 
-[node name="Mesh" type="MeshInstance3D" parent="TreeB_27" unique_id=1753789143]
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_27" unique_id=1401078765]
 transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 0, 0, 0)
 mesh = ExtResource("20_ib6vh")
 
-[node name="TreeB_28" type="StaticBody3D" parent="." unique_id=664005912]
+[node name="TreeB_28" type="StaticBody3D" parent="." unique_id=2041314201]
 transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, 6, 0.6, 56)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="TreeB_28" unique_id=1724089833]
+[node name="Shape" type="CollisionShape3D" parent="TreeB_28" unique_id=1285100642]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
 shape = SubResource("CylinderShape3D_q3sul")
 
-[node name="Mesh" type="MeshInstance3D" parent="TreeB_28" unique_id=1287532842]
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_28" unique_id=2077764321]
 mesh = ExtResource("20_ib6vh")
 
-[node name="TreeB_29" type="StaticBody3D" parent="." unique_id=186302264]
+[node name="TreeB_29" type="StaticBody3D" parent="." unique_id=1593046101]
 transform = Transform3D(0.34202015, 0, 0.9396926, 0, 1, 0, -0.9396926, 0, 0.34202015, 58, 0.6, 58)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="TreeB_29" unique_id=2091612326]
+[node name="Shape" type="CollisionShape3D" parent="TreeB_29" unique_id=1235393020]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
 shape = SubResource("CylinderShape3D_ii1ns")
 
-[node name="Mesh" type="MeshInstance3D" parent="TreeB_29" unique_id=1342381413]
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_29" unique_id=1688250059]
 mesh = ExtResource("20_ib6vh")
 
-[node name="TreeB_30" type="StaticBody3D" parent="." unique_id=1432297380]
+[node name="TreeB_30" type="StaticBody3D" parent="." unique_id=659366519]
 transform = Transform3D(-0.9396926, 0, -0.34202015, 0, 1, 0, 0.34202015, 0, -0.9396926, 24, 0.48, 58)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="TreeB_30" unique_id=2000642529]
+[node name="Shape" type="CollisionShape3D" parent="TreeB_30" unique_id=148196911]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
 shape = SubResource("CylinderShape3D_a5ju4")
 
-[node name="Mesh" type="MeshInstance3D" parent="TreeB_30" unique_id=1582433344]
+[node name="Mesh" type="MeshInstance3D" parent="TreeB_30" unique_id=921555847]
 transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 0, 0)
 mesh = ExtResource("20_ib6vh")

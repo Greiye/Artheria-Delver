@@ -60,7 +60,7 @@ public partial class WorldStreamTest : OpenWorldProbe
         Check("the bandit is beaten", !foe.Combatant.IsAlive);
         Player.GoTo(World.At(20f, 0.1f, 98f), 0f, 8);
         await Until(() => cells.PhaseOf(new(3, 3)) == CellStreamer.Phase.Away, 5f);
-        Check("left behind, the cell goes", cells.PhaseOf(new(3, 3)) == CellStreamer.Phase.Away && !IsInstanceValid(foe) | true);
+        Check("left behind, the cell goes", cells.PhaseOf(new(3, 3)) == CellStreamer.Phase.Away);
         await Frames(60);
         Check("the bandit's body goes with it", !IsInstanceValid(foe));
         Player.GoTo(World.At(236f, 0.1f, 236f), 0f, 8);
@@ -69,7 +69,6 @@ public partial class WorldStreamTest : OpenWorldProbe
         Check("a jump across the map never drops the player", Me.Y > -0.3f, $"{Me}, ground waited for {cells.Forced}");
         Check("the door is open, the purse gone, the bandit gone", Door() is { Open: true } && Loot() is { Taken: true } && Bandit() is { Beaten: true, Foe: null });
 
-        // A fight is held
         var kept = cells.Export();
         Check("and it can be saved", kept.Count >= 4 && kept["3,3/HutDoor_1"].AsBool());
 
@@ -95,12 +94,17 @@ public partial class WorldStreamTest : OpenWorldProbe
         bool there = await GoBy(way, true, 4f, 25f, Watch);
         Check("ridden there", there);
         Check("on top of the cliff", Mathf.Abs(Local(World.Horse.GlobalPosition).Y - 14f) < 0.3f, $"{Local(World.Horse.GlobalPosition)}");
-        bool back = there && await GoBy(way.Reverse().ToArray(), true, 4f, 25f, Watch);
+        bool back = there && await GoBy(way.Select(p => p.X == 66f ? p with { X = 64.6f } : p).Reverse().ToArray(), true, 4f, 25f, Watch);
         Check("and back", back);
         seen.Add(new(1, 1));
         Check("through the cells", seen.Count == 16, $"{seen.Count}, not {string.Join(" ", cells.Cells.Except(seen))}");
         Check("the horse never went through the ground", low > -0.3f, $"lowest {low:0.00}");
         Check("no step over 33 ms from streaming", cells.SlowestStep < 33f, $"slowest {cells.SlowestStep:0.0} ms, ground waited for {cells.Forced} times, slowest whole frame {worst:0.0} ms, no graphics card");
-        World.Horse.Leave();
+        // Left standing far off, the horse keeps its cell
+        Player.ThrowOff();
+        var stable = cells.CellAt(World.Horse.GlobalPosition);
+        Player.GoTo(World.At(236f, 0.1f, 236f), 0f, 8);
+        await Frames(240);
+        Check("the cell the mount stands in is held", cells.PhaseOf(stable) == CellStreamer.Phase.Here && stable != cells.CellAt(Player.GlobalPosition) && World.Horse.GlobalPosition.Y > -0.3f, $"{stable}");
     }
 }

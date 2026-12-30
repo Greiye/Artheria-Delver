@@ -12,10 +12,11 @@ public static partial class PoseClips
     // Up and down with the horse's step, twice a stride
     private static readonly Pose[] RideHorse = [OnHorse(0f, 0f, 6f), OnHorse(0.25f, 0.035f, 9f), OnHorse(0.5f, 0f, 6f), OnHorse(0.75f, 0.035f, 9f), OnHorse(1f, 0f, 6f)];
 
-    // Facing the bow, pushing the oars away and drawing them back: the first half of the clip is the stroke
+    // Facing the bow, the oars pushed away for the stroke, the first half of the clip, and drawn back over the water
     private static Pose Rowing(float at, float bend, float reach) => new(at, new(72, 9, 52), new(72, 9, 52),
-        A(0.3f, Mathf.Lerp(-0.75f, -0.35f, reach), Mathf.Lerp(-0.15f, 0.85f, reach), 0.1f, 0.1f, 1f), A(0.3f, Mathf.Lerp(-0.75f, -0.35f, reach), Mathf.Lerp(-0.15f, 0.85f, reach), 0.1f, 0.1f, 1f)) { Bend = bend, Nod = -bend * 0.6f };
-    private static readonly Pose[] RowBoat = [Rowing(0f, 26f, 1f), Rowing(0.25f, 8f, 0.5f), Rowing(0.5f, -8f, 0f), Rowing(0.75f, 10f, 0.55f), Rowing(1f, 26f, 1f)];
+        Pulls(reach), Pulls(reach)) { Bend = bend, Nod = -bend * 0.6f };
+    private static Arm Pulls(float reach) => A(0.3f, Mathf.Lerp(-0.8f, -0.6f, reach), Mathf.Lerp(-0.25f, 0.75f, reach), -0.12f, Mathf.Lerp(0.05f, -0.15f, reach), 1f);
+    private static readonly Pose[] RowBoat = [Rowing(0f, -6f, 0f), Rowing(0.25f, 8f, 0.5f), Rowing(0.5f, 24f, 1f), Rowing(0.75f, 10f, 0.45f), Rowing(1f, -6f, 0f)];
 
     private static readonly Pose[] SitBench = [new(0f, new(84, 7, 86), new(84, 7, 86), Lap, Lap) { Bend = 4 }, new(1f, new(84, 7, 86), new(84, 7, 86), Lap, Lap) { Bend = 4 }];
 

@@ -5,10 +5,11 @@ using Godot;
 using ParkourMovement;
 
 // Stills of the open-world area, and with --write-movie a clip of it. Needs a window (xvfb-run and Vulkan).
-//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=1]
+//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|boat|ferry|lift|town|journal]
 public partial class OpenWorldShots : OpenWorldProbe
 {
     private string _dir, _only;
+    private readonly System.Collections.Generic.List<(Vector2 At, bool Down)> _strokes = new();
 
     private static string Arg(string key) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(key + "="))?[(key.Length + 1)..];
 
@@ -35,6 +36,8 @@ public partial class OpenWorldShots : OpenWorldProbe
             AddChild(camera = new Camera3D { Far = 160f, Fov = 65f });
             camera.LookAtFromPosition(World.GlobalPosition + eye, World.GlobalPosition + to.Value);
             camera.MakeCurrent();
+            if (name == "map") camera.Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = Colors.LightBlue, AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Colors.White, AmbientLightEnergy = 0.6f };
+            if (name == "map") camera.Far = 400f;
         }
         GetViewport().Disable3D = false;
         for (int i = 0; i < 6; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -98,12 +101,103 @@ public partial class OpenWorldShots : OpenWorldProbe
     private void Draw()
     {
         var journal = World.Journal;
-        void Line(params Vector2[] at) { journal.MoveTo(at[0], false, false); foreach (var p in at) for (int i = 1; i <= 6; i++) journal.MoveTo(journal.Hand.Lerp(p, i / 6f) + new Vector2(Mathf.Sin(p.X + i * 2f), Mathf.Cos(p.Y + i)) * 1.6f, true, false); journal.MoveTo(at[^1], false, false); }
+        void To(Vector2 at, bool down) { journal.MoveTo(at, down, false); _strokes.Add((at, down)); }
+        void Line(params Vector2[] at) { To(at[0], false); foreach (var p in at) for (int i = 1; i <= 6; i++) To(journal.Hand.Lerp(p, i / 6f) + new Vector2(Mathf.Sin(p.X + i * 2f), Mathf.Cos(p.Y + i)) * 1.6f, true); To(at[^1], false); }
         Line(new(520, 40), new(500, 160), new(530, 300), new(505, 440), new(540, 680)); Line(new(585, 40), new(562, 160), new(592, 300), new(570, 440), new(602, 680));
         foreach (var (x, y) in new[] { (300, 220), (380, 240), (290, 330), (400, 350), (340, 430) }) { Line(new(x, y), new(x + 46, y), new(x + 46, y + 34), new(x, y + 34), new(x, y)); Line(new(x - 6, y), new(x + 23, y - 28), new(x + 52, y)); }
         Line(new(430, 300), new(505, 300)); Line(new(592, 300), new(700, 305), new(740, 380)); for (int i = 0; i < 12; i++) Line(new(740 + i * 14, 180 + i % 3 * 6), new(730 + i * 14, 215));
         Line(new(745, 380), new(752, 230)); Line(new(740, 250), new(752, 228), new(766, 250)); Line(new(800, 110), new(860, 170)); Line(new(860, 110), new(800, 170));
     }
 
-    private async Task Film(string which) => await Task.CompletedTask;
+    private Camera3D _eye;
+
+    // A camera of our own, fixed or going along. Null gives the player's back
+    private void See(Vector3? from, Vector3 to)
+    {
+        if (from is not { } eye) { Player.Camera.Camera.MakeCurrent(); return; }
+        if (_eye == null) AddChild(_eye = new Camera3D { Far = 160f, Fov = 60f });
+        _eye.LookAtFromPosition(World.GlobalPosition + eye, World.GlobalPosition + to);
+        _eye.MakeCurrent();
+    }
+
+    private async Task Roll(float seconds, Action each = null) { for (int i = 0; i < seconds * 60f; i++) { each?.Invoke(); await Frames(1); } }
+
+    // One part to a run: horse, boat, ferry, lift, town, journal
+    private async Task Film(string which)
+    {
+        World.Journal.Visible = false;
+        switch (which)
+        {
+            case "horse":
+                World.Horse.GlobalPosition = World.At(96f, 0.05f, 176f);
+                World.Horse.Rotation = Vector3.Zero;
+                await Put(97.6f, 178f, 0.3f, 0.1f, 20);
+                await Roll(1f);
+                Player.GetOn(World.Horse);
+                await Roll(1f);
+                await GoBy([new(96f, 0f, 150f), new(96f, 0f, 100f), new(96f, 0f, 70f)], true, 3f);
+                await Roll(3f, () => { Steer(new(96f, 0f, 14f), true); Vector3 h = Local(World.Horse.GlobalPosition); See(h + new Vector3(5.5f, 1.7f, -2f), h + new Vector3(0f, 1.2f, -0.8f)); });
+                break;
+            case "boat":
+                await Put(152.5f, 157f, 1.2f, 0.1f, 20);
+                World.Boat.GlobalPosition = World.At(144f, -0.6f, 154f);
+                Player.GetOn(World.Boat);
+                Player.Rotation = Vector3.Zero;
+                await Roll(9f, () => { Steer(Me + Vector3.Forward * 5f, false); Vector3 b = Local(World.Boat.GlobalPosition); See(b + new Vector3(-4.2f, 2.1f, -3f), b + new Vector3(0f, 0.5f, 0f)); });
+                break;
+            case "ferry":
+                await Put(121f, 96f, -Mathf.Pi * 0.5f, 0.1f, 10);
+                await Until(() => World.Ferry.At == World.Ferry.Stops[0], 60f);
+                Player.GlobalPosition = World.At(124f, 0.1f, 96f);
+                await GoBy([new(130.6f, 0f, 96f)], false, 0.5f, 8f);
+                await Until(() => World.Ferry.At == null, 10f);
+                Vector3[] deck = [new(-1.8f, 0f, -2f), new(1.8f, 0f, -2f), new(1.8f, 0f, 1.4f), new(-1.8f, 0f, 1.4f)];
+                int leg = 0;
+                await Roll(9f, () =>
+                {
+                    Vector3 f = Local(World.Ferry.GlobalPosition), to = f + deck[leg % 4];
+                    if (((Me - to) with { Y = 0f }).Length() < 0.5f) leg++;
+                    Steer(to, false, 0.6f);
+                    See(new(140f, 5f, 111f), f + Vector3.Up * 0.6f);
+                });
+                break;
+            case "lift":
+                await Put(202f, 150f, -Mathf.Pi * 0.5f, 0.1f, 10);
+                await Until(() => World.Lift.At == World.Lift.Stops[0], 60f);
+                await GoBy([new(206.4f, 0f, 150f)], false, 0.5f, 6f);
+                await Until(() => World.Lift.At == null, 8f);
+                await Roll(4.5f, () => See(new(192f, 5f, 164f), Me + Vector3.Up));
+                See(null, default);
+                Player.Rotation = new(0f, 1.2f, 0f);
+                await Until(() => World.Lift.At != null, 20f);
+                await Roll(1f);
+                break;
+            case "town":
+                await Put(96f, 121f, 0f, 0.1f, 60);
+                See(new(97.5f, 4.2f, 118f), new(93f, 1f, 98f));
+                await Roll(3f);
+                World.Segment = Segment.Dusk;
+                await Roll(7f);
+                World.Segment = Segment.Night;
+                await Roll(9f);
+                break;
+            default:
+                await Put(211.5f, 110f, 1.4f, 14.2f, 30);
+                World.OpenJournal();
+                Vector3 p = Me;
+                World.Journal.Visible = false;
+                await Roll(2.5f, () => See(p + new Vector3(-2f, 1.8f, 0.9f), p + new Vector3(0f, 1.1f, 0f)));
+                See(null, default);
+                World.Journal.Visible = true;
+                _strokes.Clear();
+                Draw();
+                World.Journal.Undo();
+                while (World.Journal.Sheet.CanUndo > 0) World.Journal.Undo();
+                for (int i = 0; i < _strokes.Count; i++) { World.Journal.MoveTo(_strokes[i].At, _strokes[i].Down, false); if (i % 2 == 0) await Frames(1); }
+                await Roll(1.5f);
+                World.Journal.Close();
+                break;
+        }
+        Loose();
+    }
 }

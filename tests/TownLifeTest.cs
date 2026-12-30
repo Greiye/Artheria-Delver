@@ -6,7 +6,7 @@ using Godot;
 // People about town: who is there in which segment, that nobody comes or goes in sight, that they make room and that they run.
 public partial class TownLifeTest : OpenWorldProbe
 {
-    private readonly Dictionary<Townsfolk, Vector3> _was = new();
+    private readonly Dictionary<Townsfolk, (Vector3 At, bool Hid)> _was = new();
     private int _popped, _most;
     private bool _watch;
     private string _who = "";
@@ -20,9 +20,9 @@ public partial class TownLifeTest : OpenWorldProbe
         {
             var body = person.Body;
             Vector3 now = body.GlobalPosition;
-            if (_watch && _was.TryGetValue(body, out var was) && was.DistanceTo(now) > 0.6f)
-                foreach (var at in new[] { was, now }) if (at.Y > -5f && !World.Town.Unseen(at)) { _popped++; _who = $"{person.Spot?.Name} {Local(was)} -> {Local(now)}"; }
-            _was[body] = now;
+            if (_watch && _was.TryGetValue(body, out var was) && was.At.DistanceTo(now) > 0.6f)
+                if ((was.At.Y > -5f && !was.Hid) || (now.Y > -5f && !World.Town.Unseen(now))) { _popped++; _who = $"{person.Spot?.Name} {Local(was.At)} -> {Local(now)}"; }
+            _was[body] = (now, now.Y < -5f || (_watch && World.Town.Unseen(now)));
         }
     }
 
@@ -89,7 +89,7 @@ public partial class TownLifeTest : OpenWorldProbe
         var foe = Player.MakeFoe("Brawler", World.At(96f, 0.1f, 96f), new ParkourClasses.EnemySquad(Player.FoeTuning) { Spares = Player.OffLimits }, Mathf.Pi);
         await Until(() => foe.Brain?.Fighting ?? false, 6f);
         await Until(() => close.Any(p => p.Flees), 3f);
-        Check("a fight sets them running", close.Length > 2 && close.Count(p => p.Flees) >= close.Length - 1, $"{close.Count(p => p.Flees)} of {close.Length}, foe {foe.Brain?.Doing} {foe.Brain?.Fighting} {foe.Combatant.IsAlive} at {Local(foe.GlobalPosition)}, me {Me}");
+        Check("a fight sets them running", close.Length > 2 && close.Count(p => p.Flees) >= close.Length - 1, $"{close.Count(p => p.Flees)} of {close.Length}, foe {foe.Brain?.Doing} {foe.Brain?.Fighting} {foe.Combatant.IsAlive} at {Local(foe.GlobalPosition)}, me {Me}, seen {foe.Classes.Striker.CanSee(Player.Classes.Self)} {string.Join(",", foe.Classes.Foes(10f).Select(f => f.Name))}");
         await Frames(300);
         int near = town.About.Count(p => p.Body.Place.DistanceTo(foe.GlobalPosition) < TownLife.FleesFrom && !p.Body.Walking);
         Check("clear of it", near == 0, $"{near} still within 15 m");

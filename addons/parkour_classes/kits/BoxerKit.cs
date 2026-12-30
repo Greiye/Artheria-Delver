@@ -16,6 +16,66 @@ public class BoxerKit : MonkKit
 
     // The right stick is the punch clock and head control, never target
     // switching or limb called-shots. R3 alone toggles the lock.
+    public override bool SteersLimbs => true;
+
+    // Fists that are really where they look to be (GlovePath): the player's own, and those of a boxer who fights someone who has them.
+    // Off, a punch is a clip that lands on whoever is in front, as every other class's is.
+    public static bool RealGloves { get; set; } = true;
+    public override SteeredWeapon Limb => RealGloves && (FullSpectrumHost || (Host.Pad != null && Host.Target is { Limb.Drawn: true })) ? GlovePath.Kind : null;
+
+    private const float Shown = 1.6f, ShownMore = 0.08f;       // an enemy's wind-up, so that it can be read. As EnemyBoxing.TelegraphWindUp has it
+    protected override void Go(Strike strike) => Punch(strike);
+
+    // With the gloves, when they are out: along this punch's own path, from as far along it as the stick has already taken the hand
+    public void Punch(Strike strike, float drawn = 0f, float pace = 1f)
+    {
+        if (!Host.LimbsOut || !strike.Boxing) { Striker.Begin(strike); return; }
+        var kind = strike.Clip == null || strike.Clip.Contains("hook") ? PunchKind.Hook : strike.Clip.Contains("uppercut") ? PunchKind.Uppercut : PunchKind.Cross;
+        string fists = strike.Weapon ?? Fists;
+        float wind = Host.Pad != null ? strike.WindUp * Shown + ShownMore : strike.WindUp, all = CombatTempo.Heavier(wind) * (Striker.Familiarity?.Time(fists) ?? 1f), swing = Mathf.Min(all * 0.6f, 0.24f);
+        var hand = Host.LimbOn(strike.Left);
+        hand.Cocked = null;
+        bool went = hand.Do(GlovePath.From(kind), new SwordWork
+        {
+            Path = GlovePath.Of(kind, strike.BodyShot), StartsAt = drawn, Pace = pace, Stamina = 0f, Poise = strike.Poise,
+            Deals = strike.Damage * (Striker.Familiarity?.Damage(fists) ?? 1f), WindUp = all - swing, Swing = swing, Recover = CombatTempo.HeavierAfter(strike.Recover), Pushes = strike.Knockback,
+            Coming = (strike.BodyShot ? StrikeHeight.Middle : StrikeHeight.High, kind == PunchKind.Hook), Against = Striker.Bonus,
+            Shape = hit => hit with { Boxing = true, BodyShot = hit.On is not [BodyZone.Head], LeftHand = strike.Left, Drain = hit.On is [BodyZone.Head] ? 0f : strike.Drain, Floor = strike.Floor, Stun = strike.Stun },
+        });
+        if (!went) return;
+        _thrown[strike.Left ? 0 : 1] = strike;
+        Host.Perform(kind == PunchKind.Hook && strike.BodyShot ? "body_hook" : strike.Clip ?? "box_hook", (all + CombatTempo.HeavierAfter(strike.Recover)) * 1.15f);
+    }
+    private readonly Strike[] _thrown = new Strike[2];
+
+    public override void Equip()
+    {
+        base.Equip();
+        Host.OffLimb.Cut += LeftLanded;
+        Host.Limb.Cut += RightLanded;
+        Host.OffLimb.Parries = Host.Limb.Parries = false;       // only a guard that is meant to, see the host
+        Host.OffLimb.ParryTime = Host.Limb.ParryTime = 0.1f;
+    }
+
+    public override void Unequip()
+    {
+        base.Unequip();
+        Host.OffLimb.Cut -= LeftLanded;
+        Host.Limb.Cut -= RightLanded;
+    }
+
+    private void LeftLanded(Combatant foe, HitResult result, float damage) { if (_thrown[0] is { } own) Striker.Report(own, foe, result); }
+    private void RightLanded(Combatant foe, HitResult result, float damage) { if (_thrown[1] is { } own) Striker.Report(own, foe, result); }
+
+    // Both gloves in the way of that side and height, (1, 0) the boxer's own right. The hand on that side goes out to it, the other comes part of the way
+    public void Guard(Vector2 spot, bool parries)
+    {
+        (Host.Limb.Cocked, Host.OffLimb.Cocked) = (null, null);
+        (Host.Limb.Steering, Host.OffLimb.Steering) = (true, true);
+        (Host.Limb.Steer, Host.OffLimb.Steer) = (new(spot.X > 0f ? spot.X : spot.X * 0.4f, spot.Y), new(spot.X < 0f ? -spot.X : -spot.X * 0.4f, spot.Y));
+        Host.Limb.Parries = Host.OffLimb.Parries = parries;
+    }
+
     public override bool ClaimsFlick => FullSpectrumHost;     // not for a skill lent to a mix, nor an enemy
 
     private static readonly Strike
@@ -273,7 +333,7 @@ public class BoxerKit : MonkKit
         _loaded = power;
         _loadedOnSlip = power && _counter > 0f;     // loaded out of a slip, nothing light stops it
         _counter = 0f;
-        Striker.Begin(power ? strike with { Damage = strike.Damage * 2.2f, Poise = strike.Poise * 2f, Knockback = 5f, WindUp = LoadTime } : strike);
+        Punch(power ? strike with { Damage = strike.Damage * 2.2f, Poise = strike.Poise * 2f, Knockback = 5f, WindUp = LoadTime } : strike);
         return true;
     }
 

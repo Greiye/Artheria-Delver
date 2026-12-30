@@ -97,6 +97,21 @@ Boxing (Fight Night clock + boxer revision 2026-12-26,
 - Enemy boxers run `EnemyBoxing.Decide2` in `EnemyBrain`: step in,
   guard the attacked level, slip, clinch when winded, break clinch,
   counter off guard/parry, cover a crippled head; same grounded steps.
+- Real gloves (`BoxerKit.RealGloves`, pause menu, on by default; off =
+  the fixed clips above): each fist is a steered limb (`Sword` with
+  `GlovePath`, `ClassController.Limbs`), drawn through `GloveArms`.
+  Slow stick moves a glove (left half left, right half right); a rolled
+  hook or uppercut draws the glove back along that punch's own path and
+  the punch carries on from there. It lands where the fist meets the
+  body: head, torso, or a glove in its way. Damage, knockback and poise
+  scale from 35% (slow or glancing) to 100% (full speed, square on).
+  Reach 0.88 m between bodies plus a step of up to 0.55 m.
+  Resting gloves stop straights to the head; hooks, uppercuts and body
+  shots get round them. LT + stick puts both gloves there; a glove
+  moving into a punch (over 1.2 m/s) parries it and opens the counter
+  window. A slip takes the real head out of the way.
+  An enemy boxer uses them against someone who does, winds up 1.6x
+  plus 0.08 s, and reads 60% of punches for its guard.
 - Keyboard: WASD steps, double-tap A/D sidestep, Shift+WASD head
   clock (W low, S high, A/D slip), arrows punch the grammar, V power,
   B block/parry, F tap clinch / hold stance, Tab lock toggle, T stance.

@@ -11,6 +11,18 @@ public sealed record SwordWork
     public float Stamina { get; init; } = 6f;
     public float Poise { get; init; } = 14f;
     public bool Beats { get; init; }                // knocks a guard aside, or the weapon from the hand of someone already open
+
+    // In place of the sword's own, when set. Seconds are as they pass, before how quick its holder is
+    public float? Deals { get; init; }
+    public float? WindUp { get; init; }
+    public float? Swing { get; init; }
+    public float? Recover { get; init; }
+    public float? Pushes { get; init; }             // knockback, m/s
+    public SteerPath Path { get; init; }            // of this strike alone
+    public float StartsAt { get; init; }            // how far along its path the hand already is when it goes, 0..1
+    public System.Func<Combatant, float> Against { get; init; }     // times the damage, asked once as it lands on them
+    public (StrikeHeight Height, bool Round)? Coming { get; init; }
+    public System.Func<HitInfo, HitInfo> Shape { get; init; }       // last word on the blow
 }
 
 // What a class that knows the sword does with it, beyond Swing and Break

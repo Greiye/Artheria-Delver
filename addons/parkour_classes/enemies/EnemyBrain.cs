@@ -394,6 +394,8 @@ public sealed partial class EnemyBrain
         Face = ToFoe;
         var move = EnemyBoxing.Decide2(far, Self.Stamina, Self.Health / Mathf.Max(1f, Self.MaxHealth),
             _boxHead, _boxBody, GD.Randf(), _boxClinch, _boxCounter > 0f, Self.Wounds.Crippled(BodyZone.Head));
+        // It thinks again every frame until it is there, so on the way in it would nearly always end up slipping or covering up instead
+        if (_host.LimbsOut && far > GloveRange && move is EnemyBoxing.Move.LeanSlip or EnemyBoxing.Move.GuardHigh or EnemyBoxing.Move.GuardBody) move = EnemyBoxing.Move.Jab;
         Doing = "boxing: " + move;
         switch (move)
         {
@@ -419,7 +421,7 @@ public sealed partial class EnemyBrain
                 _rest = Tuning.Rest;
                 return;
         }
-        if (far > (_host.LimbsOut ? 1.15f : 1.55f)) { Doing = "stepping in"; Wish = ToFoe.Normalized(); Run = far > 3.5f; return; }
+        if (far > (_host.LimbsOut ? GloveRange : 1.55f)) { Doing = "stepping in"; Wish = ToFoe.Normalized(); Run = far > 3.5f; return; }
         if (!_host.CanAct || Self.Facing.AngleTo(ToFoe) > 0.3f) return;
         if (move == EnemyBoxing.Move.BodyShot) Wish = -ToFoe.Normalized() * 0.8f;   // stick back: body punch
         _boxCounter = 0f;

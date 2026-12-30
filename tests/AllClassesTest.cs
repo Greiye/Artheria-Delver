@@ -250,7 +250,7 @@ public partial class AllClassesTest : Node
         await HeadLow(true);
         await Roll(-90f, -60f, -30f, 0f); await Frames(30);   // left hook roll
         Check("Body hook takes their breath", Foe.Stamina is > 80f and < 88f && Dealt > 0f, $"{Foe.Stamina:0} left");
-        await Until(() => !Classes.Striker.IsBusy, 120);
+        await Until(() => !Classes.Striker.IsBusy && !Classes.LimbsBusy, 120);
         await Place(Open);
         Foe.Stamina = 12f;
         await Flick(30f); await Frames(25);   // body cross, drain 16

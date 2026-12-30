@@ -43,7 +43,7 @@ public partial class ClassController
         _limbWent = goes;
     }
 
-    public const float LimbReach = 0.88f, LimbStep = 0.37f;      // metres between two bodies from which no step is needed, and how far one goes
+    public const float LimbReach = 0.88f, LimbStep = 0.55f;      // metres between two bodies from which no step is needed, and how far one goes
     private bool _limbWent;
     private BodyLean _limbLean;
     // The hips and shoulders behind a punch: wound up away from it, then round and in with it

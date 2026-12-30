@@ -10,7 +10,7 @@ public sealed class GlovePath : SteerPath
 {
     public static readonly SteeredWeapon Kind = new("gloves", "Gloves", -0.24f, 0.05f, false, null)
     {
-        Path = new GlovePath(PunchKind.Jab, false), Locks = false, Body = new SteeredLimb { Thick = 0.07f, StrikesFrom = 0.8f },
+        Path = new GlovePath(PunchKind.Jab, false), Locks = false, Body = new SteeredLimb { Thick = 0.07f, Thin = 0.045f, StrikesFrom = 0.8f },
     };
 
     private readonly PunchKind _punch;
@@ -34,7 +34,7 @@ public sealed class GlovePath : SteerPath
     // At the cheek, and from there out beside the ear, up before the brow, down over the ribs, or across to the other side
     public override Transform3D Rest(Vector2 spot, ref bool flipped, float middle)
     {
-        Vector3 fist = new(0.11f, 1.53f, -0.38f), way = new(-0.8f, 0.85f, -0.3f);
+        Vector3 fist = new(0.145f, 1.53f, -0.38f), way = new(-0.65f, 0.85f, -0.3f);
         float up = Mathf.Max(spot.Y, 0f), down = Mathf.Max(-spot.Y, 0f), out_ = Mathf.Max(spot.X, 0f), across = Mathf.Max(-spot.X, 0f);
         fist += new Vector3(0.15f, 0.07f, 0.2f) * out_ + new Vector3(-0.03f, 0.13f, 0.02f) * up + new Vector3(0.02f, -0.35f, 0.02f) * down + new Vector3(-0.12f, 0f, 0.02f) * across;
         way += new Vector3(0.1f, 0.1f, 0.35f) * out_ + new Vector3(-0.35f, -0.1f, 0f) * up + new Vector3(-0.15f, -0.35f, -0.1f) * down;
@@ -59,7 +59,7 @@ public sealed class GlovePath : SteerPath
             {
                 // Down by the hip, forward under a guard, then up between it and the chest
                 float top = _height + 0.06f, rise = Mathf.Lerp(Mathf.Min(1.02f, _height - 0.25f), top, ease);
-                Vector3 fist = new(Mathf.Lerp(0.2f, 0.02f, Mathf.SmoothStep(0f, 0.4f, t)), rise, -0.2f - (IsLow ? 0.46f : 0.4f) * Mathf.SmoothStep(0f, 0.5f, t) - (IsLow ? 0.18f : 0.24f) * Mathf.SmoothStep(0.5f, 0.9f, t));
+                Vector3 fist = new(Mathf.Lerp(0.2f, 0.02f, Mathf.SmoothStep(0f, 0.4f, t)), rise, -0.2f - (IsLow ? 0.46f : 0.38f) * Mathf.SmoothStep(0f, 0.5f, t) - (IsLow ? 0.18f : 0.26f) * Mathf.SmoothStep(0.5f, 0.9f, t));
                 return Arm(fist, new Vector3(0f, 0.3f, -0.9f).Lerp(new(-0.05f, 0.95f, -0.35f), ease));
             }
             default:

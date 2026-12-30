@@ -261,7 +261,7 @@ public partial class Sword : Node
             foreach (var other in All)
             {
                 if (other == this || !other.InTheWay || !other.Kind.Stops(Kind) || other.Fighter.Team == Fighter.Team || other.Fighter.Body.GlobalPosition.DistanceTo(body.Origin) > 3.5f) continue;
-                if (BladePose.Gap(hilt, tip, other.On(0f), other.On(1f), out float mine, out float theirs) > (Kind.Body is { } skin && other.Kind.Body is { } theirSkin ? skin.Thick + theirSkin.Thick : Thickness * (other.State is SwordState.WindUp or SwordState.Swing || _from == Vector2.Zero ? 2.5f : 1f))) continue;
+                if (BladePose.Gap(hilt, tip, other.On(0f), other.On(1f), out float mine, out float theirs) > (Kind.Body is { } skin && other.Kind.Body is { } theirSkin ? skin.At(mine) + theirSkin.At(theirs) : Thickness * (other.State is SwordState.WindUp or SwordState.Swing || _from == Vector2.Zero ? 2.5f : 1f))) continue;
                 _bounced = t;
                 Meet(other, mine, theirs, dt);
                 return;

@@ -35,7 +35,9 @@ public abstract class SteerPath
 public sealed record SteeredLimb
 {
     public float Thick { get; init; } = 0.07f;                  // metres from the line to the skin
+    public float Thin { get; init; } = 0.07f;                   // and up from the fist or foot, along the forearm or shin
     public float StrikesFrom { get; init; } = 0.8f;             // the share of the line, from its end, that hurts: the fist and not the elbow
+    public float At(float along) => along >= StrikesFrom ? Thick : Thin;
     public bool StopsWeapons { get; init; }                     // blunt ones. An edge always goes through to whoever it is part of
     public bool AnswersBlows { get; init; }                     // in the way of blows that nobody steers, too
 }

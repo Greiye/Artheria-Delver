@@ -314,7 +314,7 @@ public partial class SteeredBoxingTest : Node
         await LockOn();
         Enemy.Classes.Engage(Self);
         _foe.GlobalPosition = Open + Vector3.Forward * far;
-        if (alive) await Frames(5); else await Still(20);
+        if (alive) await Frames(5); else { for (int i = 0; i < 90 && !Enemy.Classes.LimbsOut; i++) await Still(1); await Still(20); }
     }
 
     private async Task Clear()

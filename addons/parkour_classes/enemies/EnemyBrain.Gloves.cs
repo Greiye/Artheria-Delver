@@ -6,6 +6,7 @@ namespace ParkourClasses;
 public sealed partial class EnemyBrain
 {
     private const float ReadsPunch = 0.6f;          // the chance that it sees in time where one comes from
+    private const float GloveRange = 1.3f;          // metres between the two bodies it punches from, a step included
     private Vector2 _gloves, _takesFor;
     private bool _punchComing;
 

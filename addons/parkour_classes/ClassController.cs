@@ -130,6 +130,7 @@ public partial class ClassController : Node
     public void Use(ClassKit kit)
     {
         Rearmed();
+        UseFighting(false);
         if (Kit != null)
         {
             StandDown();
@@ -256,12 +257,14 @@ public partial class ClassController : Node
         _stepsIn = wishDir.Dot(Self.Facing) > -0.3f;       // not while backing off
         TickAvoid(dt);
         TickContext(dt);
+        ReadFighting();
         Kit.Advance(dt);
         string slide = SlideButton();
-        if (slide != null) { Kit.Forget(PadSlot.RB); Striker.Cancel(); Self.Guarding = false; }
+        if (slide != null) { ForgetButton(PadSlot.RB); Striker.Cancel(); Self.Guarding = false; }
         Leap(dt);
         if (Kit.NonCombat) Kit.Roam(dt, wishDir);
         else if (InCombat && !Duck()) Kit.Tick(dt, wishDir);
+        TickOwnMoves(dt);
         Self.HeadShift = (Kit.Lean + AvoidLean + HostLean).Head(Self.Facing);
         TickSword(dt);
         Striker.Tick(dt);
@@ -277,9 +280,12 @@ public partial class ClassController : Node
         Pad?.EndFrame();
     }
 
+    // L3 is the class's in combat, and not the host's sprint
+    public bool ClaimsSprint => KitHasButtons && Kit.ClaimsSprintToggle && !Fighting;
+
     // The buttons, whoever is pressing them
-    public bool IsHeld(string action) => Pad == null ? Input.IsActionPressed(ButtonMap.Id(action)) : Kit.SlotOf(action) is { } slot && Pad.IsHeld(slot);
-    public bool IsJustPressed(string action) => Pad == null ? Input.IsActionJustPressed(ButtonMap.Id(action)) : Kit.SlotOf(action) is { } slot && Pad.IsPressed(slot);
+    public bool IsHeld(string action) => Buttons is not { } pad ? Input.IsActionPressed(ButtonMap.Id(action)) : Kit.SlotOf(action) is { } slot && pad.IsHeld(slot);
+    public bool IsJustPressed(string action) => Buttons is not { } pad ? Input.IsActionJustPressed(ButtonMap.Id(action)) : Kit.SlotOf(action) is { } slot && pad.IsPressed(slot);
     public bool IsJumpJustPressed => Pad == null ? Input.IsActionJustPressed(JumpAction) : Pad.IsJumpPressed;
 
     // For whoever has no pad to lock on with: weapons out, and at this one. Null keeps them out with no one in mind
@@ -368,7 +374,7 @@ public partial class ClassController : Node
     {
         // Boxer: R3 only toggles the lock. Deselect keeps the stance;
         // clicking again acquires. It never stands down or retargets.
-        if (Kit is BoxerKit)
+        if (BoxesByStick)
         {
             if (BoxerLock.OnR3(InCombat, Target != null) == BoxerLock.Press.Deselect)
             { (Target, _hadTarget) = (null, false); return; }
@@ -424,7 +430,7 @@ public partial class ClassController : Node
         if (Pad != null) { if (!IsInstanceValid(Target) || Target.IsQueuedForDeletion() || !Target.IsAlive) Target = null; return; }     // it has a mind of its own
         bool good = IsInstanceValid(Target) && !Target.IsQueuedForDeletion() && Target.IsAlive && Distance(Target) < LockRange * 1.3f;
         // Boxer: a dead/lost target clears the lock; R3 picks the next.
-        if (!good) Target = Kit is BoxerKit ? null : Nearest(NextTargetRange);
+        if (!good) Target = BoxesByStick ? null : Nearest(NextTargetRange);
         _hadTarget = Target != null;
     }
 

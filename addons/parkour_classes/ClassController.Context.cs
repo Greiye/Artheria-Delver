@@ -58,7 +58,7 @@ public partial class ClassController
         Context = Offer();
         if (!pressed || Context == null) return;
         ContextTakes = true;
-        Kit.Forget(ContextSlot);
+        ForgetButton(ContextSlot);
         StayInCombat();
         if (Context.Foe is { } broken) { Striker.Cancel(); Finish(broken); }       // the last blow had landed
         else (_wanted, _waited) = (Context, 0f);

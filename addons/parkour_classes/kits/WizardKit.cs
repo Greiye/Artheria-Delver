@@ -79,6 +79,21 @@ public class WizardKit : ClassKit
         foreach (var ward in Placed.Of(Self).ToList()) ward.QueueFree();
     }
 
+    // One button, one spell: what was prepared there, or else one the Wizard knows by heart and pays for as it is cast
+    private static readonly Glyph[][] ByHeart = [[Glyph.Fire, Glyph.Air], [Glyph.Air, Glyph.Fire], [Glyph.Water, Glyph.Water], [Glyph.Earth, Glyph.Air]];
+    private int _asked;
+    private float _askedFor;
+    internal protected override bool QuickPick(int which) { (_asked, _askedFor) = (which, Memory); return true; }
+    public override string QuickText(int which) => NameOf(_stored[which] ?? ByHeart[which]);
+
+    private void CastAsked()
+    {
+        _askedFor = 0f;
+        if (_stored[_asked] is { } spell) { _stored[_asked] = null; Cast(spell, 1f, free: true); }
+        else if (Self.Silenced) Host.Say("Can't speak: only prepared spells work");
+        else Cast(ByHeart[_asked], 1f);
+    }
+
     public override void Tick(float dt, Vector3 wishDir)
     {
         Mana = Mathf.Min(MostMana, Mana + Regrowth * dt);
@@ -88,7 +103,9 @@ public class WizardKit : ClassKit
 
         if (Storing) { Keep(); return; }
         if (Dodge("wizard_step", wishDir, DodgeRules.Robes, 0.18f)) return;
+        _askedFor -= dt;
         if (!CanActAnywhere) return;
+        if (_askedFor > 0f) { CastAsked(); return; }
         if (Pressed("wizard_cast"))
         {
             // Spoken aloud, all but the prepared ones

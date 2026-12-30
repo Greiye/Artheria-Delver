@@ -244,7 +244,7 @@ public class BoxerKit : MonkKit
             return true;
         }
         if (Roll()) return true;
-        if (Striker is { IsBusy: true, HasLanded: false } && (Pressed("monk_parry") || (_loaded && !Power))) { Feint(Striker.Current.Left); return true; }
+        if (Striker is { IsBusy: true, HasLanded: false } && (Pressed("monk_parry") || (_loaded && !Power && !Host.Fighting))) { Feint(Striker.Current.Left); return true; }
         // Held LT is a real sustained guard for pad-driven (enemy)
         // boxers too, not just peek-a-boo; a fresh press still parries.
         Self.Guarding = Held("monk_parry") && Host.CanAct;

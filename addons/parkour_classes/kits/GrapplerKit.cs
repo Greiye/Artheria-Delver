@@ -99,6 +99,7 @@ public partial class GrapplerKit : ClassKit, IHolds
     public override void Tick(float dt, Vector3 wishDir)
     {
         Hold.EscapeTime = Host.EscapeTime;
+        _asRunning -= dt;
         if (Holding) { WhileHolding(dt, wishDir); return; }
         if (_elbow) { Dropping(dt); return; }
         if (Dodge("grap_dodge", wishDir, DodgeRules.Roll, 0.24f)) { _dodged = OffDodge; return; }

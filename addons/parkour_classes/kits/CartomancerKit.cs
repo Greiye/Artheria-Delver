@@ -120,6 +120,14 @@ public class CartomancerKit : ClassKit
         _ => "",
     };
 
+    internal protected override bool QuickPick(int which)
+    {
+        if (which >= _hand.Count) { Host.Say("No card there yet"); return false; }
+        _picked = which;
+        return true;
+    }
+    public override string QuickText(int which) => which < _hand.Count ? $"Play {_hand[which]}" : "";
+
     public override void Tick(float dt, Vector3 wishDir)
     {
         _picked = Choose("cards_next", _picked, Mathf.Max(1, _hand.Count), dt);

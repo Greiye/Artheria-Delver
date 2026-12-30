@@ -93,6 +93,7 @@ public static class PadSheet
         Bound(ClassController.LockAction, "Lock on, or weapons away");
         if (!kit.ClaimsSprintToggle) Bound("sprint_toggle", "Sprint");
         if (layers.Length > 0) layers[0] = layers[0] with { Lines = [.. layers[0].Lines, .. shared] };
+        if (layers.Length > 0 && FightingLayout.Of(kit.Definition.Name) is { } fighting) layers = [.. layers, .. fighting.Layers(kit)];
         layers = Array.ConvertAll(layers, l => l with { Tag = Live(l.Tag), When = Live(l.When), Lines = Array.ConvertAll(l.Lines, line => (line.Part, Live(line.Text))) });
         return new(kit.Definition.Label, Live($"LT or RT draws weapons and acts. R3 draws or stows them. Without them, the rest are parkour's.{(kit.SheetNote == "" ? "" : " " + kit.SheetNote)}"), layers);
     }

@@ -46,6 +46,13 @@ public partial class ParkourMotor
         return IsRolling;
     }
 
+    // The same, cutting short a dodge step under way
+    public bool TryRollOutOfStep(Vector3 dir, float distance, float seconds)
+    {
+        if (IsDashing && _easedStep) _dashTimer = 0f;
+        return TryDodgeRoll(dir, distance, seconds);
+    }
+
     public float StepDuration => _dashLength;       // of that dodge step
 
     // A quick step on the feet, or a charge. Eased, it is quickest at first and has all but stopped by the end

@@ -70,6 +70,7 @@ public partial class DemoPlayer
         if (!music)
         {
             if (Motor.FreerunAction != ClassController.Unused) yield return ("freerun", "Mode");
+            if (Classes.InCombat && Classes.HasFightingLayout) yield return ("freerun", Classes.Fighting ? "Specialized buttons" : "Fighting buttons");
             if (boxes) yield return ("boxing_stance", "Stance");
             yield return (HealAction, Kits.Infinite || Kits.Count > 0 ? "Heal (hold)" : "");
             if (Motor.IsRagdolling) yield return ("ragdoll", "Let go: get up");

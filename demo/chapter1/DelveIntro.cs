@@ -748,6 +748,7 @@ public partial class DelveIntro : Node3D
         Boss = Add("Staff Fighter", YardMiddle + new Vector3(0f, 0.05f, 3f), new EnemySquad(_breaker) { Spares = Player.OffLimits }, 0f, BossSize, true);
         CombatDummy.DressSoldier(Boss, new(0.42f, 0.44f, 0.5f), new(0.2f, 0.2f, 0.23f));
         Tip(Boss.Classes.Kit, StaffTip.Hammer);
+        PlateArmor.Wear((Skeleton3D)Boss.FindChildren("*", "Skeleton3D", true, false)[0]);
         Boss.Striker.Thrown += Hammered;
     }
 

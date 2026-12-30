@@ -44,16 +44,18 @@ public partial class StaffArms : Node
     public static Node3D Model(StaffTip tip = StaffTip.None)
     {
         var staff = new Node3D();
+        if (tip != StaffTip.None)
+        {
+            // Away from the hands, which is along -Z
+            staff.AddChild(tip == StaffTip.Spear ? ParkourWeapons.WeaponModels.Part("spear", ParkourWeapons.WeaponModels.Forward) : ParkourWeapons.WeaponModels.Part("warhammer", ParkourWeapons.WeaponModels.Forward.Scaled(Vector3.One * 1.2f)));
+            return staff;
+        }
         Material wood = CombatFx.Matt(new(0.5f, 0.31f, 0.15f)), wrap = CombatFx.Matt(new(0.24f, 0.14f, 0.08f)), cap = CombatFx.Matt(new(0.62f, 0.55f, 0.4f), 0.5f);
         void Add(float radius, float length, Material paint, float along)
             => staff.AddChild(CombatFx.Shape(new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = length, RadialSegments = 8, Rings = 0 }, paint, new(0f, 0f, along), new(90f, 0f, 0f)));
         Add(0.021f, Length, wood, 0f);
         Add(0.024f, 0.34f, wrap, 0.14f);
         foreach (float end in new[] { -1f, 1f }) Add(0.026f, 0.09f, cap, end * (Length * 0.5f - 0.045f));
-        Material iron = CombatFx.Matt(new(0.5f, 0.52f, 0.56f), 0.8f);
-        // Away from the hands, which is along -Z
-        if (tip == StaffTip.Spear) staff.AddChild(CombatFx.Shape(new CylinderMesh { TopRadius = 0f, BottomRadius = 0.05f, Height = 0.32f, RadialSegments = 4, Rings = 0 }, iron, new(0f, 0f, -Length * 0.5f - 0.14f), new(-90f, 0f, 0f)));
-        if (tip == StaffTip.Hammer) staff.AddChild(CombatFx.Shape(new BoxMesh { Size = new(0.24f, 0.46f, 0.24f) }, iron, new(0f, 0f, -Length * 0.5f + 0.06f), Vector3.Zero));
         return staff;
     }
 

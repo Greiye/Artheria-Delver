@@ -310,6 +310,8 @@ public partial class DelveIntroTest : Node
         await Frames(5);
         Self.MaxHealth = Self.Health = 99999f;
         var boss = _intro.Boss;
+        var suit = boss.FindChildren("Plate_*", "BoneAttachment3D", true, false).Cast<BoneAttachment3D>().ToArray();
+        Check("He wears his plate, both sides", suit.Length == 17 && suit.All(p => p.GetChild<MeshInstance3D>(0).Mesh.GetSurfaceCount() > 0), $"{suit.Length} pieces");
         Check("He carries a hammer", boss.Classes.Kit is IStaffUser { Staff.Tip: StaffTip.Hammer });
 
         // Left to himself beside a post he hits it sooner or later

@@ -1,0 +1,88 @@
+units("mm")
+# Steam motorcycle, 2.2 m long, wheelbase 1.5 m, wheels 0.68. Front is -Y, ground z = 0, origin between the axles.
+# Parts that move are parts of their own: steering, wheel_F, wheel_R (with both cranks), piston_L/R, conrod_L/R.
+R = 340
+rake = 27
+trail = 90
+off = R * sin(rad(rake)) - trail * cos(rad(rake))   # the axle stands this far before the steering axis
+za = trail * sin(rad(rake)) + R * cos(rad(rake))    # and this far up along it
+crank = 70
+rod = 300
+cx = 150                                            # the cylinders, out from the middle
+
+def steel(p) = p | mat("steel", color="#8E959B", metallic=0.7, roughness=0.4)
+def iron(p) = p | mat("iron", color="#3E4247", metallic=0.5, roughness=0.6)
+def brass(p) = p | mat("brass", color="#C2913F", metallic=0.7, roughness=0.35)
+def coat(p) = p | mat("paint", color="#5B2A22", roughness=0.5)
+def wood(p) = p | mat("wood", color="#7A5232", roughness=0.8)
+def leather(p) = p | mat("leather", color="#5A3A24", roughness=0.8)
+def rubber(p) = p | mat("rubber", color="#262422", roughness=0.95)
+def coal(p) = p | mat("coal", color="#17171A", roughness=0.7)
+def ember(p) = p | mat("ember", color="#FF7A1E", emissive="#FF6A14", emissive_strength=2)
+def both(p) = p | join(p | scale(-1, 1, 1))
+def steer(p) = p | rot(-rake, 0, 0) | move(0, -750 - trail, 0)
+def plate(p, x0, x1) = extrude2d(p, x0, x1) | rot(90, 0, 0) | rot(0, 0, 90)
+def arc(r0, r1, a0, a1, n) = [(r1*cos(rad(a0+(a1-a0)*i/n)), r1*sin(rad(a0+(a1-a0)*i/n))) for i in range(n+1)] + [(r0*cos(rad(a1+(a0-a1)*i/n)), r0*sin(rad(a1+(a0-a1)*i/n))) for i in range(n+1)]
+
+# Frame: head, top tubes, cradle under the firebox, stays to the back axle
+frame = steer(cyl(34, 170, segs=16, z0=690)) | add(both(tube([(18, -400, 780), (75, -300, 765), (75, 120, 745), (105, 420, 640), (105, 750, 340)], r=16, segs=10)))
+  | add(both(tube([(18, -455, 700), (100, -360, 500), (120, -300, 200), (120, 100, 200), (105, 420, 290), (105, 750, 340)], r=16, segs=10)))
+  | add(both(tube([(75, 120, 745), (110, 130, 200)], r=13, segs=10))) | add(both(cyl(28, 30, segs=14, axis=x, at=(105, 750, 340))))
+  | add(both(cyl(11, 110, segs=10, axis=x, at=(175, -110, 285)))) | add(both(cyl(17, 85, segs=10, axis=x, at=(215, -110, 285)))) | coat()
+
+# Boiler, upright between the legs: firebox below, wooden lagging held by brass bands
+firebox = cyl(150, 130, segs=20, z0=215) | add(cyl(163, 16, segs=20, z0=205)) | add(cyl(158, 14, segs=20, z0=338)) | move(0, -130, 0) | iron()
+firedoor = box(100, 14, 70, at=(0, -284, 280)) | cut(box(72, 30, 9, at=(0, -284, 262))) | cut(box(72, 30, 9, at=(0, -284, 282))) | cut(box(72, 30, 9, at=(0, -284, 302))) | iron()
+embers = box(84, 10, 56, at=(0, -278, 281)) | ember()
+boiler = cyl(142, 300, segs=20, z0=352) | cut(box(5, 8, 320, at=(0, 143, 500)) | radial(20)) | move(0, -130, 0) | wood()
+bands = pipe(147, 138, 18) | array(3, (0, 0, 118), union=false) | move(0, -130, 385) | brass()
+dome = revolve([(0, 0), (150, 0), (150, 14), (128, 40), (70, 62), (0, 68)], segs=20) | move(0, -130, 650) | brass()
+chimney = tube([(0, 0, 610), (80, 45, 605), (128, 160, 560), (132, 560, 545), (132, 900, 610)], r=31, segs=12) | add(tube([(132, 880, 606), (132, 985, 627)], r=40, segs=12)) | cut(tube([(132, 930, 616), (132, 1000, 630)], r=30, segs=12)) | iron()
+
+# Water tank with valve and whistle, saddle, coal behind it
+tank = box(230, 400, 125, at=(0, -115, 830)) | bevel(all, 34, 2) | coat()
+trims = box(238, 22, 133, at=(0, -230, 830)) | bevel(all, 36, 2) | join(box(238, 22, 133, at=(0, 0, 830)) | bevel(all, 36, 2)) | add(cyl(30, 22, segs=14, z0=885) | move(0, -115, 0)) | brass()
+whistle = cyl(13, 70, segs=10, z0=880) | add(cyl(18, 9, segs=10, z0=915)) | add(sphere(12, segs=10, at=(0, 0, 955))) | move(62, -190, 0) | brass()
+saddle = loft([(-150, [(-60, 0), (60, 0), (52, 48), (-52, 48)]), (-30, [(-95, 0), (95, 0), (84, 46), (-84, 46)]), (120, [(-130, 0), (130, 0), (116, 62), (-116, 62)]), (165, [(-120, 10), (120, 10), (104, 78), (-104, 78)])]) | rot(90, 0, 0) | scale(1, -1, 1) | move(0, 240, 790) | bevel(sharp, 9, 2) | leather()
+springs = both(cyl(20, 75, segs=10, z0=720) | move(62, 335, 0)) | steel()
+bunker = box(250, 270, 150, at=(0, 565, 805)) | cut(box(222, 242, 150, at=(0, 565, 830))) | add(both(tube([(100, 470, 735), (105, 700, 420)], r=9, segs=8))) | iron()
+coals = icosphere(44, subdivs=1) | array(4, (56, 0, 3)) | array(4, (3, 60, 2)) | move(-84, 475, 842) | coal()
+
+# Mudguards and lamps
+guard_R = plate(arc(362, 372, 20, 165, 14), -62, 62) | move(0, 750, 340) | coat()
+lamp_R = cyl(24, 26, segs=12, axis=y, at=(0, 1090, 520)) | mat("lamp_back", color="#A32218", emissive="#A31810", emissive_strength=0.8)
+
+# Everything that turns with the bars
+steering = steer(both(cyl(19, 830 - za, segs=12, z0=za) | move(80, -off, 0)) | add(box(210, 130, 22, at=(0, -off/2, 700))) | add(box(210, 130, 22, at=(0, -off/2, 850)))
+  | add(both(tube([(52, -10, 850), (60, 0, 1060), (190, 60, 1165), (300, 175, 1185), (390, 225, 1175)], r=13, segs=10))) | add(cyl(13, 124, segs=10, axis=x, at=(0, 0, 1060))) | add(both(cyl(11, 40, segs=10, axis=x, at=(82, -off, za))))) | steel()
+grips = steer(both(tube([(296, 173, 1185), (396, 228, 1174)], r=20, segs=10))) | leather()
+gauge = steer(cyl(40, 26, segs=16) | rot(38, 0, 0) | move(0, -5, 1085)) | brass()
+dial = steer(cyl(33, 5, segs=16, z0=12) | rot(38, 0, 0) | move(0, -5, 1085)) | mat("dial", color="#E8DFC6", roughness=0.6)
+lantern = cyl(64, 90, segs=16, axis=y, at=(0, -545, 775)) | add(cyl(72, 14, segs=16, axis=y, at=(0, -590, 775))) | add(cyl(22, 60, segs=10, axis=y, at=(0, -490, 775))) | add(cyl(20, 26, segs=10, z0=830) | move(0, -545, 0)) | brass()
+light_F = cyl(56, 8, segs=16, axis=y, at=(0, -598, 775)) | mat("lamp", color="#FFE2A8", emissive="#FFD890", emissive_strength=1.2)
+guard_F = plate(arc(362, 372, 35, 150, 12), -56, 56) | move(0, -750, 340) | coat()
+
+# Wheels: twelve pairs of spokes. The back one carries the cranks, a quarter turn apart
+def tyre() = revolve([(282, -34), (305, -44), (328, -34), (340, -12), (340, 12), (328, 34), (305, 44), (282, 34), (282, -34)], segs=32) | rot(0, 90, 0) | rubber()
+def rim() = revolve([(268, -30), (284, -36), (284, 36), (268, 30), (268, -30)], segs=32) | add(cyl(38, 116, segs=14)) | add(tube([(30, 0, 40), (274, 0, 8)], r=5, segs=6) | radial(12)) | add(tube([(30, 0, -40), (274, 0, -8)], r=5, segs=6) | radial(12) | rot(0, 0, 15)) | rot(0, 90, 0) | steel()
+def at_axle(p, y0) = p | move(0, y0, R)
+tyre_F = at_axle(tyre(), -750)
+rim_F = at_axle(rim(), -750)
+tyre_R = at_axle(tyre(), 750)
+rim_R = at_axle(rim(), 750)
+# At rest the left pin points back, the right one up
+def arm(s) = box(16, 70, 60) | add(box(16, 50, 46, at=(0, crank, 0))) | add(cyl(34, 16, segs=14, axis=x)) | add(cyl(13, 52, segs=10, axis=x, at=(s*22, crank, 0))) | add(cyl(20, 70, segs=10, axis=x, at=(-s*34, 0, 0))) | move(s*126, 0, 0)
+crank_L = at_axle(arm(1), 750) | iron()
+crank_R = at_axle(arm(-1) | rot(90, 0, 0), 750) | iron()
+
+# Engine: a cylinder on each side, slide bars, piston with crosshead, connecting rod
+cylinders = both(cyl(46, 200, segs=16, axis=y, at=(cx, 170, R)) | add(cyl(54, 16, segs=16, axis=y, at=(cx, 72, R))) | add(cyl(54, 16, segs=16, axis=y, at=(cx, 268, R))) | add(box(56, 150, 40, at=(cx, 170, R + 60)))) | iron()
+steampipes = both(tube([(100, -60, 660), (150, 0, 640), (158, 90, 520), (cx, 170, 415)], r=13, segs=10)) | brass()
+slidebars = both(box(20, 290, 9, at=(cx, 412, R + 34)) | join(box(20, 290, 9, at=(cx, 412, R - 34)))) | add(both(box(50, 14, 80, at=(cx - 16, 552, R)))) | steel()
+# Modelled with the crosshead at y = 0; the game moves them along
+def piston(s) = cyl(11, 255, segs=10, axis=y, at=(s*cx, -127, R)) | add(box(26, 44, 56, at=(s*cx, 0, R))) | steel()
+def conrod(s) = box(12, rod, 24, at=(0, rod/2, 0)) | add(cyl(24, 14, segs=12, axis=x)) | add(cyl(28, 14, segs=12, axis=x, at=(0, rod, 0))) | move(s*(cx + 16), 0, R) | steel()
+piston_L = piston(1)
+piston_R = piston(-1)
+conrod_L = conrod(1)
+conrod_R = conrod(-1)

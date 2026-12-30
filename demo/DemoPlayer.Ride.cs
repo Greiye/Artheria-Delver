@@ -69,6 +69,17 @@ public partial class DemoPlayer
         Off(up);
     }
 
+    // Off a motorcycle that fell: the body goes on by itself
+    public void FlungOff(Vector3 velocity)
+    {
+        if (Ride == null) return;
+        Vector3 up = Ride.Seat.GlobalPosition + Vector3.Down * 0.6f;
+        Ride.Leave();
+        Off(up);
+        Velocity = velocity;
+        if (velocity.Length() > 3f) Motor.StartRagdoll(Vector3.Up.Cross(velocity.Normalized()) * 5f);
+    }
+
     private void Off(Vector3 spot)
     {
         var was = Ride;
@@ -123,6 +134,7 @@ public partial class DemoPlayer
         if (!_justOn && Input.IsActionJustPressed(ButtonMap.Id(InteractAction)) && GetOff()) return;
         _justOn = false;
         Ride.Drive(new(stick, fast, Rotation.Y), dt);
+        if (Ride == null) return;       // thrown
         if (Ride.Going.Length() > 0.5f) RideNote = "";
         Sit();
         // Where one looks from comes round with the animal, unless one looks elsewhere
@@ -145,6 +157,7 @@ public partial class DemoPlayer
     {
         (ParkourClasses.PadSlot.X, not null) => "Get off",
         (ParkourClasses.PadSlot.L3, Horse) => "Gallop",
+        (ParkourClasses.PadSlot.L3, SteamMotorcycles.SteamMotorcycle) => "Full steam",
         _ => "",
     };
 }

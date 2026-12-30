@@ -275,7 +275,7 @@ public partial class SoldierAnimator : Node
         skeleton.AddChild(Legs = new LooseLegs { Motor = motor });
         skeleton.AddChild(new ParkourRagdoll { Motor = motor });
         // Last of all, but not where hands or feet are on something on purpose
-        LimbClearance.Add(skeleton, Player, () => motor.IsHolding || motor.IsLimbClimbing || motor.IsWallRunning || motor.IsWallClimbing || motor.IsHandstanding || motor.IsSqueezing,
+        LimbClearance.Add(skeleton, Player, () => Player.Ride is SteamMotorcycles.SteamMotorcycle || motor.IsHolding || motor.IsLimbClimbing || motor.IsWallRunning || motor.IsWallClimbing || motor.IsHandstanding || motor.IsSqueezing,
             () => motor.IsVaulting || motor.IsMantling || motor.IsOnLedge || motor.IsSteppingUp, () => motor.IsCrawling || motor.IsSliding || motor.IsRolling, () => motor.IsRagdolling);
         SoftParts.On(skeleton);     // after everything that moves the body
         AddChild(Sounds = new MoveSounds { Motor = motor, Skeleton = skeleton });

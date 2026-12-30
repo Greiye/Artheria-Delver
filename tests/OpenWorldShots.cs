@@ -71,6 +71,20 @@ public partial class OpenWorldShots : OpenWorldProbe
             await Shot("3_horse_behind"); await Shot("3_horse_side", h + new Vector3(4.2f, 1.6f, -1f), h + new Vector3(0f, 1.2f, 0f));
             Player.ThrowOff();
         }
+        if (Wants("3_motorcycle"))
+        {
+            var bike = World.Motorcycle;
+            async Task Around(string name) { if (name == "lean") Engine.TimeScale = 0.001; Vector3 b = Local(bike.GlobalPosition); foreach (var (from, side) in new[] { ("left", new Vector3(-1.9f, 1.2f, -1.1f)), ("right", new(2.1f, 1f, 0.2f)), ("front", new(-0.7f, 1.2f, -2.8f)) }) await Shot($"3_motorcycle_{name}_{from}", b + side.Rotated(Vector3.Up, bike.Rotation.Y), b + new Vector3(0f, 0.8f, 0f)); Engine.TimeScale = 1.0; }
+            await Put(96f, 180f, 0f);
+            bike.GlobalPosition = World.At(96f, 0.05f, 190f); bike.Rotation = Vector3.Zero;
+            await Frames(20); await Around("stand");
+            Player.GetOn(bike);
+            await Frames(40); GetViewport().Disable3D = false; await Frames(40); await Around("on");
+            for (int i = 0; i < 150; i++) { Steer(new(96f, 0f, 20f), true); await Frames(1); }
+            for (int i = 0; i < 26; i++) { Steer(Me + new Vector3(-10f, 0f, 0f), true); await Frames(1); }
+            await Around("lean"); await Shot("3_motorcycle_behind");
+            Loose(); Player.ThrowOff();
+        }
         if (Wants("4_boat")) { await Put(153f, 157f, 1.5f); Player.GetOn(World.Boat); for (int i = 0; i < 150; i++) { Steer(new(140f, 0f, 120f), false); await Frames(1); } Loose(); Vector3 b = Local(World.Boat.GlobalPosition); await Shot("4_boat", b + new Vector3(-3.4f, 2.2f, -2.6f), b + new Vector3(0f, 0.5f, 0f)); Player.ThrowOff(); }
         if (Wants("5_ferry")) { await Put(121f, 96f, -1.5f); await Until(() => World.Ferry.At == null, 30f); await Frames(150); Vector3 f = Local(World.Ferry.GlobalPosition); Player.GlobalPosition = World.At(f.X + 0.5f, 0.1f, f.Z - 1f); await Frames(20); await Shot("5_ferry", new(134f, 4.5f, 108f), Local(World.Ferry.GlobalPosition) + Vector3.Up * 0.5f); }
         if (Wants("6_lift")) { await Put(200f, 150f, -1.5f); await Until(() => World.Lift.Along is > 5f and < 7f, 60f); await Shot("6_lift", new(190f, 4f, 162f), new(207f, 7f, 150f)); }

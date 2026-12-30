@@ -6,6 +6,7 @@ using PaperJournal;
 using ParkourClasses;
 using ParkourMovement;
 using Rideables;
+using SteamMotorcycles;
 using SceneTuning;
 using WorldStream;
 
@@ -28,6 +29,7 @@ public partial class OpenWorld : Node3D
     public TownLife Town { get; private set; }
     public Horse Horse { get; private set; }
     public Rowboat Boat { get; private set; }
+    public SteamMotorcycle Motorcycle { get; private set; }
     public PathTransit Ferry { get; private set; }
     public PathTransit Lift { get; private set; }
     public Bench FerryBench { get; private set; }
@@ -75,6 +77,7 @@ public partial class OpenWorld : Node3D
         AddChild(GD.Load<PackedScene>(Folder + "/surround.tscn").Instantiate());
         AddChild(Cells = new CellStreamer { Name = "Cells", Folder = Folder + "/cells", FarFolder = Folder + "/far", Follow = () => Player.GlobalPosition, Hold = Held });
         Cells.Entered += Tune;
+        Cells.Entered += Pave;
         Cells.Leaving += (_, _) => CallDeferred(MethodName.KeepCulling);
         Transit();
         Mounts();
@@ -102,7 +105,7 @@ public partial class OpenWorld : Node3D
         Town.Set(_segment, true);
         Light(true);
         GC.Collect();           // what loading left, while the screen is still black
-        Player.Task = "Open World Test: ride the horse by the smithy, take the ferry east and the rope lift up the cliff. Ring the market bell for the next part of the day";
+        Player.Task = "Open World Test: ride the horse by the smithy or the steam motorcycle by the road, take the ferry east and the rope lift up the cliff. Ring the market bell for the next part of the day";
     }
 
     private void Tune(Vector2I at, Node3D cell)
@@ -130,6 +133,7 @@ public partial class OpenWorld : Node3D
         if (Player.Ride is Mount) yield return (Player.GlobalPosition, Player.Ride.Going, 0.75f);
         else if (Player.Ride == null) yield return (Player.GlobalPosition, Player.Velocity, 0.45f);
         if (!Horse.Occupied && Horse.Speed > 0.5f) yield return (Horse.GlobalPosition, Horse.Going, 0.75f);
+        if (!Motorcycle.Occupied && Motorcycle.Speed > 0.5f) yield return (Motorcycle.GlobalPosition, Motorcycle.Going, 0.75f);
     }
 
     private IEnumerable<Vector3> Fights()
@@ -143,6 +147,16 @@ public partial class OpenWorld : Node3D
         AddChild(Horse = new Horse { Name = "Horse", Model = HorseModel.Make(), Shuns = at => { at -= GlobalPosition; return at.Y < WaterAt - 0.5f && at.X is > RiverFrom and < RiverTo; }, Position = new(103f, 0.05f, 146f), Rotation = new(0f, Mathf.Pi * 0.5f, 0f) });
         Horse.CollisionMask |= Combatant.FighterLayer;      // people about town
         AddChild(Boat = new Rowboat { Name = "Rowboat", WaterLevel = WaterAt, Position = new(145.2f, WaterAt, 152f) });
+        AddChild(Motorcycle = new SteamMotorcycle { Name = "Motorcycle", Grip = GripAt, Sinks = at => { at -= GlobalPosition; return at.Y < WaterAt - 0.5f && at.X is > RiverFrom and < RiverTo; }, Position = new(99.5f, 0.05f, 128f), Rotation = new(0f, 0.5f, 0f) });
+        Motorcycle.CollisionMask |= Combatant.FighterLayer;
+        var steel = new MotorcycleModel { Name = "Model", Bike = Motorcycle, Dress = ParkourWeapons.WeaponModels.MadeOf, Trails = () => Player.Smoother.Enabled };
+        Motorcycle.Body.AddChild(steel);
+        Motorcycle.Threw += Player.FlungOff;
+        Motorcycle.Fell += hard => { Player.HitSounds.Play("gate_chain", Motorcycle.GlobalPosition, Mathf.Min(hard - 12f, 2f), 1.3f); if (hard > 3f) Player.Camera.Knock(1f); };
+        Player.Mounted += ride => steel.Lit |= ride == Motorcycle;
+        Player.Dismounted += ride => steel.Lit &= ride != Motorcycle;
+        Offer(Motorcycle, "Ride", 1f, 2.4f);
+        Motorcycle.AddChild(new Interactable { Prompt = () => "Pick up", Act = () => Motorcycle.PickUp(), Enabled = () => Player.Ride == null && Motorcycle.Down && Motorcycle.Speed == 0f, AnchorHeight = 0.7f, Range = 2.6f });
         Offer(Horse, "Ride", 1.6f, 2.6f);
         Offer(Boat, "Row", 0.7f, 3.2f);
         var takes = new AudioStreamRandomizer { RandomPitch = 1.1f };
@@ -151,6 +165,24 @@ public partial class OpenWorld : Node3D
         Horse.AddChild(hoof);
         Horse.Stepped += gait => { hoof.VolumeDb = gait == "walk" ? -9f : gait == "trot" ? -4f : 0f; hoof.Play(); };
         Player.Mounted += Took;
+    }
+
+    // Roads and squares are laid on the ground without a body of their own, so where they lie is kept by cell
+    private readonly Dictionary<Vector2I, List<Rect2>> _paved = new();
+    private void Pave(Vector2I at, Node3D cell)
+    {
+        var laid = _paved[at] = new();
+        foreach (var node in cell.GetChildren())
+            if (node is MeshInstance3D { Mesh: not null } mesh && (node.Name.ToString().StartsWith("Road") || node.Name.ToString().StartsWith("Square")))
+            {
+                Aabb box = mesh.GlobalTransform * mesh.Mesh.GetAabb();
+                laid.Add(new(box.Position.X, box.Position.Z, box.Size.X, box.Size.Z));
+            }
+    }
+    private float GripAt(Vector3 at)
+    {
+        if (_paved.TryGetValue(Cells.CellAt(at), out var laid)) foreach (var road in laid) if (road.HasPoint(new(at.X, at.Z))) return 1f;
+        return 0.75f;
     }
 
     private void Took(IRideable ride) { if (ride is Mount) _last = ride; }

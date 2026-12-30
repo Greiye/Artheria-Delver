@@ -35,6 +35,7 @@ forbidden. `demo/` may reference every addon; addons must never reference
 | `addons/world_stream` | `WorldStream` | — (engine only) | hand-made cells that load and unload by distance |
 | `addons/rideables` | `Rideables` | — (engine only) | horse, rowboat, benches, ferries and lifts |
 | `addons/paper_journal` | `PaperJournal` | — (engine only) | a blank book to draw in |
+| `addons/steam_motorcycle` | `SteamMotorcycles` | rideables | steam motorcycle: two-wheel driving, falling, its model |
 
 Enforced by `tools/check_boundaries.py` (stdlib Python, scans
 `addons/**/*.cs` for cross-module namespace and demo references):

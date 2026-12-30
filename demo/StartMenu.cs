@@ -177,14 +177,14 @@ public partial class StartMenu : Control
             row.AddChild(button);
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             var picker = new OptionButton { Name = "ArenaClass" };
-            foreach (var name in DemoPlayer.ClassNames.Skip(1)) picker.AddItem(name);
+            foreach (var name in DemoPlayer.ClassNames.Skip(1)) picker.AddItem(DemoPlayer.ListName(name));
             picker.Select(Math.Max(0, Array.IndexOf(DemoPlayer.ClassNames, ArenaClass) - 1));
             picker.ItemSelected += i => ArenaClass = DemoPlayer.ClassNames[i + 1];
             row.AddChild(picker);
         }
         foreach (var ware in DelveIntro.Wares)
         {
-            var button = Entry(char.ToUpper(ware.Name[0]) + ware.Name[1..], $"Fight as the {ware.Class}.", "Ware_" + ware.Cue);
+            var button = Entry(char.ToUpper(ware.Name[0]) + ware.Name[1..], $"Fight as the {ClassDefinition.LabelOf(ware.Class)}.", "Ware_" + ware.Cue);
             button.Pressed += () => { Ware = ware.Cue; Pick(_pendingModule, chosen: true); };
             PageOf(WeaponPage).AddChild(button);
         }

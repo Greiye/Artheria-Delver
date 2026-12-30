@@ -16,7 +16,7 @@ public sealed record Skill(string Class, PadSlot Home, string Name, string More,
 // Every class's buttons as skills, read from its reference sheet, so a new class needs no more than its line in Types.
 public static class SkillBook
 {
-    public const string Other = "Other";
+    public const string Other = "Other", NonCombat = "Non-Combat Classes";
 
     // The branches of the skill tree, and the classes in each. The one place to change to regroup them
     public static readonly (string Type, string[] Classes)[] Types =
@@ -24,9 +24,9 @@ public static class SkillBook
         ("Strikers", ["Monk", "Boxer", "Karate", "Taekwondo", "Brawler", "Capoeirista"]),
         ("Grapplers", ["Grappler", "Jiu-Jitsu Fighter", "Luchador"]),
         ("Weapons", ["Fighter", "Rogue", "Duelist", "Staff Fighter", "Shieldbearer", "Stick Fighter"]),
-        ("Ranged and gadgets", ["Ranger", "Gunslinger", "Trapper", "Tinkerer"]),
+        ("Ranged and gadgets", ["Ranger", "Gunslinger", "Trapper", "Tinkerer", "Generalist"]),
         ("Magic", ["Wizard", "Sorcerer", "Cartomancer", "Bard"]),
-        ("Movement", ["Parkour", "Gymnast", "Generalist"]),
+        (NonCombat, ["Parkour", "Gymnast"]),
         ("Professions (WIP)", ["Sword-rider", "Literal Trickster"]),
     ];
 
@@ -64,7 +64,7 @@ public static class SkillBook
         var slots = kit.Actions.Select(a => a.Slot).Distinct().OrderBy(s => s);
         return [.. slots.Select(slot =>
         {
-            string text = kit.Sheet.FirstOrDefault()?.TextOf(slot) ?? kit.ActionOn(slot).Split('_').Last(), id = $"{name}.{slot}";
+            string text = kit.SkillSheet.FirstOrDefault()?.TextOf(slot) ?? kit.ActionOn(slot).Split('_').Last(), id = $"{name}.{slot}";
             int end = text.IndexOfAny(['.', ':', ',']);
             return new Skill(name, slot, Names.GetValueOrDefault(id) ?? (end < 0 ? text : text[..end]), end < 0 ? "" : Sentence(text[(end + 1)..].Trim()), Partners.GetValueOrDefault(id, []), Prerequisites.GetValueOrDefault(id, []))
                 { WorksInMotion = kit.TriggersInMotion && slot is PadSlot.LT or PadSlot.RT };

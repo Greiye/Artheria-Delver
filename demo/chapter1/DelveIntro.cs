@@ -235,7 +235,7 @@ public partial class DelveIntro : Node3D
                 model.Rotation = new(0f, Mathf.Pi / 2f, Mathf.Pi / 2f);
                 model.Scale = Vector3.One * (ware.Cue is "staff" or "spear" ? 0.62f : ware.Cue == "daggers" ? 1.5f : 1f);
             }
-            AddChild(new Interactable { Name = "Ware_" + ware.Cue, Position = spot + Vector3.Right * 0.3f, AnchorHeight = 0.5f, Prompt = () => $"{ware.Name} ({ware.Class})", Enabled = Shopping, Act = AskTheSeller });
+            AddChild(new Interactable { Name = "Ware_" + ware.Cue, Position = spot + Vector3.Right * 0.3f, AnchorHeight = 0.5f, Prompt = () => $"{ware.Name} ({ClassDefinition.LabelOf(ware.Class)})", Enabled = Shopping, Act = AskTheSeller });
         }
     }
 
@@ -561,7 +561,7 @@ public partial class DelveIntro : Node3D
     {
         Talk.ClassName = ware.Class;
         Equip(Player, ware);
-        _screen.Say(ware.Class, char.ToUpper(ware.Name[0]) + ware.Name[1..]);
+        _screen.Say(ClassDefinition.LabelOf(ware.Class), char.ToUpper(ware.Name[0]) + ware.Name[1..]);
         Now = Beat.Tavern;
         Gather();
         Task($"Go into The Last Coin at the end of the street and ask at the bar. {ware.Buttons}");

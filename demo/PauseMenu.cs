@@ -100,7 +100,7 @@ public partial class PauseMenu : CanvasLayer
         _resume = Press(left, "Resume", Close);
         _resume.FocusEntered += () => ShowGroup(-1);
         ClassPicker = new OptionButton { TooltipText = "Class" };
-        foreach (var name in DemoPlayer.ClassNames) ClassPicker.AddItem(name == "None" ? "No class" : name);
+        foreach (var name in DemoPlayer.ClassNames) ClassPicker.AddItem(name == "None" ? "No class" : DemoPlayer.ListName(name));
         ClassPicker.ItemSelected += i => { Player.UseClass(DemoPlayer.ClassNames[(int)i]); OptionsStore.Save("class"); Refresh(); };
         OptionsStore.Register("class", () => Player.HomeClass, v => Player.UseClass(v.AsString()));
         ClassPicker.FocusEntered += () => ShowGroup(-1);
@@ -457,7 +457,7 @@ public partial class PauseMenu : CanvasLayer
         void Percent(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
             Slide(group, () => $"{text}: {now() * 100f:0}%", from, to, 5, () => Mathf.Round(now() * 100f), v => set((float)v / 100f));
         Toggle(group, "Fighting enemies", () => Player.FoesOn, on => Player.FoesOn = on);
-        Choice(group, () => "Their class", kinds, () => System.Array.IndexOf(kinds, Player.FoeKind), i => Player.FoeKind = kinds[i]);
+        Choice(group, () => "Their class", [.. kinds.Select(ClassDefinition.LabelOf)], () => System.Array.IndexOf(kinds, Player.FoeKind), i => Player.FoeKind = kinds[i]);
         Slide(group, () => $"How many: {Player.FoeCount}", 1, 8, 1, () => Player.FoeCount, v => Player.FoeCount = (int)v);
         Toggle(group, "Chase", () => tuning.Chase, on => tuning.Chase = on);
         Toggle(group, "Attack", () => tuning.Attack, on => tuning.Attack = on);
@@ -492,7 +492,7 @@ public partial class PauseMenu : CanvasLayer
         void Metres(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
             Slide(group, () => $"{text}: {now():0.#} m", from, to, 0.5, () => now(), v => set((float)v));
         Toggle(group, "Allies", () => Player.AlliesOn, on => Player.AlliesOn = on);
-        Choice(group, () => "Allies' class", kinds, () => System.Array.IndexOf(kinds, Player.AllyKind), i => Player.AllyKind = kinds[i]);
+        Choice(group, () => "Allies' class", [.. kinds.Select(ClassDefinition.LabelOf)], () => System.Array.IndexOf(kinds, Player.AllyKind), i => Player.AllyKind = kinds[i]);
         Slide(group, () => $"Number of allies: {Player.AllyCount}", 1, 6, 1, () => Player.AllyCount, v => Player.AllyCount = (int)v);
         Choice(group, () => "They go for", ["Whoever you fight", "Whoever is nearest to you", "Whoever is nearest to them"], () => (int)tuning.Target, i => tuning.Target = (AllyTarget)i);
         Toggle(group, "Follow you (off: hold their spot)", () => tuning.Follow, on => tuning.Follow = on);

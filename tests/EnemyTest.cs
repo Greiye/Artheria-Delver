@@ -357,6 +357,7 @@ public partial class EnemyTest : Node
     // Chairs and bottles all round: a Brawler takes one up and uses it
     private async Task FightsWithProps()
     {
+        GD.Seed(7);     // whether it goes for a prop or its fists is chance
         var foe = await One("Brawler", 5f);
         Tuning.Damage = 1f;
         for (int i = 0; i < 16; i++) Prop.Spawn(_player.GetParent(), i % 2 == 0 ? PropKind.Chair : PropKind.Bottle, Open + Vector3.Forward.Rotated(Vector3.Up, Mathf.Tau * i / 16f) * 3f);

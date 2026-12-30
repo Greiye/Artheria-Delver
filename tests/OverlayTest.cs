@@ -25,10 +25,13 @@ public partial class OverlayTest : Node
         var wounds = _player.Classes.Self.Wounds;
 
         // --- switching
-        Check("Both start off", !pad.Visible && !body.Visible && !pad.IsProcessing() && !body.IsProcessing() && _player.Pad.ListShown && _player.Pad.FigureShown);
+        Check("The gamepad starts on, the injuries off", pad.Visible && !body.Visible && pad.IsProcessing() && !body.IsProcessing() && _player.Pad.FigureShown);
+        await Shot("0-start");
+        await Tap("hud_controller");
+        Check("F1 hides the gamepad", !pad.Visible && !pad.IsProcessing());
         await Tap("hud_controller");
         await Tap(DemoPlayer.InjuryHudAction);
-        Check("F1 and F2 show them, in place of the list and the little figure", pad.Visible && body.Visible && !_player.Pad.ListShown && !_player.Pad.FigureShown);
+        Check("F1 shows it again, and F2 the injuries in place of the little figure", pad.Visible && body.Visible && !_player.Pad.FigureShown);
         await Tap("hud_all");
         bool gone = !pad.Visible && !body.Visible;
         await Tap("hud_all");
@@ -41,6 +44,14 @@ public partial class OverlayTest : Node
         Check("Not in clips", gone && pad.Visible && body.Visible);
 
         // --- buttons
+        pad.Read();
+        await Shot("1-keyboard");
+        foreach (float push in new[] { 0.6f, 0f })
+        {
+            Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = push });
+            await Frames(2);
+        }
+        Check("A push of a stick, and it is the gamepad's", _player.UsingPad);
         pad.Read();
         Check("On foot", pad.TextOf(PadPart.FaceTop) == "Jump" && pad.TextOf(PadPart.FaceBottom).StartsWith("Crouch") && pad.TextOf(PadPart.Up) == "Mode, Heal (hold)" && pad.TextOf(PadPart.Right).StartsWith("Weapon") && pad.TextOf(PadPart.Start) == "Menu" && pad.TextOf(PadPart.R3) == "", All(pad));
         await Shot("1-on-foot");
@@ -61,6 +72,7 @@ public partial class OverlayTest : Node
 
         // --- injuries
         wounds.Reset();
+        await Shot("2-none");
         Check("A whole body has nothing to tell", !body.Told().Any() && BodyOverlay.Costs(wounds) == "");
         var rules = Wounds.Roll;
         Wounds.Roll = () => 0f;

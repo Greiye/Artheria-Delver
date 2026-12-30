@@ -51,8 +51,9 @@ public sealed partial class EnemyBrain
 public static class Edges
 {
     private const float Deep = 1.6f;        // metres down that is too far to step off
+    public const float Climb = 1.35f;       // metres up that it can still get onto: a hop, and the hands
 
-    public static bool Floor(Combatant who, Vector3 at) => Area.Ray(who, at + Vector3.Up * 1.25f, at + Vector3.Down * Deep, out _, out _, out _);
+    public static bool Floor(Combatant who, Vector3 at) => Area.Ray(who, at + Vector3.Up * Climb, at + Vector3.Down * Deep, out _, out _, out _);
 
     public static bool Near(Combatant who, float far)
     {

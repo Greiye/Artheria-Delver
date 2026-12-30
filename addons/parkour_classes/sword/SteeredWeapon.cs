@@ -10,6 +10,8 @@ namespace ParkourClasses;
 // A WeaponItem is one of these by the kind in its Id, and is held with Slot Weapon.Sword.
 public sealed record SteeredWeapon(string Id, string Name, float Guard, float Tip, bool Cuts, Func<Node3D> Model)
 {
+    public float Heft { get; init; } = 0.35f;   // 0..1, looks only: how far it trails the hand that steers it, and how much of the body goes with it
+    public float Second { get; init; }          // metres from the hand to where the other hand holds it: behind is negative, 0 leaves that arm free
     public SteerPath Path { get; init; } = SteerPath.Blade;
     public SteeredLimb Body { get; init; }      // set for a fist or a foot: it strikes the body where it touches it, and stops there
     public bool Locks { get; init; } = true;    // binds with another that is swung into it, and catches one near the hand
@@ -18,22 +20,22 @@ public sealed record SteeredWeapon(string Id, string Name, float Guard, float Ti
     public bool Stops(SteeredWeapon other) => Body == null || other.Body != null || (Body.StopsWeapons && !other.Cuts);
     public bool Twin { get; init; }             // one in each hand. Each has its half of the stick, and the other keeps a guard by itself
 
-    public static readonly SteeredWeapon Sword = new(WeaponFamiliarity.Sword, "Sword", BladePose.Guard, BladePose.Tip, true, WeaponModels.Sword);
+    public static readonly SteeredWeapon Sword = new(WeaponFamiliarity.Sword, "Sword", BladePose.Guard, BladePose.Tip, true, WeaponModels.Sword) { Second = -0.12f };
 
     // In the order they are offered
     public static readonly SteeredWeapon[] All =
     [
         Sword,
-        new(WeaponFamiliarity.Knife, "Dagger", 0.04f, 0.26f, true, WeaponModels.Knife),
-        new(WeaponFamiliarity.Daggers, "Twin daggers", 0.04f, 0.26f, true, WeaponModels.Knife) { Twin = true },
-        new(WeaponFamiliarity.Axe, "Axe", 0.1f, 0.59f, true, () => Whole("Axe", "axe")),
-        new(WeaponFamiliarity.Mace, "Mace", 0.1f, 0.62f, false, () => Whole("Mace", "mace")),
-        new(WeaponFamiliarity.Hammer, "Hammer", 0.1f, 0.55f, false, WeaponModels.Hammer),
-        new(WeaponFamiliarity.Sticks, "Stick", 0.06f, 0.58f, false, Stick),
-        new(WeaponFamiliarity.Staff, "Staff", 0.1f, 1.35f, false, Staff),
-        new(WeaponFamiliarity.Spear, "Spear", 0.1f, 1.13f, true, () => Whole("Spear", "spear")),
-        new(WeaponFamiliarity.Warhammer, "Warhammer", 0.1f, 0.91f, false, () => Whole("Warhammer", "warhammer")),
-        new(WeaponFamiliarity.Halberd, "Halberd", 0.1f, 1.76f, true, () => Whole("Halberd", "halberd")),
+        new(WeaponFamiliarity.Knife, "Dagger", 0.04f, 0.26f, true, WeaponModels.Knife) { Heft = 0.05f },
+        new(WeaponFamiliarity.Daggers, "Twin daggers", 0.04f, 0.26f, true, WeaponModels.Knife) { Twin = true, Heft = 0.05f },
+        new(WeaponFamiliarity.Axe, "Axe", 0.1f, 0.59f, true, () => Whole("Axe", "axe")) { Heft = 0.5f },
+        new(WeaponFamiliarity.Mace, "Mace", 0.1f, 0.62f, false, () => Whole("Mace", "mace")) { Heft = 0.55f },
+        new(WeaponFamiliarity.Hammer, "Hammer", 0.1f, 0.55f, false, WeaponModels.Hammer) { Heft = 0.5f },
+        new(WeaponFamiliarity.Sticks, "Stick", 0.06f, 0.58f, false, Stick) { Heft = 0.2f },
+        new(WeaponFamiliarity.Staff, "Staff", 0.1f, 1.35f, false, Staff) { Heft = 0.5f, Second = 0.5f },
+        new(WeaponFamiliarity.Spear, "Spear", 0.1f, 1.13f, true, () => Whole("Spear", "spear")) { Heft = 0.55f, Second = 0.45f },
+        new(WeaponFamiliarity.Warhammer, "Warhammer", 0.1f, 0.91f, false, () => Whole("Warhammer", "warhammer")) { Heft = 0.85f, Second = 0.4f },
+        new(WeaponFamiliarity.Halberd, "Halberd", 0.1f, 1.76f, true, () => Whole("Halberd", "halberd")) { Heft = 1f, Second = 0.5f },
     ];
 
     private static readonly Dictionary<string, SteeredWeapon> ById = new();

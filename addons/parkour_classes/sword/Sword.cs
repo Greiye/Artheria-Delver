@@ -31,6 +31,9 @@ public partial class Sword : Node
     [Export] public float LockTime { get; set; } = 2.5f;
     [Export] public float CatchTime { get; set; } = 1.4f;
     [Export] public float ShoveCost { get; set; } = 20f;            // stamina, to break a lock
+    public const float Thumb = 0.035f;                              // the Steadiness for a player's
+    [Export] public float Steadiness { get; set; }                  // of the stick's travel: movements this small don't reach the blade. 0 passes them all on, for whoever has no thumb
+    [Export] public float Tremor { get; set; }                      // 0..1: an old or failing hand. The blade shakes about where it is steered, a player's and anyone else's
     [Export] public bool Parries { get; set; } = true;              // false: its holder only ever blocks
     [Export] public bool Catches { get; set; } = true;
     [Export(PropertyHint.Layers3DPhysics)] public uint WorldMask { get; set; } = 1;
@@ -231,10 +234,28 @@ public partial class Sword : Node
         Enter(SwordState.Recover, recover);
     }
 
+    // What the hand means by the stick. A thumb is never quite still on one, and the way the blade lies turns with the smallest
+    // movement near the middle, the more to see the longer the weapon: so the stick has to move further than Steadiness from where
+    // it was last followed to be followed again, and is eased after. A shaking hand (Tremor) has none of that, and shakes besides.
+    private Vector2? _held;
+    private float _shake;
+    private Vector2 Steadied(Vector2 stick, float dt)
+    {
+        float tremor = Mathf.Clamp(Tremor, 0f, 1f), slack = Steadiness * (1f - tremor);
+        Vector2 held = _held ?? stick, away = stick - held;
+        if (away.Length() > 0.15f) held = stick;        // meant, and followed at once: a feint is over in a few frames
+        else if (away.Length() > slack) held = held.Lerp(stick - away.Normalized() * slack, slack <= 0f ? 1f : 1f - Mathf.Exp(-dt / 0.04f));
+        _held = held;
+        if (tremor <= 0f) return held;
+        _shake += dt;
+        return (held + new Vector2(Mathf.Sin(_shake * 39f) + 0.5f * Mathf.Sin(_shake * 61f), Mathf.Sin(_shake * 45f + 1f) + 0.5f * Mathf.Sin(_shake * 70f)) * 0.05f * tremor).LimitLength(1f);
+    }
+
     // To where it is steered, or for a moment where the last swing left it, then in front
     private void Rest(float dt)
     {
-        Vector2 goal = Steering ? Steer.LimitLength(1f) : (_rest -= dt) > 0f ? Spot : Vector2.Zero;
+        Vector2 goal = Steering ? Steadied(Steer.LimitLength(1f), dt) : (_rest -= dt) > 0f ? Spot : Vector2.Zero;
+        if (!Steering) _held = null;
         float quick = Quickness / Mathf.Max(Familiarity?.Time(Item.Id) ?? 1f, 0.1f);
         Spot = Spot.MoveToward(goal, 7f * quick * dt);
         var at = Cocked is { } back ? back.Path.Strike(back.From, back.T) : Kind.Path.Rest(Spot, ref _flipped, Kind.Middle);

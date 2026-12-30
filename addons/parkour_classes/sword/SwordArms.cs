@@ -15,6 +15,7 @@ public partial class SwordArms : Node
     public Func<Vector3> Offset { get; init; } = () => Vector3.Zero;    // of the model from the body
     public bool Owns { get; init; }                                     // nobody else sets this HandIK
     public bool Left { get; init; }                                     // for the left one of a pair (Sword.Left)
+    [Export] public float FreeArm { get; set; } = 0.7f;                 // how far the empty hand of a one-handed weapon is taken out for balance, 0..1
 
     public Node3D Mesh { get; private set; }
     public Vector3 Tip => Mesh.GlobalTransform * (Vector3.Forward * Sword.Kind.Tip);
@@ -24,6 +25,13 @@ public partial class SwordArms : Node
     private float _up;
     private SteeredWeapon _shown;
     private Node _holder;
+    private SwordBody _body;
+    private Vector3 _hilt, _hiltSpeed, _end, _endSpeed;     // where the weapon is shown, in the body's space: it trails where it is steered
+    private bool _trailing;
+    private float _grip;                                    // metres along a long one from the hand that steers it to the other
+
+    public SwordBody Body => _body;
+    public Vector3 Trail { get; private set; }              // how far its end is shown from where it is steered, body space, metres
 
     public override void _Ready()
     {
@@ -41,6 +49,55 @@ public partial class SwordArms : Node
         Mesh = WeaponModels.InHand(Skeleton, _shown.Model(), Left ? "Left" : "Right");
         _holder = Mesh.GetParent();
         _inHand = Mesh.Transform;
+        _body ??= SwordBody.On(Skeleton, Ik);
+    }
+
+    // The weapon as it is shown: its hand a little behind where it is steered, its end further, and both carry on past where they stop.
+    // The heavier the more. What it hits and stops is Sword.Pose still.
+    private Transform3D Heavy(Transform3D pose, float dt)
+    {
+        float heft = Sword.Kind.Heft, length = Sword.Kind.Tip;
+        Vector3 end = pose.Origin - pose.Basis.Z * length;
+        if (!_trailing || dt <= 0f) (_hilt, _end, _hiltSpeed, _endSpeed, _trailing) = (pose.Origin, end, Vector3.Zero, Vector3.Zero, true);
+        dt = Mathf.Min(dt, 1f / 30f);
+        static void Spring(ref Vector3 at, ref Vector3 speed, Vector3 to, float hertz, float most, float dt)
+        {
+            float w = Mathf.Tau * hertz;
+            speed += (w * w * (to - at) - 2f * 0.5f * w * speed) * dt;
+            at += speed * dt;
+            if ((at - to).Length() > most) at = to + (at - to).Normalized() * most;
+        }
+        Spring(ref _hilt, ref _hiltSpeed, pose.Origin, Mathf.Lerp(9f, 5f, heft), Mathf.Lerp(0.02f, 0.06f, heft), dt);
+        Spring(ref _end, ref _endSpeed, end, Mathf.Lerp(7f, 3f, heft), Mathf.Lerp(0.03f, 0.3f, heft) * Mathf.Min(1f, length), dt);
+        Trail = _end - end;
+        Vector3 z = _hilt - _end;
+        if (z.LengthSquared() < 1e-4f) return pose;
+        z = z.Normalized();
+        Vector3 y = pose.Basis.Y - z * pose.Basis.Y.Dot(z);
+        if (y.LengthSquared() < 1e-4f) return pose;
+        y = y.Normalized();
+        return new Transform3D(new Basis(y.Cross(z), y, z), _hilt);
+    }
+
+    // What the weapon asks of the body that holds it
+    private SwordBody.Ask Behind(Transform3D pose, float weight)
+    {
+        var kind = Sword.Kind;
+        float much = weight * (0.75f + 0.5f * kind.Heft), side = (Left ? -1f : 1f) * kind.On(pose, 0.35f).X, ahead = -pose.Origin.Z;
+        var step = Sword.State switch
+        {
+            SwordState.WindUp => new Vector3(0f, 0f, 0.03f),
+            SwordState.Swing => new Vector3(0f, -0.03f, -0.08f),
+            SwordState.Recover => new Vector3(0f, -0.01f, -0.03f),
+            _ => Vector3.Zero,
+        };
+        step.X = Mathf.Clamp(side * 0.05f, -0.04f, 0.04f);
+        return new SwordBody.Ask
+        {
+            Twist = -Mathf.Clamp(side * (kind.Second > 0f ? 1.4f : 0.9f), -0.5f, 0.5f) * much,     // further for one held in both hands, to bring the other shoulder round
+            Lean = new Vector2(Mathf.Clamp(side * 0.15f, -0.12f, 0.12f), Mathf.Clamp((ahead - 0.3f) * 0.5f + Mathf.Max(0f, 0.95f - pose.Origin.Y) * 0.3f, -0.08f, 0.3f)) * much,
+            Step = Sword.Fighter.Body.GlobalBasis.Orthonormalized() * (step * much),
+        };
     }
 
     private Vector3 Shoulder(int side) => Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_shoulder[side]).Origin;
@@ -53,18 +110,21 @@ public partial class SwordArms : Node
         if (_up <= 0f)
         {
             Mesh.Transform = _inHand;
+            (_body.Asks[Left ? 0 : 1], _trailing, Trail, _grip) = (default, false, Vector3.Zero, 0f);
             if (Owns) Ik.Left = Ik.Right = default;
             return;
         }
         var body = Sword.Fighter.Body;
-        var blade = new Transform3D(body.GlobalBasis.Orthonormalized(), body.GlobalPosition + Offset())
-            * Sword.WasPose.InterpolateWith(Sword.Pose, (float)Engine.GetPhysicsInterpolationFraction());
         float weight = Mathf.SmoothStep(0f, 1f, _up);
+        var steered = Sword.WasPose.InterpolateWith(Sword.Pose, (float)Engine.GetPhysicsInterpolationFraction());
+        _body.Asks[Left ? 0 : 1] = Behind(steered, weight);
+        var shown = Heavy(steered, (float)delta);
+        var blade = new Transform3D(body.GlobalBasis.Orthonormalized(), body.GlobalPosition + Offset()) * shown;
         int side = Left ? 0 : 1;
         if (Left)
         {
             // Its pose is the right hand's. Mirrored through the body, and made a turn again
-            var pose = Sword.WasPose.InterpolateWith(Sword.Pose, (float)Engine.GetPhysicsInterpolationFraction());
+            var pose = shown;
             var frame = new Transform3D(body.GlobalBasis.Orthonormalized(), body.GlobalPosition + Offset());
             Vector3 z = frame.Basis * (pose.Basis.Z * new Vector3(-1f, 1f, 1f)), y = frame.Basis * (pose.Basis.Y * new Vector3(-1f, 1f, 1f));
             blade = new Transform3D(new Basis(y.Cross(z), y, z), frame * (pose.Origin * new Vector3(-1f, 1f, 1f)));
@@ -76,15 +136,36 @@ public partial class SwordArms : Node
         Vector3 up = thumb - aim * thumb.Dot(aim);
         up = up.LengthSquared() > 0.01f ? up.Normalized() : aim.Cross(blade.Basis.X).Normalized();
         var hand = new Basis(aim.Cross(up), up, -aim);
-        var held = new HandIK.Hand { Target = blade.Origin - aim * 0.09f, Weight = weight, Aim = aim, Up = up, AimWeight = weight, Reach = 0.17f, Joint = Vector3.Down + body.GlobalBasis.X * (Left ? -0.7f : 0.7f) };
+        var held = new HandIK.Hand { Target = blade.Origin - aim * 0.09f, Weight = weight, Aim = aim, Up = up, AimWeight = weight, Reach = 0.22f, Joint = Vector3.Down + body.GlobalBasis.X * (Left ? -0.7f : 0.7f) };
         if (Left) Ik.Left = held; else Ik.Right = held;
         Mesh.Transform = _inHand * new Transform3D(Basis.Identity.Slerp(hand.Transposed() * blade.Basis, weight), Vector3.Zero);
 
-        // The left on the end of the grip, when it can get there and has nothing of its own
+        // The left on the end of the grip, or up the shaft of a long one, when it can get there and has nothing of its own
         if (Left || Sword.Pair is { Drawn: true }) return;
-        Vector3 pommel = blade.Origin - way * 0.12f;
-        float near = weight * (1f - Mathf.SmoothStep(0.52f, 0.66f, pommel.DistanceTo(Shoulder(0))));
-        if (near > 0.01f || Owns) Ik.Left = new HandIK.Hand { Target = pommel - aim * 0.09f, Weight = near, Aim = aim, Up = up, AimWeight = near, Joint = Vector3.Down - body.GlobalBasis.X * 0.7f };
+        float second = Sword.Kind.Second;
+        if (second == 0f)
+        {
+            // Nothing for it to hold: out on its own side, against the weight of the weapon
+            float across = Mathf.Clamp(shown.Origin.X, -0.3f, 0.5f);
+            Vector3 out_ = new Transform3D(body.GlobalBasis.Orthonormalized(), body.GlobalPosition + Offset()) * new Vector3(-0.3f - across * 0.2f, 1.02f, -0.16f + across * 0.15f);
+            float free = weight * FreeArm;
+            if (free > 0.01f || Owns) Ik.Left = new HandIK.Hand { Target = out_, Weight = free, Joint = Vector3.Down - body.GlobalBasis.X * 0.8f };
+            return;
+        }
+        if (second > 0f)
+        {
+            // A long one is held wherever along its shaft that hand comes to it best, ahead of the other or behind, a hand's width clear of it
+            Vector3 handy = Shoulder(0) + body.GlobalBasis.Orthonormalized() * new Vector3(0.05f, -0.28f, -0.3f);
+            float best = (handy - blade.Origin).Dot(way);
+            if (Mathf.Abs(best) < 0.22f) best = (_grip == 0f ? 1f : Mathf.Sign(_grip)) * 0.22f;
+            best = Mathf.Clamp(best, -second - 0.1f, second + 0.1f);
+            _grip = _grip == 0f ? best : Mathf.MoveToward(_grip, best, (float)delta * 1.6f);
+            second = _grip;
+        }
+        Vector3 pommel = blade.Origin + way * second;
+        float far = second == Sword.Kind.Second && second < 0f ? 0f : 0.1f;
+        float near = weight * (1f - Mathf.SmoothStep(0.52f + far, 0.66f + far, pommel.DistanceTo(Shoulder(0))));
+        if (near > 0.01f || Owns) Ik.Left = new HandIK.Hand { Target = pommel - aim * 0.09f, Weight = near, Aim = aim, Up = up, AimWeight = near, Reach = far * 2f, Joint = Vector3.Down - body.GlobalBasis.X * 0.7f };
     }
 
     // Knocked out of the hand, it spins away

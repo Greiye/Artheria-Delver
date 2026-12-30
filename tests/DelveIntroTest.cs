@@ -300,6 +300,8 @@ public partial class DelveIntroTest : Node
         Check("The last one goes for help", await Until(() => _intro.Now == DelveIntro.Beat.Call, 30));
         var runner = _intro.Foes[2];
         Check("And gets to the door to call it", await Until(() => _intro.Now == DelveIntro.Beat.WaveTwo, 330) && runner.GlobalPosition.Z - DelveIntro.Site.Z < 66f, $"{runner.GlobalPosition - DelveIntro.Site}");
+        var boys = _intro.Foes.Where(f => f.FindChildren("Plate_chest", "BoneAttachment3D", true, false).Count > 0).ToArray();
+        Check("The second wave wears leather and helmets, and no gauntlets", boys.Length == 5 && boys.All(f => f.FindChildren("Plate_*", "BoneAttachment3D", true, false).Count == 15 && f.FindChildren("Plate_hand*", "BoneAttachment3D", true, false).Count == 0), $"{boys.Length} of them");
         Check("Five more, and him", _intro.Left == 6, $"{_intro.Left}");
         Check("They come in at the door", await Until(() => _intro.Foes.All(f => f.GlobalPosition.Z - DelveIntro.Site.Z > 62f), 900), string.Join(" ", _intro.Foes.Select(f => (f.GlobalPosition - DelveIntro.Site).ToString("0.0"))));
         _player.GlobalPosition = DelveIntro.Site + new Vector3(4f, 0.1f, 92f);

@@ -1,0 +1,9 @@
+# Grip at the origin, head up.
+haft = cyl(0.015,0.6,segs=8) | move(0,0,0.16) | mat("wood",color=(0.5,0.35,0.2))
+wrap = cyl(0.019,0.2,segs=8) | mat("leather",color=(0.36,0.16,0.09))
+head = icosphere(0.05,1) | scale(1,1,1.25) | move(0,0,0.5) | mat("iron",color=(0.29,0.305,0.335))
+_flange = extrude2d([(0.025,-0.075),(0.08,-0.04),(0.098,0.005),(0.08,0.05),(0.025,0.085)],-0.006,0.006) | rot(90,0,0) | mat("steel",color=(0.68,0.71,0.76))
+inst(_flange, at=[(0,0,0.5) for k in range(6)], rot=[(0,0,60*k) for k in range(6)], name="flange")
+collar = cyl(0.021,0.03,segs=8) | move(0,0,0.42) | mat("brass",color=(0.75,0.57,0.25))
+tip = cone(0.02,0.001,0.07,segs=6) | move(0,0,0.59) | mat("steel",color=(0.68,0.71,0.76))
+pommel = icosphere(0.026,1) | move(0,0,-0.15) | mat("iron",color=(0.29,0.305,0.335))

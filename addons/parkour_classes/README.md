@@ -331,7 +331,7 @@ A move of a class can go through the same blade: `Sword.Do(from, work)` is a cut
 RT plants the staff and goes up `StaffFighterKit.VaultHeight` metres (3), toward the stick: from a stand, a run, a slide, an obstacle, a bar, a pole, a zip line or a wall climb. From a wall run it goes off the wall, from a ledge straight up and over. In the air it needs ground close under the feet, so vaults chain one into the next.
 It leaves the body flying as after any jump, so ledges, walls and bars catch it. `VaultDistance` scales the speed forward, and `VaultFromMoves` turned off leaves only vaults from the ground; all three are in the demo's pause menu under Combat.
 `StaffArms` draws a staff in the hands of anyone whose kit is an `IStaffUser`. With a `StaffTip` it is a spear or a warhammer.
-`PlateArmor.Wear(skeleton)` puts a suit of plate on a Mixamo-style body, a rigid piece a bone. It is for looks only.
+`PlateArmor.Wear(skeleton)` puts a suit of plate on a Mixamo-style body, a rigid piece a bone. `PlateArmor.WearLeather(skeleton)` is the lighter suit: leather and an open helmet. Both are for looks only.
 
 ## Music
 

@@ -3,8 +3,8 @@ using ParkourWeapons;
 
 namespace ParkourClasses;
 
-// A suit of plate over a Mixamo-style skeleton: a rigid piece a bone, each fitted to the length of its limb. For looks only.
-// The model (parkour_weapons/models/plate-armor) stands with its arms down, facing +Z, its left at +X, and has the left side's pieces.
+// A suit of plate, or of leather, over a Mixamo-style skeleton: a rigid piece a bone, each fitted to the length of its limb. For looks only.
+// The model (parkour_weapons/models/plate-armor, leather-armor and helmet) stands with its arms down, facing +Z, its left at +X, and has the left side's pieces.
 public static class PlateArmor
 {
     // Piece, the bone it goes with, the two joints it is fitted between (bones, and where they are in the model), and how much wider than the model
@@ -22,16 +22,23 @@ public static class PlateArmor
         ("foot", "LeftFoot", "LeftLeg", "LeftFoot", new(0.108f, 0.52f, 0f), new(0.11f, 0.09f, 0f), 1.2f),
     ];
 
-    public static void Wear(Skeleton3D skeleton)
+    public static void Wear(Skeleton3D skeleton) => Wear(skeleton, "plate-armor", "plate-armor");
+
+    // Leather over the body and an open helmet: lighter, and no gauntlets
+    public static void WearLeather(Skeleton3D skeleton) => Wear(skeleton, "leather-armor", "helmet");
+
+    private static void Wear(Skeleton3D skeleton, string suit, string helmet)
     {
         foreach (var piece in Suit)
         {
-            Fit(skeleton, piece, false);
-            if (piece.Bone.StartsWith("Left")) Fit(skeleton, piece, true);
+            if (piece.Piece == "hand" && suit != "plate-armor") continue;
+            string model = piece.Piece == "head" ? helmet : suit;
+            Fit(skeleton, piece, false, model);
+            if (piece.Bone.StartsWith("Left")) Fit(skeleton, piece, true, model);
         }
     }
 
-    private static void Fit(Skeleton3D skeleton, (string Piece, string Bone, string From, string To, Vector3 At, Vector3 End, float Wide) piece, bool right)
+    private static void Fit(Skeleton3D skeleton, (string Piece, string Bone, string From, string To, Vector3 At, Vector3 End, float Wide) piece, bool right, string model)
     {
         int Bone(string ending)
         {
@@ -46,7 +53,7 @@ public static class PlateArmor
         Basis turn = Along(to - from) * Basis.FromScale(new(size * piece.Wide, size, size * piece.Wide)) * Along(end - at).Transposed();
         var holder = new BoneAttachment3D { Name = "Plate_" + piece.Piece + (right ? "_r" : ""), BoneName = skeleton.GetBoneName(bone) };
         skeleton.AddChild(holder);
-        var made = WeaponModels.Part("plate-armor", Basis.Identity, piece.Piece);
+        var made = WeaponModels.Part(model, Basis.Identity, piece.Piece);
         made.Transform = skeleton.GetBoneGlobalRest(bone).AffineInverse() * new Transform3D(turn, from - turn * at) * new Transform3D(Basis.FromScale(side), Vector3.Zero);
         holder.AddChild(made);
     }

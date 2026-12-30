@@ -817,6 +817,8 @@ public partial class DemoPlayer : CharacterBody3D
     public void Cinematic(bool on)
     {
         if (_allHudVisible) SetHudLayersVisible(!on);
+        _filming = on;
+        ShowOverlays();
         if (FloatingLabels.Instance is { } labels && IsInstanceValid(labels)) labels.Visible = !on;
         if (Animator?.Hints is { } hints) hints.Visible = !on && Ui.Effective == UiMode.Full;
     }

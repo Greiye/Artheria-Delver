@@ -9,7 +9,7 @@ public partial class DemoPlayer
     public const string InjuryHudAction = "hud_injuries";
     public PadOverlay PadView { get; private set; }
     public BodyOverlay BodyView { get; private set; }
-    private bool _padShown = true, _bodyShown;
+    private bool _padShown = true, _bodyShown, _filming;
 
     public bool PadShown { get => _padShown; set { _padShown = value; ShowOverlays(); } }
     public bool InjuriesShown { get => _bodyShown; set { _bodyShown = value; ShowOverlays(); } }
@@ -43,7 +43,7 @@ public partial class DemoPlayer
     private void ShowOverlays()
     {
         if (PadView == null) return;
-        bool may = _allHudVisible && !Ui.Recording && Ui.Effective != UiMode.Hidden;
+        bool may = _allHudVisible && !_filming && !Ui.Recording && Ui.Effective != UiMode.Hidden;
         PadView.SetDisplayed(may && _padShown && Ui.Effective == UiMode.Full);
         BodyView.SetDisplayed(may && _bodyShown);
         BodyView.Modulate = new Color(1f, 1f, 1f, Ui.Effective == UiMode.Minimal ? Mathf.Max(Ui.Opacity, 0.6f) : 1f);

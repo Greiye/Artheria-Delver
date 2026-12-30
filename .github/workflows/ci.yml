@@ -116,6 +116,7 @@ jobs:
           - parkour_kit_test
           - persistence_test
           - power_jump_test
+          - rope_swing_test
           - prop_test
           - ragdoll_joint_test
           - scene_tuning_test

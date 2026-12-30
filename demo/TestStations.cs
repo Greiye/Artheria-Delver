@@ -91,6 +91,7 @@ public partial class TestStations : Node3D
         .. BuildingYard.Stations(),
         .. TestYard.Stations(),
         .. BasketballCourt.Stations(),
+        .. RopeCourse.Stations(),
         .. WipBay.Stations(),       // last: these put a class on, which then has the say over agility
     ];
 
@@ -106,6 +107,7 @@ public partial class TestStations : Node3D
         AddChild(new Interactable { Position = StickStand, AnchorHeight = 1.5f, Prompt = () => "Stick speed test", Act = () => StickTest.Begin(this) });
         if (SystemRegistry.IsOn("basketball"))
             AddChild(new BasketballCourt { Player = Player, Name = "BasketballCourt" });
+        AddChild(new RopeCourse { Name = "RopeCourse" });
         if (SystemRegistry.IsOn("wip-professions"))
             AddChild(Wip = new WipBay { Player = Player });   // fenced WIP bay, south of the stat yard
         else SystemRegistry.Log("wip-professions", "off: WIP bay not built");
@@ -123,7 +125,7 @@ public partial class TestStations : Node3D
             if (seen.Add(s.Position with { Y = 0f }))
             {
                 int here = All.Count(o => (o.Position with { Y = 0f }) == (s.Position with { Y = 0f }));
-                Sign(s.Position, s.Yaw, s.Title + (here > 1 ? $" (+{here - 1} more here)" : ""), $"Agility {s.Rating}");
+                Sign(s.Position + (RopeCourse.Has(s.Position) ? Vector3.Right.Rotated(Vector3.Up, s.Yaw) * 2f : Vector3.Zero), s.Yaw, s.Title + (here > 1 ? $" (+{here - 1} more here)" : ""), $"Agility {s.Rating}");
             }
             AddChild(new MeshInstance3D
             {
@@ -195,6 +197,7 @@ public partial class TestStations : Node3D
         if (All[index].Position == DemoPlayer.FoeArena) Player.FoesOn = true;
         if (All[index].Position == DemoPlayer.AllyArena) Player.FoesOn = Player.AlliesOn = true;
         if (All[index].Position == TavernCampaign.Start) TavernCampaign.Open(Player);
+        if (RopeCourse.Has(All[index].Position)) Player.WearsLine = Player.WearsGloves = true;
         // WIP profession stations equip their profession, so the feature is
         // perceptible on first arrival instead of a sign about a menu.
         if (All[index].Position == WipBay.SwordStation) Player.UseClass("Sword-rider");

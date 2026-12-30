@@ -50,6 +50,8 @@ The CC0 licence covers the Mesh2Motion animations only, not the soldier model or
 - Body and finger bones: [MakeHuman / MPFB](https://github.com/makehumancommunity/mpfb2) core assets, CC0 1.0. The lab coat is grown from its suit.
 - Face and hair: [VRoid Studio's HairSample_Male](https://opengameart.org/content/vroid-studio-cc0-models) by the VRoid project, CC0 1.0, with the hair recoloured silver and split over spring bones.
 
+`kori_fitted.glb` is the same KORI in a fitted long-sleeved top and leggings, from the same sources: a mesh for the skeleton in `kori.glb`, without the clips. `demo/Outfits.cs` puts it on. Add `fitted` after the arguments of `build.py`, `low.py` and `write.py` to make it.
+
 To change her, run `tools/kori/build.py` and then `write.py` (`pip install --no-deps bpy`, and `numpy` and `pillow`). `addons/parkour_movement/SoftParts.cs` swings the `Hair_*`, `Coat_*` and `*Chest` bones.
 Until December 2026 KORI came from Iron Sparrow's `tools/make-kori.py`; that game still uses that model.
 

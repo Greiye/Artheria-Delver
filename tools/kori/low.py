@@ -8,7 +8,7 @@ from PIL import Image
 SRC,OUT=(os.path.abspath(a) for a in sys.argv[1:3]);FITTED='fitted' in sys.argv[3:]      # top and leggings are one skin, 'suit', so they can't part at the waist
 #       triangles, texture pixels per metre
 PARTS={'head':(150,1400),'neck':(0,300),'hair':(214,800),'shirt':(24,400),'legs':(116,300),'boots':(0,300),'coat':(262,340),'handL':(0,500),'handR':(0,500)}      # 0: built here, piece by piece
-if FITTED:PARTS={k:v for k,v in PARTS.items() if k not in('shirt','legs','coat')}|{'suit':(540,340)}
+if FITTED:PARTS={k:v for k,v in PARTS.items() if k not in('shirt','legs','coat')}|{'suit':(490,340)}
 SIZE=1024
 bpy.ops.wm.open_mainfile(filepath=SRC);arm=bpy.data.objects['KORI'];rest(arm);sc=bpy.context.scene
 ob=lambda n:bpy.data.objects[n]
@@ -34,6 +34,9 @@ hi['shirt']=dup(ob('body'),'hi_shirt',lambda c:abs(c.x)<(.075 if c.z>collar-.12 
 hi['legs']=dup(ob('body'),'hi_legs',lambda c:c.z>ankle+.06 and abs(c.x)<.25,{'Pants','Boot'});hi['boots']=dup(ob('body'),'hi_boots',None,{'Boot'})
 if FITTED:
     del hi['shirt'],hi['legs'];hi['suit']=dup(ob('body'),'hi_suit',lambda c:c.z>ankle+.06 and c.z<neck+.02,{'Shirt','Pants','Boot'})
+    b=bmesh.new();b.from_mesh(hi['suit'].data);cz=pos(arm,'LeftChest').z-.02      # a firm top lies smoothly over the chest
+    for _ in range(10):bmesh.ops.smooth_vert(b,verts=[v for v in b.verts if not v.is_boundary and abs(v.co.z-cz)<.11 and v.co.y<mid-.02 and abs(v.co.x)<.15],factor=.5,use_axis_x=True,use_axis_y=True,use_axis_z=True)
+    b.to_mesh(hi['suit'].data);b.free();hi['suit'].data.update()
 else:hi['coat']=join([dup(ob(n),'c_'+n) for n in('Coat','Lapel','Lapel.001','PenPocket','Pocket','Pocket.001')],'hi_coat')
 for h,d in handside.items():hi[h]=dup(ob('body'),'hi_'+h,lambda c,d=d:isHand(c,d),{'Skin'})
 low={}
@@ -69,7 +72,7 @@ CLOTH=('suit',) if FITTED else('shirt','legs')
 for k in CLOTH:low[k]=copy(hi[k],'lo_'+k)
 if not FITTED:
   b=bmesh.new();b.from_mesh(low['shirt'].data);bmesh.ops.delete(b,geom=[f for f in b.faces if f.calc_center_median().z>collar+.045 or f.calc_center_median().y>mid],context='FACES');b.to_mesh(low['shirt'].data);b.free()
-for k in CLOTH:mirrored(low[k],PARTS[k][0],hi[k])
+for k in CLOTH:mirrored(low[k],PARTS[k][0],hi[k],*([lambda v:.06 if ankle+.2<v.co.z<neck-.05 else .022] if FITTED else[]))      # no gap down the middle
 if not FITTED:
   for v in low['shirt'].data.vertices:v.co-=v.normal*.014      # well inside the coat
 # neck and collar: tubes round the line from the neck joint to the head joint
@@ -77,9 +80,14 @@ N0,N1=pos(arm,'Neck'),pos(arm,'Head');SP,NK,HE=('mixamorig:'+n for n in('Spine2'
 def ring(z,rx,ry,tilt=0,n=8):
     c=N0.lerp(N1,(z-N0.z)/(N1.z-N0.z));return[Vector((math.sin(a)*rx,c.y-math.cos(a)*ry,z-math.cos(a)*tilt)) for a in(2*math.pi*i/n for i in range(n))]
 low['neck']=loft('lo_neck',[ring(N0.z,.047,.048),ring(N1.z+.075,.043,.046)],(False,False));by_height(low['neck'],[(N0.z-.02,NK),(N0.z+.04,NK),(N1.z,HE)])
-tube=loft('lo_collar',[ring(N0.z-.05,.062,.064,.04),ring(N0.z,.058,.056,.006),ring(N0.z+.046,.053,.054,.012)],(False,False));by_height(tube,[(N0.z-.05,SP),(N0.z-.01,SP),(N0.z+.04,NK)])
+tube=loft('lo_collar',[ring(N0.z-.05,.062,.064,.04),ring(N0.z,*((.064,.062) if FITTED else(.058,.056)),.006),ring(N0.z+.046,*((.055,.056) if FITTED else(.053,.054)),.012)],(False,False));by_height(tube,[(N0.z-.05,SP),(N0.z-.01,SP),(N0.z+.04,NK)])
 for v in tube.data.vertices:
     if not FITTED and v.co.y>N0.y and v.co.z<N0.z+.025:v.co.y=N0.y+(v.co.y-N0.y)*.7      # under the coat at the back
+if FITTED:       # painted with its collar on, and the cuffs a little wider than the wrists
+    t=copy(tube,'t');t.data.materials.append(next(m for m in hi['suit'].data.materials if m.name.split('.')[0]=='Shirt'));hi['suit']=join([hi['suit'],t],'hi_suit')
+    for v in low['suit'].data.vertices:
+        d='Left' if v.co.x>0 else 'Right';ax=(wrist[d]-pos(arm,d+'ForeArm')).normalized();q=v.co-wrist[d]
+        if abs(v.co.x)>.25 and q.dot(ax)>-.07:v.co+=(q-ax*q.dot(ax)).normalized()*.004
 low[CLOTH[0]]=join([low[CLOTH[0]],tube],'lo_'+CLOTH[0])
 # boots: sole, upper, ankle and shaft
 shoes=[]
@@ -116,7 +124,7 @@ for h_,d in handside.items():
     def slab(t,m=1.,to=None):
         q=Q[abs(Q[:,0]-t)<.009];a,b_=q.min(0),q.max(0);c=(a+b_)/2;h=(b_-a)/2*m;t=t if to is None else to
         return[w0+ax*t+ac*(c[1]+h[1]*x)+up*(c[2]+h[2]*y) for x,y in((-1,0),(-.6,1),(.6,1),(1,0),(.6,-1),(-.6,-1))]
-    mitt=loft('m',[slab(.0,.92,-.055),slab(.004),slab(pos(arm,d+'HandMiddle1').__sub__(w0).dot(ax)),slab(end-.012,.95,end-.003)],(False,True))
+    mitt=loft('m',[slab(.0,.6,-.035) if FITTED else slab(.0,.92,-.055),slab(.004),slab(pos(arm,d+'HandMiddle1').__sub__(w0).dot(ax)),slab(end-.012,.95,end-.003)],(False,True))
     T=[pos(arm,f'{d}HandThumb{i}') for i in(1,2,3)];ta=(T[2]-T[0]).normalized();T=[T[0]-ta*.004,T[1]+ta*.006,max(thumb,key=lambda p:p.dot(ta))];tb=ta.cross(up).normalized();tc=ta.cross(tb)
     tri=lambda c,r:[c+tb*(r*math.cos(a))+tc*(r*math.sin(a)) for a in(.5,2.6,4.7)]
     o=join([mitt,loft('t',[tri(T[0],.016),tri(T[1],.013),tri(T[2],.005)],(False,True))],'lo_'+h_);near_weights(o,src)

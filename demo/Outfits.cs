@@ -24,7 +24,7 @@ public static class Outfits
     ];
 
     // Where the suit is on the fitted texture, front and back, and where its leggings are (tools/kori/low.py prints them)
-    private static readonly Rect2I[] Suit = [new(648, 0, 316, 465), new(0, 465, 316, 465)], Legs = [new(711, 165, 190, 300), new(63, 630, 190, 300)];
+    private static readonly Rect2I[] Suit = [new(648, 0, 318, 465), new(0, 465, 318, 465)], Legs = [new(712, 165, 190, 300), new(64, 630, 190, 300)];
     private const int Texture = 1024, Small = 512;
     private static Rect2I Shrunk(Rect2I at) => new(at.Position * Small / Texture, at.Size * Small / Texture);
 

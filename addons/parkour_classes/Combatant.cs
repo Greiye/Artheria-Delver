@@ -119,6 +119,8 @@ public partial class Combatant : Node3D
     public float Slowed { get; set; }
     public float Rooted { get; set; }
     public float Hasted { get; set; }
+    public float Wading { get; set; } = 1f;         // the share of its speed left in water and the like. The host sets it
+    public bool Swims { get; set; }                 // in too deep to stand. For the body's owner, who keeps it up
     public int SongLevel { get; set; } = 1;         // 1 to 3: how strong the song is that hastes, emboldens or slows it
     public float Quicken => Hasted > 0f ? CombatRules.HasteBlows + CombatRules.PerLevel * (SongLevel - 1) : 1f;     // how much sooner its own attacks are done
     public float Asleep { get; set; }               // on the floor until this runs out or something hits it

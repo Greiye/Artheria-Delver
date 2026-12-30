@@ -7,6 +7,7 @@ public partial class DogBody : Node3D
     private Node3D _lean;       // tipped about the hips for drinking and jumps
     private AnimationPlayer _anim;
     private float _yaw, _pitch;
+    public string Clip { get; private set; } = "idle";    // kept here: asking the player makes a new string each time
 
     public override void _Ready()
     {
@@ -20,8 +21,6 @@ public partial class DogBody : Node3D
         _anim.Play("idle");
         _yaw = Player.GlobalRotation.Y;
     }
-
-    public string Clip => _anim.CurrentAnimation;
 
     public override void _Process(double delta)
     {
@@ -40,6 +39,6 @@ public partial class DogBody : Node3D
         _lean.Rotation = new(_pitch, 0f, 0f);
 
         string clip = speed > 4f || !Player.IsOnFloor() ? "run" : speed > 2f ? "trot" : speed > 0.2f ? "walk" : "idle";
-        if (_anim.CurrentAnimation != clip) _anim.Play(clip, 0.2f);
+        if (Clip != clip) _anim.Play(Clip = clip, 0.2f);
     }
 }

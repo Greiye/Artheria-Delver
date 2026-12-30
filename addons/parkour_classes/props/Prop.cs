@@ -210,7 +210,7 @@ public partial class Prop : RigidBody3D, IDamageable
         float pushed = 0f;
         for (int i = 0; i < body.GetSlideCollisionCount(); i++)
         {
-            var hit = body.GetSlideCollision(i);
+            using var hit = body.GetSlideCollision(i);
             for (int k = 0; k < hit.GetCollisionCount(); k++)
                 if (hit.GetCollider(k) is Prop prop && hit.GetNormal(k) is { Y: < 0.5f } normal && (-normal with { Y = 0f }).Normalized() is var way && v.Dot(way) is > 0.5f and var speed) pushed += prop.Shove(way, speed);
         }

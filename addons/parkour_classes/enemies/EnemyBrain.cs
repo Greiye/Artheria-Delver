@@ -641,6 +641,25 @@ public sealed partial class EnemyBrain
     private bool Shunned(Vector3 way)
         => Shuns != null && !Shuns(Here) && ((Ground(way * 0.45f, out var near) && Shuns(near)) || (Ground(way * 0.9f, out var far) && Shuns(far)));
 
+    // Its own going, kept out of what it shuns: the way it wants to go is clear, but a turn beside a pool would carry it over
+    // the rim. Being knocked in is another matter, so that is not for here
+    public Vector3 Heed(Vector3 going)
+    {
+        Vector3 flat = Flat(going);
+        if (flat.Length() < 0.1f || !Shunned(flat.Normalized())) return going;
+        Vector3 way = Flat(Wish).Normalized();
+        return way * Mathf.Max(0f, flat.Dot(way)) * (Shunned(way) ? 0f : 1f) + Vector3.Up * going.Y;
+    }
+
+    // Whether a step or charge that way would take it over what it shuns
+    public bool Crosses(Vector3 way, float distance)
+    {
+        if (Shuns == null || Shuns(Here)) return false;
+        for (float off = 0.4f; off < distance + 0.4f; off += 0.4f)
+            if (Ground(way * Mathf.Min(off, distance), out var at) && Shuns(at)) return true;
+        return false;
+    }
+
     // What there is to step on over there
     private bool Ground(Vector3 off, out Vector3 at) => Area.Ray(Self, Here + off + Vector3.Up * 1.25f, Here + off + Vector3.Down * 6f, out at, out _, out _);
 }

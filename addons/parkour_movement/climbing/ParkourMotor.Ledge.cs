@@ -444,9 +444,9 @@ public partial class ParkourMotor
         point = normal = default;
         collider = null;
         if (hit.Count == 0) return false;
-        point = hit["position"].AsVector3();
-        normal = hit["normal"].AsVector3();
-        if (wantCollider) collider = hit["collider"].AsGodotObject();
+        point = hit[RayHit.Position].AsVector3();
+        normal = hit[RayHit.Normal].AsVector3();
+        if (wantCollider) collider = hit[RayHit.Collider].AsGodotObject();
         return true;
     }
 

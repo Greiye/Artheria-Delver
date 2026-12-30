@@ -159,9 +159,14 @@ public abstract partial class ClassKit
         return Mix.ButtonOf(this, home) is { } slot && Live(slot) && (Listens || home is PadSlot.LT or PadSlot.RT) ? Mix.ActionOn(slot) : null;
     }
     private bool Listens => Host.KitHasButtons || (KeepsButtons && Host.TriggersLive);
-    protected bool Live(PadSlot slot) => !Host.Muted(slot) && !Host.SwordTakes(slot) && !(slot == ClassController.ContextSlot && Host.ContextTakes) && (Listens || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
-    internal PadSlot? SlotOf(string action) => Array.Find(Actions, a => a.Name == action)?.Slot;
-    internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
+    protected bool Live(PadSlot slot) => (Host.Fighting || (!Host.Muted(slot) && !(slot == ClassController.ContextSlot && Host.ContextTakes))) && !Host.SwordTakes(slot) && (Listens || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
+    // Plain loops: asked many times a frame by every fighter, and a lambda here is garbage each time
+    internal PadSlot? SlotOf(string action) { foreach (var a in Actions) if (a.Name == action) return a.Slot; return null; }
+    internal string ActionOn(PadSlot slot) { foreach (var a in Actions) if (a.Slot == slot) return a.Name; return null; }
+
+    // The fighting layout wants the n-th of whatever the class picks from: arrow, trap, card, spell. False when there is none. And its words, if they change
+    internal protected virtual bool QuickPick(int which) => false;
+    public virtual string QuickText(int which) => null;
 
     // Pressed a moment ago and not taken up yet
     protected bool Waits(string action) => _presses.GetValueOrDefault(action) > 0f;
@@ -265,7 +270,7 @@ public abstract partial class ClassKit
         return move.Roll ? Host.Motor.TryDodgeRoll(way, far, move.Time) : Host.Motor.TryDodgeStep(way, far, move.Time, true);
     }
 
-    protected bool Dodge(string action, Vector3 wishDir, DodgeMove move, float untouchable) => Dodge(action, wishDir, d => Go(move, d), untouchable);
+    protected bool Dodge(string action, Vector3 wishDir, DodgeMove move, float untouchable) => Dodge(action, wishDir, d => Go(Host.Fighting ? DodgeRules.Step : move, d), untouchable);
 
     // Toward the stick. It can cut an attack short once that has landed.
     protected bool Dodge(string action, Vector3 wishDir, Func<Vector3, bool> move, float untouchable)
@@ -274,7 +279,9 @@ public abstract partial class ClassKit
         if (!Host.CanDodge || !Ready("dodge") || !Pressed(action)) return false;
         if (AvoidOnTheSpot(wishDir)) { Cool("dodge", DodgeRules.AvoidWait); return true; }
         Host.Strain();
-        if (!move(wishDir.LengthSquared() > 0.01f ? wishDir : -Self.Facing)) return false;
+        Vector3 way = wishDir.LengthSquared() > 0.01f ? wishDir : -Self.Facing;
+        if (!move(way)) return false;
+        Host.Stepped(way);
         Striker.Cancel();
         Host.Sword.Cancel();
         Self.Spend(DodgeCost * Self.MoveCost);

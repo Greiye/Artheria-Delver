@@ -43,7 +43,7 @@ public partial class ClassController
     {
         (_parried, _dodged, _guardFor) = (Mathf.Max(0f, _parried - dt), Mathf.Max(0f, _dodged - dt), Self.Guarding ? _guardFor + dt : 0f);
         TickSmash();
-        string button = PadLayout.ActionOf(ContextSlot);
+        var button = IdOf(ContextSlot);
         bool pressed = Pad == null ? Input.IsActionJustPressed(button) : Pad.IsPressed(ContextSlot), held = Pad == null ? Input.IsActionPressed(button) : Pad.IsHeld(ContextSlot);
         if (!held && !pressed) ContextTakes = false;
         Context = null;
@@ -58,7 +58,7 @@ public partial class ClassController
         Context = Offer();
         if (!pressed || Context == null) return;
         ContextTakes = true;
-        Kit.Forget(ContextSlot);
+        ForgetButton(ContextSlot);
         StayInCombat();
         if (Context.Foe is { } broken) { Striker.Cancel(); Finish(broken); }       // the last blow had landed
         else (_wanted, _waited) = (Context, 0f);

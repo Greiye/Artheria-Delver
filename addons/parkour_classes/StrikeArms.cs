@@ -37,7 +37,7 @@ public partial class StrikeArms : Node
         if (Classes.Shover is { IsShoving: true } shover) { Shoving(shover); return; }
         if (Classes.Kit == null) return;
         Combatant victim = null;
-        foreach (var node in GetTree().GetNodesInGroup(Combatant.Group)) if (node is Combatant c && c.HeldBy == self) victim = c;
+        for (int i = 0; i < Combatant.All.Count; i++) if (Combatant.All[i].HeldBy == self) victim = Combatant.All[i];
         bool high = Classes.Kit is { Hold.Move: HoldMove.Overhead };
         _guard = Mathf.MoveToward(_guard, self.Guarding ? 1f : 0f, dt * 10f);
         _hold = Mathf.MoveToward(_hold, victim != null ? 1f : 0f, dt * 10f);

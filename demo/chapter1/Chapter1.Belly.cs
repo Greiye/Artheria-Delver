@@ -97,9 +97,9 @@ public partial class Chapter1
             middle = At(0.5f, 37.5f), shelf = At(6.3f, 40f), brink = At(6.3f, 44.3f), next = At(6.3f, 47.3f), past = At(6.3f, 51.4f), leap = At(1f, 40.2f), landed = At(1f, 51.4f), hall = At(0f, 57f);
         route.Join(land, step);
         foreach (var (a, b) in new[] { (step, one), (one, two), (two, three), (three, over) }) route.Join(a, b, RouteMove.Jump);
-        foreach (var (a, b) in new[] { (over, gallery), (gallery, side), (side, middle), (middle, shelf), (middle, leap), (shelf, brink), (next, past), (past, hall), (landed, hall) }) route.Join(a, b);
+        foreach (var (a, b) in new[] { (over, gallery), (gallery, side), (side, middle), (middle, shelf), (middle, leap), (leap, shelf), (shelf, brink), (next, past), (past, hall), (landed, hall) }) route.Join(a, b);
         route.Join(brink, next, RouteMove.Jump);
-        route.Join(leap, landed, RouteMove.Jump);       // only for whoever can jump that far
+        route.Join(leap, landed, RouteMove.Jump);       // only for whoever can jump that far; the rest go on to the shelf, or they turn round halfway for ever
         return route;
     }
 

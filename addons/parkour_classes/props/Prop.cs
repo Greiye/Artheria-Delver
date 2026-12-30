@@ -191,6 +191,24 @@ public partial class Prop : RigidBody3D, IDamageable
         AngularVelocity = Vector3.Zero;
         if (!Kind.Fixed) (_kicked, Thrower) = (1.2f, by);
     }
+    // Half its length that way
+    public float Along(Vector3 way) => Mathf.Abs(GlobalBasis.X.Dot(way)) * Extent.X + Mathf.Abs(GlobalBasis.Y.Dot(way)) * Extent.Y + Mathf.Abs(GlobalBasis.Z.Dot(way)) * Extent.Z;
+
+    // Over onto its side, away from who does it. False if it is too long that way, or too low
+    public bool Tip(Vector3 way, Combatant by)
+    {
+        float half = Along(way), up = Along(Vector3.Up);
+        if (Freeze || IsBroken || half > up * 2.2f) return false;
+        _ours = true;
+        Sleeping = false;
+        if (by.Body is PhysicsBody3D body) Forgive(body);
+        // As fast as it takes for the middle to get over the far edge, and a bit
+        float arm = Mathf.Sqrt(half * half + up * up), turn = 1.03f * Mathf.Sqrt(2f * 9.8f * Mathf.Max(arm - up, 0.03f) / (arm * arm * 4f / 3f));
+        AngularVelocity = Vector3.Up.Cross(way) * turn;
+        LinearVelocity = (way * up + Vector3.Up * half) * turn;
+        return true;
+    }
+
     private float _kicked;      // seconds left in which it is at the height of a shin
 
     // Into the legs: nothing to block, but a lifted foot lets it by
@@ -248,6 +266,7 @@ public partial class Prop : RigidBody3D, IDamageable
         float harm = (change - Safe) * 5f;
         if (IsInstanceValid(other)) other.Wear(harm * Mathf.Min(1f, Mass / other.Mass), was * 0.3f, at);
         Knocked?.Invoke(this, at, change);
+        if (change > 5f) Racket.Make(at, Racket.Bump);
         Wear(harm, was * 0.35f, at);
     }
 
@@ -304,6 +323,7 @@ public partial class Prop : RigidBody3D, IDamageable
             gone.TweenCallback(Callable.From(piece.QueueFree));
         }
         while (Lying.Count > MostPieces && Lying.TryDequeue(out var old)) if (IsInstanceValid(old)) old.QueueFree();
+        Racket.Make(at, Racket.Smash);
         AnyBroke?.Invoke(this, at);
         Broke?.Invoke(this);
         if (IsInstanceValid(Skin)) Skin.Visible = false;

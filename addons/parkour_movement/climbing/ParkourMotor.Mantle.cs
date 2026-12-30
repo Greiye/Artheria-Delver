@@ -52,7 +52,8 @@ public partial class ParkourMotor
 
         // 1) Wall at chest height
         Vector3 chest = feet + Vector3.Up * ChestHeight;
-        if (!Cast(chest, chest + fwd * WallReach, out Vector3 wallPoint, out Vector3 face)) return false;
+        if (!CastCollider(chest, chest + fwd * WallReach, out Vector3 wallPoint, out Vector3 face, out GodotObject wall)) return false;
+        if (wall is CharacterBody3D) return false;   // somebody's head is no ledge
 
         // 2) Top surface just past the wall face, within reach
         float maxH = row.MantleMaxHeight;

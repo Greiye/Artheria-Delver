@@ -6,7 +6,7 @@ using ParkourWeapons;
 namespace ParkourClasses;
 
 // Lets a fighter use what stands about, with empty hands and out of the class's stance: the attack button picks up the prop in front.
-// A light one is swung with attack, thrown with aim held and attack, put down with a tap of aim. A heavy one is only thrown.
+// A light one is swung with attack, thrown with aim held and attack (the longer attack is held, the further), put down with a tap of aim. A heavy one is only thrown, on letting attack go.
 // Whoever else wants it done, such as a class of its own or an enemy, calls Take, Swing, Throw and PutDown.
 // Add it after StrikeArms: both write to the same HandIK.
 public partial class PropHands : Node
@@ -20,6 +20,8 @@ public partial class PropHands : Node
     [Export] public float CatchReach { get; set; } = 1.1f;  // metres from the chest, and seconds ahead of it, at which something thrown can be caught
     [Export] public float CatchTime { get; set; } = 0.14f;
     [Export] public float HeavyPace { get; set; } = 0.6f;
+    [Export] public float ChargeTime { get; set; } = 0.8f;      // seconds of attack held, past a tap, to a full charge
+    [Export] public float ChargeSpeed { get; set; } = 1.35f;    // and how much faster it then leaves the hand
     public StringName AttackAction { get; set; } = "attack";
     public StringName AimAction { get; set; } = "aim";
 
@@ -27,6 +29,8 @@ public partial class PropHands : Node
     public Prop Near { get; private set; }                  // what attack would pick up
     public bool IsAiming { get; private set; }
     public bool IsThrowing => _throw > 0f;
+    public bool IsCharging => _held >= 0f;
+    public float Charge => Mathf.Clamp((_held - Tap) / ChargeTime, 0f, 1f);     // 0 to 1, a tap is 0
     public bool Listens { get; set; } = true;               // to the buttons. Off when something else decides
     public bool Listening => Listens && !Ordered;
     private bool Ordered => Classes is { InCombat: true, Kit.UsesProps: true };     // by a class that fights with props
@@ -51,7 +55,7 @@ public partial class PropHands : Node
         ProcessPriority = 1;
         Classes.Props = this;
         // Ahead of the class, which would draw its weapons at the same press
-        Classes.Taken = slot => Listens && slot switch { PadSlot.RT => Held != null || Near != null || Incoming() != null, PadSlot.LT => Held != null, _ => false };
+        Classes.Taken = slot => Listens && slot switch { PadSlot.RT => Held != null || Near != null || Incoming() != null || IncomingKnife() != null, PadSlot.LT => Held != null, _ => false };
     }
 
     // Nothing else in them
@@ -79,14 +83,30 @@ public partial class PropHands : Node
     public Prop Incoming()
     {
         if (Held != null || !HandsFree) return null;
-        Vector3 chest = Self.Body.GlobalPosition + Vector3.Up * 1.1f;
         foreach (var prop in Prop.All)
         {
             if (prop is not { CanLift: true, Kind.Heavy: false } || prop.Thrower == Self || prop.LinearVelocity.LengthSquared() <= 9f) continue;
-            Vector3 to = chest - prop.GlobalPosition;
-            if (to.Length() < CatchReach + prop.LinearVelocity.Length() * CatchTime && to.AngleTo(prop.LinearVelocity) < 0.7f && Self.Facing.Dot(-to) > 0f) return prop;
+            if (Catchable(prop.GlobalPosition, prop.LinearVelocity)) return prop;
         }
         return null;
+    }
+
+    // Someone else's knife, the same way. It goes to the hand that carries knives, so there has to be one
+    public ThrownKnife IncomingKnife()
+    {
+        if (Held != null || !HandsFree || Classes.Weapons is not { } weapons) return null;
+        foreach (var node in GetTree().GetNodesInGroup(ThrownKnife.Group))
+        {
+            if (node is not ThrownKnife { IsStuck: false, IsLying: false } knife || knife.IsQueuedForDeletion() || knife.Owner_ == weapons || knife.Velocity.LengthSquared() <= 36f) continue;
+            if (Catchable(knife.GlobalPosition, knife.Velocity)) return knife;
+        }
+        return null;
+    }
+
+    private bool Catchable(Vector3 at, Vector3 velocity)
+    {
+        Vector3 to = Self.Body.GlobalPosition + Vector3.Up * 1.1f - at;
+        return to.Length() < CatchReach + velocity.Length() * CatchTime && to.AngleTo(velocity) < 0.7f && Self.Facing.Dot(-to) > 0f;
     }
 
     // Somewhere to go and get one. Null when there is none this near
@@ -151,15 +171,16 @@ public partial class PropHands : Node
     private float _wear;        // of its own blow, that it takes itself
     private bool _over;
 
-    // At this point, or at what is being looked at
-    public bool Throw(Vector3? at = null)
+    // At this point, or at what is being looked at. Charge, 0 to 1, is how long the arm was held back
+    public bool Throw(Vector3? at = null, float charge = 0f)
     {
         if (Held == null || IsThrowing || Classes.Striker.IsBusy || _taking < 0.6f) return false;
-        (_throw, _target) = (0.001f, at);
+        (_throw, _target, _charged) = (0.001f, at, Mathf.Clamp(charge, 0f, 1f));
         return true;
     }
 
     private Vector3? _target;
+    private float _charged, _held = -1f;        // of the throw under way; seconds attack has been held for one, or below 0
 
     private void Let(Vector3 velocity, Combatant thrower)
     {
@@ -187,7 +208,7 @@ public partial class PropHands : Node
         // The bone attachment it hangs from goes with it
         if (IsInstanceValid(_anchor)) (_anchor.GetParent() as BoneAttachment3D ?? _anchor).QueueFree();
         _anchor = null;
-        (IsAiming, Raised, _swing, _throw) = (false, false, null, 0f);      // knocked out of them in the middle of a throw too
+        (IsAiming, Raised, _swing, _throw, _held) = (false, false, null, 0f, -1f);      // knocked out of them in the middle of a throw too
     }
 
     private void Light(Prop prop)
@@ -214,33 +235,49 @@ public partial class PropHands : Node
         Near = Held == null && free && (Motor.FreeToAct || Ordered) && !Classes.Striker.IsBusy ? Find() : null;
         Light(Prop.Rules.Glow && (Listens || Ordered) && Classes.Pad == null ? Near : null);
         if (_throw > 0f && (_throw += dt) >= WindUp) { _throw = 0f; _follow = 1f; Fling(); }
-        if (Listening) Buttons(dt); else IsAiming = false;
+        if (Listening) Buttons(dt); else (IsAiming, _held) = (false, -1f);
     }
 
     private void Buttons(float dt)
     {
         bool attack = Input.IsActionJustPressed(AttackAction), aim = Input.IsActionPressed(AimAction);
-        if (Held == null) { IsAiming = false; _aimFor = 0f; if (attack && (Incoming() ?? Near) is { } prop) Take(prop); return; }
-        if (attack) { if (aim || Held.Kind.Heavy) { _aimFor = Tap; Throw(); } else Swing(); }
+        if (Held == null)
+        {
+            IsAiming = false;
+            _aimFor = 0f;
+            if (!attack) return;
+            if (Incoming() is { } flying) Take(flying);
+            else if (IncomingKnife() is { } knife) Classes.Weapons.Catch(knife);
+            else if (Near != null) Take(Near);
+            return;
+        }
+        // A throw is let go with the button: the longer it is held, the further it goes
+        if (attack && !IsThrowing) { if (aim || Held.Kind.Heavy) _held = 0f; else Swing(); }
+        if (IsCharging)
+        {
+            _aimFor = Tap;      // aim let go of first is not a tap that puts it down
+            if (Input.IsActionPressed(AttackAction)) _held += dt;
+            else { Throw(charge: Charge); _held = -1f; }
+        }
         if (aim) _aimFor += dt;
         else
         {
             if (_aimFor > 0f && _aimFor < Tap && !IsThrowing) { _aimFor = 0f; PutDown(); return; }
             _aimFor = 0f;
         }
-        IsAiming = aim && _aimFor >= Tap * 0.5f;
+        IsAiming = aim && _aimFor >= Tap * 0.5f && Held != null;
     }
 
     // As fast as its weight allows, on the low arc that comes down on the target
     private void Fling()
     {
-        Vector3 from = Held.Skin.GlobalPosition, to = _target ?? Aimed(from);
-        float speed = Mathf.Clamp(18f - Held.Kind.Heft * 0.36f, 7.5f, 16f) * Mathf.Sqrt(Self.Stats.ThrowPower) * Prop.Rules.Throw;
+        Vector3 from = Held.Skin.GlobalPosition, to = _target ?? Aimed(from, Mathf.Lerp(1f, ChargeSpeed * ChargeSpeed, _charged));
+        float speed = ThrowSpeed(Held.Kind.Heft, Self.Stats.ThrowPower, _charged, ChargeSpeed) * Prop.Rules.Throw;
         Let(Lob(from, to, speed, Held.GravityScale * ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle()), Self);
     }
 
     // The chest of whoever is nearest the middle of the view, or what is looked at, no further off than it could fly fairly flat
-    private Vector3 Aimed(Vector3 from)
+    private Vector3 Aimed(Vector3 from, float further)
     {
         var (eye, look) = Classes.View;
         Vector3? best = null;
@@ -253,8 +290,11 @@ public partial class PropHands : Node
             if (off >= least || chest.DistanceTo(from) > 16f || Area.Ray(Self, eye, chest, out _, out _, out var what) && what is not Prop && what != c.Body) continue;
             (best, least) = (chest, off);
         }
-        return best ?? from + (Classes.AimPoint(from) - from).LimitLength(10f);
+        return best ?? from + (Classes.AimPoint(from) - from).LimitLength(10f * further);      // range goes with speed squared
     }
+
+    public static float ThrowSpeed(float heft, float power, float charge = 0f, float full = 1.35f) =>
+        Mathf.Clamp(18f - heft * 0.36f, 7.5f, 16f) * Mathf.Sqrt(power) * Mathf.Lerp(1f, full, Mathf.Clamp(charge, 0f, 1f));
 
     // Out of reach it goes as far as it can
     public static Vector3 Lob(Vector3 from, Vector3 to, float speed, float gravity)
@@ -317,7 +357,7 @@ public partial class PropHands : Node
         Vector3 backAt = Vector3.Up * 0.35f + right * 0.55f - ahead * 0.1f, backWay = (Vector3.Up * 0.8f - ahead * 0.55f + right * 0.3f).Normalized();
         Vector3 outAt = ahead * 0.9f - Vector3.Up * 0.05f - right * 0.05f, outWay = (ahead - right * 0.15f).Normalized();
         Vector3 pastAt = ahead * 0.5f - Vector3.Up * 0.35f - right * 0.6f, pastWay = (ahead * 0.35f - right - Vector3.Up * 0.3f).Normalized();
-        _raise = Mathf.MoveToward(_raise, IsAiming || IsThrowing ? 1f : 0f, dt * 7f);
+        _raise = Mathf.MoveToward(_raise, IsAiming || IsCharging || IsThrowing ? 1f : 0f, dt * 7f);
         _screen = Mathf.MoveToward(_screen, Raised && !Classes.Striker.IsBusy ? 1f : 0f, dt * 8f);
         if (_over)
         {
@@ -346,7 +386,7 @@ public partial class PropHands : Node
 
     private void Carry(float dt, Vector3 ahead, Vector3 right, float took)
     {
-        _raise = Mathf.MoveToward(_raise, IsThrowing || IsAiming ? 1f : 0f, dt / (WindUp * 0.75f));
+        _raise = Mathf.MoveToward(_raise, IsThrowing || IsCharging || IsAiming ? 1f : 0f, dt / (WindUp * 0.75f));
         float lift = Mathf.SmoothStep(0f, 1f, _raise);
         _anchor.GlobalTransform = InFront(lift);
         Held.Skin.Transform = _from.InterpolateWith(Transform3D.Identity, took);

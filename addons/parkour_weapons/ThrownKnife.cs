@@ -6,6 +6,8 @@ namespace ParkourWeapons;
 // A knife in flight. It sticks into what it hits squarely; one stuck in a wall can be held like a ledge.
 public partial class ThrownKnife : Node3D
 {
+    public static readonly StringName Group = "thrown_knives";
+
     public ParkourWeapons Owner_ { get; set; }
     public WeaponItem Item { get; init; }               // which knife it is, for whoever learns from it
     public Vector3 Velocity { get; set; }
@@ -22,6 +24,7 @@ public partial class ThrownKnife : Node3D
     {
         AddChild(Item?.Made is { } made ? new MeshInstance3D { Mesh = made.Mesh } : WeaponModels.Knife());
         Face(Velocity);
+        AddToGroup(Group);
     }
 
     public override void _PhysicsProcess(double delta)

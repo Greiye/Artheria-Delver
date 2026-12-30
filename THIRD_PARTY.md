@@ -118,7 +118,7 @@ SOFTWARE.
 
 ## Marmor
 
-`addons/parkour_weapons/models/sword.glb` was generated with [Marmor](https://github.com/AndreaDev3D/Marmor) (GPL-3.0) from our own `sword.marmor` beside it. Only the output is here; none of Marmor's code is in the game.
+The weapons and the plate armor in `addons/parkour_weapons/models` (`*.glb`) were generated with [Marmor](https://github.com/AndreaDev3D/Marmor) (GPL-3.0) from our own `.marmor` files beside them, by `tools/gen_weapon_models.mjs`. Only the output is in the game; none of Marmor's code is.
 
 The steam wagon (`addons/steam_wagon/models/steam-wagon.glb`) was made the same way from `steam-wagon.marmor`, by `tools/gen_vehicle_models.mjs`.
 

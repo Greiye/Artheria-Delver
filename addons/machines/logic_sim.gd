@@ -22,6 +22,7 @@ class Part:
 	var outs: Array[int] = []
 	var invert: bool
 	var time: float
+	var travel: float  ## seconds from shut to open
 	var state: bool  ## before inversion
 	var output: bool
 	var was_on: bool  ## the input a step ago
@@ -53,8 +54,9 @@ var moving: Array:
 	get: return _moving.keys().map(func(i: int) -> int: return _parts[i].id)
 
 
-## previous is the sim before an edit; its running state carries over.
-func _init(world: MachineSite, night := false, previous: LogicSim = null) -> void:
+## previous is the sim before an edit; its running state carries over. links: instead of
+## the site's own, see Wires.
+func _init(world: MachineSite, night := false, previous: LogicSim = null, links: Variant = null) -> void:
 	_night = night
 	if previous != null:
 		_step = previous._step
@@ -77,12 +79,15 @@ func _init(world: MachineSite, night := false, previous: LogicSim = null) -> voi
 			p.time = JsonText.num(d.get("time"))
 			if p.time <= 0:
 				p.time = def.time
+			p.travel = JsonText.num(d.get("travel"))
+			if p.travel <= 0:
+				p.travel = def.travel
 			p.state = def.stored and _flag(d, "on")
 			if def.kind == MachineCatalog.Kind.TRAP:
 				p.time = Traps.rearm_of(d)
 		_index[p.id] = _parts.size()
 		_parts.append(p)
-	for l: MachineSite.LogicLink in world.links:
+	for l: MachineSite.LogicLink in world.links if links == null else links:
 		if l.port == "rope" and _index.has(l.to):
 			_parts[_index[l.to]].driven = 0.0
 		if not _index.has(l.from) or not _index.has(l.to) or not l.port in ["", "reset"]:
@@ -287,7 +292,7 @@ func set_pressed(id: int, on: bool) -> void:
 
 ## A speed sensor's shaft turns, or no longer does. RotationSim calls this.
 func set_sensor(id: int, on: bool) -> void:
-	if _index.has(id) and _find(id).kind == MachineCatalog.Kind.ROTATING and _find(id).def.has_output:
+	if _index.has(id) and _find(id).kind in [MachineCatalog.Kind.ROTATING, MachineCatalog.Kind.FLOW] and _find(id).def.has_output:
 		_set_state(_index[id], on)
 
 
@@ -356,7 +361,7 @@ func _move(dt: float) -> void:
 				_moving.erase(i)
 				continue
 		var falls := target < p.open and p.kind == MachineCatalog.Kind.PORTCULLIS
-		p.open = move_toward(p.open, target, dt / p.def.travel * (3 if falls else 1))
+		p.open = move_toward(p.open, target, dt / p.travel * (3 if falls else 1))
 		if p.open == target:
 			_moving.erase(i)
 

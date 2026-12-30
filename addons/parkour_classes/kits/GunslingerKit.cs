@@ -201,7 +201,7 @@ public class GunslingerKit : ClassKit
         Vector3 way = wishDir.LengthSquared() > 0.01f ? (wishDir with { Y = 0f }).Normalized() : Host.LookFlat;
         if (!Host.Motor.Dive(way * Mathf.Max(DiveSpeed, Speed) + Vector3.Up * DiveUp, way.Dot(Host.LookFlat) < -0.5f)) return false;
         Striker.Cancel();
-        Self.Spend(DodgeCost);
+        Self.Spend(DodgeCost * Self.MoveCost);
         Self.Guarding = false;
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, 0.2f);
         Cool("dive", 0.8f);

@@ -218,7 +218,7 @@ public abstract partial class ClassKit
         Host.Strain();
         Striker.Cancel();
         Host.Sword.Cancel();
-        Self.Spend(DodgeRules.AvoidCost);
+        Self.Spend(DodgeRules.AvoidCost * Self.MoveCost);
         Self.Guarding = false;
         Host.BeginAvoid(Vector3.Zero);
         Host.JustDodged();
@@ -252,7 +252,7 @@ public abstract partial class ClassKit
         Host.Strain();
         Striker.Cancel();
         Host.Sword.Cancel();
-        Self.Spend(DodgeRules.AvoidCost);
+        Self.Spend(DodgeRules.AvoidCost * Self.MoveCost);
         Self.Guarding = false;
         Host.BeginAvoid(wishDir);
         Host.JustDodged();
@@ -261,7 +261,7 @@ public abstract partial class ClassKit
 
     protected bool Go(DodgeMove move, Vector3 way)
     {
-        float far = move.Distance * (Self.Tired || !Self.CanAfford(DodgeCost) ? DodgeRules.TiredReach : 1f);
+        float far = move.Distance * (Self.Tired || !Self.CanAfford(DodgeCost * Self.MoveCost) ? DodgeRules.TiredReach : 1f);
         return move.Roll ? Host.Motor.TryDodgeRoll(way, far, move.Time) : Host.Motor.TryDodgeStep(way, far, move.Time, true);
     }
 
@@ -277,7 +277,7 @@ public abstract partial class ClassKit
         if (!move(wishDir.LengthSquared() > 0.01f ? wishDir : -Self.Facing)) return false;
         Striker.Cancel();
         Host.Sword.Cancel();
-        Self.Spend(DodgeCost);
+        Self.Spend(DodgeCost * Self.MoveCost);
         Self.Guarding = false;
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, untouchable);
         Cool("dodge", DodgeCooldown);

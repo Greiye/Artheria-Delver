@@ -25,7 +25,7 @@ public partial class PowerJumpTest : Node
         Motor.ClumsyMovement = Motor.FallDamage = false;
         Motor.LandingJudged += (grade, _) => _grades.Add(grade);
         Box(Open + Vector3.Down * 0.5f, new(40f, 1f, 40f));
-        try { await Distances(); await Gap(); await Turns(); await Rolls(); await Others(); }
+        try { await Distances(); await Gap(); await Turns(); await Rolls(); await Camera(); await LongPrime(); await Others(); }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -54,6 +54,7 @@ public partial class PowerJumpTest : Node
     // The same gap can be undershot, hit and overshot
     private async Task Gap()
     {
+        Motor.Agility.Rating = 8;       // an ordinary body from here on
         Vector3 from = Open + Vector3.Up * 1.5f;
         Box(from + Vector3.Down * 0.75f, new(1f, 1.5f, 1f));
         Vector3 post = from + Vector3.Forward * 2.4f;
@@ -82,10 +83,10 @@ public partial class PowerJumpTest : Node
             await Frames(78);
             Input.ActionRelease("prime_stance");
             await Frames(3);
-            if (push > 0) Input.ActionPress("look_down");
+            if (push > 0) { Input.ActionPress("look_down"); Input.ActionPress("spin_modifier"); }
             if (tuck) Input.ActionPress("slide");
             await Frames(push);
-            Input.ActionRelease("look_down"); Input.ActionRelease("slide");
+            Input.ActionRelease("look_down"); Input.ActionRelease("spin_modifier"); Input.ActionRelease("slide");
             await Until(() => _grades.Count > 0, 120);
             await Frames(3);
             return _grades.Count > 0 ? _grades[0] : (LandingGrade)(-1);
@@ -109,9 +110,9 @@ public partial class PowerJumpTest : Node
             await Frames(78);
             Input.ActionRelease("prime_stance");
             await Frames(3);
-            Input.ActionPress("look_down"); Input.ActionPress("slide");
+            Input.ActionPress("spin_modifier"); Input.ActionPress("look_down"); Input.ActionPress("slide");
             await Frames(push);
-            Input.ActionRelease("look_down"); Input.ActionRelease("slide");
+            Input.ActionRelease("look_down"); Input.ActionRelease("spin_modifier"); Input.ActionRelease("slide");
             for (int i = 0; i < 90; i++) { await Frames(1); lowest = Mathf.Min(lowest, Mathf.Min(_player.GlobalPosition.Y, limp.IsActive ? limp.Center.Y : 1f)); }
             Check($"Bail after {push} frames of turning", _grades.Contains(LandingGrade.Bail), Said);
         }
@@ -120,11 +121,11 @@ public partial class PowerJumpTest : Node
         async Task<float> Over(bool tuck)
         {
             await Place(Open + Vector3.Up * 12f);
-            Input.ActionPress("look_down");
+            Input.ActionPress("spin_modifier"); Input.ActionPress("look_down");
             if (tuck) Input.ActionPress("slide");
             await Frames(30);
             float over = Mathf.Abs(Motor.AirSpinRotation.Y);
-            Input.ActionRelease("look_down"); Input.ActionRelease("slide");
+            Input.ActionRelease("look_down"); Input.ActionRelease("spin_modifier"); Input.ActionRelease("slide");
             return over;
         }
         float open = await Over(false), tucked = await Over(true);
@@ -168,6 +169,47 @@ public partial class PowerJumpTest : Node
         Check("Strict: a timed press rolls", timed is (true, LandingGrade.Clean), $"{timed}");
     }
 
+    // In the air the right stick looks round, and turns the body only with the modifier held
+    private async Task Camera()
+    {
+        async Task<(float View, float Body)> Look(bool modifier)
+        {
+            await Place(Open + Vector3.Up * 12f);
+            if (modifier) Input.ActionPress("spin_modifier");
+            await Frames(2);
+            float from = _player.Rotation.Y;
+            Input.ActionPress("look_right");
+            await Frames(20);
+            var turned = (Mathf.Abs(_player.Rotation.Y - from), Mathf.Abs(Motor.AirSpinRotation.X));
+            Input.ActionRelease("look_right"); Input.ActionRelease("spin_modifier");
+            return turned;
+        }
+        var plain = await Look(false);
+        var held = await Look(true);
+        Check("In the air the stick looks round", plain is (> 0.5f, 0f), $"{plain}");
+        Check("With RB held it turns the body", held is (< 0.01f, > 0.3f), $"{held}");
+        _player.UseClass("None");
+        plain = await Look(false);
+        Check("Without a class it looks round as well", plain is (> 0.5f, 0f), $"{plain}");
+        _player.UseClass("Parkour");
+    }
+
+    // Held since long before the box
+    private async Task LongPrime()
+    {
+        Box(Open + new Vector3(-12f, 0.4f, 0f), new(4f, 0.8f, 0.4f));
+        foreach (string name in new[] { "Parkour", "Fighter" })
+        {
+            _player.UseClass(name);
+            Motor.AutoVault = false;
+            await Place(Open + new Vector3(-12f, 0.05f, 6f));
+            Input.ActionPress("prime_stance"); Input.ActionPress("forward");
+            await Until(() => Motor.IsVaulting, 120);
+            Check($"{name}: RT held all the way to a box vaults it", Motor.IsVaulting, $"{_player.GlobalPosition - Open}");
+        }
+        _player.UseClass("Parkour");
+    }
+
     private async Task Others()
     {
         _player.UseClass("None");
@@ -187,7 +229,7 @@ public partial class PowerJumpTest : Node
 
     private async Task Place(Vector3 at)
     {
-        foreach (string a in new[] { "prime_stance", "look_down", "slide", "roll" }) Input.ActionRelease(a);
+        foreach (string a in new[] { "prime_stance", "look_down", "look_right", "forward", "spin_modifier", "slide", "roll" }) Input.ActionRelease(a);
         Motor.CancelAll();
         (_player.GlobalPosition, _player.Rotation, _player.Velocity) = (at, Vector3.Zero, Vector3.Zero);
         await Frames(at.Y - Open.Y is < 1f or (> 1.5f and < 1.6f) ? 25 : 1);

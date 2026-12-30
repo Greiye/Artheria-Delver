@@ -43,7 +43,7 @@ public partial class ParkourMotor
         Vector3 facing = AirFacing.LengthSquared() > 0.01f ? Flat(AirFacing).Normalized() : Flat(-Body.GlobalBasis.Z).Normalized();
         Vector3 direction = flat.LengthSquared() > 0.01f ? flat.Normalized() : Flat(wishDir).Normalized();
         if (direction.LengthSquared() < 0.01f) direction = facing;
-        bool dive = onFloor && IsVaultPrimed && IsDropAhead(direction);
+        bool dive = onFloor && _locomotionInput.WantsVault && IsDropAhead(direction);
         if (!dive360 && !onFloor) return false;
         if (onFloor && (IsDashing || IsCrouching || !FreeToAct)) return false;
         if (!_locomotionInput.TryConsumeRoll()) return false;

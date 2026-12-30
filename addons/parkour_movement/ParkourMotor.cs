@@ -227,7 +227,7 @@ public partial class ParkourMotor : Node
         if (onFloor && !IsDashing && TryStartCornerSwing(row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && TryStartVault(dt, row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && TryStepUp(dt, row, wishDir, ref result)) return result;
-        if (onFloor && !IsDashing && !IsFreerunning && !ManualPower && TryStartPrecision(row, wishDir, ref result)) return result;
+        if (onFloor && !IsDashing && !IsFreerunning && (!ManualPower || AimedJumps) && TryStartPrecision(row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && !IsFreerunning && TryStartTicTac(row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && !IsFreerunning && !(ManualPower && StrictLandings) && TryStartCatLeap(row, wishDir, ref result)) return result;
         if (onFloor && !IsDashing && Allows(MoveSet.Parkour) && TryStartSqueeze(wishDir)) return result;

@@ -7,6 +7,8 @@ using ParkourWeapons;
 
 namespace ParkourClasses;
 
+// Not a fighting class: on its own it only moves, and every move works while running about, with nothing to draw or lock on to. The kicks are
+// for whoever borrows them: a mix, or a kit with MovesOnly off.
 // A floor routine that hits. Every different move linked onto the last raises the score, whether it is a kick, a flip, a bar or a wall.
 // Repeating one, stopping or being hurt lets it drop. Sticking a landing spends it all on whoever stands around.
 public class GymnastKit : ClassKit
@@ -50,7 +52,19 @@ public class GymnastKit : ClassKit
     public override string WeaponInHand => Fists;
     public override string Status => $"Routine {Score:0.0}{(Sticking ? "   STICK IT" : "")}   {(Score > 0f ? string.Join(", ", _routine.TakeLast(3)) : "")}";
 
-    public override string Label(PadSlot slot) => slot switch
+    public bool MovesOnly { get; set; } = true;
+    public override bool NonCombat => MovesOnly && Mix == null;
+    public override bool ClaimsDash => Self.Body.IsOnFloor() && !Motor.IsCrouching;
+
+    private string MoveLabel(PadSlot slot) => slot switch
+    {
+        PadSlot.X => ClaimsDash ? "Cartwheel" : "",
+        PadSlot.LT => Motor.IsHandstanding ? "" : "High flip",
+        PadSlot.LB => Motor.OnBack ? "Kip-up" : Motor.IsHandstanding ? "Come down" : Self.Body.IsOnFloor() ? "Handstand" : "Stick the landing",
+        _ => "",
+    };
+
+    public override string Label(PadSlot slot) => NonCombat ? MoveLabel(slot) : slot switch
     {
         PadSlot.X => Motor.IsHandstanding ? "Heels down" : "Cartwheel kick",
         PadSlot.Y => Motor.IsHandstanding ? "Heels down" : "Handspring kick",
@@ -63,7 +77,16 @@ public class GymnastKit : ClassKit
         _ => "",
     };
 
-    public override PadLayer[] Sheet { get; } =
+    public override PadLayer[] Sheet => NonCombat ? Moves : SkillSheet;
+    private static readonly PadLayer[] Moves =
+    [
+        PadLayer.Of("", "at any time", (PadSlot.X, "Cartwheel, toward the stick. In the air: dash"), (PadSlot.LT, "High flip, toward the stick"),
+            (PadSlot.LB, "Handstand. On your back: kip-up. In the air: stick the landing, just before you touch down for half as much again")),
+        PadLayer.Of("Shared", "as every class", (PadSlot.Y, "Jump, vault, climb. Free-running: front flip, webster, wallspin"), (PadSlot.B, "Recovery roll"),
+            (PadSlot.RB, "Backflip, round-off at a run, side aerial. Hold for straight, sideways twists. In the air: turn the body"), (PadSlot.RT, "Hold into an obstacle: vault. Hold longer for jump power")),
+    ];
+
+    public override PadLayer[] SkillSheet { get; } =
     [
         PadLayer.Of("", "In combat", (PadSlot.X, "Cartwheel kick, toward the stick"), (PadSlot.Y, "Handspring kick: both feet"), (PadSlot.B, "Leg circles (hold to go on): trips"),
             (PadSlot.RB, "Flip dodge toward the stick. Hold for straight, sideways adds a twist"), (PadSlot.LB, "Handstand. On your back: kip-up"),
@@ -80,7 +103,7 @@ public class GymnastKit : ClassKit
         _ => null,
     };
 
-    public override string SheetNote => $"Link different moves to raise the routine. Bars, walls, vaults and ledges count. Press {PadLayout.Name(PadSlot.RT, true)} just before you touch down for half as much again.";
+    public override string SheetNote => NonCombat ? "A movement class: no weapons and no lock-on. Link different moves to raise the routine, bars, walls, vaults and ledges too, then stick the landing for the score." : $"Link different moves to raise the routine. Bars, walls, vaults and ledges count. Press {PadLayout.Name(PadSlot.RT, true)} just before you touch down for half as much again.";
 
     // Hurt limbs and tight places
     private string No => Motor.HurtLegs > 1 ? "Not on those legs" : Motor.HurtArms > 0 ? "Not on that arm" : "No room";
@@ -141,6 +164,7 @@ public class GymnastKit : ClassKit
         _routine.Add(move);
         if (_routine.Count > 12) _routine.RemoveAt(0);
         Linked?.Invoke(move);
+        if (NonCombat) Host.Say($"{move}   {_score:0.0}");
     }
 
     private void Lose() { _score = 0f; _stick = -1f; _routine.Clear(); }
@@ -189,6 +213,27 @@ public class GymnastKit : ClassKit
         else if (Pressed("gym_circles") || _again) Circles();
         else if (Pressed("gym_over")) Over();
         else if (Pressed("gym_stand") && !Motor.TryHandstand()) Host.Say(No);
+    }
+
+    public override void Roam(float dt, Vector3 wishDir)
+    {
+        _wait -= dt;
+        _straight |= Motor.IsLayout;
+        _twisted |= Motor.FlipTwist != 0f;
+        Motor.StaysUp = Sticking || Motor.IsFlipping && Self.Body.Velocity.Y > -7.5f;
+        Touchdown(dt);
+        if (!Self.IsAlive || Self.Stunned > 0f || Self.HeldBy != null || Motor.IsLimbClimbing || Motor.IsRagdolling) return;
+        bool Tapped(string action, PadSlot slot) => !Host.Muted(slot) && Host.IsJustPressed(action);
+        Vector3 way = wishDir.LengthSquared() > 0.01f ? wishDir.Normalized() : Self.Facing;
+        if (Tapped("gym_stand", PadSlot.LB))
+        {
+            if (Motor.OnBack) Motor.TryKipUp();
+            else if (Motor.IsHandstanding) Motor.LeaveHandstand(false);
+            else if (!Self.Body.IsOnFloor() || Motor.IsFlipping) { if (_wait <= 0f && (Motor.IsFlipping || Motor.FreeToAct)) (_stick, _air) = (0f, true); }
+            else if (!Motor.TryHandstand()) Host.Say(No);
+        }
+        else if (Tapped("gym_cartwheel", PadSlot.X) && ClaimsDash) { if (Motor.FreeToAct && !Motor.TryCartwheel(way)) Host.Say(No); }
+        else if (Tapped("gym_over", PadSlot.LT) && Motor.FreeToAct && Self.Body.IsOnFloor() && !Motor.TryFlip(FlipKind.Front, way * 2.5f, 6.4f, way)) Host.Say(No);
     }
 
     // Where the stick points, or at whoever is ahead, or straight on
@@ -296,6 +341,13 @@ public class GymnastKit : ClassKit
         (_stick, _wait) = (-1f, 0.6f);
         (_score, _last) = (0f, Now);
         _routine.Clear();
+        if (NonCombat)
+        {
+            Host.Perform("stick_landing", 0.5f);
+            Host.Say($"{(timed ? "Stuck it" : "Landed")}: {score:0.0}");
+            Stuck?.Invoke(score, timed);
+            return;
+        }
         Striker.Begin(new Strike(0f, 0f, 0f, 0.04f, 0.45f)
         {
             Only = Self, Clip = "stick_landing", OnSwing = () => Blast(Self.Body.GlobalPosition + Vector3.Up * 0.1f, 1.8f + 0.16f * score, new HitInfo

@@ -105,6 +105,7 @@ public partial class LevelTest : Node
     private async Task SafeWay(string kit)
     {
         await Open(3, kit);
+        _player.Motor.ClumsyMovement = false;        // the way itself is on trial, not the Wizard's chance of a botched jump
         Put(-4f, 11.6f);
         await Frames(20);
         foreach (float z in new[] { 14.9f, 17.5f, 20.1f, 23.4f }) await Go(-4f, z, true);

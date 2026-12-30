@@ -28,39 +28,41 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
   bent one at least 15° past its range, e.g. `"Left knee", 32`. Nothing uses it
   yet; it is meant for injuries.
 
-The demo binds queued locomotion actions in `project.godot`: RT primes vaults
-and charges plyo jumps, RB is the air-spin modifier (and retains its grounded
-flip behavior), LB activates Flow and LB+RB release recenters facing, and B
+The demo binds queued locomotion actions in `project.godot`: RT vaults
+whatever it is held into and charges plyo jumps, RB held in the air gives the
+right stick to the body (and retains its grounded flip behavior), and B
 buffers a recovery roll or a context-sensitive dive roll. The prime has a
-0.15-second lead-in; a long hold transitions to charge, and release returns
+0.15-second lead-in; a long hold charges as well, but one spent on a vault
+builds no jump until it is let go. Release returns
 `StepResult.PlyoJump` plus nonlinear `PlyoChargeScale` for the host's jump
-impulse. Flow exposes `IsFlowActive` and scales input buffers. The host owns
-facing rotation and consumes the recenter event. P toggles the live input
+impulse. The right stick is the camera's in the air and on a ledge unless RB is
+held. P toggles the live input
 visualizer; T hides and restores the HUD. Right-stick air torque is blended
 into the existing procedural model rotation, while D-pad down switches its
 vertical axis to follow-distance adjustment. N toggles low-speed precision
 movement.
 
-With `ManualPower` on (the Parkour class), a charged jump is by hand: the
+With `ManualPower` on (any class while its weapons are away), a charged jump is by hand: the
 meter (`PowerMeter`) picks the speed, 1.2 to 2.95 m/s from a standstill and up
-to 2 m/s more at a run, the stick picks the way, and nothing aims for you.
+to 2 m/s more at a run, the stick picks the way, and nothing aims for you. `AimedJumps` keeps the plain jump button aiming at
+posts and beams; the Parkour class turns that off.
 Holding RT while pressing Y at a wall gives the tic-tac the same power, and the
 stick aims it. A turn started in the air goes on: a tuck speeds it up, opening
 out slows it. `LandingJudged` reports each landing as clean, sketchy (a
 stumble) or a bail (limp). `StrictLandings`, off by default, narrows the
 angles, stops turns from levelling out, and asks for a timed roll after a drop.
 
-The selectable Parkour class is movement-only and enables these controls
-alongside the full movement set. Without a class movement is simple and
-automatic: vaults and rolls come by themselves. Other classes keep their own button layouts and take priority over
-overlapping locomotion actions while selected.
+Parkour and Gymnast are non-combat classes (`ClassKit.NonCombat`): they never
+draw or lock on. Every other class has these controls until it draws; then its
+own buttons take over, and on foot RT no longer draws (LT and R3 do). Without a class movement is simple and
+automatic: vaults and rolls come by themselves.
 
 To avoid simultaneous legacy actions, freerun mode moves to D-pad up
 (tap; holding it uses a health kit),
 ragdoll to D-pad left, and slow motion remains on keyboard X. Ragdoll, mode,
 and camera controls yield while the Bard is playing, when the class owns the
-D-pad. RT prime is disabled when a weapon or class action owns the trigger;
-Flow and spin are likewise disabled in combat or when a class claims those buttons.
+D-pad. RT prime is disabled when a weapon or a prop in reach owns the trigger, and
+like spin in combat.
 This demo does not contain retargeted locomotion mocap or a distinct lower-limb
 collision capsule, so it cannot implement mocap root blending, finger micro-IK,
 or penetration-depth-based leg stumble detection. Existing wall crash,

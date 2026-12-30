@@ -153,7 +153,10 @@ public partial class ClassEnemy : CombatDummy
             bool moved = IsOnFloor() && !_onHead && !Motor.FreeToAct && !Combatant.Carried;
             Vector3 own = step.Velocity - _push;
             Velocity = moved ? Edges.Keep(Combatant, own) + _push : step.Velocity;
+            Vector3 stood = GlobalPosition, meant = Velocity * dt;
+            bool footed = IsOnFloor() && !_onHead && !Combatant.Carried && !Combatant.Swims && (Combatant.Push - Combatant.Lunge).LengthSquared() < 0.25f;
             MoveAndSlide();
+            if (footed) HoldGround(stood, meant);
             // Beside something solid the floor can jam the capsule: every way counts as blocked, up too. A hair's breadth higher it is free
             _jammed = step.Velocity.LengthSquared() > 0.25f && GetRealVelocity() == Vector3.Zero ? _jammed + dt : 0f;
             if (_jammed > 0.1f) GlobalPosition += Vector3.Up * 0.002f;
@@ -164,6 +167,14 @@ public partial class ClassEnemy : CombatDummy
         if (_stuckInMove > 1.5f) Motor.CancelAll();
         Tread((Velocity with { Y = 0f }).Length() * dt);
         if (GlobalPosition.Y < -20f) { GlobalPosition = _home; Velocity = Vector3.Zero; Motor.CancelAll(); }
+    }
+
+    // Somebody standing in the same place is moved out of the way by the physics, over an edge too: that much is taken back
+    private void HoldGround(Vector3 stood, Vector3 meant)
+    {
+        Vector3 shoved = (GlobalPosition - stood - meant) with { Y = 0f };
+        if (shoved.LengthSquared() < 0.0001f) return;
+        if (!Edges.Floor(Combatant, GlobalPosition + shoved.Normalized() * 0.45f) && Edges.Floor(Combatant, stood)) GlobalPosition = stood;
     }
 
     // Where one with a route is trying to get to. Null: nowhere

@@ -25,7 +25,7 @@ public partial class EnemyAroundTest : Node
     {
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..];
         OptionsStore.File = "user://enemy_around_test.cfg";
-        GD.Seed(7);
+        GD.Seed(ulong.Parse(OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed="))?[7..] ?? "7"));
         AddChild(_map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>());
         _player = _map.GetNode<DemoPlayer>("Player");
         _player.Enemies = false;

@@ -4,9 +4,10 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using ParkourClasses;
+using Brink = ParkourClasses.Edges;
 
 // Where enemies stand: round their foe rather than in a heap, and never over an edge by their own doing.
-// Run: godot --headless --fixed-fps 60 --path . res://tests/enemy_spacing_test.tscn [-- --only=ring | --only=edges | --only=0 to 11 for one fight at an edge]
+// Run: godot --headless --fixed-fps 60 --path . res://tests/enemy_spacing_test.tscn [-- --only=ring | --only=edges | --only=0 to 11 for one fight at an edge | --only=shove] [--seed=7]
 public partial class EnemySpacingTest : Node
 {
     private int _failures;
@@ -24,11 +25,11 @@ public partial class EnemySpacingTest : Node
     {
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..];
         OptionsStore.File = "user://enemy_spacing_test.cfg";      // not what another run has set meanwhile
-        GD.Seed(7);
+        GD.Seed(ulong.Parse(OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed="))?[7..] ?? "7"));
         try
         {
             if (only is null or "ring") await Ring();
-            if (only != "ring") await Edges(int.TryParse(only, out int one) ? one : null);
+            if (only != "ring") await Edges(int.TryParse(only, out int one) ? one : null, only == "shove");
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
@@ -112,7 +113,7 @@ public partial class EnemySpacingTest : Node
     private static readonly Vector2[] Spots = [new(0f, 11.6f), new(4f, 11.6f), new(-6f, 11.2f), new(-2f, 23.6f), new(4f, 24f), new(0f, 39.8f), new(-5f, 39.8f), new(5f, 40f), new(0f, 50.6f), new(5f, 50.6f),
         new(0f, 17.5f), new(0f, 45f)];      // these two down in the pit, with them up on the edge
 
-    private async Task Edges(int? only)
+    private async Task Edges(int? only, bool shove)
     {
         await Open();
         var chapter = Chapter1.Open(_player, 3);
@@ -125,7 +126,8 @@ public partial class EnemySpacingTest : Node
         int fell = 0;
         string how = "";
         var kinds = new[] { "Fighter", "Rogue", "Brawler", "Staff Fighter", "Boxer", "Karateka" }.Where(k => DemoPlayer.KitNamed(k) != null).ToArray();
-        for (int n = 0; n < Spots.Length; n++)
+        await Shoved();
+        for (int n = 0; n < Spots.Length && !shove; n++)
         {
             if (only != null && only != n) continue;
             Vector3 spot = Chapter1.Site + new Vector3(Spots[n].X, -11.9f, Spots[n].Y);
@@ -166,6 +168,30 @@ public partial class EnemySpacingTest : Node
             foreach (var foe in foes) if (IsInstanceValid(foe)) foe.QueueFree();
             await Frames(3);
         }
-        Check("Nobody goes down a pit by their own doing", fell == 0, $"{fell} did{how}");
+        if (!shove) Check("Nobody goes down a pit by their own doing", fell == 0, $"{fell} did{how}");
+    }
+
+    // Somebody in the very place of one at the edge: the physics parts the two, and not down the pit
+    private async Task Shoved()
+    {
+        Vector3 spot = Chapter1.Site + new Vector3(0f, -11.9f, 11.6f);
+        _player.GoTo(spot, 0f, 8);
+        await Frames(10);
+        var foe = _player.MakeFoe("Brawler", spot + Vector3.Back * 0.2f, new EnemySquad(new EnemyTuning { Sight = 0.1f }), 0f);
+        await Frames(5);
+        float edge = 0f;
+        while (edge < 6f && Brink.Floor(foe.Combatant, spot + Vector3.Back * edge)) edge += 0.05f;
+        foe.GlobalPosition = spot + Vector3.Back * (edge - 0.55f);
+        float low = 0f;      // it may catch the edge and climb back out
+        for (int f = 0; f < 90; f++)
+        {
+            Self.Health = 1e6f;
+            _player.GlobalPosition = foe.GlobalPosition with { Z = Mathf.Min(foe.GlobalPosition.Z - 0.2f, spot.Z + edge - 0.15f), Y = _player.GlobalPosition.Y };
+            await Frames(1);
+            low = Mathf.Min(low, foe.GlobalPosition.Y - spot.Y);
+        }
+        Check("One at the edge isn't shoved down by somebody in the same place", edge < 6f && low > -0.3f, $"edge {edge:0.0} m on, {low:0.0} m at the lowest");
+        foe.QueueFree();
+        await Frames(3);
     }
 }

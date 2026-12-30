@@ -33,6 +33,8 @@ static func read(table: Variant) -> BakedSite:
 			site.loads[id] = carried
 		if RotationParts.is_part(d.type) and NaturalPower.is_natural(RotationParts.PARTS[d.type].kind):
 			site.drives[id] = JsonText.num(d.get("drive", 1.0))  # older files don't say
+		if d.type == Steam.BOILER:
+			site.heats[id] = LogicSim._flag(d, "hot")
 		if d.get("floor") is String:
 			site.floors[id] = Color.from_string(d.floor, Color.GRAY)
 	for e: Variant in JsonText.list(table.get("links")):

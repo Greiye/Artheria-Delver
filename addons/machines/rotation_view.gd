@@ -242,6 +242,7 @@ static func _pieces(s: RotationParts.Shape, rotor: int, into: Dictionary) -> voi
 			put.call("crane", _upright(s), rotor, 1.0)
 			for side in 2:
 				put.call("crane_axle", Transform3D(RotationParts.axis_basis(s.ends[side][1]), RotationParts.axle(s)), rotor + side, 1.0)
+		K.ENGINE: put.call("engine", Transform3D(EngineView.frame(s), s.centre), rotor, -facing)  # EngineView has its piston
 		K.PUMP:
 			put.call("pump", here, rotor, 1.0)
 			put.call("pump_spout", Transform3D(Basis.IDENTITY, s.centre), rotor, 0.0)
@@ -434,6 +435,27 @@ static func _build(piece: String) -> ArrayMesh:
 			m.box(Vector3(1.44, 0.08, 1.44), Vector3(0, 0.7, 0), WOOD, false)
 			m.box(Vector3(0.3, 1.2, 0.3), Vector3(0, -0.1, 0), DARK, false)
 			m.box(Vector3(0.42, 0.36, 0.42), Vector3(0, 0.5, 0), IRON, false)
+		"engine":  # x towards the boiler
+			m.box(Vector3(0.12, 0.12, 0.5), Vector3.ZERO, WOOD)
+			for i in 24: m.box(Vector3(0.09, 0.2, 0.1), Vector3(0.66, 0, 0.12), IRON, true, TAU * i / 24)
+			for i in 3: m.box(Vector3(1.28, 0.06, 0.05), Vector3(0, 0, 0.12), IRON, true, TAU * i / 6)
+			m.rod(0.1, 0.12, 0.12, BRASS, true, 12)
+			m.rod(0.22, 0.05, -0.02, IRON, true, 16)
+			m.add(_bar(0.03, 0.16), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(EngineView.PIN, 0, -0.1)), BRASS)
+			# The frame: a sill, a post for the axle and one for the cylinder.
+			m.box(Vector3(1.48, 0.1, 0.14), Vector3(0, -0.7, -0.17), DARK, false)
+			m.box(Vector3(0.14, 0.75, 0.08), Vector3(0, -0.32, -0.21), DARK, false)
+			m.box(Vector3(0.12, 0.75, 0.08), Vector3(0.5, -0.32, -0.21), DARK, false)
+			m.box(Vector3(0.5, 0.1, 0.08), Vector3(0.25, -0.35, -0.21), WOOD, false)
+			m.box(Vector3(0.36, 0.07, 0.07), Vector3(0.6, 0.2, -0.12), SteamView.COPPER, false)
+			m.box(Vector3(0.07, 0.24, 0.07), Vector3(0.45, 0.12, -0.2), SteamView.COPPER, false)
+		"engine_cylinder":  # rocks on the origin
+			m.add(_bar(0.1, 0.34), Transform3D(Basis(Vector3.BACK, PI / 2), Vector3.ZERO), SteamView.COPPER, false)
+			for x: float in [-0.17, 0.17]: m.add(_bar(0.12, 0.04), Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(x, 0, 0)), BRASS, false)
+		"engine_rod":  # from the crank pin at the origin
+			m.add(_bar(0.025, 0.5), Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(0.25, 0, 0)), STEEL, false)
+			m.box(Vector3(0.09, 0.09, 0.06), Vector3.ZERO, BRASS, false)
+		"boiler", "boiler_mid", "boiler_burst", "firebox": SteamView.build_mesh(m, piece)
 		"crane_axle":
 			m.box(Vector3(0.12, 0.12, 1.5), Vector3.ZERO, WOOD)
 			for z in [-0.45, 0.45]: m.rod(0.16, 0.06, z, BRASS, true, 10)

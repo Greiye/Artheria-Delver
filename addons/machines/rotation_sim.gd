@@ -55,7 +55,7 @@ var _least := PackedFloat64Array()  # sensor threshold
 var _speed := PackedFloat64Array()  # of a source
 var _power := PackedFloat64Array()  # of a source
 var _controls := PackedInt32Array()
-var _linked := {}                   # workers who wait for a signal
+var _linked := {}                   # workers and engines that wait for a signal
 var _walked := {}                   # treadwheel part -> the part of the worker in it
 var _stepped := {}                  # treadwheels someone else walks in
 var _sensors := PackedInt32Array()
@@ -82,13 +82,14 @@ func _init(decor: Array, links: Array = [], previous: RotationSim = null, site: 
 		_speed.append(RotationParts.drive_of(d, "rpm"))
 		_power.append(RotationParts.drive_of(d, "power"))
 		_drive.append(NaturalPower.drive(site, id, s, _reverse[part] == 1))
-		var hand := s.kind == RotationParts.Kind.WORKER or s.kind == RotationParts.Kind.WALKER
+		var hand := RotationParts.waits_when_linked(s.kind)
 		if hand and links.any(func(l: MachineSite.LogicLink) -> bool: return l.to == id and l.port == ""): _linked[part] = true
 		var on := NaturalPower.is_natural(s.kind) or hand and not _linked.has(part)
 		var was: int = previous._index.get(id, -1) if previous else -1
 		if was >= 0 and previous.shapes[was].kind != s.kind: was = -1
 		if was >= 0:
 			if not hand or _linked.has(part): on = previous._on[was]
+			if s.kind == RotationParts.Kind.ENGINE: _drive[part] = previous._drive[was]
 			if previous._due.has(was): _due[part] = previous._due[was]
 		_on.append(1 if on else 0)
 		_turns.append(previous.turns(id) if was >= 0 else 0.0)
@@ -306,6 +307,20 @@ func feel(site: MachineSite) -> void:
 	_solve_dirty()
 
 
+## Steam reaches an engine: a share of its speed and power, 0 for none.
+func set_steam(id: int, share: float) -> void:
+	var part: int = _index.get(id, -1)
+	if part < 0 or _drive[part] == share: return
+	_drive[part] = share
+	_dirty[_group[first[part]]] = true
+	_solve_dirty()
+
+
+## Does it run, as far as its signal goes?
+func is_on(id: int) -> bool:
+	return _index.has(id) and _on[_index[id]] == 1
+
+
 func _set_speed(rotor: int, speed: float, net: Net) -> void:
 	var old := nets[rotor]
 	nets[rotor] = net
@@ -333,7 +348,7 @@ func update(dt: float, logic: Object = null) -> void:
 		_logic_seen = logic.version
 		for part in _controls:
 			var kind := shapes[part].kind
-			var hand := kind == RotationParts.Kind.WORKER or kind == RotationParts.Kind.WALKER
+			var hand := RotationParts.waits_when_linked(kind)
 			_run(part, hand and not _linked.has(part) or logic.signal_of(ids[part]))
 		_walk()
 	_solve_dirty()
@@ -425,6 +440,8 @@ func describe(id: int) -> String:
 	var title: String = RotationParts.PARTS[shapes[part].type].name
 	if shapes[part].kind == RotationParts.Kind.WALKER:
 		return "%s: %s." % [title, "walking" if _on[part] else "resting until the signal comes"]
+	if shapes[part].kind == RotationParts.Kind.ENGINE and not _on[part]:
+		return "%s: shut off until the signal comes." % title
 	if shapes[part].kind == RotationParts.Kind.WORKER and not _on[part]:
 		return "%s: resting until the signal comes." % title
 	var note := " " + NaturalPower.note(shapes[part], _drive[part]) if NaturalPower.is_natural(shapes[part].kind) else ""
@@ -435,5 +452,5 @@ func describe(id: int) -> String:
 				"loop": "Parts in this loop need two different speeds.",
 				"fight": "Two sources turn against each other. Reverse one with Adjust.",
 				"fast": "A part would pass %d rpm." % int(MAX_RPM)}[net.why]]
-	if net.power == 0.0: return "%s: still.%s" % [title, note if note != "" else " Nothing is driving it."]
+	if net.power == 0.0: return "%s: still.%s" % [title, note if note != "" or shapes[part].kind == RotationParts.Kind.ENGINE else " Nothing is driving it."]
 	return "%s: %s rpm, using %d of %d power.%s" % [title, String.num(absf(speed_of(id)), 1), ceili(net.load), int(net.power), note]

@@ -26,6 +26,7 @@ var links: Array = []
 ## obstacle for a dart, a flame or a wire, a trap's head, or the rise of a lift.
 var reaches: Dictionary[int, float] = {}
 var drives: Dictionary[int, float] = {}  ## the same for wind and water, see NaturalPower
+var heats: Dictionary[int, bool] = {}  ## the same for boilers: is there lava under them?
 var swings: Dictionary[int, float] = {}  ## the same for how far a blade swings, in radians
 
 ## By bearing or piston: what it carries.
@@ -56,6 +57,11 @@ func ground_at(_x: float, _z: float) -> float:
 ## How hard the liquid at this point pushes a water wheel. 0 where there is none.
 func push_at(_at: Vector3) -> float:
 	return 0.0
+
+
+## Is there lava at this point?
+func hot_at(_at: Vector3) -> bool:
+	return false
 
 
 ## Metres from a point to the first block, wall or piece, up to reach.

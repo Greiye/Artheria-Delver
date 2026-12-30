@@ -35,6 +35,7 @@ public partial class MachinesTest : Node
             await Castle();
             await WaterMill();
             await Bakery();
+            await EngineHouse();
             await CraneYard();
             Blows();
             Carried();
@@ -212,6 +213,25 @@ public partial class MachinesTest : Node
     }
 
     private float Dough() => All("flow_cask").Select(cask => Works.Get("flow").AsGodotObject().Call("cask", cask.Id).AsGodotObject()).Where(cask => (string)cask.Get("kind") == "dough").Sum(cask => (float)cask.Get("volume"));
+
+    private async Task EngineHouse()
+    {
+        await Visit("engine-house");
+        var steam = Works.Get("steam").AsGodotObject();
+        var boilers = ((Godot.Collections.Array)steam.Get("boilers")).Select(b => b.AsGodotObject()).ToArray();
+        float Water() => boilers.Sum(b => (float)b.Get("water").AsGodotObject().Get("volume"));
+        await Frames(60);
+        var engines = All("mech_engine");
+        float saw = Speed(One("mech_sawmill")), before = Water();
+        Check("Steam turns three engines, over fire and over lava, and the saw bench", engines.Length == 3 && engines.All(e => Speed(e) > 0f) && saw > 0f, $"{string.Join(", ", engines.Select(Speed))} rpm, saw {saw}");
+        var lever = One("logic_lever");
+        Machines.Use(lever.Id);
+        await Frames(60);
+        Check("Its lever stops the saw's engine, not the others", Speed(One("mech_sawmill")) == 0f && engines.Count(e => Speed(e) > 0f) == 2, string.Join(", ", engines.Select(Speed)));
+        Machines.Use(lever.Id);
+        await Frames(600);
+        Check("No boiler loses water, so none bursts", before > 0f && Water() >= before - 1e-4f && engines.All(e => Speed(e) > 0f), $"{before * 1000f:0} l, then {Water() * 1000f:0} l");
+    }
 
     private async Task CraneYard()
     {

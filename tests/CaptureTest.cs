@@ -17,7 +17,7 @@ public partial class CaptureTest : Node
 
     public override void _Ready()
     {
-        try { Defaults(); HudToggle(); Output(); HeadlessSafety(); Avi(); Recorder(); Replay(); Overlay(); }
+        try { Defaults(); HudToggle(); Output(); HeadlessSafety(); Avi(); Recorder(); Replay(); Overlay(); Angles(); }
         catch (Exception e) { _bad++; GD.Print("FAIL  " + e); }
         GD.Print(_bad == 0 ? "ALL PASSED" : _bad + " FAILED");
         GetTree().Quit(_bad == 0 ? 0 : 1);
@@ -43,6 +43,35 @@ public partial class CaptureTest : Node
         foreach (var n in tool.FindChildren("*", "Button", true, false)) buttons = true;
         Check(buttons, "capture buttons built");
         tool.QueueFree();
+    }
+
+    private void Angles()
+    {
+        var body = new Node3D();
+        AddChild(body);
+        (body.Position, body.Rotation) = (new(5f, 2f, -3f), new(0f, 0.7f, 0f));
+        var rig = new AngleRig { Subject = body };
+        AddChild(rig);
+        bool placed = rig.Cameras.Count == 8, looking = placed;
+        Vector3 middle = body.Position + Vector3.Up * rig.Height;
+        for (int i = 0; i < rig.Cameras.Count; i++)
+        {
+            Vector3 seen = body.ToLocal(rig.Cameras[i].GlobalPosition);      // the subject faces -Z, its right is +X
+            float degrees = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(seen.X, -seen.Z)), 360f);
+            placed &= Mathf.Abs(Mathf.AngleDifference(Mathf.DegToRad(degrees), Mathf.DegToRad(AngleRig.Views[i].Degrees))) < 0.01f;
+            looking &= (-rig.Cameras[i].GlobalBasis.Z).Dot(rig.Cameras[i].GlobalPosition.DirectionTo(middle)) > 0.999f;
+        }
+        Check(placed, "eight views stand where their names say, by the subject's own front and right");
+        Check(looking, "every view looks at the subject");
+        float yaw = rig.Yaw;
+        body.Rotation = new(0f, 2f, 0f);
+        rig._Process(0.1);
+        Check(Mathf.IsEqualApprox(rig.Yaw, yaw), "the views keep their heading while the subject turns");
+        rig.Turn = true; rig._Process(0.1);
+        Check(Mathf.Abs(rig.Yaw - 2f) < 0.01f, "Turn makes them turn with it");
+        Check(GetViewport().Disable3D, "the scene behind the grid is not drawn");
+        RemoveChild(rig); rig.Free(); body.Free();
+        Check(!GetViewport().Disable3D, "and is drawn again afterwards");
     }
 
     private void HudToggle()

@@ -11,6 +11,9 @@ clips, HUD hiding, state tags in filenames. Graph rules:
   hide HUD/readouts while capturing.
 - `AviWriter`: the clip encoder behind it; hosts should not need it
   directly.
+- `AngleRig` (CanvasLayer): eight views of one subject from the same
+  frame, as for 3D modelling reference: front, back, both sides and the
+  four 3/4 views. See below.
 
 ## Dependencies
 
@@ -56,3 +59,21 @@ inputs + seed + version + 5 s state checkpoints (host `Seed`/`Checkpoint`
 hooks); `PlayReplay(path)` re-injects inputs in-engine, `StepReplay()`
 advances one frame for paused inspection. Bug bundle (F10) zips clip
 part(s) + replay + `godot.log` + screenshot + `state.json`.
+
+## Eight views at once
+
+`AngleRig.On(node)` covers the window with a 4 x 2 grid of the node, each
+view named by the subject's own left and right. No perspective, a plain
+backdrop, and walls more than `Depth` (3 m) away are left out; set
+`Backdrop = null, Depth = 0` to keep the level in view. `Size` is the
+height of a view in metres, `Turn` makes the views turn with the body,
+`Focus` centres on something else (hips in a ragdoll, a pair fighting).
+`await rig.Still(folder, name)` saves the sheet and each view as PNG.
+
+```sh
+tools/film.sh angle_film sword /tmp/out        # also stand, run, jump, backflip
+```
+
+writes `sword.mp4` (the grid), a clip of each view and the stills. It
+films any scene in `tests/` that puts up an `AngleRig` and prints
+`FILM <first frame> <last frame>`; `tests/AngleFilm.cs` is the example.

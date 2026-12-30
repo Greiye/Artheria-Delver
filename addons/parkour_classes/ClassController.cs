@@ -82,7 +82,7 @@ public partial class ClassController : Node
     public bool LockPutsAway => InCombat && (Target != null || Nearest(LockRange) == null);
 
     private bool Able => Self.IsAlive && Self.Stunned <= 0f && Self.HeldBy == null;
-    public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy && !Off.IsBusy && Disarmed <= 0f;
+    public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy && !Off.IsBusy && !LimbsBusy && Disarmed <= 0f;
     public bool CanDodge => KitHasButtons && Able && !Self.Crawling && Sword.State is not (SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded || CombatTempo.Cancellable(Striker.Current));   // a dodge gives up a melee wind-up, or the sword's, before it lands
 
     // An attack out of a wall run, a slide, a hang
@@ -90,7 +90,7 @@ public partial class ClassController : Node
 
     public bool BlocksJump => Self.Stunned > 0f || Self.Crawling || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || Sword.Other != null || (Kit?.BlocksJump ?? false) || (Pad == null && FacesView);      // the player doesn't hop about in a fight
     public float MoveScale => !Able ? 0f : Self.Wading * (Kit == null ? (Shover?.MoveScale ?? 1f) * Self.HurtPace
-        : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Avoiding != Avoid.None ? 0f : Striker.IsBusy && !Striker.HasLanded && CombatTempo.Weight > 0f ? CombatControls.RootScale : Striker.IsBusy || _recover > 0f ? CombatControls.RecoverScale : 1f) * (Self.Guarding ? 0.5f : 1f) * SwordPace);
+        : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Avoiding != Avoid.None ? 0f : Striker.IsBusy && !Striker.HasLanded && CombatTempo.Weight > 0f ? CombatControls.RootScale : Striker.IsBusy || _recover > 0f ? CombatControls.RecoverScale : 1f) * (Self.Guarding ? 0.5f : 1f) * SwordPace * (LimbsBusy ? CombatControls.RecoverScale : 1f));
 
     // How quickly the feet change speed. The host multiplies its ground acceleration by it.
     public float Grip => 1f / (Self.Weight * Self.Weight);
@@ -268,7 +268,7 @@ public partial class ClassController : Node
         if (Kit.NonCombat) Kit.Roam(dt, wishDir);
         else if (InCombat && !Duck()) Kit.Tick(dt, wishDir);
         TickOwnMoves(dt);
-        Self.HeadShift = (Kit.Lean + AvoidLean + HostLean).Head(Self.Facing);
+        Self.HeadShift = (Kit.Lean + AvoidLean + HostLean + LimbLean).Head(Self.Facing);
         TickSword(dt);
         TickLimbs(dt);
         Striker.Tick(dt);

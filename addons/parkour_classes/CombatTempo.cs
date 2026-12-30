@@ -28,6 +28,10 @@ public static class CombatTempo
         return s with { WindUp = windUp, Recover = recover, Drag = (windUp + recover) / (s.WindUp + s.Recover) };
     }
 
+    // Written seconds of a punch as long as they last, before how quick its holder is
+    public static float Heavier(float windUp) => windUp + Extra * Weight;
+    public static float HeavierAfter(float recover) => recover * (1f + Longer * Weight) + Extra * Weight;
+
     // The same for a sword, whose swing is a third part of its own. Seconds as written, and what one step of weight adds
     public static float Sword(float written, float perWeight, Combatant by) => (written + perWeight * Weight) * Quickness(by.Agility);
 }

@@ -203,6 +203,7 @@ public partial class PauseMenu : CanvasLayer
         Toggle(combat, "Taekwondo: steer the kicks with the right stick", () => TaekwondoKit.SteeredKicks, on => TaekwondoKit.SteeredKicks = on);
         Toggle(combat, "Aim at body parts with small stick movements", () => Player.Classes.CalledShots, on => Player.Classes.CalledShots = on);
         Toggle(combat, "Lean over a ledge to aim down", () => Player.Classes.LeansOut, on => Player.Classes.LeansOut = on);
+        Toggle(combat, "Boxer: gloves follow the stick (off: fixed punches)", () => BoxerKit.RealGloves, on => BoxerKit.RealGloves = on);
         Toggle(combat, "Aim sway", () => Player.Camera.AimSway, on => Player.Camera.AimSway = on);
         AddFamiliarity(combat);
         Slide(combat, () => $"Combat weight: {(CombatTempo.Weight <= 0f ? "none, as quick as it gets" : $"{CombatTempo.Weight:0.0}")}", 0, 2.5, 0.1, () => CombatTempo.Weight, v => CombatTempo.Weight = (float)v);

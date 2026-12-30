@@ -755,6 +755,18 @@ public partial class ParkourWeapons : Node3D
         KnifeTaken?.Invoke();
     }
 
+    // Out of the air, someone else's: whoever threw it is without it. With no room for another it is let drop out of the game
+    public void Catch(ThrownKnife knife)
+    {
+        knife.Owner_._thrown.Remove(knife);
+        knife.RemoveFromGroup(ThrownKnife.Group);
+        knife.Take();
+        if (Items.Find(i => i.Slot == Weapon.Knife && i.Made == null && !i.Taken) is { } own) GainKnife(own);
+        Sounds?.Play("knife_draw", Shoulder, -5f);
+        KnifeTaken?.Invoke();
+        if (Current == Weapon.None) Draw(Weapon.Knife);
+    }
+
     // Attacking beside a stuck knife pulls it out: the one being hung from, or the nearest in reach.
     private bool PullOut()
     {

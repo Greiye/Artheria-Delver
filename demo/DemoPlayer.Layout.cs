@@ -23,6 +23,8 @@ public partial class DemoPlayer
         Classes.UseFighting(_layouts.TryGetValue(LayoutKey, out var kept) ? kept.AsBool() : FightingFirst);
     }
 
+    public static void ForgetLayouts() => OptionsStore.WriteSection(LayoutSection, _layouts = []);
+
     // Before the class hears its buttons. On a keyboard it is the mode's key
     private void ReadLayout()
     {

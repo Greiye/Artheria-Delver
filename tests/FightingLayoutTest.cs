@@ -153,6 +153,7 @@ public partial class FightingLayoutTest : Node
 
     private async Task Switch()
     {
+        DemoPlayer.ForgetLayouts();     // what the classes before this were left on
         await Stand("Monk", false);
         var mode = Motor.Mode;
         await Up(5);
@@ -338,6 +339,7 @@ public partial class FightingLayoutTest : Node
         (_player.GlobalPosition, _player.Velocity, _player.Rotation) = (Open, Vector3.Zero, Vector3.Zero);
         Self.Restore();
         Self.Buffed = 0f;
+        _player.Camera.ResetPitch();     // where it looks is what a grab takes hold of
         _foe = new CombatDummy { Position = Open + Vector3.Forward * 1.3f, Rotation = new Vector3(0f, Mathf.Pi, 0f) };
         _scene.AddChild(_foe);
         await Frames(20);

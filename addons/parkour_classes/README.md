@@ -1,6 +1,8 @@
 # Parkour classes
 
-Twenty-five classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Karate, Taekwondo, Capoeirista, Brawler, Gymnast, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Stick Fighter, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer, Staff Fighter and Luchador. Each plays differently on the same pad.
+Twenty-four fighting classes on top of `ParkourMotor`: Fighter, Duelist, Rogue, Ranger, Monk, Boxer, Karate, Taekwondo, Capoeirista, Brawler, Sorcerer, Trapper, Tinkerer, Bard, Wizard, Cartomancer, Generalist, Stick Fighter, Grappler, Jiu-Jitsu Fighter, Gunslinger, Shieldbearer, Staff Fighter and Luchador. Each plays differently on the same pad. Two more, Parkour and Gymnast, are non-combat classes (`ClassKit.NonCombat`): they never draw a weapon, lock on or strike, and every move works straight from running around (`ClassKit.Roam`).
+
+Gymnast on foot: X cartwheels toward the stick, LT is a high flip, LB goes into a handstand and back down, kips up off the back, or in the air sticks the landing, which scores the routine. RB flips, RT jump power, B roll and Y jump are the shared movement controls. The kicks listed for the Gymnast below are only for mixes that borrow them, or with `GymnastKit.MovesOnly` off.
 
 ## Two stances
 

@@ -64,8 +64,9 @@ public partial class DemoPlayer
         bool music = Classes.Kit is BardKit { Playing: true }, boxes = Classes.InCombat && Classes.Kit is BoxerKit { FullSpectrumHost: true };
         bool zooms = (Classes.Kit == null || Classes.Kit is ParkourKit) && !music;
         yield return ("forward", Motor.IsRagdolling || Motor.IsLimbClimbing ? "Reach, steer" : Motor.IsOnLedge || Motor.IsHolding ? "Shimmy, climb, swing" : Classes.InCombat ? "Move, aim dodges" : "Move");
-        yield return ("look_up", Wheel.IsOpen ? "Pick a weapon" : Classes.Steering ? "Steer the blade" : boxes ? "Punches, head" : zooms && Input.IsActionPressed(ButtonMap.Id("camera_mod")) ? "Zoom" : !IsOnFloor() && Motor.SpinModifierEnabled ? "Turn in the air" : Classes.FacesTarget ? "Body part, flick: target" : "Look");
-        if (Classes.Kit != null) yield return (ClassController.LockAction, Classes.LockPutsAway ? "Weapons away" : "Lock on");
+        yield return ("look_up", Wheel.IsOpen ? "Pick a weapon" : Classes.Steering ? "Steer the blade" : boxes ? "Punches, head" : zooms && Input.IsActionPressed(ButtonMap.Id("camera_mod")) ? "Zoom" : !IsOnFloor() && Motor.SpinModifierHeld ? "Turn in the air" : Classes.FacesTarget ? "Body part, flick: target" : "Look");
+        bool fights = Classes.Kit is { NonCombat: false };
+        if (fights) yield return (ClassController.LockAction, Classes.LockPutsAway ? "Weapons away" : "Lock on");
         if (!music)
         {
             if (Motor.FreerunAction != ClassController.Unused) yield return ("freerun", "Mode");
@@ -75,7 +76,7 @@ public partial class DemoPlayer
             else if (Motor.RagdollAction != ClassController.Unused) yield return ("ragdoll", "Go limp (hold)");
         }
         if (zooms) yield return ("camera_mod", "Zoom (hold)");
-        if (Classes.Kit != null) yield return (ClassController.SwordAction, Classes.Sword.Drawn ? "Sword away" : "Sword");
-        else yield return ("weapon_next", "Weapon, wheel (hold)");
+        if (fights) yield return (ClassController.SwordAction, Classes.Sword.Drawn ? "Sword away" : "Sword");
+        else if (Classes.Kit == null) yield return ("weapon_next", "Weapon, wheel (hold)");
     }
 }

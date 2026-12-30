@@ -49,7 +49,7 @@ public partial class ParkourMotor
         bool auto = AutoVault && row.Rating >= AutoVaultRating && Mode == LocomotionMode.Default && speed > AutoVaultSpeed && Flat(wishDir).Dot(flat.Normalized()) > 0.7f;
         // Free-running, the flip button goes over it on the hands
         bool spring = VaultSprings && IsFreerunning && !JumpPressed && Input.IsActionJustPressed(FlipAction) && Row.Has(Maneuver.Handspring) && Allows(Maneuver.Handspring);
-        bool primed = IsVaultPrimed;
+        bool primed = _locomotionInput.WantsVault;     // however long it has been held
         if (!auto && !spring && !JumpPressed && !primed) return false;
         if (speed < VaultMinSpeed || wishDir.Dot(flat) <= 0f) return false;
         Vector3 dir = flat.Normalized(), feet = Body.GlobalPosition;
@@ -74,6 +74,7 @@ public partial class ParkourMotor
         VaultDirection = dir;
         VaultHandPoint = feet + dir * (front + Mathf.Min(0.2f, (back - front) * 0.5f)) + Vector3.Up * height;
         VaultDepth = back - front;
+        if (primed) _locomotionInput.SpendPrime();
         _vaultStart = feet;
         _vaultEnd = landing;
         float length = Flat(landing - feet).Length();

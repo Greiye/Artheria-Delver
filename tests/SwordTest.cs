@@ -58,7 +58,7 @@ public partial class SwordTest : Node
 
     private async Task AnyClass()
     {
-        foreach (string name in DemoPlayer.ClassNames.Where(n => DemoPlayer.KitNamed(n) != null))
+        foreach (string name in DemoPlayer.ClassNames.Where(n => DemoPlayer.KitNamed(n) is { NonCombat: false }))
         {
             _player.UseClass(name);
             await Place(Open);

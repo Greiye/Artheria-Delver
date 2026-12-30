@@ -179,13 +179,11 @@ public partial class ButtonMapTest : Node
         await Close();
         _player.UseClass("Gymnast");
         await Place();
-        await Pad(JoyButton.RightStick);
-        await Frames(20);
         var kit = (GymnastKit)_player.Classes.Kit;
         string says = MoveList.ButtonFor("gym_cartwheel", true);
         await Pad(JoyButton.B);
         await Frames(20);
-        Check("The Gymnast's cartwheel kick follows", says == "B" && kit.Routine.Contains("Cartwheel kick"), $"{says}: {string.Join(", ", kit.Routine)}");
+        Check("The Gymnast's cartwheel follows, with nothing drawn", says == "B" && kit.Routine.Contains("Cartwheel") && !_player.Classes.InCombat, $"{says}: {string.Join(", ", kit.Routine)}");
         await Frames(60);
         _player.UseClass("");
         Reset();

@@ -75,6 +75,8 @@ public partial class OpenWorld : Node3D
     public override void _Ready()
     {
         Now = this;
+        Swimming.Waters.Add(River);
+        WaterWatch.Ensure(this);
         AddChild(GD.Load<PackedScene>(Folder + "/surround.tscn").Instantiate());
         AddChild(Cells = new CellStreamer { Name = "Cells", Folder = Folder + "/cells", FarFolder = Folder + "/far", Follow = () => Player.GlobalPosition, Hold = Held });
         Cells.Entered += Tune;
@@ -331,22 +333,21 @@ public partial class OpenWorld : Node3D
         bool ask = Input.IsActionPressed(ButtonMap.Id(JournalAction));
         if (ask && !_bookWas && !(Player.InTown && Input.IsActionPressed(ButtonMap.Id(DemoPlayer.TownTool)))) { if (Journal.IsOpen) { if (Input.IsPhysicalKeyPressed(Key.U)) Journal.Close(); } else OpenJournal(); }
         _bookWas = ask;
-        foreach (var who in Combatant.All) if (who.Body != null && Mine(who.Body.GlobalPosition)) Wet(who);
         Vector3 at = Player.GlobalPosition - GlobalPosition;
         if (at.Y < -12f && Mine(Player.GlobalPosition)) Player.Respawn();
     }
 
-    private void Wet(Combatant who)
+    private Swimming.WaterSample? River(Vector3 point)
     {
-        Vector3 at = who.Body.GlobalPosition - GlobalPosition;
-        float deep = at.X is > RiverFrom and < RiverTo ? WaterAt - at.Y : 0f;
-        bool rides = who == Player.Classes.Self && Player.Ride != null;
-        (who.Wading, who.Swims) = rides || deep <= 0.1f ? (1f, false) : (Mathf.Lerp(0.9f, 0.55f, Mathf.Min(deep / BuildingModule.BuildingLiquids.Wade, 1f)), deep > BuildingModule.BuildingLiquids.Wade);
+        Vector3 at = point - GlobalPosition;
+        if (at.X is <= RiverFrom or >= RiverTo || at.Y > WaterAt - 0.1f || !Mine(point)) return null;
+        return new(GlobalPosition.Y + WaterAt, Mathf.Lerp(0.9f, 0.55f, Mathf.Min((WaterAt - at.Y) / BuildingModule.BuildingLiquids.Wade, 1f)), Vector3.Zero);
     }
 
     public override void _ExitTree()
     {
         if (Now == this) Now = null;
+        Swimming.Waters.Remove(River);
         if (_world != null && IsInstanceValid(_world) && _was != null)
         {
             _world.Environment = _was;

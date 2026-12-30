@@ -4,7 +4,7 @@ Planned, not started. Nothing here is built until Mike says so.
 
 ## Sports addon
 
-Asked for 2026-12-25, approved 2026-12-28. **Built:** basketball in `addons/parkour_sports` ([contract](../addons/parkour_sports/README.md)), and in `PropHands` a charged throw and catching thrown light props and knives. **Left:** a dribble from motion capture. The plan below is as it was, checked against `main` at 1afdba9.
+Asked for 2026-12-25, approved 2026-12-28. **Built:** basketball in `addons/parkour_sports` ([contract](../addons/parkour_sports/README.md)), and in `PropHands` a charged throw with a ring that fills as it builds, and catching thrown light props and knives, the hand going out to meet a knife. **Left:** a dribble from motion capture. The plan below is as it was, checked against `main` at 1afdba9.
 
 Suggested shape: one `addons/parkour_sports` on top of `parkour_movement` and `parkour_classes`, so a game that only wants movement can leave it out. Build in this order, since each part needs the one before.
 

@@ -26,6 +26,7 @@ public partial class ParkourMotor
     public bool IsFallen { get; private set; }
     public float Clumsiness => ClumsyMovement ? Row.Clumsiness : 0f;
     public float Sway { get; private set; }                         // -1..1, for leaning the model
+    public bool Borne { get; set; }                                 // by water, say: then no mantle is fumbled
     public RandomNumberGenerator Rng { get; } = new();              // seed it for repeatable behaviour
 
     private float _stumbleTimer;
@@ -159,7 +160,7 @@ public partial class ParkourMotor
     // A clumsy climber fumbles some mantles and drops back.
     private bool FumbleMantle(ref StepResult result)
     {
-        if (Rng.Randf() >= Clumsiness * 0.5f) return false;
+        if (Borne || Rng.Randf() >= Clumsiness * 0.5f) return false;
         _mantleCooldown = 0.8f;
         _ledgeCooldown = 0.8f;
         _fallOnLanding = true;

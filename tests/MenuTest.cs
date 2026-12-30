@@ -101,6 +101,7 @@ public partial class MenuTest : Node
                 string title = TestStations.All[stations.Current].Title;
                 bool there = module.Id == "random" ? player.Task.StartsWith("Random course")
                     : module.Id == "open-world" ? OpenWorld.Now != null && player.GlobalPosition.DistanceTo(OpenWorld.Site + OpenWorld.Start) < 2f
+                    : module.Id == "sunken-temple" ? SunkenTemple.Now != null && player.GlobalPosition.DistanceTo(SunkenTemple.Site + SunkenTemple.Start) < 2f
                     : module.Id.StartsWith("chapter1") ? tree.CurrentScene.GetNodeOrNull<Chapter1>("Chapter1") != null
                     : player.GlobalPosition.DistanceTo(TestStations.All[stations.Current].Position) < 2f;
                 Check($"{module.Title}: stands there", there, $"{title}, {player.GlobalPosition}");

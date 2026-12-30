@@ -437,7 +437,7 @@ public partial class ParkourWeapons : Node3D
         using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         (point, normal, what) = (default, default, null);
         if (hit.Count == 0) return false;
-        (point, normal, what) = (hit["position"].AsVector3(), hit["normal"].AsVector3(), hit["collider"].AsGodotObject());
+        (point, normal, what) = (hit[RayHit.Position].AsVector3(), hit[RayHit.Normal].AsVector3(), hit[RayHit.Collider].AsGodotObject());
         return true;
     }
 

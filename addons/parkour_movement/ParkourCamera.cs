@@ -269,7 +269,7 @@ public partial class ParkourCamera : Node3D
         if (wanted <= 0.01f) return wanted;
         Vector3 from = GlobalPosition;
         using var hit = Cast(from, from + GlobalBasis.X.Normalized() * (wanted + 0.25f));
-        return hit.Count == 0 ? wanted : Mathf.Clamp(from.DistanceTo(hit["position"].AsVector3()) - 0.25f, 0f, wanted);
+        return hit.Count == 0 ? wanted : Mathf.Clamp(from.DistanceTo(hit[RayHit.Position].AsVector3()) - 0.25f, 0f, wanted);
     }
 
     // In first person the eyes go where the upper body carries them.
@@ -314,7 +314,7 @@ public partial class ParkourCamera : Node3D
         if (way.Length() < 0.01f) return eye;
         const float margin = 0.12f;
         using var hit = Cast(from, eye + way.Normalized() * margin);
-        return hit.Count == 0 ? eye : from + way.Normalized() * Mathf.Max(from.DistanceTo(hit["position"].AsVector3()) - margin, 0f);
+        return hit.Count == 0 ? eye : from + way.Normalized() * Mathf.Max(from.DistanceTo(hit[RayHit.Position].AsVector3()) - margin, 0f);
     }
 
     private void Hide(Hidden what)

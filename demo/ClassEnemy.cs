@@ -187,7 +187,7 @@ public partial class ClassEnemy : CombatDummy
         _onHead = false;
         for (int i = 0; i < GetSlideCollisionCount(); i++)
         {
-            var hit = GetSlideCollision(i);
+            using var hit = GetSlideCollision(i);
             if (hit.GetNormal().Y < 0.5f || hit.GetCollider() is not CharacterBody3D under) continue;
             _onHead = true;
             Vector3 off = (GlobalPosition - under.GlobalPosition) with { Y = 0f };

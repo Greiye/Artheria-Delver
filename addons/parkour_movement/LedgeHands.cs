@@ -248,7 +248,7 @@ public partial class LedgeHands : Node
         _ray ??= new PhysicsRayQueryParameters3D { Exclude = new Godot.Collections.Array<Rid> { Motor.Body.GetRid() } };
         (_ray.From, _ray.To, _ray.CollisionMask) = (from + wall * 0.2f, from - wall * 1f, Motor.WorldMask);
         using var hit = Motor.Body.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
-        Vector3 next = hit.Count > 0 ? hit["position"].AsVector3() : _palm[hand] with { Y = from.Y };
+        Vector3 next = hit.Count > 0 ? hit[RayHit.Position].AsVector3() : _palm[hand] with { Y = from.Y };
         if (hit.Count == 0 && _climb <= 0.2f) return default; // over the top already
         bool pressing = t < 0.5f;
         if (_climb <= 0.2f || (pressing && !_pressing[hand])) _palm[hand] = next;
@@ -311,7 +311,7 @@ public partial class LedgeHands : Node
             (_ray.From, _ray.To, _ray.CollisionMask) = (shoulder, shoulder + way.Normalized() * TouchRange, Motor.WorldMask);
             using var hit = Motor.Body.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
             if (hit.Count == 0) continue;
-            Vector3 at = hit["position"].AsVector3(), n = hit["normal"].AsVector3();
+            Vector3 at = hit[RayHit.Position].AsVector3(), n = hit[RayHit.Normal].AsVector3();
             if (Mathf.Abs(n.Y) > 0.3f || at.DistanceTo(shoulder) >= nearest) continue;
             (point, normal, nearest) = (at, n, at.DistanceTo(shoulder));
         }

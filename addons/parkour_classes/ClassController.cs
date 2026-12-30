@@ -326,7 +326,7 @@ public partial class ClassController : Node
             at = eye + look * 45f;
             using var query = PhysicsRayQueryParameters3D.Create(eye, at, 1, new Godot.Collections.Array<Rid> { Self.Body.GetRid() });
             using var hit = Self.Body.GetWorld3D().DirectSpaceState.IntersectRay(query);
-            if (hit.Count > 0) at = hit["position"].AsVector3();
+            if (hit.Count > 0) at = hit[RayHit.Position].AsVector3();
         }
         if (IsInstanceValid(Target)) at += Blur(from, at);
         if (speed <= 0f) return at;

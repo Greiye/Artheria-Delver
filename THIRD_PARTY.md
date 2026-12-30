@@ -120,6 +120,8 @@ SOFTWARE.
 
 The weapons and the armor in `addons/parkour_weapons/models` (`*.glb`) were generated with [Marmor](https://github.com/AndreaDev3D/Marmor) (GPL-3.0) from our own `.marmor` files beside them, by `tools/gen_weapon_models.mjs`. Only the output is in the game; none of Marmor's code is.
 
+The steam wagon (`addons/steam_wagon/models/steam-wagon.glb`) was made the same way from `steam-wagon.marmor`, by `tools/gen_vehicle_models.mjs`.
+
 ## Manhattan
 
 `addons/parkour_movement/climbing/ParkourMotor.Rope.cs` follows the "Kestrel" swing of [Manhattan](https://patch.gg/play/blendi/manhattan) 1.1.0 (`swing/physics.js`, `swing/aim.js`): the anchor search, the line that takes itself in over the ground, the speed gained on the way down and the kick on letting go. Rewritten in C# and scaled down to this body.

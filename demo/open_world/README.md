@@ -8,7 +8,7 @@ Start menu, Works In Progress. 256 x 256 m in 16 cells, nothing generated: every
 | Their stand-ins | `far/`, made from the cells: `godot --headless --path . -s tools/open_world/far_meshes.gd` after changing one |
 | People's paths and spots | `town.tscn`: `TownWay` corners with the names they lead to, `TownSpot` places with what is done there and in which segments |
 | Beyond the edge | `surround.tscn` |
-| What brings it together | `OpenWorld.cs`: rides, light by segment, water, journal |
+| What brings it together | `OpenWorld.cs`: rides (the steam wagon's coal, water and post are `WagonYard.cs`), light by segment, water, journal |
 
 `OpenWorld.Now.Segment` is the part of the day the story has reached: Morning, Market, Dusk or Night. Nothing counts time. The bell in the market sets it here until the story does.
 

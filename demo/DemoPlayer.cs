@@ -995,6 +995,7 @@ public partial class DemoPlayer : CharacterBody3D
         { hud.Append("Stamina "); AppendNum(hud, Motor.Stamina * 100f, "0"); hud.Append("%\n"); }
         if (MetersOnScreen && Motor.LimitedGrip && Motor.Grip < 1f)
         { hud.Append("Grip "); AppendNum(hud, Motor.Grip * 100f, "0"); hud.Append("%, "); AppendNum(hud, Motor.Grip * row.GripTime, "0"); hud.Append(" s left\n"); }
+        if (Ride is SteamPower.ISteamDriven steam) SteamHud(hud, steam);
         if (Motor.IsHanging) hud.Append(Say("On ledge: sideways to shimmy, {jump} up / to the side / away, {slide} drop"));
         if (Motor.IsLimbClimbing) hud.Append(Say("Climbing: push to move. Hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} to place one limb. {jump} springs up, {slide} lets go")).Append(Drag.Enabled ? "Drag a hand or foot onto a hold with the mouse. Hold the right button to look\n" : "");
         if (Motor.IsRopeSwinging) hud.Append(Say("On the line: push to swing, let go of {rope_swing} on the way up, early to go far, late to go high. Push hard to one side at a wall's end to go round it"));

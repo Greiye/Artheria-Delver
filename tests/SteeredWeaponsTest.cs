@@ -42,6 +42,7 @@ public partial class SteeredWeaponsTest : Node
             Check("The hall has one of each", Classes.Carried.Select(i => i.Id).SequenceEqual(SteeredWeapon.All.Select(k => k.Id)), string.Join(' ', Classes.Carried.Select(i => i.Id)));
             foreach (var kind in SteeredWeapon.All) await Each(kind);
             await Twins();
+            await Bodies();
             await Choosing();
             await OtherClasses();
             await PickedUp();
@@ -184,6 +185,43 @@ public partial class SteeredWeaponsTest : Node
     }
 
     // The draw button held: the wheel, the right stick, and letting go
+    // The body behind the weapon. Looks only: what it hits and stops is as above
+    private async Task Bodies()
+    {
+        var arms = _player.SwordArms;
+        var skeleton = _player.Weapons.Skeleton;
+        int hand = Enumerable.Range(0, skeleton.GetBoneCount()).First(i => skeleton.GetBoneName(i).EndsWith("LeftHand"));
+        Vector3 LeftHand() => _player.GlobalTransform.Orthonormalized().AffineInverse() * (skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(hand).Origin);
+        float OffShaft() { Vector3 to = skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(hand).Origin - arms.Mesh.GlobalPosition, way = arms.Mesh.GlobalBasis.Z.Normalized(); return (to - way * to.Dot(way)).Length(); }
+        async Task<float> Trailed(int frames) { float most = 0f; for (int i = 0; i < frames; i++) { await Frames(1); most = Mathf.Max(most, arms.Trail.Length()); } return most; }
+
+        await Ready(SteeredWeapon.Named(WeaponFamiliarity.Halberd));
+        Lean(0.9f, 0.3f);
+        await Frames(45);
+        float right = arms.Body.Twist;
+        Lean(-0.9f, 0.3f);
+        float heavy = await Trailed(45);
+        float left = arms.Body.Twist, settled = arms.Trail.Length();
+        Check("The chest turns after the weapon, either way", right < -0.15f && left > 0.15f, $"{right:0.00} to the right, {left:0.00} to the left");
+        Check("A halberd trails where it is steered, and comes to rest there", heavy > 0.08f && settled < 0.03f, $"{heavy:0.00} m behind at most, {settled:0.000} m at rest");
+        Check("Both hands are on its shaft", OffShaft() < 0.16f, $"left hand {OffShaft():0.00} m from the shaft");
+        Lean(-0.9f, 0.3f);
+        await Tap(ClassController.SwingAction);
+        float step = 0f;
+        for (int i = 0; i < 50; i++) { await Frames(1); step = Mathf.Min(step, (_player.GlobalBasis.Orthonormalized().Inverse() * arms.Body.Step).Z); }
+        Check("The hips go into a swing", step < -0.04f, $"{step:0.000} m");
+        await Frames(30);
+
+        await Ready(SteeredWeapon.Named(WeaponFamiliarity.Knife));
+        Lean(0.9f, 0.3f);
+        await Frames(45);
+        Lean(-0.9f, 0.3f);
+        float light = await Trailed(45);
+        Check("A dagger hardly trails at all", light < heavy * 0.5f && light < 0.05f, $"{light:0.000} m, the halberd {heavy:0.00}");
+        Check("Its other hand is out for balance", LeftHand().X < -0.2f && LeftHand().Y > 0.85f, $"{LeftHand():0.00}");
+        Free();
+    }
+
     private async Task Choosing()
     {
         await Away();

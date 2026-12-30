@@ -23,6 +23,8 @@ public partial class EnemySpacingTest : Node
     public override async void _Ready()
     {
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..];
+        OptionsStore.File = "user://enemy_spacing_test.cfg";      // not what another run has set meanwhile
+        GD.Seed(7);
         try
         {
             if (only is null or "ring") await Ring();

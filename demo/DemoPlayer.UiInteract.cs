@@ -112,6 +112,8 @@ public partial class DemoPlayer
         _promptAnchor = chosen.At;
         string prompt = chosen.Target != null ? chosen.Target.Prompt() : $"Pick up {chosen.Prop.Kind.Name}";
         InteractPrompt = _promptText = $"[{MoveList.ButtonFor(InteractAction, _usingPad)}] {prompt}";
+        // The same button on a pad ends whoever is on their knees in front of you
+        if (Classes.Fallen != null && _usingPad) { InteractPrompt = _promptText = ""; return; }
         if (!Input.IsActionJustPressed(ButtonMap.Id(InteractAction))) return;
         _interactFired = true;
         Classes.Mute(PadSlot.X);

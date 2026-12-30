@@ -94,7 +94,6 @@ public partial class DelveIntro : Node3D
     public override void _Ready()
     {
         _limbs = Player.Motor.LimbClimbing;
-        Player.Classes.Spared += Spared;
         AddChild(Dialogue = new Conversation { Player = Player, Things = what => _goods.TryGetValue(what, out var goods) ? (goods.At, what is "staff" or "spear" ? 1.25f : 1f) : null });
         Talk.Agreed += tier => _agreed = tier;
         AddChild(_screen = new CampaignScreen());
@@ -147,7 +146,6 @@ public partial class DelveIntro : Node3D
         Dismiss();
         Night(false);
         if (!IsInstanceValid(Player)) return;
-        Player.Classes.Spared -= Spared;
         Player.Motor.LimbClimbing = _limbs;
         if (Player.Bare) Player.Bare = false;
         Player.ProcessMode = ProcessModeEnum.Inherit;
@@ -683,8 +681,6 @@ public partial class DelveIntro : Node3D
             else if (!foe.Brain.Fighting) foe.Brain.Notice(Self);
         }
     }
-
-    private void Spared(Combatant foe) { if (_foes.Any(f => f.Combatant == foe)) foe.Yielded = ForGood; }
 
     private void Dismiss()
     {

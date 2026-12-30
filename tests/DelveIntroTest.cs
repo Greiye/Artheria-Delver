@@ -100,7 +100,7 @@ public partial class DelveIntroTest : Node
     {
         foe.Combatant.Invulnerable = 0f;
         foe.Combatant.Tough = false;
-        foe.Combatant.Take(new HitInfo { Damage = 9999f, Unblockable = true, Source = null });
+        foe.Combatant.Take(new HitInfo { Damage = 9999f, Unblockable = true, Source = Self });
     }
 
     private async Task Run()

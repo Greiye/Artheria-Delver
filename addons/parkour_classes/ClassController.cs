@@ -72,7 +72,7 @@ public partial class ClassController : Node
     private readonly System.Collections.Generic.HashSet<PadSlot> _muted = new();
     public void Mute(PadSlot slot) => _muted.Add(slot);      // the context button took this press (X/E interact)
     public void UnmuteAll() => _muted.Clear();
-    public bool Muted(PadSlot slot) => _muted.Contains(slot);
+    public bool Muted(PadSlot slot) => _muted.Contains(slot) || (Fallen != null && slot is KillSlot or KnockOutSlot);
     public bool DrawsAndActs(PadSlot slot) => !InCombat && Kit != null && Taken?.Invoke(slot) != true && !Muted(slot) && slot is PadSlot.LT or PadSlot.RT or PadSlot.X && Able && !Limp && (Upright || (Kit.TriggersInMotion && slot != PadSlot.X));
     private bool Upright => Motor.FreeToAct || Motor.IsRolling || Motor.IsDashing;
     private bool Limp => Motor.IsLimbClimbing || Motor.IsRagdolling || Motor.IsFallen;
@@ -231,6 +231,7 @@ public partial class ClassController : Node
         TickLean(dt);
         if (Kit == null) return;
         FeelLanding();
+        TickFallen(dt);
 
         if (Pad == null && Input.IsActionJustPressed(ButtonMap.Id(LockAction))) ToggleLock();
         else if (Pad == null && Array.Exists(Kit.Actions, a => DrawsAndActs(a.Slot) && Input.IsActionJustPressed(a.Name)) && !ParkourPressed()) Draw();
@@ -267,6 +268,7 @@ public partial class ClassController : Node
         if (ContextTakes) Motor.RagdollAction = ButtonMap.Id(Unused);
         if (BlocksJump) Motor.JumpAction = ButtonMap.Id(Unused);
         if (slide != null) Motor.SlideAction = slide;
+        HushFallen();
         Pad?.EndFrame();
     }
 
@@ -445,7 +447,7 @@ public partial class ClassController : Node
     private bool IsFoe(Node node, out Combatant foe)
     {
         foe = node as Combatant;
-        return foe != null && foe != Self && foe.Team != Self.Team && foe.IsAlive && !foe.IsQueuedForDeletion() && !foe.Body.IsQueuedForDeletion();
+        return foe != null && foe != Self && foe.Team != Self.Team && foe is { IsAlive: true, Downed: false } && !foe.IsQueuedForDeletion() && !foe.Body.IsQueuedForDeletion();
     }
 
     public bool TakesLook => Kit is { TakesLook: true };

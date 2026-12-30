@@ -353,6 +353,7 @@ public partial class Chapter1 : Node3D
             _golemTick = 8f;
             var squad = new EnemySquad(new EnemyTuning { GetUp = false, Sight = 30f }) { Spares = Player.OffLimits };
             var foe = Player.MakeFoe("Fighter", GlobalPosition + new Vector3(-5, -11.8f, 56), squad, Mathf.Pi);
+            foe.Human = false;      // stone
             _foes.Add(foe);
             foe.Brain.Notice(Self);
             _sentinels.Add(foe);

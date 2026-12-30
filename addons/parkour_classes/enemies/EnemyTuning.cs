@@ -13,6 +13,7 @@ public class EnemyTuning
     public bool Surround { get; set; } = true;          // one gets behind, the rest spread out. Off, each circles as it likes
     public bool GetUp { get; set; } = true;             // some time after they are beaten
     public bool Mind { get; set; } = true;              // hear, get suspicious, learn a foe's favourite blow and hold grudges
+    public bool Kneel { get; set; } = true;             // people go down on their knees at the end, rather than dying of the blow
     public bool Tough { get; set; } = true;             // the types and leaders that are so can only be finished off balance
     public bool LearnRepeats { get; set; } = true;      // the third of the same blow in a row is likelier to be stopped
     public bool ShowThoughts { get; set; }              // what each is doing, over its head

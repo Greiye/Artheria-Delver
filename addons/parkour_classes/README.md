@@ -480,7 +480,9 @@ Kits write their strikes quick. `CombatTempo.Apply` makes them slower as `Strike
 ## The context button
 
 LB does something of its own when there is something to do, and the pad on screen says what. Otherwise it is the class's button as before.
-In order: finish or spare someone who is off balance, the class's own move, kick the furniture in front of you while locked on.
+In order: finish someone who is off balance, the class's own move, kick the furniture in front of you while locked on.
+
+People with `Combatant.Kneels` (enemies by default, `EnemyTuning.Kneel`) go down on their knees at no health and stay there. Hold X to kill, Y to knock out (`HoldToEnd`, 0.6 s); a tap does nothing. They are out of the fight either way. Pits, falls, pierced organs and finishing moves still end them at once.
 
 | Class | When | LB |
 |---|---|---|

@@ -114,7 +114,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         Play("idle");
         _anim.Advance(GD.Randf() * 2f);
 
-        Combatant.Died += () => { _down = DownTime; Striker.Cancel(); CollisionLayer = 0; if (IsCrawling) { StopCrawling(); _onFront = true; OneShot("fall_front", 3.84f, 3.85f, 0.05f, 0.3f); } else if (Combatant.HeldPoseWeight > 0.5f) LieAsHeld(); else if (!_floored) OneShot("fall_back", 0.06f, 0.56f, 0.6f); _floored = true; };
+        Combatant.WentDown += () => { Striker.Cancel(); _lock = 0f; };
+        Combatant.Died += () => { _down = DownTime; Striker.Cancel(); CollisionLayer = 0; if (IsCrawling) { StopCrawling(); _onFront = true; OneShot("fall_front", 3.84f, 3.85f, 0.05f, 0.3f); } else if (Combatant.HeldPoseWeight > 0.5f) LieAsHeld(); else if (Current == "yield") { _onFront = true; OneShot("fall_front", 1.7f, 3.85f, 0.7f, 0.15f); } else if (!_floored) OneShot("fall_back", 0.06f, 0.56f, 0.6f); _floored = true; };
         Combatant.Struck += Feel;
         Striker.Started += Swing;
     }

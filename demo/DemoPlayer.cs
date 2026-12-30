@@ -80,6 +80,8 @@ public partial class DemoPlayer : CharacterBody3D
         if (GetNodeOrNull<GripMeter>("GripMeter") is { } grip) grip.Enabled = _metersOnScreen;
         if (!_metersOnScreen) _eventTimer = 0f;
     }
+    public LimbDrag Drag => _drag ??= GetNode<LimbDrag>("LimbDrag");
+    private LimbDrag _drag;
     public SoldierAnimator Animator => _animator ??= (SoldierAnimator)GetNode("Animator");
     private SoldierAnimator _animator;
 
@@ -591,7 +593,7 @@ public partial class DemoPlayer : CharacterBody3D
         if (e is InputEventJoypadButton || e is InputEventJoypadMotion { AxisValue: > 0.3f or < -0.3f }) _usingPad = true;
         else if (e is InputEventKey or InputEventMouseButton) _usingPad = false;
 
-        if (e is InputEventMouseButton { Pressed: true })
+        if (e is InputEventMouseButton { Pressed: true } && !Drag.IsActive)
             Input.MouseMode = Input.MouseModeEnum.Captured;
 
         if (ButtonMap.Hit(e, "agility_up")) Motor.Agility.Rating = Mathf.Min(Motor.Agility.Rating + 1, AgilityTable.Max);
@@ -930,7 +932,7 @@ public partial class DemoPlayer : CharacterBody3D
         if (MetersOnScreen && Motor.LimitedGrip && Motor.Grip < 1f)
         { hud.Append("Grip "); AppendNum(hud, Motor.Grip * 100f, "0"); hud.Append("%, "); AppendNum(hud, Motor.Grip * row.GripTime, "0"); hud.Append(" s left\n"); }
         if (Motor.IsHanging) hud.Append(Say("On ledge: sideways to shimmy, {jump} up / to the side / away, {slide} drop"));
-        if (Motor.IsLimbClimbing) hud.Append(Say("Climbing: push to move. Hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} to place one limb. {jump} springs up, {slide} lets go"));
+        if (Motor.IsLimbClimbing) hud.Append(Say("Climbing: push to move. Hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} to place one limb. {jump} springs up, {slide} lets go")).Append(Drag.Enabled ? "Drag a hand or foot onto a hold with the mouse. Hold the right button to look\n" : "");
         if (Motor.IsOnBar) hud.Append(Say("On bar: push with the swing, {jump} lets go, {slide} drops"));
         if (Motor.IsOnPole) hud.Append(Say("On pole: forward climbs, back climbs down, sideways to go round, {jump} leaps, {slide} slides down"));
         if (Motor.IsOnZip) hud.Append(Say(Motor.IsZipping ? "Sliding: {slide} lets go, {jump} leaps off" : "On a line: push to climb along it, {slide} slides down, {jump} leaps off"));

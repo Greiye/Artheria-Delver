@@ -16,6 +16,8 @@ public class EnemyTuning
     public bool Kneel { get; set; } = true;             // people go down on their knees at the end, rather than dying of the blow
     public bool Tough { get; set; } = true;             // the types and leaders that are so can only be finished off balance
     public bool LearnRepeats { get; set; } = true;      // the third of the same blow in a row is likelier to be stopped
+    public bool Flees { get; set; } = true;             // frightened enough, they run for good. FearRules has the rest
+    public bool Panics { get; set; } = true;            // on fire, all but the steadiest run about until it is out
     public bool ShowThoughts { get; set; }              // what each is doing, over its head
 
     public float Health { get; set; } = 1f;             // these four multiply the class's own

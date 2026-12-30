@@ -36,7 +36,7 @@ public partial class LiquidHarm : Node
             (who.Wading, who.Swims) = (touch.Skin.Slow, touch.Depth > BuildingLiquids.Wade);
             float harm = _waiting.GetValueOrDefault(who) + touch.Skin.Damage * (float)delta;
             _waiting[who] = harm < TrapHarm.Portion ? harm : 0f;
-            if (touch.Skin.Harm == "" && touch.Depth > Splash) who.Burning = 0f;
+            if (touch.Skin.Harm == "" && touch.Depth > Splash) who.Soak();
             if (harm >= TrapHarm.Portion) who.Take(new() { Damage = harm, Unblockable = true, Burn = touch.Skin.Harm == "fire" ? 2f : 0f });
         }
     }

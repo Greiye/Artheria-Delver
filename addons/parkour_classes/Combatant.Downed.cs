@@ -16,7 +16,8 @@ public partial class Combatant
     {
         if (!IsAlive || Downed) return;
         (Downed, Guarding, Yielded, Health) = (true, false, float.PositiveInfinity, Mathf.Max(Health, 1f));
-        Stunned = Floored = Staggered = Asleep = Burning = Rooted = Slowed = Lured = Fooled = 0f;
+        Stunned = Floored = Staggered = Asleep = Burning = Rooted = Slowed = Chilled = Frozen = Shocked = Lured = Fooled = 0f;
+        Falls();
         WentDown?.Invoke();
     }
 

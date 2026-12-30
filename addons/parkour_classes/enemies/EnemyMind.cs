@@ -27,6 +27,7 @@ public sealed class EnemyMind
               "heard": { "lines": ["What was that?", "Someone there?", "I heard something."], "cooldown": 6 },
               "spotted": { "lines": ["There!", "Over there!", "I see you."], "priority": 2, "cooldown": 4 },
               "lost": { "lines": ["Where did they go?", "Lost them."], "priority": 1, "cooldown": 6 },
+              "breaks": { "lines": ["I'm done!", "Not worth it!", "Get away from me!"], "priority": 3, "cooldown": 1 },
               "read": { "lines": ["That one again.", "I know that one."], "cooldown": 10 }
             }
           },
@@ -130,6 +131,8 @@ public sealed class EnemyMind
         Group.Senses.Notice(IdOf(brain), IdOf(foe), "touch", 1);
         Group.Say("spotted", IdOf(brain));
     }
+
+    public void Breaks(EnemyBrain brain) => Group.Say("breaks", IdOf(brain));
 
     public void Lost(EnemyBrain brain, Combatant foe, bool escaped)
     {

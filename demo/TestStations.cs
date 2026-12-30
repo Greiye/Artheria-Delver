@@ -91,6 +91,7 @@ public partial class TestStations : Node3D
         new(TavernCampaign.Title, "Walk through the tavern, beat the waves in the back room, then the boss", 8, TavernCampaign.Start, Mathf.Pi),
         .. BuildingYard.Stations(),
         .. TestYard.Stations(),
+        StatusYard.Station,
         .. BasketballCourt.Stations(),
         .. RopeCourse.Stations(),
         .. WipBay.Stations(),       // last: these put a class on, which then has the say over agility
@@ -104,6 +105,7 @@ public partial class TestStations : Node3D
 
     public override void _Ready()
     {
+        AddChild(new StatusYard { Player = Player, Name = "StatusYard" });
         AddChild(new TestYard { Player = Player });   // the stat yard, south of the hall
         YardSign.Pedestal(this, StickStand, 0.95f);
         AddChild(new Interactable { Position = StickStand, AnchorHeight = 1.5f, Prompt = () => "Stick speed test", Act = () => StickTest.Begin(this) });

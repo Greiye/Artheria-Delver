@@ -59,8 +59,6 @@ public partial class Combatant : Node3D
     public float Stunned { get; set; }
     public float Invulnerable { get; set; }
     public bool Ducking { get; set; }               // blows pass overhead, but not one at the legs, a shot or a blade that reaches down
-    public float Marked { get; set; }               // takes more damage
-    public float Buffed { get; set; }               // deals more damage
 
     public float Exposed { get; set; }              // off balance after a shove: blows hurt far more
     public float Floored { get; set; }              // on their back after a throw. For the body's owner to show and to get up from
@@ -126,20 +124,12 @@ public partial class Combatant : Node3D
 
     // Seconds left of each, as above
     public float Parrying { get; set; }             // turns aside one attack from the front
-    public float Slowed { get; set; }
-    public float Rooted { get; set; }
-    public float Hasted { get; set; }
     public float Wading { get; set; } = 1f;         // the share of its speed left in water and the like. The host sets it
     public bool Swims { get; set; }                 // in too deep to stand. For the body's owner, who keeps it up
     public int SongLevel { get; set; } = 1;         // 1 to 3: how strong the song is that hastes, emboldens or slows it
-    public float Rallied { get; set; }              // gets its stamina back faster
-    public float LightFooted { get; set; }          // dodges and parkour cost it less
-    public float Firm { get; set; }                 // can't be thrown off balance
     public float MoveCost => LightFooted <= 0f ? 1f : SongLevel switch { 1 => 0.5f, 2 => 0.25f, _ => 0f };
     public void EndSong() => Hasted = Buffed = Slowed = Rallied = LightFooted = Firm = 0f;
-    public float Quicken => Hasted > 0f ? CombatRules.HasteBlows + CombatRules.PerLevel * (SongLevel - 1) : 1f;     // how much sooner its own attacks are done
-    public float Asleep { get; set; }               // on the floor until this runs out or something hits it
-    public float Burning { get; set; }
+    public float Quicken => (Hasted > 0f ? CombatRules.HasteBlows + CombatRules.PerLevel * (SongLevel - 1) : 1f) * Statuses.Tempo;     // how much sooner its own attacks are done
     public float Lured { get; set; }                // drawn to a noise. Players needn't mind it
     public Vector3 LuredTo { get; set; }
 
@@ -229,6 +219,7 @@ public partial class Combatant : Node3D
         {
             Parrying = 0f;
             if (!hit.Ranged) hit.Source?.Unbalance(CombatRules.ParryPoise, hit.Recover + CombatRules.ParryStun);
+            Hearten(FearRules.Parrying);
             Parried?.Invoke(hit);
             Struck?.Invoke(hit, HitResult.Evaded, 0f);
             return HitResult.Evaded;
@@ -237,7 +228,9 @@ public partial class Combatant : Node3D
         float damage = hit.OnBlade ? 0f : CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f, blade ? CombatRules.BlockedDamage : Leak);
         if (hit.Source is { Buffed: > 0f, SongLevel: > 1 } sung) damage = Mathf.Round(damage * (1f + CombatRules.PerLevel * (sung.SongLevel - 1) / CombatRules.BuffedMult));
         if (hit.Source is { Might: not 1f }) damage = Mathf.Round(damage * hit.Source.Might);
-        if (Exposed > 0f) damage = Mathf.Round(damage * CombatRules.ExposedMult);
+        bool iced = Frozen > 0f;
+        if (Exposed > 0f || iced) damage = Mathf.Round(damage * CombatRules.ExposedMult);
+        if (iced && hit.Poise >= ShatterPoise) Thaw();
         // A guard is held up with the arms, so they take what gets through
         var on = hit.Boxing ? [hit.BodyShot ? BodyZone.Torso : BodyZone.Head] : blocked ? Wounds.Arms : hit.On ?? [BodyZone.Torso];
         float costs = 1f;
@@ -295,9 +288,7 @@ public partial class Combatant : Node3D
             Stunned = Mathf.Max(Stunned, stun);
             // With nothing left to take, the next one has them reeling
             if (spent) Unbalance(Poise, 0f); else if (poise >= armour) Unbalance(poise, 0f);
-            Slowed = Mathf.Max(Slowed, hit.Slow);
-            Rooted = Mathf.Max(Rooted, hit.Root);
-            Burning = Mathf.Max(Burning, hit.Burn);
+            Afflict(hit);
             if (hit.Floor > 0f) (Floored, Stunned) = (Mathf.Max(Floored, hit.Floor), Mathf.Max(Stunned, hit.Floor));
             if (stun > 0f) Guarding = false;
         }
@@ -305,9 +296,11 @@ public partial class Combatant : Node3D
         if (hit.Drain > 0f) Wind(hit.Drain * (blocked ? 0.5f : 1f));
         var result = blocked ? HitResult.Blocked : HitResult.Hit;
         Struck?.Invoke(hit, result, damage);
+        if (hit.Source is { } by) (_sinceBlow, by._sinceBlow) = (0f, 0f);
+        if (!blocked) { Frighten(damage / MaxHealth * FearRules.Hurt); hit.Source?.Hearten(FearRules.Hitting); }
         if (IsAlive) Grips.Test(this, hit, result, grip);
         if (small.Weapon || small.Part != null) HitSmall(small, hit);
-        if (!IsAlive) { Guarding = false; Died?.Invoke(); }
+        if (!IsAlive) { Guarding = false; Falls(); Died?.Invoke(); }
         else if (down) GoDown();
         return result;
     }
@@ -455,7 +448,7 @@ public partial class Combatant : Node3D
     {
         if (Kneels && !Downed && !sure && !Endless && !Tough && Health - damage <= 0f) { Health = 1f; GoDown(); return; }
         Health = Mathf.Max(sure && !Endless ? 0f : Least, Health - damage);
-        if (!IsAlive) { Guarding = false; Died?.Invoke(); }
+        if (!IsAlive) { Guarding = false; Falls(); Died?.Invoke(); }
     }
 
     public Action TooTired { get; set; }
@@ -483,19 +476,13 @@ public partial class Combatant : Node3D
         _knocked *= Mathf.Exp(-8f * dt);
         _sinceHit += dt;
         if (_knocked.LengthSquared() < 0.01f) _knocked = Vector3.Zero;
-        if (Asleep > 0f) (Asleep, Stunned, Floored, Guarding) = (Mathf.Max(0f, Asleep - dt), Mathf.Max(Stunned, 0.15f), Mathf.Max(Floored, 0.15f), false);
+        TickStatuses(dt);
+        TickFear(dt);
         Stunned = Mathf.Max(0f, Stunned - dt);
         Invulnerable = Mathf.Max(0f, Invulnerable - dt);
-        Marked = Mathf.Max(0f, Marked - dt);
-        Buffed = Mathf.Max(0f, Buffed - dt);
         Exposed = Mathf.Max(0f, Exposed - dt);
         Floored = Mathf.Max(0f, Floored - dt);
         Parrying = Mathf.Max(0f, Parrying - dt);
-        Slowed = Mathf.Max(0f, Slowed - dt);
-        Rooted = Mathf.Max(0f, Rooted - dt);
-        Hasted = Mathf.Max(0f, Hasted - dt);
-        (Rallied, LightFooted, Firm) = (Mathf.Max(0f, Rallied - dt), Mathf.Max(0f, LightFooted - dt), Mathf.Max(0f, Firm - dt));
-        if (Slowed <= 0f && Hasted <= 0f && Buffed <= 0f && Rallied <= 0f && LightFooted <= 0f && Firm <= 0f) SongLevel = 1;
         Lured = Mathf.Max(0f, Lured - dt);
         Breathless = Mathf.Max(0f, Breathless - dt);
         Fooled = Mathf.Max(0f, Fooled - dt);
@@ -503,16 +490,11 @@ public partial class Combatant : Node3D
         if (Stamina >= FullStamina * DodgeRules.TiredBelow) Tired = false;
         if (Staggered > 0f) { if ((Staggered = Mathf.Max(0f, Staggered - dt)) <= 0f) Poise = MostPoise; }
         else if (!Guarding) Poise = Mathf.Min(MostPoise, Poise + (_sinceHit > CombatRules.RestAfter ? CombatRules.RestedRegrowth : CombatRules.PoiseRegrowth) * dt);
-        if (Burning > 0f)
-        {
-            Burning = Mathf.Max(0f, Burning - dt);
-            if ((_burn += dt) >= CombatRules.BurnEvery) { _burn = 0f; Suffer(CombatRules.BurnDamage); }
-        }
         if (Wounds.Enabled && IsAlive && !Downed && Wounds.Tick(dt) is > 0f and var lost) Lose(lost);
         if (!Downed) TickOrgans(dt);
         Yielded = Mathf.Max(0f, Yielded - dt);
         if (HeldBy == null) (HeldPoseWeight, Lean) = (Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f), Lean * Mathf.Exp(-8f * dt));
-        if (Resting && Breathless <= 0f && IsAlive) Stamina = Mathf.Min(Mathf.Max(FullStamina, Stamina), Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * (Rallied > 0f ? CombatRules.Rally * (1f + CombatRules.RallyPerLevel * (SongLevel - 1)) : 1f) * Stats.Regrowth * (HasOrgans ? Organs.Regrowth : 1f) * dt);
+        if (Resting && Breathless <= 0f && IsAlive) Stamina = Mathf.Min(Mathf.Max(FullStamina, Stamina), Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * Statuses.Breath * (Rallied > 0f ? CombatRules.Rally * (1f + CombatRules.RallyPerLevel * (SongLevel - 1)) : 1f) * Stats.Regrowth * (HasOrgans ? Organs.Regrowth : 1f) * dt);
     }
 
     // Back up after being beaten, by itself or by somebody's help
@@ -532,10 +514,12 @@ public partial class Combatant : Node3D
         Stamina = FullStamina;
         Guarding = false;
         Resting = true;
-        Stunned = Invulnerable = Marked = Buffed = Exposed = Floored = Yielded = BlowIn = 0f;
+        Stunned = Invulnerable = Exposed = Floored = Yielded = BlowIn = 0f;
         FaceDown = Tired = Downed = KnockedOut = false;
         (Avoiding, Lunge) = (Avoid.None, Vector3.Zero);
-        Parrying = Slowed = Rooted = Hasted = Rallied = LightFooted = Firm = Lured = Burning = Staggered = Shield = Asleep = 0f;
+        Parrying = Lured = Staggered = Shield = _iceproof = _shockproof = Fear = 0f;
+        Statuses.Clear();
+        (Routed, Left, _sinceBlow) = (false, false, 100f);
         Poise = MostPoise;
         HeldPoseWeight = 0f;
         _knocked = Vector3.Zero;

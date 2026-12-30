@@ -72,6 +72,7 @@ public static class TrapHarm
             Cuts = hit.Harm is "slash" or "pierce",
             Burn = hit.Harm == "fire" ? 2f : 0f,
             Slow = hit.Harm == "shock" ? 0.6f : 0f,
+            Shock = hit.Harm == "shock" ? 0.3f : 0f,
             Knockback = hit.Trap.Lasting ? 0f : hit.Harm == "crush" ? 5f : 1.5f,
             Poise = hit.Trap.Lasting ? 0f : health * 0.6f,
             Stun = hit.Trap.Lasting ? 0f : 0.25f,

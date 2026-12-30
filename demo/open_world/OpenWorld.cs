@@ -341,6 +341,7 @@ public partial class OpenWorld : Node3D
         Vector3 at = who.Body.GlobalPosition - GlobalPosition;
         float deep = at.X is > RiverFrom and < RiverTo ? WaterAt - at.Y : 0f;
         bool rides = who == Player.Classes.Self && Player.Ride != null;
+        if (!rides && deep > 0.3f) who.Soak();
         (who.Wading, who.Swims) = rides || deep <= 0.1f ? (1f, false) : (Mathf.Lerp(0.9f, 0.55f, Mathf.Min(deep / BuildingModule.BuildingLiquids.Wade, 1f)), deep > BuildingModule.BuildingLiquids.Wade);
     }
 

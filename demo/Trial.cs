@@ -10,7 +10,8 @@ public partial class Trial : CanvasLayer
     public readonly record struct Gate(string Name, Vector3 Min, Vector3 Max, Vector3 Back, float Yaw, bool Air = false, bool Wall = false);
 
     // Times in seconds, whole run. First guesses: the test's bot runs these in 20.6, 15.0, 15.3 and 50.6 s; gold is about 1.1 times that, silver 1.4, bronze 2. NoFloor: touching the hall floor sends the player back to the last checkpoint
-    public sealed record Course(string Title, string Hint, int Rating, bool NoFloor, float Gold, float Silver, float Bronze, Vector3 Start, float Yaw, Gate[] Gates)
+    // Drop: how far below the last checkpoint sends the player back to it, 0 for never. Climb: with limb climbing on
+    public sealed record Course(string Title, string Hint, int Rating, bool NoFloor, float Gold, float Silver, float Bronze, Vector3 Start, float Yaw, Gate[] Gates, float Drop = 0f, bool Climb = false)
     {
         public string Medal(float time) => time <= Gold ? "Gold" : time <= Silver ? "Silver" : time <= Bronze ? "Bronze" : "";
     }
@@ -67,6 +68,7 @@ public partial class Trial : CanvasLayer
 
     public int Step { get; private set; }
     public float Time { get; private set; }
+    public int Falls { get; private set; }
     public bool Finished => Step >= Run.Gates.Length;
     public bool Counts { get; private set; } = true;    // not after a change of agility or class, or with magic
     public string Text => _text.Text;
@@ -76,12 +78,15 @@ public partial class Trial : CanvasLayer
     private string _task;
     private int _hadRating;
     private LocomotionMode _hadMode;
+    private bool _hadLimbs;
 
-    public static Trial Begin(DemoPlayer player, int index)
+    public static Trial Begin(DemoPlayer player, int index) => Begin(player, All[index]);
+
+    public static Trial Begin(DemoPlayer player, Course run)
     {
         var map = player.GetParent();
         foreach (var old in map.GetChildren().OfType<Trial>()) old.Free();
-        var trial = new Trial { Player = player, Run = All[index] };
+        var trial = new Trial { Player = player, Run = run };
         map.AddChild(trial);
         return trial;
     }
@@ -120,6 +125,8 @@ public partial class Trial : CanvasLayer
         (_hadRating, _hadMode) = (Player.Motor.Agility.Rating, Player.Motor.Mode);
         Player.Motor.Agility.Rating = Run.Rating;
         Player.Motor.Mode = LocomotionMode.Parkour;
+        _hadLimbs = Player.Motor.LimbClimbing;
+        if (Run.Climb) Player.Motor.LimbClimbing = true;
         Player.Task = _task = $"{Run.Title}: {Run.Hint}. Gold {Run.Gold:0} s, silver {Run.Silver:0} s, bronze {Run.Bronze:0} s. Starting over goes back to the last checkpoint";
         Player.GoTo(Run.Start, Run.Yaw, Run.Rating);
         Show();
@@ -130,6 +137,7 @@ public partial class Trial : CanvasLayer
         if (!IsInstanceValid(Player)) return;
         Player.Motor.Agility.Rating = _hadRating;
         Player.Motor.Mode = _hadMode;
+        Player.Motor.LimbClimbing = _hadLimbs;
         if (Player.Task == _task) Player.Task = "";
     }
 
@@ -152,6 +160,7 @@ public partial class Trial : CanvasLayer
             if (Finished) Finish();
         }
         else if (Run.NoFloor && Player.IsOnFloor() && at.Y < 0.25f) Player.Respawn();
+        else if (Run.Drop > 0f && at.Y < (Step > 0 ? Run.Gates[Step - 1].Back.Y : Run.Start.Y) - Run.Drop) { Falls++; Player.Respawn(); }
         Show();
     }
 

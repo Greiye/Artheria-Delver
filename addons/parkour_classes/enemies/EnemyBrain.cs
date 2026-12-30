@@ -611,7 +611,7 @@ public sealed partial class EnemyBrain
         _round = wet ? 2f : _round - 0.1f;
         if (_round > 0f)
             foreach (float turn in new[] { 0f, 35f, 75f, 115f, 150f })
-                if (wish.Rotated(Vector3.Up, Mathf.DegToRad(turn * _side)) is var round && Clear(round)) return round;
+                if (wish.Rotated(Vector3.Up, Mathf.DegToRad(turn * _side)) is var round && Clear(round, ahead)) return round;
         foreach (float turn in new[] { 0f, 35f * _turn, -35f * _turn, 75f * _turn, -75f * _turn, 115f * _turn, -115f * _turn })
         {
             Vector3 way = wish.Rotated(Vector3.Up, Mathf.DegToRad(turn));

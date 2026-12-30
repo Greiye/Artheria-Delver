@@ -81,13 +81,22 @@ public partial class WorldStreamTest : OpenWorldProbe
         cells.ResetMeasure();
         var seen = new HashSet<Vector2I>();
         float low = 0f, worst = 0f;
+        int over = 0;
+        var paused = System.GC.GetTotalPauseDuration();
+        var slow = new List<string>();
+        string lastIn = "none";
+        cells.Entered += (at, _) => lastIn = $"{at}";
+        int gen0 = System.GC.CollectionCount(0);
         ulong was = Time.GetTicksUsec();
         void Watch()
         {
             seen.Add(cells.CellAt(Player.GlobalPosition));
             low = Mathf.Min(low, Local(World.Horse.GlobalPosition).Y);
             ulong now = Time.GetTicksUsec();
-            (worst, was) = (Mathf.Max(worst, (now - was) / 1000f), now);
+            float took = (now - was) / 1000f;
+            if (took > 33f) { over++; if (slow.Count < 12) slow.Add($"{took:0} ms at {Me.X:0},{Me.Z:0}, last in {lastIn}, {(System.GC.GetTotalPauseDuration() - paused).TotalMilliseconds:0} of it garbage collection"); }
+            paused = System.GC.GetTotalPauseDuration();
+            (worst, was) = (Mathf.Max(worst, took), now);
         }
         Vector3 P(float x, float z) => new(x, 0f, z);
         Vector3[] way = [P(96, 126), P(96, 97), P(66, 96), P(62.5f, 66), P(62, 58), P(66, 66), P(66, 95), P(28, 96), P(28, 134), P(28, 196), P(28, 218), P(62, 220), P(96, 216), P(96, 223.5f), P(126, 224), P(156, 224), P(192, 224), P(204, 222), P(202, 190), P(180, 172), P(182, 150), P(201.5f, 140), P(201.5f, 100), P(190, 96), P(188, 66), P(194, 56), P(201.5f, 30), P(204, 5), P(224, 4), P(224, 34), P(224, 68), P(226, 118), P(224, 130)];
@@ -100,6 +109,7 @@ public partial class WorldStreamTest : OpenWorldProbe
         Check("through the cells", seen.Count == 16, $"{seen.Count}, not {string.Join(" ", cells.Cells.Except(seen))}");
         Check("the horse never went through the ground", low > -0.3f, $"lowest {low:0.00}");
         Check("no step over 33 ms from streaming", cells.SlowestStep < 33f, $"slowest {cells.SlowestStep:0.0} ms, ground waited for {cells.Forced} times, slowest whole frame {worst:0.0} ms, no graphics card");
+        GD.Print($"      {over} whole frames over 33 ms, {System.GC.CollectionCount(0) - gen0} collections: {string.Join("; ", slow)}");
         // Left standing far off, the horse keeps its cell
         Player.ThrowOff();
         var stable = cells.CellAt(World.Horse.GlobalPosition);

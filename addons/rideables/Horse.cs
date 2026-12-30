@@ -88,7 +88,7 @@ public partial class Horse : Mount
             Speed = Mathf.Clamp(went, 0f, Speed);
         }
         _carried = false;
-        for (int i = 0; i < GetSlideCollisionCount(); i++) _carried |= GetSlideCollision(i).GetCollider() is AnimatableBody3D;
+        for (int i = 0; i < GetSlideCollisionCount(); i++) { using var touch = GetSlideCollision(i); _carried |= touch.GetCollider() is AnimatableBody3D; }
         if (IsOnFloor() && Speed == 0f && want == 0f) _fall = 0f;
         Animate(delta);
     }
@@ -101,8 +101,8 @@ public partial class Horse : Mount
         {
             Vector3 over = GlobalPosition + nose * Mathf.Min(at, far) + Vector3.Up * 1.2f;
             // Ground may slope: so much more is allowed the further away it is
-            var under = Ray(over, over + Vector3.Down * (1.2f + MaxDrop + Mathf.Max(0f, at - 1.2f) * 0.5f));
-            if (under.Count == 0 || (Shuns?.Invoke((Vector3)under["position"]) ?? false)) return true;
+            bool ground = Hits(over, over + Vector3.Down * (1.2f + MaxDrop + Mathf.Max(0f, at - 1.2f) * 0.5f), out Vector3 under);
+            if (!ground || (Shuns?.Invoke(under) ?? false)) return true;
         }
         return false;
     }

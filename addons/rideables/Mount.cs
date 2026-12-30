@@ -45,10 +45,23 @@ public abstract partial class Mount : CharacterBody3D, IRideable
         Rider = null;
     }
 
-    protected Godot.Collections.Dictionary Ray(Vector3 from, Vector3 to)
+    // One question kept and asked again: new ones every step would pile up for the garbage collector
+    private readonly PhysicsRayQueryParameters3D _ray = new();
+    private Node3D _asked;
+    private bool _ready;
+
+    protected bool Hits(Vector3 from, Vector3 to, out Vector3 at)
     {
-        var ignore = new Godot.Collections.Array<Rid> { GetRid() };
-        if (Rider is CollisionObject3D body) ignore.Add(body.GetRid());
-        return GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to, World, ignore));
+        if (!_ready || _asked != Rider)
+        {
+            var ignore = new Godot.Collections.Array<Rid> { GetRid() };
+            if (Rider is CollisionObject3D body) ignore.Add(body.GetRid());
+            (_ray.Exclude, _ray.CollisionMask, _asked, _ready) = (ignore, World, Rider, true);
+        }
+        (_ray.From, _ray.To) = (from, to);
+        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
+        bool found = hit.Count > 0;
+        at = found ? hit["position"].AsVector3() : to;
+        return found;
     }
 }

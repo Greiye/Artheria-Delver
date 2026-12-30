@@ -30,6 +30,7 @@ public partial class PathTransit : AnimatableBody3D
     public Vector3 Going { get; private set; }
     public event Action<Stop> Arrived, Left;
 
+    private PhysicsShapeQueryParameters3D _ahead;     // kept, not made anew each step
     private int _next, _step = 1;
     private float _wait, _speed;
 
@@ -85,15 +86,13 @@ public partial class PathTransit : AnimatableBody3D
     private bool InTheWay(Vector3 way)
     {
         if (way == Vector3.Zero) return false;
-        Vector3 size = Clear - new Vector3(0.1f, 0.1f, 0.1f);
-        var hits = GetWorld3D().DirectSpaceState.IntersectShape(new PhysicsShapeQueryParameters3D
-        {
-            Shape = new BoxShape3D { Size = size },
-            Transform = new(GlobalBasis, GlobalPosition + Vector3.Up * (Clear.Y * 0.5f - Deck.Y) + way * Room), CollisionMask = People, Exclude = [GetRid()],
-        }, 16);
+        _ahead ??= new() { Shape = new BoxShape3D { Size = Clear - Vector3.One * 0.1f }, CollisionMask = People, Exclude = [GetRid()] };
+        _ahead.Transform = new(GlobalBasis, GlobalPosition + Vector3.Up * (Clear.Y * 0.5f - Deck.Y) + way * Room);
+        var hits = GetWorld3D().DirectSpaceState.IntersectShape(_ahead, 16);
         foreach (var hit in hits)
         {
-            if (hit["collider"].AsGodotObject() is not CharacterBody3D body || IsAncestorOf(body)) continue;
+            using var one = hit;
+            if (one["collider"].AsGodotObject() is not CharacterBody3D body || IsAncestorOf(body)) continue;
             Vector3 at = GlobalBasis.Inverse() * (body.GlobalPosition - GlobalPosition);
             bool on = at.Y > -0.15f && Mathf.Abs(at.X) < Deck.X * 0.5f + 0.2f && Mathf.Abs(at.Z) < Deck.Z * 0.5f + 0.2f;
             if (!on) return true;

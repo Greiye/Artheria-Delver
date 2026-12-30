@@ -193,7 +193,15 @@ public partial class TownLife : Node3D
         Vector3[] parts = [feet + Vector3.Up * 0.1f, feet + Vector3.Up, feet + Vector3.Up * 1.9f, feet + Vector3.Up + right, feet + Vector3.Up - right];
         if (!parts.Any(camera.IsPositionInFrustum)) return true;
         var space = GetWorld3D().DirectSpaceState;
-        return parts.All(p => space.IntersectRay(PhysicsRayQueryParameters3D.Create(eye, p, 1)) is { Count: > 0 } hit && ((Vector3)hit["position"]).DistanceTo(p) > 0.5f);
+        _sight.From = eye;
+        foreach (var part in parts)
+        {
+            _sight.To = part;
+            using var hit = space.IntersectRay(_sight);
+            if (hit.Count == 0 || hit["position"].AsVector3().DistanceTo(part) <= 0.5f) return false;
+        }
+        return true;
     }
+    private readonly PhysicsRayQueryParameters3D _sight = new() { CollisionMask = 1 };      // kept, not made anew each time
 
 }

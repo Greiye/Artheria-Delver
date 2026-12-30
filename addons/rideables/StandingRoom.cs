@@ -17,26 +17,28 @@ public static class StandingRoom
         foreach (var side in sides)
         {
             Vector3 over = middle + (by.GlobalBasis * side with { Y = 0f }) + Vector3.Up * Up;
-            var ray = PhysicsRayQueryParameters3D.Create(over, over + Vector3.Down * (Up + Down), mask, ignore);
+            using var ray = PhysicsRayQueryParameters3D.Create(over, over + Vector3.Down * (Up + Down), mask, ignore);
             ray.HitFromInside = true;
-            var hit = space.IntersectRay(ray);
+            using var hit = space.IntersectRay(ray);
             if (hit.Count == 0 || hit["normal"].AsVector3().Y < 0.75f) continue;
             Vector3 ground = hit["position"].AsVector3();
             if (!Fits(space, ground, mask, ignore)) continue;
             // Not through a wall
-            var across = PhysicsRayQueryParameters3D.Create(middle + Vector3.Up * 1.4f, ground + Vector3.Up * 1.2f, mask, ignore);
+            using var across = PhysicsRayQueryParameters3D.Create(middle + Vector3.Up * 1.4f, ground + Vector3.Up * 1.2f, mask, ignore);
             across.HitFromInside = true;
-            if (space.IntersectRay(across).Count > 0) continue;
+            using var wall = space.IntersectRay(across);
+            if (wall.Count > 0) continue;
             spot = ground + Vector3.Up * 0.05f;
             return true;
         }
         return false;
     }
 
-    public static bool Fits(PhysicsDirectSpaceState3D space, Vector3 ground, uint mask, Godot.Collections.Array<Rid> ignore) => space.IntersectShape(new PhysicsShapeQueryParameters3D
+    public static bool Fits(PhysicsDirectSpaceState3D space, Vector3 ground, uint mask, Godot.Collections.Array<Rid> ignore) 
     {
-        Shape = Body, Transform = new(Basis.Identity, ground + Vector3.Up * (Height * 0.5f + 0.12f)), CollisionMask = mask, Exclude = ignore,
-    }, 1).Count == 0;
+        using var ask = new PhysicsShapeQueryParameters3D { Shape = Body, Transform = new(Basis.Identity, ground + Vector3.Up * (Height * 0.5f + 0.12f)), CollisionMask = mask, Exclude = ignore };
+        return space.IntersectShape(ask, 1).Count == 0;
+    }
 
     // Left, right, behind, in front and between, nearest first
     public static Vector3[] Round(float wide, float deep) =>

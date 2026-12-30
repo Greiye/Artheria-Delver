@@ -87,7 +87,7 @@ public partial class Rowboat : Mount
     private bool Deep(Vector3 off)
     {
         Vector3 at = (GlobalPosition + off) with { Y = WaterLevel };
-        return Ray(at + Vector3.Up * 2f, at + Vector3.Down * Draught).Count == 0;
+        return !Hits(at + Vector3.Up * 2f, at + Vector3.Down * Draught, out _);
     }
 
     private void Oars(float at, float rowing)

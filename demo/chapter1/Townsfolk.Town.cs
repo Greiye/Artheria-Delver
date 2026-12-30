@@ -110,5 +110,10 @@ public partial class Townsfolk
         return null;
     }
 
-    private bool Free(Vector3 way) => GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(Place + Vector3.Up * 0.9f + way * 0.4f, Place + Vector3.Up * 0.9f + way * (SideStep + 0.6f), 1)).Count == 0;
+    private bool Free(Vector3 way)
+    {
+        using var ask = PhysicsRayQueryParameters3D.Create(Place + Vector3.Up * 0.9f + way * 0.4f, Place + Vector3.Up * 0.9f + way * (SideStep + 0.6f), 1);
+        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(ask);
+        return hit.Count == 0;
+    }
 }

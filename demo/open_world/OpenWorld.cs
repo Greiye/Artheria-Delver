@@ -18,6 +18,7 @@ public partial class OpenWorld : Node3D
     public const string Folder = "res://demo/open_world";
     public const float WaterAt = -0.6f, RiverFrom = 128f, RiverTo = 152f, CliffTop = 14f;
     public const string JournalAction = "journal";
+    private const int ClearsEvery = 15;                                      // physics frames
     private const float Sight = 150f, Turns = 2.5f;                          // where the fog is closed, m. How long the light takes to change, s
 
     public static OpenWorld Now { get; private set; }
@@ -100,6 +101,7 @@ public partial class OpenWorld : Node3D
         _segment = Segment.Market;
         Town.Set(_segment, true);
         Light(true);
+        GC.Collect();           // what loading left, while the screen is still black
         Player.Task = "Open World Test: ride the horse by the smithy, take the ferry east and the rope lift up the cliff. Ring the market bell for the next part of the day";
     }
 
@@ -274,6 +276,8 @@ public partial class OpenWorld : Node3D
     public override void _PhysicsProcess(double delta)
     {
         _hoist?.Invoke();
+        // Left to itself .NET clears up about once a minute and stops the game for a quarter to half a second. Little and often is not seen
+        if (Engine.GetPhysicsFrames() % ClearsEvery == 0) GC.Collect(0);
         if (Journal.IsOpen && !Player.Reading) Journal.Close();
         bool ask = Input.IsActionPressed(ButtonMap.Id(JournalAction));
         if (ask && !_bookWas) { if (Journal.IsOpen) { if (Input.IsPhysicalKeyPressed(Key.U)) Journal.Close(); } else OpenJournal(); }

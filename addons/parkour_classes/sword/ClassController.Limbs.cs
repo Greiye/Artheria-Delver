@@ -30,7 +30,7 @@ public partial class ClassController
         if (kind == null) { DropLimbs(); return; }
         (Limb.Kind, OffLimb.Kind) = (kind, kind);
         Limb.Drawn = OffLimb.Drawn = true;
-        Limb.Able = OffLimb.Able = KitHasButtons && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Kit.HandsFull && Shover is not { IsShoving: true };
+        Limb.Able = OffLimb.Able = KitHasButtons && Self is { Downed: false, Rising: <= 0f } && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Kit.HandsFull && Shover is not { IsShoving: true };
         Limb.Tick(dt);
         OffLimb.Tick(dt);
         var near = _limbLean;

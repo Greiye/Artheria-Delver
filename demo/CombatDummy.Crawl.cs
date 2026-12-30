@@ -82,6 +82,7 @@ public partial class CombatDummy
     {
         (_floored, _onFront) = (false, front);
         if (front) OneShot("fall_front", 3.85f, 1.2f, 1.2f); else OneShot("get_up", 0.2f, 1.54f, 1.1f);
+        Combatant.Rising = _lock;
     }
 
     private void CrawlClip(float speed) { if (speed > 0.1f) Play("crawl", Mathf.Max(speed, 0.5f), 0.35f); else Play("prone_aim", 1f, 0.35f); }

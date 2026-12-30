@@ -66,6 +66,7 @@ public partial class Combatant : Node3D
     public float Exposed { get; set; }              // off balance after a shove: blows hurt far more
     public float Floored { get; set; }              // on their back after a throw. For the body's owner to show and to get up from
     public bool FaceDown { get; set; }              // on their front instead
+    public float Rising { get; set; }               // still getting up: the host says for how long, and steered fists or feet wait for it
     public float Yielded { get; set; }              // has given up for now
     public const float Surrender = 60f;             // seconds of it, once spared
     public bool Tough { get; set; }                 // ordinary blows wear it down but don't end it. Off balance, it can be finished
@@ -517,6 +518,7 @@ public partial class Combatant : Node3D
         }
         if (Wounds.Enabled && IsAlive && !Downed && Wounds.Tick(dt) is > 0f and var lost) Lose(lost);
         if (!Downed) TickOrgans(dt);
+        Rising = Mathf.Max(0f, Rising - dt);
         Yielded = Mathf.Max(0f, Yielded - dt);
         if (HeldBy == null) (HeldPoseWeight, Lean) = (Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f), Lean * Mathf.Exp(-8f * dt));
         if (Resting && Breathless <= 0f && IsAlive) Stamina = Mathf.Min(Mathf.Max(FullStamina, Stamina), Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * (Rallied > 0f ? CombatRules.Rally * (1f + CombatRules.RallyPerLevel * (SongLevel - 1)) : 1f) * Stats.Regrowth * (HasOrgans ? Organs.Regrowth : 1f) * dt);
@@ -539,7 +541,7 @@ public partial class Combatant : Node3D
         Stamina = FullStamina;
         Guarding = false;
         Resting = true;
-        Stunned = Invulnerable = Marked = Buffed = Exposed = Floored = Yielded = BlowIn = 0f;
+        Stunned = Invulnerable = Marked = Buffed = Exposed = Floored = Rising = Yielded = BlowIn = 0f;
         FaceDown = Tired = Downed = KnockedOut = false;
         (Avoiding, Lunge) = (Avoid.None, Vector3.Zero);
         Parrying = Slowed = Rooted = Hasted = Rallied = LightFooted = Firm = Lured = Burning = Staggered = Shield = Asleep = 0f;

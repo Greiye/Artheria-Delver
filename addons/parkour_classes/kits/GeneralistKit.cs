@@ -66,16 +66,21 @@ public class GeneralistKit : ClassKit
     public override void Unequip() { foreach (var snare in Placed.Of(Self).ToList()) snare.QueueFree(); }
     public override void Exit() => (_follow, _followLeft, _last) = (0, 0f, -1);
 
+    // Changes tools and uses the new one as soon as it is in the hand
+    private float _useSoon;
+    internal protected override bool QuickPick(int which) { Swap(which); _useSoon = SwapTime + Memory; return true; }
+
     public override void Tick(float dt, Vector3 wishDir)
     {
         Materials = Mathf.Min(MostMaterials, Materials + 0.25f * dt);
         if (_followLeft > 0f && (_followLeft -= InTempo(dt)) <= 0f) (_follow, _last) = (0, -1);
         Swap(Choose("general_tool", _tool, 4, dt));
+        _useSoon = Mathf.Max(0f, _useSoon - dt);
         if (Choosing) return;
         if (Pressed("general_back")) Swap(_before);
         if (Dodge("general_roll", wishDir, DodgeRules.Roll, 0.22f)) return;
         if (!CanActAnywhere) return;
-        if (Pressed("general_use")) { Use(false); return; }
+        if (_useSoon > 0f || Pressed("general_use")) { _useSoon = 0f; Use(false); return; }
         if (!Host.CanAct) return;
         if (Pressed("general_light")) Use(false);
         else if (Pressed("general_heavy")) Use(true);

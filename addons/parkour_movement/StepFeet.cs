@@ -69,7 +69,7 @@ public partial class StepFeet : Node
         using var hit = Motor.Body.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         if (hit.Count == 0) return default;
         float push = Mathf.SmoothStep(-0.2f, 0.4f, Mathf.Sin(phase * Mathf.Tau));
-        return new HandIK.Hand { Target = hit["position"].AsVector3() + wall * Mathf.Lerp(0.22f, AnkleHeight, push), Weight = 1f };
+        return new HandIK.Hand { Target = hit[RayHit.Position].AsVector3() + wall * Mathf.Lerp(0.22f, AnkleHeight, push), Weight = 1f };
     }
 
     private float _fitLeft, _fitRight, _push;
@@ -89,10 +89,10 @@ public partial class StepFeet : Node
         (_ray.From, _ray.To, _ray.CollisionMask) = (at + Vector3.Up * (FitRange + 0.05f), at + Vector3.Down * FitRange, Motor.WorldMask);
         using var hit = Motor.Body.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         if (hit.Count == 0) return 0f; // over an edge: stays level
-        Vector3 n = hit["normal"].AsVector3();
+        Vector3 n = hit[RayHit.Normal].AsVector3();
         if (n.Y < 0.6f) return 0f;
         normal = n;
-        return hit["position"].AsVector3().Y - at.Y;
+        return hit[RayHit.Position].AsVector3().Y - at.Y;
     }
 
     private void Fit(float dt)

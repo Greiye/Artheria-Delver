@@ -29,6 +29,7 @@ public partial class PadOverlay : Control
     private int _version = -1;
     private int[] _pads = [];
     private ClassKit _kit;
+    private bool _fighting;
     private PadLayer _sheet;
     private Vector2 _left, _right, _wasLeft, _wasRight;
     private bool _keys, _changed;
@@ -85,7 +86,8 @@ public partial class PadOverlay : Control
         foreach (var slot in Slots) Put(PartOf(slot), Panel.ActionFor(slot), Panel.TextFor(slot));
         var kit = Panel.Classes.KitListens ? Panel.Classes.Kit : null;
         // What the class's own sheet says of the parts that aren't slots, such as the Bard's D-pad
-        if (kit != _kit) (_kit, _sheet) = (kit, kit?.Sheet is { Length: > 0 } sheet ? sheet[0] : null);
+        bool fighting = Panel.Classes.Fighting;
+        if (kit != _kit || fighting != _fighting) (_kit, _fighting, _sheet) = (kit, fighting, fighting ? null : kit?.Sheet is { Length: > 0 } sheet ? sheet[0] : null);
         if (_sheet != null && !_keys)
             foreach (var (part, text) in _sheet.Lines) if (TextOf(part) == "" && part != PadSheet.Nowhere) _texts[part] = text;
         int told = 0;

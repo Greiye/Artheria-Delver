@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using ParkourMovement;
 using ParkourWeapons;
 
 namespace ParkourClasses;
@@ -280,8 +281,8 @@ public partial class Sword : Node
     {
         (_ray.From, _ray.To, _ray.CollisionMask) = (from, to, WorldMask | 2);     // small props are only on the second
         using var hit = Fighter.Body.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
-        (at, normal) = hit.Count > 0 ? (hit["position"].AsVector3(), hit["normal"].AsVector3()) : (default, default);
-        _met = hit.Count > 0 ? hit["collider"].AsGodotObject() : null;
+        (at, normal) = hit.Count > 0 ? (hit[RayHit.Position].AsVector3(), hit[RayHit.Normal].AsVector3()) : (default, default);
+        _met = hit.Count > 0 ? hit[RayHit.Collider].AsGodotObject() : null;
         return hit.Count > 0 && (_met is Prop || _met is CollisionObject3D body && (body.CollisionLayer & WorldMask) != 0 || _met is not CollisionObject3D);
     }
 

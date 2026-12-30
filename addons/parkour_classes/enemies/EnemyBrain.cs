@@ -694,6 +694,8 @@ public sealed class EnemySquad(EnemyTuning tuning)
         foreach (var brain in Brains) _since[brain] = brain.HasTurn ? _since.GetValueOrDefault(brain) + dt : 0f;
         if ((_wait -= dt) > 0f) return;
         _wait = 0.25f;
+        // Whoever has lost sight of it has no turn either, or theirs is given out twice
+        foreach (var brain in Brains) if (!brain.Self.IsAlive || !brain.Fighting) brain.HasTurn = false;
         foreach (var group in Brains.Where(b => b.Self.IsAlive && b.Fighting && !b.Withdraws).GroupBy(b => b.Foe))
         {
             // Who is in front or has got behind goes first, who is still on the way round last

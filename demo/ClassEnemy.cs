@@ -118,10 +118,16 @@ public partial class ClassEnemy : CombatDummy
         }
         else _boxSteps.Plant();
         if (IsCrawling) target = wish.LimitLength(1f) * CrawlSpeed * (Classes.MoveScale > 0f ? 1f : 0f) * (Striker.IsBusy ? CombatControls.RootScale : 1f);
-        float ease = boxSteps ? 1f - Mathf.Exp(-40f * dt) : 1f - Mathf.Exp(-(IsOnFloor() ? Accelerate * Classes.Grip : 1.5f) * dt);
+        float ease = boxSteps ? 1f - Mathf.Exp(-40f * dt) : 1f - Mathf.Exp(-(IsOnFloor() || Combatant.Swims ? Accelerate * Classes.Grip : 1.5f) * dt);
         (v.X, v.Z) = (Mathf.Lerp(v.X, target.X, ease), Mathf.Lerp(v.Z, target.Z, ease));
         if (!IsOnFloor()) v.Y -= _gravity * dt;
-        else if (Brain.Hop && !Classes.BlocksJump) v = v with { Y = HopSpeed } + wish.Normalized() * 1.5f;
+        if (Combatant.Swims)
+        {
+            // Up to the surface, and out where it meets the side
+            v.Y = IsOnWall() && wish != Vector3.Zero ? HopSpeed : LiquidHarm.Swim(v.Y, true, dt);
+            Motor.BreakFall();
+        }
+        else if (IsOnFloor() && Brain.Hop && !Classes.BlocksJump) v = v with { Y = HopSpeed } + wish.Normalized() * 1.5f;
         v += _push = Combatant.Push;
 
         Motor.FaceView = true;

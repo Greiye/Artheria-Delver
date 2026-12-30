@@ -78,6 +78,7 @@ jobs:
           - capture_test
           - chapter1_soak_test
           - chapter1_test
+          - chapter_traps_test
           - class_select_test
           - clipping_test
           - class_test
@@ -104,6 +105,7 @@ jobs:
           - jiu_jitsu_test
           - level_test
           - lines_test
+          - liquids_test
           - locomotion_input_test
           - machines_test
           - menu_test

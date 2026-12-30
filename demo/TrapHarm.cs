@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using BuildingModule;
@@ -23,7 +24,16 @@ public static class TrapHarm
     private static void Attach(Building building, Node3D player)
     {
         if (building.Machines is not { } machines) return;
-        machines.Bodies = () => Combatant.All.Where(c => c.IsAlive && c.Body != null).Select(c => c.Body);
+        Serve(machines, player);
+        // A crusher does nothing to the floor it comes down on: it was built to strike there, and would soon be through it
+        machines.Rammed += (_, at) => building.Damage(at, Ram, BuildingMachines.BoulderRadius, above: at.Y - BuildingMachines.BoulderRadius);     // not the floor it rolls on
+    }
+
+    // whom: those it minds, or everyone. deal: what is done with a blow, or it is simply taken
+    public static void Serve(BuildingMachines machines, Node3D player, Func<Combatant, bool> whom = null, Action<Combatant, HitInfo> deal = null)
+    {
+        if (player is DemoPlayer { HitSounds: { } sounds }) TrapSounds.Hear(machines, sounds);
+        machines.Bodies = () => Combatant.All.Where(c => c.IsAlive && c.Body != null && whom?.Invoke(c) != false).Select(c => c.Body);
         var waiting = new Dictionary<(int, Node3D), float>();
         machines.Hurt += hit =>
         {
@@ -35,12 +45,11 @@ public static class TrapHarm
                 waiting[(hit.Trap.Id, hit.Body)] = health < Portion ? health : 0f;
                 if (health < Portion) return;
             }
-            who.Take(Blow(hit, health));
+            if (deal != null) deal(who, Blow(hit, health));
+            else who.Take(Blow(hit, health));
         };
         machines.Dropped += body => (body as DemoPlayer)?.Motor.LoseFooting(Fall);
         machines.Dropped += body => (body as ClassEnemy)?.Motor.LoseFooting(Fall);
-        // A crusher does nothing to the floor it comes down on: it was built to strike there, and would soon be through it
-        machines.Rammed += (_, at) => building.Damage(at, Ram, BuildingMachines.BoulderRadius, above: at.Y - BuildingMachines.BoulderRadius);     // not the floor it rolls on
         var spots = new Dictionary<int, Interactable>();
         machines.Fell += part => { if (spots.Remove(part.Id, out var spot)) spot.QueueFree(); };
         foreach (var part in machines.Parts.Values.Where(p => p.ByHand))

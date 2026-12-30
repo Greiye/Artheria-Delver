@@ -243,6 +243,7 @@ public partial class Chapter1
         kit.Glow(new(-13f, 7f, -14f), new(0.35f, 0.55f, 0.62f), 2.2f, 17f, 0.2f);
         kit.Glow(new(9f, 5f, -26f), new(0.35f, 0.55f, 0.62f), 1.8f, 18f, 0.2f);
         kit.Drift(new(0, 7f, -8), new(4.5f, 7f, 4.5f), 160, 9f, 0.05f, new(0.9f, 1f, 0.9f, 0.55f), 0.12f);
+        CavernTrap(kit);
         kit.Finish();
 
         Prop("ruin-pedestal.glb", new(0, 0, -5));
@@ -373,9 +374,8 @@ public partial class Chapter1
         foreach (var at in new Vector3[] { new(6.4f, -12, 7), new(-6.4f, -12, 17), new(6.5f, -12, 22.5f), new(-6.5f, -12, 34.5f), new(6.5f, -12, 40.5f), new(-6.5f, -12, 52), new(6.4f, -12, 55), new(-6.3f, -12, 71) }) Rubble(kit, at, 7, 0.9f, 0.85f);
         for (float z = 8f; z < 72f; z += 2.3f) kit.Stalactite(new(kit.Rand(-5.5f, 5.5f), Mathf.Lerp(-4.6f, 1f, Mathf.SmoothStep(18f, 52f, z)), z), kit.Rand(0.8f, 2.4f), kit.Rand(0.25f, 0.6f));
 
-        // Traps, monsters and torches.
+        // What is down the first pit, monsters and torches. The traps that work are in Chapter1.Traps.cs.
         Prop("floor2-spike-pit.glb", new(0, -16.9f, 16));
-        Prop("floor2-scythe.glb", new(-3, -12, 24));
         Prop("floor2-dart-wall.glb", new(6.5f, -12, 32), -Mathf.Pi / 2);
         if (!SystemRegistry.IsOn("monsters"))
         {
@@ -412,6 +412,8 @@ public partial class Chapter1
         kit.Shaft(new(1.5f, 10f, 60f), new(0, -11f, 64.4f), 11f, new(0.95f, 0.93f, 0.82f), 26f, 11f);
         kit.Drift(new(0.4f, -8f, 27), new(1.2f, 3.5f, 1.2f), 40, 8f, 0.04f, new(1f, 1f, 0.9f, 0.5f), 0.1f);
         kit.Drift(new(0.4f, -6f, 63.5f), new(2.6f, 5f, 2.6f), 80, 8f, 0.045f, new(1f, 1f, 0.9f, 0.5f), 0.1f);
+        GalleryTrap(kit);
+        AscentTrap(kit);
         kit.Finish();
     }
 

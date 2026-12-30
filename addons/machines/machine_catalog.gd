@@ -18,6 +18,16 @@ enum Kind {
 const TIME_STEPS: Array[float] = [0.25, 0.5, 1, 2, 5, 10]
 
 
+# The saved field "face" says which surface a part turned to: "floor", "wall" or
+# "ceiling". Without it a part stands upright, as in files from before it existed.
+const TURNS_FLAT := Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP)  # front up
+const TURNS_DOWN := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)  # front down
+const STICKS_OUT := TURNS_DOWN  # foot on the wall behind it
+const HANGS := Basis(Vector3.LEFT, Vector3.DOWN, Vector3.BACK)  # foot up, front as it was
+## Made to stand on their foot; the other parts are made to hang with their back on a wall.
+const STANDING: Array[String] = ["elec_battery", "elec_insulator", "trap_turret", "trap_spikes", "trap_shock"]
+
+
 ## Local +z is the front. Wall-mounted parts sit with their back on the wall.
 class MachineDef:
 	var name: String
@@ -34,7 +44,7 @@ class MachineDef:
 	var moves: bool
 	## Worked by hand.
 	var usable: bool
-	## Floor-only parts; everything else also mounts on walls.
+	## Floor-only parts; everything else also goes on walls and ceilings.
 	var floor_only: bool
 	## State kept in the save (decor "on").
 	var stored: bool
@@ -101,7 +111,7 @@ static func _parts() -> Dictionary[String, MachineDef]:
 		"logic_hidden_plate": _m("Hidden plate", Kind.PLATE, 0.9, 0.02, 0.9, 25,
 				"A pressure plate that looks like the floor around it."),
 		"logic_chest": _m("Rigged chest", Kind.CHEST, 0.8, 0.6, 0.5, 40, "On while its lid is open."),
-		"trap_spikes": _m("Floor spikes", Kind.TRAP, 1, 0.02, 1, 60, "Spikes shoot up on a signal.", 2),
+		"trap_spikes": _m("Spikes", Kind.TRAP, 1, 0.02, 1, 60, "Spikes shoot out of a floor, wall or ceiling on a signal.", 2),
 		"trap_darts": _m("Dart launcher", Kind.TRAP, 0.3, 0.3, 0.2, 50,
 				"Shoots a dart up to 12 m on a signal.", 1),
 		"trap_flame": _m("Flame jet", Kind.TRAP, 0.3, 0.3, 0.25, 80, "Breathes fire up to 3 m on a signal.", 5),
@@ -112,13 +122,11 @@ static func _parts() -> Dictionary[String, MachineDef]:
 		"elec_relay": _m("Relay", Kind.ELECTRIC, 0.35, 0.35, 0.15, 30,
 				"Lets power through while its signal is on. Invert it to cut power on a signal."),
 		"elec_insulator": _m("Insulator", Kind.ELECTRIC, 0.14, 0.2, 0.14, 5, "Leads cables round corners."),
-		"trap_shock": _m("Shock floor", Kind.ELECTRIC, 1, 0.03, 1, 90,
-				"Hurts whoever stands on it while it has power. With a link, only while that is on too."),
+		"trap_shock": _m("Shock plate", Kind.ELECTRIC, 1, 0.03, 1, 90,
+				"Hurts whoever touches it while it has power. With a link, only while that is on too."),
 		"trap_turret": _m("Turret", Kind.ELECTRIC, 0.5, 0.6, 0.5, 150,
 				"Shoots what it sees in front of it, up to 9 m, while it has power. A link can switch it."),
 	}
-	all["trap_spikes"].floor_only = true
-	all["trap_shock"].floor_only = true
 	for type: String in ["elec_battery", "elec_insulator"]:
 		all[type].has_input = false
 	for type: String in RotationParts.PARTS:
@@ -162,5 +170,54 @@ static func part_json(type: String, pos: Vector3, yaw: float, on_wall := false) 
 			"minx": JsonText.r4(pos.x - hx), "maxx": JsonText.r4(pos.x + hx),
 			"minz": JsonText.r4(pos.z - hz), "maxz": JsonText.r4(pos.z + hz),
 			"top": JsonText.r4(pos.y + size.y),
+		},
+	}
+
+
+# ---------- floor, wall and ceiling ----------
+## How a part is turned on a surface, before its yaw.
+static func _turn(type: String, face: String) -> Basis:
+	var stands := type in STANDING
+	match face:
+		"floor" when not stands and type != "logic_tripwire":  # its wire runs level
+			return TURNS_FLAT
+		"wall" when type in ["elec_insulator", "trap_spikes", "trap_shock"]:
+			return STICKS_OUT
+		"ceiling" when type != "elec_battery":
+			return HANGS if stands else TURNS_DOWN
+	return Basis.IDENTITY
+
+
+static func face_of(decor: Dictionary) -> String:
+	return JsonText.text(decor.get("face"))
+
+
+## Local to world for a placed part: its foot in the middle at the origin, y to its top
+## and +z to its front. Not for rotating parts.
+static func frame(decor: Dictionary) -> Transform3D:
+	var turn := Basis(Vector3.UP, PartShape.yaw_of(decor)) * _turn(decor.type, face_of(decor))
+	return Transform3D(turn, PartShape.saved_bounds(decor).get_center() - turn.y * parts[decor.type].size.y / 2)
+
+
+## The thin layer a flat part lies on, in the world.
+static func behind(decor: Dictionary) -> AABB:
+	var s := parts[decor.type].size
+	return frame(decor) * AABB(Vector3(-s.x / 2, -0.06, -s.z / 2), Vector3(s.x, 0.06, s.z))
+
+
+## Decor entry for a part on a floor, wall or ceiling, turned to suit it. point: on the
+## surface, at the middle of the part. On a wall yaw is the way the wall faces.
+static func face_json(type: String, point: Vector3, face: String, yaw: float) -> Dictionary:
+	var s := parts[type].size
+	var turn := Basis(Vector3.UP, yaw) * _turn(type, face)
+	var out := Vector3.UP if face == "floor" else Vector3.DOWN if face == "ceiling" else Vector3(sin(yaw), 0, cos(yaw))
+	var box := Transform3D(turn, Vector3.ZERO) * AABB(-s / 2, s)
+	box.position += point + out * box.size.dot(out.abs()) / 2
+	var low := Vector3(box.get_center().x, box.position.y, box.get_center().z)
+	return {
+		"type": type, "r": 0, "pos": JsonText.xyz(low), "yaw": yaw, "face": face, "occ": [], "host": {"cells": []},
+		"bounds": {
+			"minx": JsonText.r4(box.position.x), "maxx": JsonText.r4(box.end.x),
+			"minz": JsonText.r4(box.position.z), "maxz": JsonText.r4(box.end.z), "top": JsonText.r4(box.end.y),
 		},
 	}

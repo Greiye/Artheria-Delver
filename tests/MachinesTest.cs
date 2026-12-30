@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using BuildingModule;
@@ -23,6 +24,7 @@ public partial class MachinesTest : Node
         AddChild(scene);
         _player = scene.GetNode<DemoPlayer>("Player");
         _yard = scene.GetNode<BuildingYard>("BuildingYard");
+        if (_player.HitSounds != null) _player.HitSounds.Played += (name, _) => _heard.Add(name);
         await Frames(2);
         try
         {
@@ -32,6 +34,7 @@ public partial class MachinesTest : Node
             await Vault();
             await Castle();
             Blows();
+            Faces();
             await Walls();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
@@ -51,6 +54,13 @@ public partial class MachinesTest : Node
         await Frames(30);
         Check("A stand leads to its building", _yard.Visitor.Data.Name == "Vault" && _player.IsOnFloor(), _yard.Visitor.Data.Name);
     }
+
+    private readonly HashSet<string> _heard = new();
+
+    private void Heard(string what, params string[] names) => Check(what, names.All(_heard.Contains), string.Join(' ', _heard));
+    private IEnumerable<AudioStreamPlayer3D> Noises() => Machines.FindChildren("*", "AudioStreamPlayer3D", true, false).Cast<AudioStreamPlayer3D>().Where(n => !n.IsQueuedForDeletion());
+    private bool Humming(string loop) => Noises().Any(n => n.Stream == TrapSounds.Loop(loop));
+    private string Loops() => string.Join(' ', Noises().Select(n => n.Stream.ResourcePath.GetFile()).Distinct());
 
     private async Task TrapHall()
     {
@@ -105,6 +115,7 @@ public partial class MachinesTest : Node
         foe.GlobalPosition = World(plates[2].At);       // holds it down
         await Stand(All("trap_trapdoor")[0].At);
         float top = _player.GlobalPosition.Y;
+        Heard("The hall is heard", "trap_click", "trap_spikes", "trap_flame", "lever", "gate_chain", "gate_shut");
         Check("The trapdoor drops you", await Until(() => _player.GlobalPosition.Y < top - 1.2f, 120), $"{_player.GlobalPosition.Y - top:0.0} m");
         foe.QueueFree();
     }
@@ -127,7 +138,9 @@ public partial class MachinesTest : Node
         await Stand(ram.At with { Y = 0f, X = ram.At.X - 0.8f });
         Self.Endless = true;
         float x = Local().X;
-        await Frames(300);
+        await Frames(60);
+        Check("Saws and the closing wall make a noise for as long as they move", Humming("saw_loop") && Humming("grind_loop"), Loops());
+        await Frames(240);
         Check("The closing wall pushes", Local().X < x - 0.2f, $"{Local().X - x:0.0} m");
         Self.Endless = false;
     }
@@ -143,11 +156,14 @@ public partial class MachinesTest : Node
         var gun = All("trap_turret")[0];
         await Stand(gun.At with { X = gun.At.X - 3f, Y = 0f });
         Check("A turret shoots", await Until(() => Self.Health <= 90f, 240), $"{Self.Health}");
+        Check("Shock floors buzz", Humming("shock_loop"), Loops());
+        Heard("The turret is heard", "shot");
         var lever = One("logic_lever");
         Machines.Use(lever.Id);
         await Frames(60);
         await Heal();
         Check("Without power nothing hurts", await Same(200), $"{Self.Health}");
+        Check("Nor buzzes", !Humming("shock_loop"), Loops());
     }
 
     private async Task Castle()
@@ -252,6 +268,25 @@ public partial class MachinesTest : Node
     }
 
     // What a hit is made of, without the game around it
+    /// A part that Architect put on a floor, wall or ceiling stands here the same way.
+    private void Faces()
+    {
+        const string table = """
+            {"version": 1, "links": [], "parts": [
+                {"id": 1, "type": "trap_flame", "pos": {"x": 0, "y": 2.75, "z": 0}, "yaw": 0, "face": "ceiling", "reach": 3,
+                 "bounds": {"minx": -0.15, "maxx": 0.15, "minz": -0.15, "maxz": 0.15, "top": 3}},
+                {"id": 2, "type": "trap_flame", "pos": {"x": 4, "y": 1, "z": 0}, "yaw": 0, "reach": 3,
+                 "bounds": {"minx": 3.85, "maxx": 4.15, "minz": -0.125, "maxz": 0.125, "top": 1.3}}]}
+            """;
+        var works = (Node3D)GD.Load<GDScript>("res://addons/machines/machine_works.gd").New().AsGodotObject();
+        bool loaded = works.Call("load_table", table).AsBool();
+        var nodes = works.Get("_nodes").AsGodotDictionary();
+        var hung = ((Node3D)nodes[1]).Basis.Z;
+        var plain = ((Node3D)nodes[2]).Basis.Z;
+        Check("A jet on a ceiling points down, one without a face as before", loaded && hung.IsEqualApprox(Vector3.Down) && plain.IsEqualApprox(Vector3.Back), $"{hung} {plain}");
+        works.Free();
+    }
+
     private void Blows()
     {
         MachineHit Hit(string type, string harm, bool lasting = false) => new(null, new(1, type, "", default, false, lasting), harm, 10f, Vector3.Right);

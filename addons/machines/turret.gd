@@ -4,7 +4,7 @@ class_name Turret
 
 const TURN := 1.8  ## radians a second
 const PAUSE := 0.8  ## seconds between shots
-const MUZZLE := 0.45  ## metres above its foot
+const MUZZLE := 0.45  ## metres from its foot
 const CHEST := 1.1  ## where it aims on a body
 
 var at: Vector3  ## the pivot
@@ -20,6 +20,8 @@ func _init(decor: Dictionary) -> void:
 	front = Vector3(sin(yaw), 0, cos(yaw))
 	var box := PartShape.saved_bounds(decor)
 	at = Vector3(box.get_center().x, box.position.y + MUZZLE, box.get_center().z)
+	if MachineCatalog.face_of(decor) == "ceiling":
+		at.y = box.end.y - MUZZLE
 
 
 ## The way from the turret to a body's chest, or ZERO when it is out of reach, behind

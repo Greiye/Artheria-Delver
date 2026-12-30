@@ -244,7 +244,7 @@ public partial class DemoPlayer
         else if (_lbHeld >= 0f && Input.IsActionPressed(ButtonMap.Id("grapple_throw")))
         {
             _lbHeld += dt;
-            if (_lbHeld >= StanceRules.HoldSeconds && !_lbStanceDone) { _lbStanceDone = true; ToggleStance(); }
+            if (_lbHeld >= StanceRules.HoldSeconds && !_lbStanceDone && Classes.Kit != null) { _lbStanceDone = true; ToggleStance(); }
         }
         else if (_lbHeld >= 0f) { lbTap = !_lbStanceDone && _lbHeld < StanceRules.HoldSeconds; _lbHeld = -1f; }
 
@@ -459,7 +459,7 @@ public partial class DemoPlayer
     // Crimson basic: grapple simple throw, no wall slam yet.
     private void ReadGrapple()
     {
-        if (_clinchedThisFrame || Classes.Kit is BoxerKit || (Classes.InCombat && Classes.Kit?.ActionOn(PadSlot.LB) != null) || !Input.IsActionJustPressed(ButtonMap.Id("grapple_throw")) || SoftTarget == null) return;   // LB is a move of the class's own
+        if (_clinchedThisFrame || Classes.Kit is BoxerKit || (Classes.InCombat && Classes.Kit?.ActionOn(PadSlot.LB) != null) || !(Classes.Kit == null ? _lbTapped : Input.IsActionJustPressed(ButtonMap.Id("grapple_throw"))) || SoftTarget == null) return;   // LB is a move of the class's own
         Vector3 to = SoftTarget.Body.GlobalPosition - GlobalPosition;
         if ((to with { Y = 0f }).Length() > 1.8f) return;
         if (!Classes.Self.Spend(12f)) return;

@@ -1,6 +1,7 @@
 using System.Linq;
 using Godot;
 using ParkourClasses;
+using ParkourMovement;
 using ParkourWeapons;
 
 // The next-weapon button: a tap draws the next one, holding it opens a wheel. The right stick picks and letting go draws. Nothing pauses.
@@ -10,22 +11,51 @@ public partial class DemoPlayer
     private float _wheelHeld = -1f;
     public WeaponWheel Wheel { get; private set; }
 
+    private bool _orbPage, _wheelByShoulder;
+    private WeaponItem _last;       // what a tap of LB brings back
+    private bool _lbTapped;
+
+    private WeaponItem[] Page => _orbPage ? _orbItems : [null, .. Weapons.Items.Where(i => i.Slot != Weapon.Knife || i.Count > 0)];
+    private WeaponItem InHand => Orbs.Held != SpellOrbs.OrbKind.None ? HeldOrbItem : Weapons.Current == Weapon.None ? null : Weapons.Item;
+
+    // As in Red Dead Redemption 2: hold LB for the wheel, RB turns the page, the right stick picks, letting go equips. A tap of LB holsters, or draws the last one.
     private void ReadWheel(float dt)
     {
+        _lbTapped = false;
         Weapons.HostStepsThrough = Classes.Kit == null;
         if (Classes.Kit != null || !InputMap.HasAction(Weapons.NextAction)) { Wheel.Close(); _wheelHeld = -1f; return; }
-        if (Input.IsActionJustPressed(Weapons.NextAction)) _wheelHeld = 0f;
-        if (_wheelHeld < 0f) return;
-        if (Input.IsActionPressed(Weapons.NextAction))
+        StringName shoulder = ButtonMap.Id("grapple_throw");
+        if (_wheelHeld < 0f)
         {
-            if ((_wheelHeld += dt) >= HoldForWheel && !Wheel.IsOpen) Wheel.Open([null, .. Weapons.Items.Where(i => i.Slot != Weapon.Knife || i.Count > 0)], Weapons.Item);
-            if (Wheel.IsOpen) Wheel.Point(Classes.LookStick);
+            _wheelByShoulder = Input.IsActionJustPressed(shoulder);
+            if (_wheelByShoulder || Input.IsActionJustPressed(Weapons.NextAction)) _wheelHeld = 0f;
+            if (_wheelHeld < 0f) return;
+        }
+        if (Input.IsActionPressed(_wheelByShoulder ? shoulder : Weapons.NextAction))
+        {
+            if ((_wheelHeld += dt) < HoldForWheel) return;
+            if (!Wheel.IsOpen) { _orbPage = Orbs.Held != SpellOrbs.OrbKind.None; Wheel.Open(Page, InHand); }
+            else if (Input.IsActionJustPressed(WheelPageAction)) { _orbPage = !_orbPage; Wheel.Open(Page, InHand); }
+            Wheel.Point(Classes.LookStick);
             return;
         }
         _wheelHeld = -1f;
-        if (!Wheel.IsOpen) { Weapons.DrawNext(); return; }
-        if (Wheel.Picked is { } item) Weapons.Draw(item); else Weapons.Draw(Weapon.None);
-        Wheel.Close();
+        if (Wheel.IsOpen) { Choose(Wheel.Picked); Wheel.Close(); }
+        else if (_wheelByShoulder) _lbTapped = true;
+        else { EquipOrb(SpellOrbs.OrbKind.None); Weapons.DrawNext(); }
+    }
+
+    private void Choose(WeaponItem item)
+    {
+        if (KindOf(item) is var orb && orb != SpellOrbs.OrbKind.None) { EquipOrb(orb); return; }
+        EquipOrb(SpellOrbs.OrbKind.None);
+        if (item != null) Weapons.Draw(item); else Weapons.Draw(Weapon.None);
+    }
+
+    private void HolsterOrDraw()
+    {
+        if (InHand is { } now) { _last = now; Choose(null); }
+        else if (_last != null) Choose(_last);
     }
 }
 

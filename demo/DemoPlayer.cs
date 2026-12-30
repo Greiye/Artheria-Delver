@@ -123,6 +123,7 @@ public partial class DemoPlayer : CharacterBody3D
         Hud.GetParent().AddChild(ModeLight = new ModeLight { Player = this });
         Hud.GetParent().AddChild(Wheel = new WeaponWheel());
         SetUpCombatControls();
+        SetUpOrbs();
         SetUpUiInteract();
         SetUpOverlays();
         AddChild(Carried = new CarrySlots { Weapons = Weapons });
@@ -652,7 +653,8 @@ public partial class DemoPlayer : CharacterBody3D
         HoldMode();
         ReadReload(dt);
         ReadWheel(dt);
-        ReadCombatControls(dt);
+        ReadOrbs(dt);
+        if (Orbs.Held == SpellOrbs.OrbKind.None && !Wheel.IsOpen) ReadCombatControls(dt);
         Carried.Shown = Classes.Kit == null;
         KeepHold();
         if (Classes.FlickPull > 0f && HitImpact.Rules.Rumble > 0f) foreach (int pad in Input.GetConnectedJoypads()) Input.StartJoyVibration(pad, Classes.FlickPull * HitImpact.Rules.Rumble, 0f, 0.05f);

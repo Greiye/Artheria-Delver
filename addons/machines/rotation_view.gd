@@ -167,7 +167,10 @@ static func _pieces(s: RotationParts.Shape, rotor: int, into: Dictionary) -> voi
 	var facing := s.dir[s.axis]
 	if facing < 0: here.basis = basis * Basis(Vector3.RIGHT, PI)
 	match s.kind:
-		K.SHAFT: put.call("shaft", here, rotor, 1.0)
+		K.SHAFT:  # one length of the mesh per cell
+			var n := roundi(s.size[s.axis] / RotationParts.CELL)
+			for i in n:
+				put.call("shaft", here.translated(RotationParts.axis_vector(s.axis) * (i - (n - 1) / 2.0) * RotationParts.CELL), rotor, 1.0)
 		K.COG: put.call("cog", here, rotor, 1.0)
 		K.LARGE_COG: put.call("large_cog", here, rotor, 1.0)
 		K.PULLEY: put.call("pulley", here, rotor, 1.0)

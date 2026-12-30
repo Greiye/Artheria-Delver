@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using CaptureTool;
 using Godot;
 using ParkourClasses;
 
@@ -15,12 +16,16 @@ public partial class TaekwondoShots : Node
     private Node3D _map;
     private Camera3D _camera;
     private string _dir;
+    private bool _angles;       // tools/film.sh taekwondo_shots kicks <out>: eight sides at once, the dummy hidden
+    private AngleRig _rig;
+    private int _from;
 
     public override async void _Ready()
     {
         var args = OS.GetCmdlineUserArgs();
         _dir = args.FirstOrDefault(a => a.StartsWith("out="))?[4..] ?? "user://";
-        bool film = args.Contains("film"), fixed_ = args.Contains("fixed");
+        _angles = args.Contains("film=kicks");
+        bool film = _angles || args.Contains("film"), fixed_ = args.Contains("fixed");
         AddChild(_map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>());
         _player = _map.GetNode<DemoPlayer>("Player");
         _player.Enemies = _player.UseFamiliarity = _player.BodyParts = _player.Motor.ClumsyMovement = false;
@@ -36,10 +41,13 @@ public partial class TaekwondoShots : Node
         })
         {
             await Ready(1.6f);
+            bool _hit = false;
+            if (_angles) { _foe.Visible = false; if (_rig == null) { _rig = AngleRig.On(_player, r => (r.Size, r.Height) = (3f, 1.1f)); _from = Engine.GetFramesDrawn(); } }
             if (!fixed_) Lean(x, y);
             await Frames(film ? 34 : 30);
             if (!film) await Shot(name + "-1");
             if (turning && !fixed_) { Input.ActionPress("monk_stance"); await Frames(3); }
+            if (_angles) await _rig.Still(_dir, name + "-knee");
             float health = _foe.Combatant.Health;
             Input.ActionPress(fixed_ ? button : "monk_power");
             await Frames(1);
@@ -48,9 +56,11 @@ public partial class TaekwondoShots : Node
             {
                 await Frames(1);
                 if (film && i == 26) Free();
+                if (_angles && !_hit && _foe.Combatant.Health < health) { _hit = true; await _rig.Still(_dir, name + "-hit"); }
             }
             if (!film) await Shot(name + "-2");
         }
+        if (_angles) GD.Print($"FILM {_from} {Engine.GetFramesDrawn()}");
         GetTree().Quit();
     }
 
@@ -74,7 +84,7 @@ public partial class TaekwondoShots : Node
         Input.ActionPress("shared_lock");
         await Frames(1);
         Input.ActionRelease("shared_lock");
-        foreach (var layer in GetTree().Root.FindChildren("*", "CanvasLayer", true, false)) ((CanvasLayer)layer).Visible = false;
+        foreach (var layer in GetTree().Root.FindChildren("*", "CanvasLayer", true, false)) if (layer != _rig) ((CanvasLayer)layer).Visible = false;
         _camera.LookAtFromPosition(Open + new Vector3(2.9f, 1.5f, 1.2f), Open + new Vector3(0f, 1f, -0.55f));
         _camera.MakeCurrent();
         await Frames(14);

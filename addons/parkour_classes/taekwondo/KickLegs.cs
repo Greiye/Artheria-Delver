@@ -54,7 +54,10 @@ public partial class KickLegs : SkeletonModifier3D
         Vector3 ahead = Classes.Self.Facing, right = ahead.Cross(Vector3.Up);
         Vector3 At(int bone) => sk.GlobalTransform * sk.GetBoneGlobalPose(bone).Origin;
         Vector3 stands = At(_foot[1 - _side]), under = body.GlobalPosition + Offset() - right * 0.05f * mirror;
-        stands = stands.Lerp(under with { Y = stands.Y }, 0.7f * weight);      // all the weight is on it
+        bool ground = body is not CharacterBody3D c || c.IsOnFloor();
+        float sole = under.Y + (sk.GlobalTransform.Basis * sk.GetBoneGlobalRest(_foot[1 - _side]).Origin).Y;       // the ankle of a foot flat on the ground
+        stands = stands.Lerp(under with { Y = ground ? sole : stands.Y }, 0.7f * weight);      // all the weight is on it
+        if (ground) stands.Y = Mathf.Lerp(stands.Y, sole, weight);
 
         Quaternion world = sk.GlobalBasis.GetRotationQuaternion();
         void Bend(int bone, float turn, float lean, float rise, Vector3 by)
@@ -84,7 +87,10 @@ public partial class KickLegs : SkeletonModifier3D
             Target = Ankle, Weight = weight, Joint = leads, Reach = 0.06f, AimWeight = weight,
             Aim = way * Mathf.Cos(point) - front * Mathf.Sin(point), Up = front * Mathf.Cos(point) + way * Mathf.Sin(point),
         };
-        var holds = new HandIK.Hand { Target = stands, Weight = 1f, Reach = 0.03f, Tilt = new Quaternion(Vector3.Up, _turn * 0.7f * mirror * weight) };
+        // Flat on the ground, toes turned out with the hips
+        var holds = new HandIK.Hand { Target = stands, Weight = 1f, Reach = 0.03f };
+        Vector3 toes = new Quaternion(Vector3.Up, (0.35f + _turn * 0.9f) * mirror) * ahead;
+        if (ground) (holds.Aim, holds.Up, holds.AimWeight) = (Vector3.Down, toes, weight);
         (Ik.Left, Ik.Right) = _side == 0 ? (kicks, holds) : (holds, kicks);
     }
 }

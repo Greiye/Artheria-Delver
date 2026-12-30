@@ -82,6 +82,9 @@ public partial class ParkourMotor
     // The floor went from under them, as over a trapdoor: for this long the hands catch no edge
     public void LoseFooting(float seconds) => (_mantleCooldown, _ledgeCooldown) = (Mathf.Max(_mantleCooldown, seconds), Mathf.Max(_ledgeCooldown, seconds));
 
+    // Something soft has slowed them, as water does: the landing is no harder than this step
+    public void BreakFall() => _lastFallSpeed = 0f;
+
     private void BeginMantle(Vector3 top, AgilityRow row)
     {
         IsMantling = true;

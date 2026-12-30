@@ -9,7 +9,7 @@ const WOOD := RotationView.WOOD
 const DARK := RotationView.DARK
 const IRON := RotationView.IRON
 const STONE := RotationView.STONE
-const STEEL := Color(0.66, 0.68, 0.72)
+const STEEL := RotationView.STEEL
 
 var _mech: MechTraps
 var _heads: Array[Node3D] = []  # one a trap, or null for a saw
@@ -17,8 +17,8 @@ var _rods: Array[Node3D] = []  # what a head hangs or pushes on
 var _shown := PackedFloat64Array()
 
 
-## solid: walls push the player.
-func rebuild(mech: MechTraps, solid := false) -> void:
+## solid: walls push the player. site: where the parts' paint is read from.
+func rebuild(mech: MechTraps, solid := false, site: MachineSite = null) -> void:
 	_mech = mech
 	for child in get_children():
 		child.queue_free()
@@ -58,11 +58,15 @@ func rebuild(mech: MechTraps, solid := false) -> void:
 				head = Node3D.new()
 				head.basis = turned
 				var ball := MeshInstance3D.new()
-				ball.mesh = _ball()
-				ball.material_override = _part(self, Vector3.ONE * 0.01, t.shape.centre, STONE).material_override
+				ball.mesh = Surfaces.paint(_ball(), STONE, Surfaces.Tile.STONE)
+				ball.material_override = Surfaces.material
 				head.add_child(ball)
 		if head != null:
 			add_child(head)
+			if site != null:
+				var paint := Surfaces.paint_of(site.part(t.id))
+				Surfaces.paint_over(head, paint)
+				Surfaces.paint_over(rod, paint)
 		_heads.append(head)
 		_rods.append(rod)
 	refresh()

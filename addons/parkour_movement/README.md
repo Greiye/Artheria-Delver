@@ -17,6 +17,9 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
 - `MoveSet` layers + `Motor.AlsoAllow` / `Motor.NeverAllow` per maneuver;
   switches `AllowMagic`, `AttemptBeyondSkill`, `LimitedGrip`,
   `ClumsyMovement`, `UseStamina`.
+- `LimbDrag` (CanvasLayer, off until `Enabled`): in limb climbing, drag a hand
+  or foot onto a hold with the mouse. It drives `ParkourMotor.DragLimb` and
+  `DragTo`, which any other pointer can set as well.
 - Events on the motor (`Dashed`, `MantleStarted`, `Rolled`, `Landed`,
   `Hurt`, …) are the animation/sound/camera interface. Host owns the
   controller and animation; the motor never reaches into them.
@@ -74,6 +77,26 @@ visualizer is live, but pad labels only switch manually between Xbox and
 Nintendo layouts: there is no controller-identity detection, DualShock glyph
 set, tutorial glyph registry, or Core/Vault/D-pad/Skill Library pause-menu
 layout to extend.
+
+### Worn: the rope and the gloves
+
+Both are off until the host puts them on, so nobody has them by nature.
+
+`RopeWorn` gives a line thrown at real geometry (static bodies, CSG, grid maps). In the air, hold `RopeAction`
+(demo: RT, left mouse) to swing and let go on the way up: early throws forward,
+late throws up, and good timing (`RopeReleased`, 0 to 1) builds `RopeFlow`, which
+raises the top speed from `RopeCruise` (12.7 m/s) to `RopeBoost` (16.8). Held on, it goes
+from line to line at a lower gain. Pushing hard to one side where a wall ends takes hold of its
+corner and goes round it. `PullAction` (LT, right mouse) pulls to `PullTarget`,
+the ledge under the view; jump within 0.3 s before or 0.2 s after landing to launch
+off it. The host sets `RopeAllowed`, `RopeEye` and `RopeAim`, and turns its view by `ViewTurn`.
+While the line can still catch, a long fall doesn't go limp until 5 m from the ground.
+
+`GripsAnyWall` lets limb climbing hold bare walls: jump at one, or push into it in the
+air, then climb any way, round corners and over the top, without tiring.
+
+In the demo they are the Grapple Line and the Climbing Gloves, on the items page of the weapon
+wheel and under Movement in the pause menu. Try them at "Rope course" in the start menu.
 
 ## Dependencies
 

@@ -160,12 +160,13 @@ public partial class ParkourCamera : Node3D
         Settling(dt);
         UpdateSway(dt);
         Rotation = new Vector3(Mathf.Clamp(_pitch + Sway.Y, -Steepest, Steepest), -Sway.X + (Smoother?.YawOffset ?? 0f), 0f);
+        RideRope(dt);
 
         // Only a close camera follows the body down, so it doesn't end up in the ceiling of a low gap
         float low = Motor is { IsSliding: true } or { IsRolling: true } or { IsFallen: true } or { IsRagdolling: true } ? 0.9f
             : Motor is { IsCrawling: true } ? 1.1f : Motor is { IsCrouching: true } ? 0.7f : 0f;
         _drop = Mathf.Lerp(_drop, low, 1f - Mathf.Exp(-12f * dt));
-        Position = Vector3.Up * (_now.Height - _drop) + Body.GlobalBasis.Inverse() * ((Smoother?.Offset ?? Vector3.Zero) + Leaned);
+        Position = Vector3.Up * (_now.Height - _drop - RopeSag * _ropeSag) + Body.GlobalBasis.Inverse() * ((Smoother?.Offset ?? Vector3.Zero) + Leaned);
 
         float inside = _inside == null || !ShowBodyInFirstPerson ? 0f : 1f - Mathf.Clamp(_now.Distance / 1.6f, 0f, 1f);
         Inside = 1f - Mathf.Clamp(_now.Distance / 1.6f, 0f, 1f);
@@ -176,12 +177,12 @@ public partial class ParkourCamera : Node3D
         float side = ClearSide(Mathf.Lerp(_now.Side, Mathf.Min(_now.Side, IndoorSide), Enclosed));
         _side = side < _side ? side : Mathf.Lerp(_side, side, 1f - Mathf.Exp(-8f * dt));
         Arm.Position = Vector3.Right * _side;
-        Arm.SpringLength = Mathf.Max(0f, Mathf.Lerp(_now.Distance, Mathf.Min(_now.Distance, IndoorDistance), Enclosed) + _followDistanceOffset);
+        Arm.SpringLength = Mathf.Max(0f, Mathf.Lerp(_now.Distance, Mathf.Min(_now.Distance, IndoorDistance), Enclosed) + _followDistanceOffset + RopeBack * _ropeFast);
         // Momentum widens the view a little
         _rush = Mathf.Lerp(_rush, SpeedEffects ? Motor?.Momentum ?? 0f : 0f, 1f - Mathf.Exp(-3f * dt));
         _sprint = Mathf.Lerp(_sprint, Sprinting && SpeedEffects ? 1f - Enclosed : 0f, 1f - Mathf.Exp(-5f * dt));
         _aim = Mathf.Lerp(_aim, Aiming ? 1f : 0f, 1f - Mathf.Exp(-9f * dt));
-        Camera.Fov = _now.Fov + MomentumFov * _rush + SprintFov * _sprint - AimZoom * _aim;
+        Camera.Fov = _now.Fov + MomentumFov * _rush + SprintFov * _sprint - AimZoom * _aim + RopeFov * _ropeFast;
         _lens.Set(SprintLens * _sprint);
         _knock = Mathf.MoveToward(_knock, 0f, dt * 3.5f);
         _knockTime += dt;
@@ -192,6 +193,23 @@ public partial class ParkourCamera : Node3D
         bool inverted = inside > 0.5f && _tilt < 0.5f && (_inside.Turn * Vector3.Up).Y < 0.5f && Motor is { IsCrouching: false };  // bent over in a crouch, it stays
         Hide(inside > 0.5f && !inverted ? Hidden.Head : inverted || Arm.GetHitLength() < 0.7f ? Hidden.Everything : Hidden.Nothing);
         if (LevelHorizon && inside <= 0.5f) LevelCamera();
+    }
+
+    [Export] public float RopeSag { get; set; } = 0.4f;             // metres the view sinks as the line takes the weight
+    [Export] public float RopeFov { get; set; } = 14f;              // degrees wider at full speed on it
+    [Export] public float RopeBack { get; set; } = 1.2f;            // and metres further back
+    [Export] public float RopeRoll { get; set; } = 5f;              // degrees over into a turn
+    private float _ropeSag, _ropeFast, _ropeRoll;
+
+    // Only while swinging, and in the flight between two lines
+    private void RideRope(float dt)
+    {
+        bool on = SpeedEffects && Motor is { IsRoping: true } or { IsRopeFlying: true };
+        float fast = on ? Mathf.SmoothStep(5f, 17f, Body.Velocity.Length()) : 0f, sag = on ? Mathf.Clamp((Motor.RopeLoad - 0.8f) / 2.2f, 0f, 1f) : 0f, roll = on ? Motor.RopeLean : 0f;
+        _ropeFast = Mathf.Lerp(_ropeFast, fast, 1f - Mathf.Exp(-3f * dt));
+        _ropeSag = Mathf.Lerp(_ropeSag, sag, 1f - Mathf.Exp((sag > _ropeSag ? -9f : -4f) * dt));
+        _ropeRoll = Mathf.Lerp(_ropeRoll, roll, 1f - Mathf.Exp(-4f * dt));
+        if (Mathf.Abs(_ropeRoll) > 0.002f) Rotation = Rotation with { Z = -Mathf.DegToRad(RopeRoll) * _ropeRoll };
     }
 
     // Locked on: keep the horizon level whatever the body is doing

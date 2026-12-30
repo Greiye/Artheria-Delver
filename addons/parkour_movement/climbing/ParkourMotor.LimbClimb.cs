@@ -60,12 +60,18 @@ public partial class ParkourMotor
     private bool TryStartLimbClimb(float dt, Vector3 wishDir, ref StepResult result)
     {
         if (_climbCooldown > 0f) { _climbCooldown -= dt; return false; }
-        if (!LimbClimbing || _peeking || !JumpPressed || !Allows(MoveSet.Climbing) || Grip < 0.1f) return false;
+        if (!(LimbClimbing || GripsAnyWall) || _peeking || !(JumpPressed || GloveCatches(wishDir)) || !Allows(MoveSet.Climbing) || Grip < 0.1f) return false;
         Vector3 dir = Flat(wishDir).LengthSquared() > 0.01f ? Flat(wishDir).Normalized() : Flat(-Body.GlobalBasis.Z).Normalized();
         if (!TallWall(dir, 0.95f, out Vector3 point, out Vector3 normal)) return false;
         normal = Flat(normal).Normalized();
         if (dir.Dot(normal) > -0.6f) return false;
         Vector3 feet = (point + normal * ClimbDistance) with { Y = Body.GlobalPosition.Y + (Body.IsOnFloor() ? 0.2f : 0f) };
+        return HoldOn(feet, normal, ref result);
+    }
+
+    // Takes hold of the wall for a body standing at feet
+    private bool HoldOn(Vector3 feet, Vector3 normal, ref StepResult result)
+    {
         ClimbNormal = normal;
         if (!Fits(feet)) return false;
         _holds.Clear();
@@ -102,7 +108,7 @@ public partial class ParkourMotor
         LimbClimbEnded?.Invoke();
     }
 
-    // The best thing to hold near a point: a hold within a hand's breadth or two, or a small ledge. Never the bare wall.
+    // The best thing to hold near a point: a hold within a hand's breadth or two, or a small ledge. Never the bare wall, but for GripsAnyWall.
     private bool FindHold(Vector3 near, ClimbLimb limb, Vector3 joint, out Vector3 point, out Vector3 normal, out float quality)
     {
         (point, normal, quality) = (near, ClimbNormal, 0f);
@@ -118,7 +124,7 @@ public partial class ParkourMotor
             (best, point, quality) = (good - off, at, good);
         }
         if (FindLip(near, out Vector3 lip, out float sound) && sound - lip.DistanceTo(near) > best && lip.DistanceTo(joint) <= reach && !Taken(lip, limb)) (point, quality) = (lip, sound);
-        if (quality <= 0f) return false;
+        if (quality <= 0f) { quality = GripsAnyWall && BareWall(near, limb, joint, out point, out normal) ? 1f : 0f; return quality > 0f; }
         if (!Cast(point + ClimbNormal * 0.5f + Vector3.Down * 0.06f, point - ClimbNormal * 0.3f + Vector3.Down * 0.06f, out _, out Vector3 face)) return true;
         if (Mathf.Abs(face.Y) < 0.75f && face.Dot(ClimbNormal) > 0.4f) normal = face;
         return true;
@@ -160,6 +166,7 @@ public partial class ParkourMotor
     {
         result.Velocity = Body.Velocity = Vector3.Zero;
         result.JumpConsumed = result.TookOver = true;
+        if (_ledgeCooldown > 0f) _ledgeCooldown -= dt;      // or the ledge at the top is never taken
         Vector3 wish = Flat(wishDir), feet = Body.GlobalPosition;
         float side = wish.Dot(ClimbRight), up = -wish.Dot(ClimbNormal);
 
@@ -179,7 +186,7 @@ public partial class ParkourMotor
         {
             var limb = _limbs[i];
             if (limb.Moved >= 1f) continue;
-            limb.Moved = Mathf.Min(1f, limb.Moved + dt / ScaleDuration(LimbMoveTime));
+            limb.Moved = Mathf.Min(1f, limb.Moved + dt / ScaleDuration(LimbTime));
             limb.Point = limb.From.Lerp(limb.To, Mathf.SmoothStep(0f, 1f, limb.Moved)) + ClimbNormal * 0.1f * Mathf.Sin(limb.Moved * Mathf.Pi);
             if (limb.Moved >= 1f) { limb.On = limb.Quality > 0f; if (limb.On) LimbPlaced?.Invoke(i); }
             else moving = i;
@@ -197,12 +204,12 @@ public partial class ParkourMotor
         {
             if (up < -0.5f && Hit(feet + Vector3.Up * 0.1f, Vector3.Down, 0.3f, out _)) { EndLimbClimb(); return; } // back on the ground
             Vector3 dir = (ClimbRight * side + Vector3.Up * up).Normalized();
-            if (up > 0.5f && TryGrabLedge(0f, row, Vector3.Zero, -ClimbNormal)) { EndLimbClimb(); return; }
+            if (up > 0.5f && TryGrabLedge(0f, row, Vector3.Zero, -ClimbNormal)) { EndLimbClimb(); _overTop = GripsAnyWall; return; }
             // The limb that trails furthest goes first
             var order = new List<ClimbLimb>(_limbs);
             order.Sort((a, b) => (a.Point - AtEase(a, feet)).Dot(dir).CompareTo((b.Point - AtEase(b, feet)).Dot(dir)));
             foreach (var limb in order)
-                if (StepLimb(limb, dir, feet)) break;
+                if (StepLimb(limb, dir, feet)) { StepWithIt(limb, dir, feet); break; }
         }
 
         // The body settles between whatever holds it
@@ -218,8 +225,8 @@ public partial class ParkourMotor
         if (held > 0)
         {
             Vector3 flat = Flat(faces);
-            if (flat.LengthSquared() > 0.01f) ClimbNormal = ClimbNormal.Slerp(flat.Normalized(), 1f - Mathf.Exp(-8f * dt)).Normalized();
-            Body.MoveAndCollide((middle / held - feet) * (1f - Mathf.Exp(-9f * dt)));
+            if (flat.LengthSquared() > 0.01f) TurnToWall(ClimbNormal.Slerp(flat.Normalized(), 1f - Mathf.Exp(-8f * dt)).Normalized());
+            if (Body.MoveAndCollide((middle / held - feet) * (1f - Mathf.Exp(-9f * dt))) is { } edge && GripsAnyWall) Body.MoveAndCollide(edge.GetRemainder().Slide(edge.GetNormal()));
         }
         if (TireLimbs(dt, moving >= 0 || FreeLimb >= 0)) return;
         Vector3 off = ClimbNormal;
@@ -233,7 +240,7 @@ public partial class ParkourMotor
     {
         bool still = dir == Vector3.Zero; // anywhere close will do
         Vector3 along = still ? Vector3.Up : dir, across = ClimbNormal.Cross(along), joint = JointOf(limb, feet) + dir * 0.15f;
-        foreach (var (ahead, aside) in LimbTries)
+        foreach (var (ahead, aside) in GripsAnyWall ? GloveTries : LimbTries)
         {
             Vector3 goal = AtEase(limb, feet) + along * (still ? ahead - 0.3f : ahead) + across * aside;
             if (!FindHold(goal, limb, joint, out Vector3 at, out Vector3 normal, out float quality) || (!still && (at - limb.Point).Dot(dir) < 0.05f)) continue;
@@ -267,7 +274,7 @@ public partial class ParkourMotor
         if (FreeLimb < 0) return;
         var free = _limbs[FreeLimb];
         Vector3 joint = JointOf(free, feet);
-        _limbAim += (ClimbRight * side + Vector3.Up * up) * 1.3f * dt;
+        if (FreeLimb == DragLimb) FollowDrag(dt); else _limbAim += (ClimbRight * side + Vector3.Up * up) * 1.3f * dt;
         _limbAim = joint + (_limbAim - joint).LimitLength((free.IsHand ? ArmReach : LegReach) * 0.97f);
         FreeLimbGoal = FindHold(_limbAim, free, joint, out Vector3 near, out _, out float good) ? near : _limbAim;
         free.Quality = good;
@@ -275,7 +282,7 @@ public partial class ParkourMotor
         free.To = free.Point;
     }
 
-    private static bool LimbHeld(int limb) => InputMap.HasAction(ParkourRagdoll.LimbActions[limb]) && Input.IsActionPressed(ParkourRagdoll.LimbActions[limb]);
+    private bool LimbHeld(int limb) => DragLimb >= 0 ? limb == DragLimb : InputMap.HasAction(ParkourRagdoll.LimbActions[limb]) && Input.IsActionPressed(ParkourRagdoll.LimbActions[limb]);
 
     // False when the hands can't hold any longer
     private bool TireLimbs(float dt, bool moving)
@@ -300,7 +307,7 @@ public partial class ParkourMotor
         float lean = feetOn == 0 ? 0f : Mathf.Abs((Body.GlobalPosition - under / feetOn).Dot(ClimbRight));
         float share = 1f - 0.36f * feet;                                                // what the feet don't carry
         ClimbStrain = share * (1.5f - held / hands) * (hands == 1 ? 1.7f : 1f) + 0.2f * bent + 0.5f * Mathf.Max(0f, lean - 0.15f);
-        if (!LimitedGrip) { Grip = 1f; return true; }
+        if (!LimitedGrip || GripsAnyWall) { Grip = 1f; return true; }
         if (ClimbStrain < 0.32f && !moving) Grip = Mathf.Min(1f, Grip + dt / (GripRecovery * 4f)); // a rest: shaking the arms out
         else Grip = Mathf.Max(0f, Grip - dt * ClimbStrain * ClimbDrain / Row.GripTime);
         return Grip > 0f;

@@ -76,6 +76,18 @@ public partial class AngleFilm : Node
                 await Frames(30); await Still();
                 for (int k = 0; k < 3; k++) { await Tap("attack", 5); await Frames(12); await Still(); await Frames(30); }
                 break;
+            case "ledge":
+                m.Agility.Rating = 12; await At(new(13f, 0.05f, -18.6f)); Start(3f);
+                Input.ActionPress("forward"); await Tap("jump");
+                for (int i = 0; i < 90 && !m.IsHanging; i++) await Frames(1);
+                Input.ActionRelease("forward"); await Frames(40); await Still();
+                await Tap("jump"); for (int i = 0; i < 4; i++) { await Frames(9); await Still(); }
+                await Frames(25); break;
+            case "vault":
+                await At(new(-29.5f, 0.05f, 26f), -Mathf.Pi / 2f); Start(2.6f);
+                Input.ActionPress("forward"); for (int i = 0; i < 90 && _p.GlobalPosition.X < -26.3f; i++) await Frames(1);
+                await Tap("jump"); for (int i = 0; i < 3; i++) { await Frames(8); await Still(); }
+                await Frames(20); break;
             default: GD.PrintErr($"No film called {_film}"); GetTree().Quit(1); return;
         }
         GD.Print($"FILM {_from} {Engine.GetFramesDrawn()}");

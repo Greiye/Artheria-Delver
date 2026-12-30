@@ -25,6 +25,9 @@ emissive/label glow fakes, flicker = energy noise, 120 s burn, relight at brazie
 `Chapter1.Caves.cs` lays out the three floors, `CaveKit.cs` has the pieces (worn blocks, rock sheets, roots,
 water, light shafts), `cave/` the CC0 textures, models and shaders. Rule positions (artifact, traps, pickups,
 golem ledges, gold opening) did not move. Each floor is merged per material (12 to 260 draw calls a view).
+The paving (`StoneFloor.cs`) breaks flagstone by flagstone, as hard as a stone block of a building. Solid rock lies a metre
+under it, so a hole can always be climbed out of. Every respawn makes the floors whole. Stepping pillars, shelf, bridge and
+the carved disc do not break. `StoneFloor.Broke` and `Mended` are for whatever stands on them (`Chapter1.Floors.cs`).
 Look: the air (fog, ambient) sits on the camera while in the caves and the map's sun is off; `LeaveCave` puts both back.
 Lights: at most one shadowed daylight shaft per open area, everything else shadowless; the torch and brazier pool are unchanged.
 These caves use smooth, realistic textures, not the 32 texel Delta atlas, to match the reference pictures.

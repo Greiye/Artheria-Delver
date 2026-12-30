@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using BuildingModule;
 using Godot;
@@ -90,6 +91,23 @@ public partial class BuildingYard : Node3D
     // The loader only draws zip lines; these can be ridden
     private static void HangLines(Building building)
     {
-        foreach (var (from, to) in building.Cables.ToArray()) building.AddChild(new ParkourMovement.ZipLine { Position = from, End = to - from });
+        var lines = new List<ParkourMovement.ZipLine>();
+        void Hang()
+        {
+            lines.Clear();
+            foreach (var (from, to) in building.Cables.ToArray())
+            {
+                var line = new ParkourMovement.ZipLine { Position = from, End = to - from };
+                lines.Add(line);
+                building.AddChild(line);
+            }
+        }
+        Hang();
+        building.Repaired += Hang;          // it took them down with the rest
+        building.BlocksBroken += blocks =>
+        {
+            foreach (var block in blocks.Where(b => b.Part == "zipLine"))
+                if (lines.Find(l => Geometry3D.GetClosestPointToSegment(block.At, l.GlobalPosition, l.ToGlobal(l.End)).DistanceTo(block.At) < 0.1f) is { } cut) { lines.Remove(cut); cut.QueueFree(); }
+        };
     }
 }

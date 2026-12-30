@@ -12,6 +12,7 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
   or `Load(path)`. Origin is footprint centre at ground level, door side
   toward -Z. `Data` holds size, solids, markers (entrance/loot/stations);
   `Cables` gives zip-line ends for the host to hang `ZipLine`s on.
+  `Rooms` reads only part of a longer building, front to back in metres.
 - Block health (`Building.Damage.cs`): every block, wall cell, piece and
   prop has its own, by material (`BuildingStrength`). `Hit(point, way,
   damage, blow)` is one blow, `Damage(point, damage, radius)` a blast; both
@@ -27,7 +28,10 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
   `Bodies`, works levers with `Use(id)` (`Parts` lists them) and decides what a trap
   does in `Hurt`, and what a boulder does to the wall it runs into in `Rammed`.
   `Repair()` makes them anew, so wire them again on `Building.Repaired`. The demo does this in `demo/TrapHarm.cs`.
-- `BuildingFile`: parsing (blocks, walls, fittings, prop decor).
+- `BuildingFile`: parsing (blocks, walls, fittings, prop decor). Pieces of
+  several boxes (Artheria: Architect's ruins) carry their boxes and solid
+  shape in the file, so new ones need no change here. A host may read a file
+  and draw it itself, as `demo/chapter1` does with its temple.
 - `DeltaTextures`: Delta-style atlas materials (512x512, 32 texels/m,
   world-space shader, cached). Building pieces + placeholder props are
   textured by default; `DELTA_TEXTURES=0` = flat paint. Atlas loads from

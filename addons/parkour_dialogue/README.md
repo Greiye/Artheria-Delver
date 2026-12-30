@@ -9,6 +9,9 @@ edited). Graph rules: [../../MODULES.md](../../MODULES.md).
 - `DialogueService` (Node): `StartTalk(resource, cue, state)` — pauses
   the world, shows the balloon, restores pause/mouse/HUD on end.
   Refuses while `InDanger` (host-set func) returns true.
+  With `WorldRuns` on nothing pauses: the host keeps the player still
+  and films the talk. `LineShown`, `Spoke` and `Hushed` tell it when to
+  cut and whose mouth moves.
 - `DialogueState` (RefCounted): the whitelist facade `.dialogue` files
   may read/write as `State.…`. Host syncs stats/class in before Talk.
 - `Talkable` (Node3D): proximity prompt + interact key; host sets

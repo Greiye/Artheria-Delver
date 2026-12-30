@@ -143,7 +143,8 @@ public partial class SteeredBoxingTest : Node
             if (guard is { } way) { Input.ActionPress("boxing_guard"); Stick(way); await Still(30); }
             _met.Clear();
             float far = _foe.GlobalPosition.DistanceTo(_player.GlobalPosition);
-            Throw(kind, left, low);
+            // It may be in the middle of something of its own
+            for (int i = 0; i < 60 && !Enemy.Classes.LimbsBusy; i++) { Throw(kind, left, low); if (!Enemy.Classes.LimbsBusy) await Still(1); }
             await Still(50);
             bool stopped = _met.Any(m => !m.Mine);
             Check($"{name} {(stops ? "is stopped" : "lands")}", stopped == stops && (Self.Health < Self.MaxHealth) != stops, $"stopped {stopped}, {Enemy.Classes.LimbOn(left).State} {far:0.00} to {_foe.GlobalPosition.DistanceTo(_player.GlobalPosition):0.00} m, {Self.MaxHealth - Self.Health} taken, {Enemy.Classes.LimbOn(left).Reached}");
@@ -320,6 +321,8 @@ public partial class SteeredBoxingTest : Node
     private async Task Clear()
     {
         Free();
+        await Frames(3);
+        await Until(() => !Classes.LimbsBusy, 120);
         Classes.StandDown();
         if (_foe != null && IsInstanceValid(_foe)) { _foe.QueueFree(); await Frames(3); }
         Self.Restore();

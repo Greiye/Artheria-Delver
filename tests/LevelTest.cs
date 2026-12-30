@@ -115,6 +115,7 @@ public partial class LevelTest : Node
         await Go(-3.6f, 37f);
         await Go(6.3f, 39.5f); await Go(6.3f, 44.2f); await Go(6.3f, 47.6f, true); await Go(6.3f, 52f);
         Check($"{kit}, the leap: round by the shelf", _chapter.PitFalls == 0 && At.Y > -12.2f && At.Z > 51f, $"{At}, falls {_chapter.PitFalls}");
+        await Go(0f, 57f);
         Check("And on to the guardian", _chapter.Now == Chapter1.Phase.Golem);
         Put(4.2f, 11f);
         _player.Checkpoint(Chapter1.Site + new Vector3(0f, -11.9f, 9f), Mathf.Pi);

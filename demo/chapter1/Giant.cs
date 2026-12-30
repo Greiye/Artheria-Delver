@@ -21,7 +21,7 @@ public partial class Giant : Node3D
     public const float DrainTime = 3f, CoreReach = 1.25f;
     public const float Pace = 1.1f, TurnRate = 0.55f;               // metres and radians a second
     public const float WalkFor = 9f, WarnFor = 1f, ShakeFor = 2.4f, KneelFor = 7f, SlamFor = 2.6f, SlamEvery = 5f;
-    public const float ShakeStrain = 0.55f;                          // on top of what the climb costs, twice that while a limb moves
+    public const float ShakeStrain = 0.55f, RestGives = 0.12f;                          // on top of what the climb costs, twice that while a limb moves
     public const float SlamReach = 3.2f, SlamHurts = 40f;
 
     public DemoPlayer Player { get; init; }
@@ -399,6 +399,7 @@ public partial class Giant : Node3D
     {
         bool through = Climbed || Player.Motor.IsLimbClimbing || _through && Touching();
         Player.Motor.KeepClear = Climbed ? PushOut : null;
+        Player.Motor.HoldRest = Climbed ? RestGives : 0f;
         if (through == _through) return;
         _through = through;
         foreach (var solid in _bones.Values) if (through) Player.AddCollisionExceptionWith(solid); else Player.RemoveCollisionExceptionWith(solid);
@@ -457,7 +458,7 @@ public partial class Giant : Node3D
     {
         if (!IsInstanceValid(Player)) return;
         if (_soft) Player.Motor.FallDamage = _fallsHurt;
-        Player.Motor.HoldShake = 0f;
+        Player.Motor.HoldShake = Player.Motor.HoldRest = 0f;
         Player.Motor.KeepClear = null;
         Player.Motor.LimbButtons = true;
     }

@@ -315,6 +315,8 @@ public partial class EnemyTest : Node
         Check("Does not walk off mid-fight", foe.Brain.Foe == Self && home.DistanceTo(_player.GlobalPosition) > 32f, $"{home.DistanceTo(_player.GlobalPosition):0.0} m from home, {foe.Brain.Doing}");
         _player.GlobalPosition = Open;
         foe.DownTime = 1f;
+        Tuning.Kneel = false;       // flat on the ground, not on their knees
+        await Frames(2);
         foe.Combatant.Suffer(10000f);
         await Frames(120);
         Check("Gets up again", foe.Combatant.IsAlive, "");
@@ -322,6 +324,7 @@ public partial class EnemyTest : Node
         foe.Combatant.Suffer(10000f);
         await Frames(120);
         Check("Or stays down", !foe.Combatant.IsAlive, "");
+        Tuning.Kneel = true;
         Tuning.GetUp = true;
     }
 

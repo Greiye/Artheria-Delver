@@ -108,7 +108,7 @@ public partial class Chapter1SoakTest : Node
             if (run % 3 == 0) { player.SlowMotion.IsSlow = true; await Frames(30); player.SlowMotion.IsSlow = false; }
             if (deathFloor == 1) await Die(player, chapter, run);
 
-            player.GlobalPosition = Chapter1.Site + new Vector3(0, -11f, 55);
+            player.GlobalPosition = Chapter1.Site + new Vector3(0, -11.95f, 57);
             await Frames(8);
             for (int i = 0; i < 3; i++) { chapter.Guardian.Break(); await Frames(2); }
             Check($"run{run} golem down", chapter.Now == Chapter1.Phase.Gold, $"{chapter.Now}");

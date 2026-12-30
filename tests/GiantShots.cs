@@ -27,7 +27,7 @@ public partial class GiantShots : Node
         foreach (var foe in GetTree().Root.FindChildren("*", "ClassEnemy", true, false)) foe.QueueFree();
         GameMode.Debug = false;
         _player.Classes.Self.MaxHealth = _player.Classes.Self.Health = 9999f;
-        _player.GoTo(Chapter1.Site + new Vector3(0f, -11.9f, 50.6f), Mathf.Pi, 8);
+        _player.GoTo(Chapter1.Site + new Vector3(0f, -11.9f, 57f), Mathf.Pi, 8);
         await Frames(150);
         await Shot("1_shown");
         await Frames(100);

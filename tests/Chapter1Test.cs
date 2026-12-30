@@ -154,7 +154,7 @@ public partial class Chapter1Test : Node
             && chapter.Now == Chapter1.Phase.Floor2 && player.Classes.Self.StaminaCap == 0.6f
             && player.SlowMotion.Allowed, $"{chapter.Now} cap {player.Classes.Self.StaminaCap}");
         await Sight(chapter, player, world, daylight, far);
-        player.GlobalPosition = Chapter1.Site + new Vector3(0, -11f, 55);
+        player.GlobalPosition = Chapter1.Site + new Vector3(0, -11.95f, 57);
         await Frames(10);
         Check("Golem phase", chapter.Now == Chapter1.Phase.Golem, $"{chapter.Now}");
         bool RayBlocked()

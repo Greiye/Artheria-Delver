@@ -201,7 +201,7 @@ public partial class Chapter1 : Node3D
             case Phase.Floor1 when !HasArtifact && At.DistanceTo(new Vector3(0, 1, -5)) < 2.2f:
                 TakeArtifact();
                 break;
-            case Phase.Floor2 when At.Z > 50f:
+            case Phase.Floor2 when At.Z > GateAt + 1.8f && Player.IsOnFloor():       // past the gate, so nothing is behind you while it wakes
                 Now = Phase.Golem;
                 WakeGuardian();
                 break;

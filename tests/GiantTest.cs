@@ -14,6 +14,7 @@ public partial class GiantTest : Node
     private Giant _giant;
     private Node3D _scene;
     private int _failures;
+    private readonly bool _trace = OS.GetCmdlineUserArgs().Contains("--trace");
     private float _jump, _deep = 9f, _far;
     private Vector3 _was;
     private string _where = "";
@@ -127,8 +128,10 @@ public partial class GiantTest : Node
         GameMode.Debug = false;
         _giant = chapter.Guardian;
         foreach (var foe in _player.GetTree().Root.FindChildren("*", "ClassEnemy", true, false)) foe.QueueFree();
-        _player.GlobalPosition = Chapter1.Site + new Vector3(0f, -11.8f, 51.5f);
+        chapter.Shot.End();     // the one of Floor 2
         await Frames(4);
+        _player.GlobalPosition = Chapter1.Site + new Vector3(0f, -11.95f, 57f);
+        await Frames(10);
         Check("It is shown first, asleep", chapter.Shot is { Over: false } && _giant.Now == Giant.Doing.Asleep, $"{_giant.Now}");
         chapter.Shot.End();
         await Frames(4);
@@ -148,6 +151,7 @@ public partial class GiantTest : Node
             if (Motor.IsLimbClimbing)
             {
                 was = true;
+                if (_trace && frames % 120 < 6) GD.Print($"      {frames / 60} s at {_giant.ToLocal(me):0.0} grip {Motor.Grip:0.00} stuck {stuck} {_giant.Now} to {_giant.ToLocal(_giant.CoreAt):0.0} normal {_giant.GlobalBasis.Inverse() * Motor.ClimbNormal:0.0} deep {_deep:0.00} rest {resting} stick");
                 resting = Motor.Grip < (resting ? 0.8f : 0.4f);
                 bool still = _giant.Now is Giant.Doing.Warning or Giant.Doing.Shaking || resting;
                 Vector3 to = _giant.CoreAt - (me + Vector3.Up * 1.4f), right = Vector3.Up.Cross(Motor.ClimbNormal);

@@ -50,6 +50,7 @@ public partial class ParkourMotor
     public float ClimbStrain { get; private set; }                  // 0 = resting, 1 = like hanging from a ledge
 
     [Export] public bool LimbButtons { get; set; } = true;          // off while the host has another use for them
+    public float HoldRest { get; set; }                             // grip a second got back by keeping still anywhere on what is being climbed. 0: only a real rest gives any
     public float HoldShake { get; set; }                            // what is being climbed tries to throw them off: added strain, twice that while a limb moves
     public Func<Vector3> KeepClear { get; set; }                    // how far to move the body so it isn't inside what it climbs, for something the motor can't see
     public bool IsOnMovingHolds => IsLimbClimbing && Array.Exists(_limbs, l => l.On && IsInstanceValid(l.Hold) && l.Hold.HasMeta("faces"));
@@ -321,7 +322,7 @@ public partial class ParkourMotor
             if (flat.LengthSquared() > 0.01f) ClimbNormal = ClimbNormal.Slerp(flat.Normalized(), 1f - Mathf.Exp(-8f * dt)).Normalized();
             Body.MoveAndCollide((middle / held - feet) * (1f - Mathf.Exp(-9f * dt)));
         }
-        if (KeepClear?.Invoke() is { } clear && clear != Vector3.Zero) Body.MoveAndCollide(clear.LimitLength(1.5f * dt));
+        if (KeepClear?.Invoke() is { } clear && clear != Vector3.Zero) Body.MoveAndCollide(clear.LimitLength(3f * dt));
         if (TireLimbs(dt, moving >= 0 || FreeLimb >= 0)) return;
         Vector3 off = ClimbNormal;
         EndLimbClimb(1f);
@@ -405,7 +406,8 @@ public partial class ParkourMotor
         float share = 1f - 0.36f * feet;                                                // what the feet don't carry
         ClimbStrain = share * (1.5f - held / hands) * (hands == 1 ? 1.7f : 1f) + 0.2f * bent + 0.5f * Mathf.Max(0f, lean - 0.15f) + HoldShake * (moving ? 2f : 1f);
         if (!LimitedGrip) { Grip = 1f; return true; }
-        if (ClimbStrain < 0.32f && !moving) Grip = Mathf.Min(1f, Grip + dt / (GripRecovery * 4f)); // a rest: shaking the arms out
+        if (ClimbStrain < 0.32f && !moving) Grip = Mathf.Min(1f, Grip + dt * Mathf.Max(HoldRest, 1f / (GripRecovery * 4f))); // a rest: shaking the arms out
+        else if (HoldRest > 0f && !moving && HoldShake <= 0f) Grip = Mathf.Min(1f, Grip + dt * HoldRest);
         else Grip = Mathf.Max(0f, Grip - dt * ClimbStrain * ClimbDrain / Row.GripTime);
         return Grip > 0f;
     }

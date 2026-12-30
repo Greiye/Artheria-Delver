@@ -32,7 +32,7 @@ public partial class OrganTest : Node
         (_player.UseFamiliarity, _player.Motor.ClumsyMovement, _player.Enemies) = (false, false, false);
         Wounds.Roll = () => 0.999f;
         Usual();
-        try { await Effects(); await Marks(); await Ends(); await Yours(); await Steps(); await Aiming(); await Blades(); await Speech(); await Sight(); await Kits(); await Switches(); await Moment(); }
+        try { await Effects(); await Marks(); await Ends(); await Yours(); await Steps(); await Aiming(); await Downed(); await Blades(); await Speech(); await Sight(); await Kits(); await Switches(); await Moment(); }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -346,6 +346,43 @@ public partial class OrganTest : Node
         }
         Vector3 aimed = Classes.AimPoint(Classes.Chest);
         Check("Unlocked, a shot goes where the crosshair is", Classes.Target == null && aimed.DistanceTo(there) < 0.06f, $"{_foe.ToLocal(aimed):0.00}, target {Classes.Target}");
+    }
+
+    // Shots at someone on the floor, from every side
+    private async Task Downed()
+    {
+        _player.Camera.AimSway = false;
+        foreach (string by in new[] { "Gunslinger", "Ranger" })
+        {
+            _player.UseClass(by);
+            foreach (bool front in new[] { false, true })
+                foreach (int turn in new[] { 0, 90, 180, 270 })
+                {
+                    await Face(5f);
+                    Organs.Rules.Enemies = turn is 0 or 90;      // the aim is reckoned another way without them
+                    _foe.RotationDegrees = Vector3.Up * turn;
+                    (Foe.Floored, Foe.Stunned, Foe.FaceDown) = (4f, 4f, front);
+                    await Frames(40);
+                    float before = Foe.Health;
+                    bool locked = Classes.Target == Foe;       // the heart is in there, so it may end them
+                    if (by == "Gunslinger") { await Tap("gunslinger_shoot"); await Frames(30); }
+                    else
+                    {
+                        Vector3 from = Classes.Chest;
+                        Projectile.Fire(new Projectile { Source = Self, Velocity = (Classes.AimPoint(from) - from).Normalized() * 40f, Hit = new HitInfo { Damage = 10f } }, from, null);
+                        await Frames(30);
+                    }
+                    Check($"{(by == "Ranger" ? "An arrow" : "A bullet")} finds a foe on their {(front ? "front" : "back")}, turned {turn}", locked && Foe.Health < before && Foe.LastHit is BodyZone.Torso or BodyZone.LeftArm or BodyZone.RightArm, $"{before - Foe.Health}, {Foe.LastHit}");
+                }
+        }
+        // Nothing stands where they stood
+        var ray = PhysicsRayQueryParameters3D.Create(_foe.GlobalPosition + new Vector3(-2f, 1.2f, 0f), _foe.GlobalPosition + new Vector3(2f, 1.2f, 0f), Combatant.FighterLayer);
+        bool gone = _foe.GetWorld3D().DirectSpaceState.IntersectRay(ray).Count == 0;
+        await Until(() => Foe.Floored <= 0f, 400);
+        await Frames(3);
+        Check("Nothing is in the air above them, until they get up", gone && _foe.GetWorld3D().DirectSpaceState.IntersectRay(ray).Count > 0, $"clear {gone}");
+        _player.Camera.AimSway = true;
+        Usual();
     }
 
     private async Task Blades()

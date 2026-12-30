@@ -145,7 +145,7 @@ public class RogueKit : ClassKit
         if (Weapons == null) return;
         if (!HasKnife) { Host.Say("No knives left"); return; }
         Weapons.Draw(Weapon.Knife);
-        Weapons.AimOverride = Host.Target != null ? Host.Target.Body.GlobalPosition + Vector3.Up * 1.2f : null;
+        Weapons.AimOverride = Host.Target != null ? Host.Target.Aimed : null;
         if (!Weapons.TryThrow()) return;
         Reveal();
         Host.StayInCombat();
@@ -183,7 +183,7 @@ public class RogueKit : ClassKit
             Host.StayInCombat();
             Weapons.AimAction = InputOf("rogue_aim");
             Weapons.AttackAction = InputOf("rogue_fire");
-            Weapons.AimOverride = Host.Target != null ? Host.Target.Body.GlobalPosition + Vector3.Up * 1.2f : null;
+            Weapons.AimOverride = Host.Target != null ? Host.Target.Aimed : null;
             if (JustPressed("rogue_fire")) Reveal();
         }
         else if (_aiming) PutKnifeAway();

@@ -160,8 +160,9 @@ public abstract partial class ClassKit
     }
     private bool Listens => Host.KitHasButtons || (KeepsButtons && Host.TriggersLive);
     protected bool Live(PadSlot slot) => (Host.Fighting || (!Host.Muted(slot) && !(slot == ClassController.ContextSlot && Host.ContextTakes))) && !Host.SwordTakes(slot) && (Listens || (TriggersInMotion && Host.TriggersLive && slot is PadSlot.LT or PadSlot.RT));
-    internal PadSlot? SlotOf(string action) => Array.Find(Actions, a => a.Name == action)?.Slot;
-    internal string ActionOn(PadSlot slot) => Array.Find(Actions, a => a.Slot == slot)?.Name;
+    // Plain loops: asked many times a frame by every fighter, and a lambda here is garbage each time
+    internal PadSlot? SlotOf(string action) { foreach (var a in Actions) if (a.Name == action) return a.Slot; return null; }
+    internal string ActionOn(PadSlot slot) { foreach (var a in Actions) if (a.Slot == slot) return a.Name; return null; }
 
     // The fighting layout wants the n-th of whatever the class picks from: arrow, trap, card, spell. False when there is none. And its words, if they change
     internal protected virtual bool QuickPick(int which) => false;

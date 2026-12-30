@@ -380,7 +380,7 @@ public partial class Chapter1
         Prop("floor2-dart-wall.glb", new(6.5f, -12, 32), -Mathf.Pi / 2);
         if (!SystemRegistry.IsOn("monsters"))
         {
-            Prop("monster-sentinel.glb", new(-5, -12, 34)); Prop("monster-mushnub.glb", new(4, -12, 28)); Prop("monster-bat.glb", new(0, -9.5f, 38));
+            Prop("monster-sentinel.glb", new(-5, -12, 34)); Prop("monster-mushnub.glb", new(4, -12, 28)); Prop("monster-bat.glb", new(0, -9.5f, 38), 0f, BatSize);
         }
         Prop("floor2-torch-lit.glb", new(-7, -11, 12)); Prop("floor2-torch-lit.glb", new(7, -11, 44));
         kit.Glow(new(0, -8, 38), new(0.9f, 0.66f, 0.42f), 1.1f, 15f, 0.2f);
@@ -390,7 +390,7 @@ public partial class Chapter1
         kit.Block(new(-1.6f, -11.2f, 62.5f), new(1.2f, 0.4f, 1.2f), solid: true, wear: 0.02f);
         kit.Block(new(0, -10.2f, 63.6f), new(1.6f, 0.4f, 1.2f), solid: true, wear: 0.02f);
         kit.Block(new(0, -9.2f, 64.6f), new(1.2f, 0.4f, 1.2f), solid: true, wear: 0.02f);
-        Label("Temple guardian — climb it, drain the core (E)", new(3.4f, -10.4f, 58f), new(1f, 0.85f, 0.5f));
+        Label("Temple guardian — climb it, drain the core", new(3.4f, -10.4f, 58f), new(1f, 0.85f, 0.5f));
         foreach (var (x, z) in new[] { (-5.6f, 55f), (5.6f, 55f), (-5.6f, 73f), (5.6f, 73f) }) kit.Pillar(new(x, -12, z), 0.9f, 6.4f);
 
         // Gold room: a shut chamber, not a ledge over nothing.
@@ -416,31 +416,40 @@ public partial class Chapter1
         kit.Finish();
     }
 
+    public const float FootOfStairs = 74f, StepHigh = 0.2f, StepDeep = 0.6f;
+    public const int Steps = 60;
+
     private void BuildAscent(CaveKit kit)
     {
-        // Ramp z 74..112 rising y -12 -> 0, three loot alcoves that seal.
-        for (int i = 0; i < 8; i++)
+        // Steps to walk up at a run, z 74..110, y -12 -> 0. What the feet are on is a slope through the middle of them
+        for (int i = 0; i < Steps; i++)
         {
-            float y = -12f + i * 1.5f, z = 76 + i * 4.5f;
-            Paving(kit, -6, 6, z - 2.5f, z + 2.5f, y, 2f, 0.9f, 1.8f);
+            float z = FootOfStairs + (i + 0.5f) * StepDeep, top = Ground + (i + 1) * StepHigh;
+            for (int k = 0; k < 5; k++) kit.Block(new((k - 2) * 2.4f, top - 0.5f, z), new(2.36f, 1f, StepDeep), moss: 0.4f + 0.12f * Mathf.Abs(k - 2), wear: 0.025f);
+        }
+        float rise = Steps * StepHigh, run = Steps * StepDeep, slope = Mathf.Atan2(rise, run);
+        kit.Solid(new Vector3(0f, Ground + rise / 2f, FootOfStairs + run / 2f - 0.15f) - new Vector3(0f, Mathf.Cos(slope), -Mathf.Sin(slope)) * 0.5f, new(12f, 1f, Mathf.Sqrt(rise * rise + run * run)), new(-slope, 0f, 0f));
+        for (int i = 0; i < 24; i++)
+        {
+            float z = 74.75f + i * 1.5f, y = FloorAt(z);
             foreach (int s in new[] { -1, 1 })
             {
-                kit.Block(new(s * 8.9f, y - 1.6f, z), new(6f, 2.2f, 4.7f), kit.Rock, moss: 0.9f, wear: 0.25f, solid: true);   // banks: no gap down the side
-                Rubble(kit, new(s * 7.6f, y - 0.5f, z), 6, 1.1f, 1.5f);
-                for (int k = 0; k < 3; k++) kit.Fern(new(s * kit.Rand(5.2f, 7.5f), y, z + kit.Rand(-2f, 2f)), 3.2f);
-                for (int k = 0; k < 6; k++) kit.Root(new(s * kit.Rand(8.6f, 9.4f), y + kit.Rand(3f, 7f), z + kit.Rand(-2f, 2f)), new(-s, 0, 0), kit.Rand(2f, 6.5f), kit.Rand(0.03f, 0.15f), 0.9f);
+                kit.Block(new(s * 8.9f, y - 1.4f, z), new(6f, 2.2f, 1.6f), kit.Rock, moss: 0.9f, wear: 0.15f, solid: true);   // banks: no gap down the side
+                if (i % 3 == 1) Rubble(kit, new(s * 7.8f, y - 0.35f, z), 5, 0.9f, 1.3f);
+                kit.Fern(new(s * kit.Rand(6.2f, 7.5f), y - 0.3f, z + kit.Rand(-0.6f, 0.6f)), 3.2f);
+                for (int k = 0; k < 2; k++) kit.Root(new(s * kit.Rand(8.6f, 9.4f), y + kit.Rand(3f, 7f), z + kit.Rand(-0.7f, 0.7f)), new(-s, 0, 0), kit.Rand(2f, 6.5f), kit.Rand(0.03f, 0.15f), 0.9f);
             }
-            if (i % 2 == 1) kit.Pillar(new(-6.9f, y - 0.6f, z), 0.9f, kit.Rand(2f, 5f));
+            if (i % 6 == 4) kit.Pillar(new(-6.9f, y - 0.6f, z), 0.9f, kit.Rand(2f, 5f));
         }
         Paving(kit, -7, 7, 110, 118, 0f, 2f, 1f, 2f);
         foreach (int s in new[] { -1, 1 }) kit.Block(new(s * 9.4f, -1f, 114.5f), new(5f, 2.2f, 12f), kit.Rock, moss: 0.9f, wear: 0.25f, solid: true);
         kit.Block(new(0, 4f, 121.4f), new(24f, 14f, 1.6f), kit.Rock, solid: true, wear: 0.4f, moss: 1f);
         for (int i = 0; i < 3; i++)
         {
-            float z = 82 + i * 10, y = -10.5f + i * 3.4f;
-            Prop("floor2-gold-small.glb", new(6.5f, y, z));
+            float z = 82 + i * 10, y = FloorAt(z);      // on a level with the stairs outside it
+            Prop("floor2-gold-small.glb", new(7.4f, y, z));
             kit.Block(new(7.6f, y - 0.5f, z), new(3.4f, 1f, 3.6f), solid: true, moss: 0.8f);
-            var door = new Node3D { Name = "Seal" + i, Position = new(5f, y + 2f, z), Visible = false };
+            var door = new Node3D { Name = "Seal" + i, Position = new(6.1f, y + 2f, z), Visible = false };
             var b = new StaticBody3D();
             b.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(0.6f, 4, 4) } });
             b.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(0.6f, 4, 4) }, MaterialOverride = kit.Masonry });

@@ -8,11 +8,11 @@ using ParkourDialogue;
 using ParkourWeapons;
 
 // Project Delve's intro and tutorial, rough version in plain blocks: a night market, a stall whose weapon sets the class, a talk in the
-// tavern that goes wrong, two waves, the Dealbreaker, the Dealmaker's job, and the climb by hand to the temple. Chapter1 opens it as part 5
-// and takes over at the haggle and at the temple door. The town runs along +Z, so a player walking in has -X on the right.
+// tavern that goes wrong, two waves, the Dealbreaker, the Dealmaker's job, and the climb by hand to the temple. Chapter1 opens it for part 1,
+// or at the climb for part 2, and takes over at the temple door. The town runs along +Z, so a player walking in has -X on the right.
 public partial class DelveIntro : Node3D
 {
-    public enum Beat { Street, Tavern, WaveOne, Call, WaveTwo, BossEntry, Boss, Offer, Haggle, Leaving, Climb, Done }
+    public enum Beat { Opening, Street, Tavern, WaveOne, Call, WaveTwo, BossEntry, Boss, Offer, Haggle, Leaving, Climb, Done }
 
     // One weapon on the stall and the class it makes
     public sealed record Ware(string Cue, string Name, string Class, string Buttons);
@@ -26,17 +26,19 @@ public partial class DelveIntro : Node3D
         new("axe", "axe", "Brawler", "{brawl_swing} swings, {brawl_haymaker} hits hard, {brawl_grab} picks things up"),
     ];
 
-    public const string Title = "Project Delve", BossName = "The Dealbreaker", Talks = "res://dialogue/act1/delve_intro.dialogue";
+    public const string Title = "Project Delve", Welcome = "Welcome to Artheria", BossName = "The Dealbreaker", Talks = "res://dialogue/act1/delve_intro.dialogue";
     public const int Purse = 60;
     public static readonly Vector3 Site = new(420f, 0f, 0f);
     public static readonly Vector3 Temple = new(0f, 0f, 204f);      // where the climb starts, from the site
 
     public DemoPlayer Player { get; init; }
     public Chapter1 Chapter { get; init; }
-    public Beat Now { get; private set; } = Beat.Street;
+    public Beat Now { get; private set; } = Beat.Opening;
     public Ware Bought { get; private set; }
-    public DialogueState Talk { get; } = new() { Gold = Purse };
-    public DialogueService Dialogue { get; private set; }
+    public DelveTalk Talk { get; } = new() { Gold = Purse };
+    public Conversation Dialogue { get; private set; }
+    public HandOver Taking { get; private set; }
+    public bool ClimbOnly { get; init; }                // no town, only the way up to the temple
     public IReadOnlyList<ClassEnemy> Foes => _foes;
     public int Left => _foes.Count(Fights);
     public ClassEnemy Boss { get; private set; }
@@ -69,8 +71,10 @@ public partial class DelveIntro : Node3D
     private float _crack = -1f;
     private readonly List<(Vector3 At, Node3D Bag)> _purses = new();
     private Tween _cut;
-    private Townsfolk _dealmaker;
-    private Prop _axe;
+    private Townsfolk _dealmaker, _seller, _barkeeper, _talker;
+    private readonly List<Townsfolk> _patrons = new();
+    private readonly Dictionary<string, (Vector3 At, Node3D[] Models)> _goods = new();
+    private int _agreed = -1;
     private Godot.Environment _day;
     private string[] _loan = [];
     private float _sun, _heed, _wait = -1f, _flee;
@@ -80,9 +84,9 @@ public partial class DelveIntro : Node3D
     private Vector3 At => Player.GlobalPosition - GlobalPosition;
     private static bool Fights(ClassEnemy foe) => foe.Combatant.IsAlive && foe.Combatant.Yielded < ForGood * 0.5f;
 
-    public static DelveIntro Open(DemoPlayer player, Chapter1 chapter)
+    public static DelveIntro Open(DemoPlayer player, Chapter1 chapter, bool climbOnly = false)
     {
-        var intro = new DelveIntro { Name = "DelveIntro", Player = player, Chapter = chapter, Position = Site };
+        var intro = new DelveIntro { Name = "DelveIntro", Player = player, Chapter = chapter, Position = Site, ClimbOnly = climbOnly };
         player.GetParent().AddChild(intro);
         return intro;
     }
@@ -91,26 +95,51 @@ public partial class DelveIntro : Node3D
     {
         _limbs = Player.Motor.LimbClimbing;
         Player.Classes.Spared += Spared;
-        AddChild(Dialogue = new DialogueService { Hud = Player.Hud, ProcessMode = ProcessModeEnum.Always });
+        AddChild(Dialogue = new Conversation { Player = Player, Things = what => _goods.TryGetValue(what, out var goods) ? (goods.At, what is "staff" or "spear" ? 1.25f : 1f) : null });
+        Talk.Agreed += tier => _agreed = tier;
         AddChild(_screen = new CampaignScreen());
         var over = new CanvasLayer { Layer = 45, ProcessMode = ProcessModeEnum.Always };
         AddChild(over);
         over.AddChild(_black = new ColorRect { Color = Colors.Black, Modulate = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore });
         _black.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(Things = new PropSpots { Name = "Things" });
-        Street();
-        Stall();
-        Tavern();
-        Yard();
+        if (!ClimbOnly)
+        {
+            Street();
+            Stall();
+            Tavern();
+            Yard();
+        }
         TempleRuins();
         SceneTuner.Occlude(this);
         SceneTuner.HideSmall(this);
         Terrace();              // after the tuning, as it comes down
+        if (ClimbOnly) return;
         Night(true);
-        Player.UseClass("None");
+        Player.Bare = true;
         Player.GoTo(GlobalPosition + new Vector3(0f, 0.1f, 2f), Mathf.Pi, Player.Motor.Row.Rating);
-        _screen.Say(Title, "Find the Dealmaker");
-        Task("Walk up the market and buy a weapon at the red awning. Look at one with {interact}");
+        Player.Checkpoint(GlobalPosition + new Vector3(0f, 0.1f, 2f), Mathf.Pi);
+        CallDeferred(MethodName.Open);
+    }
+
+    // From over the roofs down through the market to just behind the player, who then has the controls
+    private void Open()
+    {
+        Vector3 Here(float x, float y, float z) => GlobalPosition + new Vector3(x, y, z);
+        Shot = CameraShot.Opening(Player, this, 25f, Welcome, Arrived,
+            (Here(4f, 15f, 38f), Here(0f, 2f, 66f)),
+            (Here(2.5f, 7f, 27f), Here(-3f, 1.5f, 40f)),
+            (Here(-1.2f, 3f, 20f), Here(-5.5f, 1.1f, 34f)),
+            (Here(-2.6f, 2.2f, 10f), Here(2.5f, 1.4f, 24f)),
+            (Here(1.8f, 1.9f, 4.5f), Here(1f, 1.6f, 20f)));
+    }
+
+    private void Arrived()
+    {
+        if (Now != Beat.Opening) return;
+        Now = Beat.Street;
+        _screen.Say("", "Find the Dealmaker");
+        Task("Walk up the market and buy a weapon at the red awning. {interact} talks to people");
     }
 
     public override void _ExitTree()
@@ -120,6 +149,7 @@ public partial class DelveIntro : Node3D
         if (!IsInstanceValid(Player)) return;
         Player.Classes.Spared -= Spared;
         Player.Motor.LimbClimbing = _limbs;
+        if (Player.Bare) Player.Bare = false;
         Player.ProcessMode = ProcessModeEnum.Inherit;
         if (Player.Task.StartsWith(Title)) Player.Task = "";
     }
@@ -171,9 +201,9 @@ public partial class DelveIntro : Node3D
             Vector3 from = new(x, 0f, z);
             AddChild(new Townsfolk { Shirt = shirts[i % 4], Position = from, To = new Vector3(x + (i % 3 - 1) * 0.8f, 0f, Mathf.Clamp(z + far, 1f, 58f)), Avoid = () => Player.GlobalPosition });
         }
-        var talker = new Townsfolk { Shirt = shirts[1], Position = new(2.6f, 0f, 11f), Rotation = new(0f, 0.4f, 0f) };
-        AddChild(talker);
-        talker.AddChild(new Interactable { Prompt = () => "Talk", Enabled = () => Now == Beat.Street, Act = () => Say("gossip") });
+        _talker = new Townsfolk { Shirt = shirts[1], Position = new(2.6f, 0f, 11f), Rotation = new(0f, 0.4f, 0f) };
+        AddChild(_talker);
+        _talker.AddChild(new Interactable { Prompt = () => "Talk", Enabled = () => Now == Beat.Street, Act = () => Say("gossip", null, ("patron", _talker)) });
     }
 
     private void Booth(Vector3 at, Color cloth)
@@ -191,20 +221,23 @@ public partial class DelveIntro : Node3D
         Vector3 at = new(-5.2f, 0f, 34f);
         Booth(at, new(0.6f, 0.1f, 0.08f));
         Lamp(at + new Vector3(0.3f, 2.3f, 0f), 7f, 1.8f);
-        var keeper = new Townsfolk { Name = "Shopkeeper", Shirt = new(0.55f, 0.15f, 0.12f), Position = at + new Vector3(-1.1f, 0f, 0f), Rotation = new(0f, -Mathf.Pi / 2f, 0f) };
-        AddChild(keeper);
+        _seller = new Townsfolk { Name = "Shopkeeper", Shirt = new(0.55f, 0.15f, 0.12f), Position = at + new Vector3(-1.1f, 0f, 0f), Rotation = new(0f, -Mathf.Pi / 2f, 0f) };
+        AddChild(_seller);
+        _seller.AddChild(new Interactable { Name = "Seller", Range = 3f, Prompt = () => "Buy a weapon", Enabled = Shopping, Act = AskTheSeller });
         for (int i = 0; i < Wares.Length; i++)
         {
             var ware = Wares[i];
             Vector3 spot = at + new Vector3(0f, 0.95f, (i - 2) * 0.75f);
-            foreach (var model in Models(ware.Cue))
+            var models = Models(ware.Cue);
+            _goods[ware.Cue] = (GlobalPosition + spot, models);
+            foreach (var model in models)
             {
                 AddChild(model);
                 model.Position += spot;
                 model.Rotation = new(0f, Mathf.Pi / 2f, Mathf.Pi / 2f);
                 model.Scale = Vector3.One * (ware.Cue is "staff" or "spear" ? 0.62f : ware.Cue == "daggers" ? 1.5f : 1f);
             }
-            AddChild(new Interactable { Name = "Ware_" + ware.Cue, Position = spot + Vector3.Right * 0.3f, AnchorHeight = 0.5f, Prompt = () => $"{ware.Name} ({ware.Class})", Enabled = () => Now == Beat.Street && Bought == null, Act = () => Look(ware) });
+            AddChild(new Interactable { Name = "Ware_" + ware.Cue, Position = spot + Vector3.Right * 0.3f, AnchorHeight = 0.5f, Prompt = () => $"{ware.Name} ({ware.Class})", Enabled = Shopping, Act = AskTheSeller });
         }
     }
 
@@ -242,11 +275,15 @@ public partial class DelveIntro : Node3D
 
         // The bar on the left, and whoever would rather not get involved behind and beyond it
         Box(new(5.4f, 0.55f, 74f), new(0.8f, 1.1f, 9f), Plank, "wood");
-        var keeper = new Townsfolk { Name = "Barkeeper", Shirt = new(0.5f, 0.48f, 0.4f), Position = new(6.7f, 0f, 74f), Rotation = new(0f, Mathf.Pi / 2f, 0f) };
-        AddChild(keeper);
+        _barkeeper = new Townsfolk { Name = "Barkeeper", Shirt = new(0.5f, 0.48f, 0.4f), Position = new(6.7f, 0f, 74f), Rotation = new(0f, Mathf.Pi / 2f, 0f) };
+        AddChild(_barkeeper);
         AddChild(new Interactable { Name = "Bar", Position = new(5.4f, 0f, 74f), Range = 2.6f, Prompt = () => "Ask for the Dealmaker", Enabled = () => Now == Beat.Tavern && _wait < 0f, Act = AskAtTheBar });
         foreach (var (x, z, yaw) in new[] { (8.2f, 71f, 1.6f), (8.2f, 77f, 1.4f), (-8.3f, 84.4f, -0.7f) })
-            AddChild(new Townsfolk { Shirt = new(0.4f, 0.42f, 0.34f), Position = new(x, 0f, z), Rotation = new(0f, yaw, 0f) });
+        {
+            var patron = new Townsfolk { Shirt = new(0.4f, 0.42f, 0.34f), Position = new(x, 0f, z), Rotation = new(0f, yaw, 0f) };
+            AddChild(patron);
+            _patrons.Add(patron);
+        }
 
         float top = PropKind.Table.Mesh.GetAabb().Size.Y;
         foreach (var (x, z) in new[] { (-5.6f, 67.5f), (-5.6f, 74f), (-5.6f, 80.5f), (3.6f, 82f), (3.4f, 65.8f) })
@@ -481,7 +518,7 @@ public partial class DelveIntro : Node3D
                 break;
             case Beat.Offer when _dealmaker.Arrived && _wait < 0f && !Dialogue.IsActive && Self.IsAlive:
                 _dealmaker.Face(Player.GlobalPosition);
-                Say("offer", () => { Now = Beat.Haggle; Task("Agree what he lends you"); Chapter.BeginHaggle(); });
+                Say("offer", () => { Now = Beat.Haggle; Task("Agree what he lends you"); Chapter.BeginHaggle(); }, ("dealmaker", _dealmaker));
                 break;
             case Beat.Climb:
                 Climb(dt);
@@ -489,36 +526,60 @@ public partial class DelveIntro : Node3D
         }
     }
 
-    private async void Say(string cue, Action then = null)
-    {
-        await Dialogue.StartTalk(GD.Load<Resource>(Talks), cue, Talk);
-        if (IsInstanceValid(this) && IsInsideTree()) then?.Invoke();
-    }
+    private void Say(string cue, Action then, params (string Name, Node3D Who)[] people) => Dialogue.Talk(Talks, cue, Talk, then, people);
 
-    private void Look(Ware ware)
+    // ---------- the shop ----------
+    private bool Shopping() => Now == Beat.Street && Bought == null && !Dialogue.IsActive;
+
+    // One talk for the whole stall, whichever of them was reached for
+    private void AskTheSeller() => Say("stall", () =>
     {
-        if (Dialogue.IsActive) return;
-        Say(ware.Cue, () => { if (Talk.HasFlag("bought") && Bought == null) Buy(ware); });
+        if (Talk.HasFlag("bought") && Bought == null) Take(WareNamed(Talk.Picked));
+    }, ("shopkeeper", _seller));
+
+    public static Ware WareNamed(string cue) => Wares.FirstOrDefault(w => w.Cue == cue) ?? Wares[0];
+
+    // Off the counter and into the hands, and then it is what they fight with
+    private void Take(Ware ware)
+    {
+        Bought = ware;
+        foreach (var model in _goods[ware.Cue].Models) model.Visible = false;
+        Vector3 counter = GlobalPosition + new Vector3(-4.82f, 0.95f, Mathf.Clamp(At.Z, 32.6f, 35.4f));
+        Player.GoTo(counter with { X = GlobalPosition.X - 4.3f, Y = GlobalPosition.Y + 0.02f }, Mathf.Pi / 2f, Player.Motor.Row.Rating);
+        var held = Models(ware.Cue);
+        HandOver.Piece[] pieces = ware.Cue switch
+        {
+            // The right hand on the grip and the flat of the blade on the left
+            "longsword" => [new(held[0], 0.3f, -0.03f, -0.52f)],
+            "daggers" => [new(held[0], 0.17f, 0f, null), new(held[1], -0.12f, null, 0f)],
+            "axe" => [new(held[0], 0.2f, 0f, -0.3f)],
+            _ => [new(held[0], 0f, 0.24f, -0.24f)],
+        };
+        Taking = HandOver.Play(Player, this, counter, ware.Cue is "staff" or "spear" ? 0.024f : 0.016f, () => { Taking = null; Buy(ware); }, pieces);
     }
 
     // The weapon is the class
     private void Buy(Ware ware)
     {
-        Bought = ware;
         Talk.ClassName = ware.Class;
-        Player.UseClass(ware.Class);
-        if (ware.Cue == "longsword")
-        {
-            // It goes by the same name as the usual blade, so the hand knows it. A sword is all it looks like so far
-            Player.Weapons.Items.RemoveAll(i => i.Slot == Weapon.Knife);
-            Player.Weapons.Items.Add(new WeaponItem { Id = WeaponFamiliarity.Knife, Name = "Longsword", Slot = Weapon.Knife, Made = new MadeWeapon { Mesh = LooseWeapon.OneMesh(WeaponModels.Sword()), Swing = 34f, Stab = 40f, Throw = 30f, Reach = 1.5f } });
-        }
-        if (ware.Cue == "spear") Tip(Player.Classes.Kit, StaffTip.Spear);
-        Arm();
+        Equip(Player, ware);
         _screen.Say(ware.Class, char.ToUpper(ware.Name[0]) + ware.Name[1..]);
         Now = Beat.Tavern;
         Gather();
         Task($"Go into The Last Coin at the end of the street and ask at the bar. {ware.Buttons}");
+    }
+
+    // What the shop's weapon makes of whoever has it, and nothing else to carry
+    public static void Equip(DemoPlayer player, Ware ware)
+    {
+        player.Bare = false;
+        player.UseClass(ware.Class);
+        // The longsword goes by the same name as the usual blade, so the hand knows it. A sword is all it looks like so far
+        player.Carry(ware.Cue == "longsword" ? new WeaponItem { Id = WeaponFamiliarity.Knife, Name = "Longsword", Slot = Weapon.Knife, Made = new MadeWeapon { Mesh = LooseWeapon.OneMesh(WeaponModels.Sword()), Swing = 34f, Stab = 40f, Throw = 30f, Reach = 1.5f } }
+            : ware.Cue == "daggers" ? WeaponItem.Own(Weapon.Knife) : null);
+        if (ware.Cue == "spear") Tip(player.Classes.Kit, StaffTip.Spear);
+        player.SetMeta("ware", ware.Cue);
+        TakeUp(player);
     }
 
     private static void Tip(ClassKit kit, StaffTip tip)
@@ -527,13 +588,16 @@ public partial class DelveIntro : Node3D
     }
 
     // Coming to again leaves the axe on the floor
-    private void Arm()
+    public static void TakeUp(DemoPlayer player)
     {
-        if (Bought?.Cue != "axe" || Player.PropHands.Held != null) return;
-        if (!IsInstanceValid(_axe)) GetParent().AddChild(_axe = new Prop { Kind = LooseWeapon.Hatchet });
-        _axe.GlobalPosition = Player.GlobalPosition + Vector3.Up;
-        Player.PropHands.TakeContext(_axe);
+        if (!player.HasMeta("ware") || player.GetMeta("ware").AsString() != "axe" || player.PropHands.Held != null) return;
+        var axe = player.GetParent().GetNodeOrNull<Prop>("BoughtAxe");
+        if (axe == null) player.GetParent().AddChild(axe = new Prop { Name = "BoughtAxe", Kind = LooseWeapon.Hatchet });
+        axe.GlobalPosition = player.GlobalPosition + Vector3.Up;
+        player.PropHands.TakeContext(axe);
     }
+
+    private void Arm() => TakeUp(Player);
 
     // Three of the Dealmaker's boys at the tables, waiting for the wrong question
     private void Gather()
@@ -549,7 +613,8 @@ public partial class DelveIntro : Node3D
     private void AskAtTheBar()
     {
         Player.Checkpoint(GlobalPosition + new Vector3(2.5f, 0.1f, 73f), Mathf.Pi / 2f);
-        Say("bar", () => _wait = 0.4f);
+        var thug = _foes.Where(Fights).MinBy(f => f.GlobalPosition.DistanceSquaredTo(Player.GlobalPosition));
+        Say("bar", () => _wait = 0.4f, ("barkeeper", _barkeeper), ("patron", _patrons.FirstOrDefault()), ("thug", thug));
     }
 
     private void StartBrawl()
@@ -715,7 +780,17 @@ public partial class DelveIntro : Node3D
         Task("Someone is clapping");
         _wait = 1f;
         Vector3 aside = At + new Vector3(At.X > 0f ? -1.8f : 1.8f, 0f, 0f);
-        AddChild(_dealmaker = new Townsfolk { Name = "Dealmaker", Shirt = new(0.12f, 0.35f, 0.16f), Pants = new(0.08f, 0.08f, 0.1f), Position = new(0f, 0f, YardDoor - 1.5f), To = aside with { Y = 0f }, Stays = true });
+        AddChild(_dealmaker = MakeDealmaker(new(0f, 0f, YardDoor - 1.5f), aside with { Y = 0f }));
+    }
+
+    public static Townsfolk MakeDealmaker(Vector3 at, Vector3? to = null)
+        => new() { Name = "Dealmaker", Shirt = new(0.12f, 0.35f, 0.16f), Pants = new(0.08f, 0.08f, 0.1f), Position = at, To = to, Stays = true };
+
+    // What he lends goes by how good the player is with people. They may push it once
+    public void Bargain(int charisma, Chapter1Rules.Tier rate)
+    {
+        (Talk.Charisma, Talk.Rate, _agreed) = (charisma, (int)rate, -1);
+        Say("loan", () => Chapter.Agree((Chapter1Rules.Tier)Mathf.Max(_agreed, 0)), ("dealmaker", _dealmaker));
     }
 
     // ---------- the way to the temple ----------
@@ -729,11 +804,12 @@ public partial class DelveIntro : Node3D
             Dismiss();
             Night(false);
             Player.PropHands.PutDown();
-            if (IsInstanceValid(_axe)) _axe.QueueFree();
+            Player.GetParent().GetNodeOrNull("BoughtAxe")?.Free();
             Player.Motor.LimbClimbing = true;
             Player.GoTo(GlobalPosition + Temple + Vector3.Up * 0.1f, Mathf.Pi, Player.Motor.Row.Rating);
+            Player.Checkpoint(GlobalPosition + Temple + Vector3.Up * 0.1f, Mathf.Pi);
             (Now, Rest) = (Beat.Climb, 0);
-            _screen.Say("Temple Ruins", "The way in is at the top");
+            _screen.Say("", "The way in is at the top");
             var company = Chapter.Gather();
             company.Take(_route, () => GlobalPosition + Entrance, () => _purses.Select(p => GlobalPosition + p.At));
             company.Bring();
@@ -797,7 +873,7 @@ public partial class DelveIntro : Node3D
         if (Now is Beat.WaveOne or Beat.Call) { Dismiss(); Things.Mend(); Gather(); Rouse(); Now = Beat.WaveOne; }
         else if (Now == Beat.WaveTwo) { Dismiss(); Things.Mend(); SecondWave(); }
         else if (Now == Beat.Boss) { Dismiss(); Things.Mend(); MakeBoss(); }
-        Arm();
+        if (Now != Beat.Climb) Arm();
     }
 
     private void Leave()

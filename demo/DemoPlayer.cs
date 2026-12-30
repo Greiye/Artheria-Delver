@@ -632,7 +632,7 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.ManualPower = parkourControls;
         Power.Hidden = !_allHudVisible;
         Motor.RollAction = ButtonMap.Id(parkourControls ? "roll" : "");
-        Motor.RagdollInputEnabled = Classes.Kit is not ParkourClasses.BardKit { Playing: true };
+        Motor.RagdollInputEnabled = !(NoLimpOnPad && _usingPad) && Classes.Kit is not ParkourClasses.BardKit { Playing: true };
         float yaw = Rotation.Y;
         Look(dt / (float)Engine.TimeScale); // looking round stays quick in slow motion
         Smoother.Turned(Classes.FacesTarget ? Mathf.AngleDifference(yaw, Rotation.Y) : 0f);
@@ -651,8 +651,8 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.MustCrawl = Classes.Self.Crawling;
         HoldMode();
         ReadReload(dt);
-        ReadWheel(dt);
-        ReadCombatControls(dt);
+        if (!Bare) ReadWheel(dt);
+        if (!Bare) ReadCombatControls(dt);
         Carried.Shown = Classes.Kit == null;
         KeepHold();
         if (Classes.FlickPull > 0f && HitImpact.Rules.Rumble > 0f) foreach (int pad in Input.GetConnectedJoypads()) Input.StartJoyVibration(pad, Classes.FlickPull * HitImpact.Rules.Rumble, 0f, 0.05f);
@@ -660,7 +660,12 @@ public partial class DemoPlayer : CharacterBody3D
         _sinceHurt += dt;
         if (!Classes.Self.IsAlive)
         {
-            if ((_outCold -= dt) <= 0f) { Respawn(); return; }
+            bool wasOut = _outCold > 0f;
+            if ((_outCold -= dt) <= 0f)
+            {
+                if (Downed == null) { Respawn(); return; }
+                if (wasOut) { Downed(); return; }
+            }
             wishDir = Vector3.Zero;
         }
         else if (_sinceHurt > HealDelay && !(Wounds.Enabled && Classes.Self.Bleeding))
@@ -863,6 +868,33 @@ public partial class DemoPlayer : CharacterBody3D
         if (position == SwordYard) OpenSwordYard();
         if (Classes.Kit == null && !GameMode.Debug) Motor.Agility.Rating = rating;
         Respawn();
+    }
+
+    // Asked instead of coming to by themselves, for a game over screen. It calls Respawn
+    public Action Downed { get; set; }
+
+    // The pad's button for going limp does something else here
+    public bool NoLimpOnPad { get; set; }
+
+    // Hands empty and nothing learned: walk, run, look and interact, and that is all
+    public bool Bare
+    {
+        get => Motor.WalkOnly;
+        set
+        {
+            Motor.WalkOnly = GameMode.InCity = value;
+            if (!value) return;
+            UseClass("None");
+            Carry(null);
+        }
+    }
+
+    // One weapon and no other. Null is none
+    public void Carry(WeaponItem item)
+    {
+        Weapons.Draw(Weapon.None);
+        Weapons.Items.Clear();
+        if (item != null) Weapons.Items.Add(item);
     }
 
     public void Respawn()

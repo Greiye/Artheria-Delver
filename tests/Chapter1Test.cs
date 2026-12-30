@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
@@ -15,6 +16,7 @@ public partial class Chapter1Test : Node
 
     public override async void _Ready()
     {
+        ProcessMode = ProcessModeEnum.Always;
         try { await Run(); }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
@@ -94,18 +96,25 @@ public partial class Chapter1Test : Node
         await Frames(2);
         player.UseClass("Fighter");
         player.Classes.Self.Stats.Charisma = 14;
+        map.ProcessMode = ProcessModeEnum.Pausable;
         var chapter = Chapter1.Open(player);
         await Frames(5);
-        Check("Starts at tavern phase", chapter.Now == Chapter1.Phase.Tavern, $"{chapter.Now}");
+        Check("Starts in the night market, and things hurt", chapter.Now == Chapter1.Phase.Intro && chapter.Part == 1 && !GameMode.Debug, $"{chapter.Now}");
+        var intro = map.GetNode<DelveIntro>("DelveIntro");
+        intro.Shot.End();
+        DelveIntro.Equip(player, DelveIntro.WareNamed("longsword"));
         chapter.BeginHaggle();
-        Check("Haggle great at Cha 14", chapter.Tier == Chapter1Rules.Tier.Great);
-        var tavern = map.GetNodeOrNull<TavernCampaign>("TavernCampaign");
-        Check("Win overlay suppressed in chapter flow", tavern is { SuppressEndScreen: true, EndScreenShown: false });
-        int cards = 0; bool ratedEnabled = false, dialogue = false, plate = false;
-        void Walk(Node n) { foreach (var c in n.GetChildren()) { if (c.Name.ToString().StartsWith("HaggleCard")) { cards++; if (c is Button b && b.Name == "HaggleCardGreat" && !b.Disabled) ratedEnabled = true; } if (c.Name == "DialogueBox") dialogue = true; if (c.Name == "Nameplate") plate = true; Walk(c); } }
-        Walk(chapter);
-        bool portrait = false; void Walk2(Node n) { foreach (var c in n.GetChildren()) { if (c.Name == "BanditPortrait") portrait = true; Walk2(c); } } Walk2(chapter);
-        Check("VN haggle: 3 cards, rated enabled, dialogue+nameplate+webm portrait", cards == 3 && ratedEnabled && dialogue && plate && portrait, $"cards {cards} portrait {portrait}");
+        await Frames(5);
+        Check("Haggle great at Cha 14", chapter.Tier == Chapter1Rules.Tier.Great && chapter.Now == Chapter1.Phase.Haggle);
+        var talk = intro.Dialogue;
+        for (int i = 0; i < 20 && talk.Balloon?.ResponseCount == 0; i++) { talk.Balloon.CompleteTyping(); talk.Balloon.Advance(); await Frames(5); }
+        Check("The loan is a talk: three terms and a push, all open at 14", talk.Balloon?.ResponseCount == 4 && Enumerable.Range(0, 4).All(i => !talk.Balloon.ResponseDisabled(i)), $"{talk.Balloon?.ResponseCount}");
+        talk.Balloon.CompleteTyping();
+        talk.Balloon.ChooseResponse(0);
+        for (int i = 0; i < 20 && talk.IsActive; i++) { talk.Balloon?.CompleteTyping(); talk.Balloon?.Advance(); await Frames(5); }
+        Check("Agreed: the torch, the rope and the grapple, and on to Part 2", chapter.Loan.Length == 3 && chapter.Part == 2 && intro.Now == DelveIntro.Beat.Leaving, $"{chapter.Loan.Length} {chapter.Part} {intro.Now}");
+        intro.QueueFree();
+        await Frames(2);
         chapter.StartDungeon();
         await Frames(5);
         var world = map.GetNode<WorldEnvironment>("WorldEnvironment");
@@ -166,9 +175,15 @@ public partial class Chapter1Test : Node
         await Frames(10);
         Check("Out of the dungeon: the map's environment and camera are back", !chapter.SightLimited && world.Environment == daylight
             && player.Camera.Camera.Far == far, $"far {player.Camera.Camera.Far}");
-        int hub = 0; void Walk3(Node n) { foreach (var c in n.GetChildren()) { if (c.Name.ToString().StartsWith("HubCard")) hub++; Walk3(c); } } Walk3(chapter);
-        Check("Escape -> tavern hub 3 cards", chapter.Now == Chapter1.Phase.Done && hub == 3
-            && player.Classes.Self.StaminaCap == 1f, $"{chapter.Now} hub {hub}");
+        Check("Out, and the Dealmaker pays", chapter.Now == Chapter1.Phase.Done && chapter.Talking is { IsActive: true } && player.Classes.Self.StaminaCap == 1f, $"{chapter.Now}");
+        for (int i = 0; i < 20 && chapter.Talking.Balloon?.ResponseCount == 0; i++) { chapter.Talking.Balloon.CompleteTyping(); chapter.Talking.Balloon.Advance(); await Frames(5); }
+        chapter.Talking.Balloon.CompleteTyping();
+        chapter.Talking.Balloon.ChooseResponse(0);
+        await Frames(5);
+        Check("Keeping the gear costs 200", chapter.Gold == 300 && chapter.Verbs.Contains("own-gear"), $"{chapter.Gold}");
+        for (int i = 0; i < 40 && chapter.Over == null; i++) { if (IsInstanceValid(chapter.Talking)) { chapter.Talking.Balloon?.CompleteTyping(); chapter.Talking.Balloon?.Advance(); } await Frames(5); }
+        Check("Then the chapter's end, with the way back to the menu lit", chapter.Over is { Title: "End of chapter 1" } over && over.First.Text == "Main menu" && over.First.HasFocus() && GetTree().Paused);
+        GetTree().Paused = false;
         Check("Rock is whole (no bad points)", RockIsWhole(chapter));
         int pool = chapter.LightPoolActive, visited = chapter.Visited.Count;
         var view = player.GetViewport().GetCamera3D();

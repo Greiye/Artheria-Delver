@@ -15,7 +15,7 @@ public partial class SceneTuningTest : Node
         var player = map.GetNode<DemoPlayer>("Player");
         player.Enemies = false;
         await Frames(3);
-        Chapter1.Open(player, 5);
+        Chapter1.Open(player);
         await Frames(10);
         var intro = map.GetNode<DelveIntro>("DelveIntro");
 

@@ -27,7 +27,7 @@ public partial class DelveShots : Node
         _player = map.GetNode<DemoPlayer>("Player");
         _player.Enemies = false;
         await Frames(3);
-        _chapter = Chapter1.Open(_player, 5);
+        _chapter = Chapter1.Open(_player);
         _intro = map.GetNode<DelveIntro>("DelveIntro");
         await Frames(20);
         if (film) await Tap("hud_all");

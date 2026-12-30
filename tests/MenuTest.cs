@@ -48,19 +48,44 @@ public partial class MenuTest : Node
         tree.ChangeSceneToFile(StartMenu.Scene);
         await Until(() => Now<StartMenu>() != null);
 
-        for (int n = 0; n < StartMenu.Modules.Length; n++)
+        string[] Texts() => Now<StartMenu>().FindChildren("*", "Button", true, false).Cast<Button>().Where(b => b.IsVisibleInTree() && b is not OptionButton).Select(b => b.Text.Replace("  ›", "")).ToArray();
+        string Lit() => Now<StartMenu>().GetViewport().GuiGetFocusOwner()?.Name;
+        await Wait(3);
+        Check("The first screen is four entries", Texts().SequenceEqual(["Campaign", "Works In Progress", "Credits", "Quit"]), string.Join(", ", Texts()));
+        await Pad(JoyButton.A); await Pad(JoyButton.A);
+        Check("Campaign, Chapter 1, and its four parts", Texts().SequenceEqual([.. Chapter1.PartTitles.Skip(1), "Back"]), string.Join(", ", Texts()));
+        await Pad(JoyButton.B);
+        Check("B goes up one", Now<StartMenu>().Page == "Campaign" && Lit() == "Chapter1", $"{Now<StartMenu>().Page} {Lit()}");
+        Send(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true }); await Wait(2);
+        Send(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false }); await Wait(2);
+        Check("So does Esc", Now<StartMenu>().Page == "Main menu" && Lit() == "Campaign", $"{Now<StartMenu>().Page} {Lit()}");
+        Check("The version is the newest merged pull request", BuildHistory.LatestPr > 0 && BuildHistory.Changes.Contains("#" + BuildHistory.LatestPr)
+            && Now<StartMenu>().GetNode<Label>("VersionLabel").Text.EndsWith("PR #" + BuildHistory.LatestPr), $"{BuildHistory.LatestPr}");
+
+        foreach (var module in StartMenu.Modules)
         {
-            var module = StartMenu.Modules[n];
             var menu = Now<StartMenu>();
             await Wait(3);
+            bool campaign = module.Id.StartsWith("chapter1");
+            if (!campaign) await Pad(JoyButton.DpadDown);
+            await Pad(JoyButton.A);
+            if (campaign) await Pad(JoyButton.A);
+            var page = StartMenu.Modules.Where(m => m.Id.StartsWith("chapter1") == campaign).ToList();
+            int n = page.IndexOf(module);
             for (int i = 0; i < n; i++) await Pad(JoyButton.DpadDown);
             await Until(() => menu.GetViewport().GuiGetFocusOwner()?.Name == module.Id, 60);   // focus can land a frame late under load
             var lit = menu.GetViewport().GuiGetFocusOwner();
             Check($"{module.Title}: {n} down on the pad", lit?.Name == module.Id, lit?.Name);
             await Pad(JoyButton.A);
-            if (module.Id is "chapter1" or "chapter1-part1")
+            if (campaign && n > 0)
             {
-                // The starting class screen comes first; A again selects the highlighted archetype.
+                Check($"{module.Title}: asks for a weapon first", menu.Page == "Choose your weapon" && Lit() == "Ware_longsword", $"{menu.Page} {Lit()}");
+                for (int i = 0; i < n; i++) await Pad(JoyButton.DpadDown);
+                await Pad(JoyButton.A);
+            }
+            if (module.Id == "classes")
+            {
+                // The class screen comes first; A again selects the highlighted archetype.
                 var select = menu.GetNode<ClassSelectScreen>("ClassSelect");
                 Check($"{module.Title}: class screen first", await Until(() => select.Visible));
                 await Pad(JoyButton.A);
@@ -78,6 +103,8 @@ public partial class MenuTest : Node
                     : module.Id.StartsWith("chapter1") ? tree.CurrentScene.GetNodeOrNull<Chapter1>("Chapter1") != null
                     : player.GlobalPosition.DistanceTo(TestStations.All[stations.Current].Position) < 2f;
                 Check($"{module.Title}: stands there", there, $"{title}, {player.GlobalPosition}");
+                if (campaign && n > 0) Check($"{module.Title}: with the weapon picked", player.Classes.Kit?.Definition.Name == DelveIntro.Wares[n].Class && !player.Bare, player.Classes.Kit?.Definition.Name);
+                if (campaign && n == 0) Check("Part 1 starts with empty hands", player.Bare && player.Classes.Kit == null);
                 if (module.Id == "climbing") Check("Limb climbing is on", player.Motor.LimbClimbing);
                 if (module.Id == "arena") Check("With the class picked", player.Classes.Kit?.Definition.Name == StartMenu.ArenaClass);
                 if (module.Id == "buildings") Check("At a building", title.StartsWith("Building yard"), title);

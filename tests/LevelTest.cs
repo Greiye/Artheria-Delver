@@ -247,8 +247,7 @@ public partial class LevelTest : Node
 
     private async Task Climb()
     {
-        await Open(5, "None");
-        _intro.ToTemple(["torch"]);
+        await Open(2, "None");
         await Until(() => _intro.Now == DelveIntro.Beat.Climb, 200);
         _intro.Shot.End();
         _player.UseClass("Fighter");

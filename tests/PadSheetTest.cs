@@ -98,6 +98,9 @@ public partial class PadSheetTest : Node
         await Press(JoyButton.LeftShoulder);
         Check("LB goes round to the last class", _menu.Sheet.Page.Title == DemoPlayer.ClassNames[^1] && _menu.Sheet.Text.Contains("X: "), _menu.Sheet.Page.Title);
         await Press(JoyButton.RightShoulder);
+        var picker = _menu.ClassPicker;
+        int fighter = System.Array.IndexOf(DemoPlayer.ClassNames, "Fighter");
+        Check("Fighter reads Default Fighter", picker.GetItemText(fighter) == "Default Fighter" && PadPages.All().Count(p => p.Title == "Default Fighter") == 1 && PadPages.All().All(p => p.Title != "Fighter"), picker.GetItemText(fighter));
         Check("Back on the moves", !_menu.Sheet.Visible && _menu.Visible, "after the last page");
         _menu.Close();
     }

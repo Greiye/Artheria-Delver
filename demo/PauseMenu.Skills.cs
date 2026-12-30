@@ -31,7 +31,7 @@ public partial class PauseMenu
         _sync.Add(() => about.Text = About(_asked));
         page.AddChild(about);
         var plain = Press(page, "", () => { Player.UseClass(Player.Loadout?.Class ?? "None"); Refresh(); });
-        _sync.Add(() => (plain.Text, plain.Disabled) = Player.Loadout is { } loadout ? ($"Back to the plain {loadout.Class}", loadout.IsPlain) : ("Pick a class first, on the left", true));
+        _sync.Add(() => (plain.Text, plain.Disabled) = Player.Loadout is { } loadout ? ($"Back to the plain {ClassDefinition.LabelOf(loadout.Class)}", loadout.IsPlain) : ("Pick a class first, on the left", true));
     }
 
     private void PutSkill(PadSlot slot, Skill skill)
@@ -50,11 +50,11 @@ public partial class PauseMenu
         picker.Clear();
         picker.Disabled = Player.Loadout == null;
         string empty = slot == PadSlot.L3 ? "Sprint" : slot == PadSlot.A ? "Duck" : "Nothing";
-        Add(now, now == null ? empty : $"{now.Name} ({now.Class})");
+        Add(now, now == null ? empty : $"{now.Name} ({ClassDefinition.LabelOf(now.Class)})");
         if (now != null) Add(null, empty);
         foreach (var of in skills.GroupBy(s => s.Class))
         {
-            picker.AddSeparator(of.Key);
+            picker.AddSeparator(ClassDefinition.LabelOf(of.Key));
             list.Add(null);
             foreach (var skill in of) Add(skill, skill.Name);
         }
@@ -64,7 +64,7 @@ public partial class PauseMenu
     private string About(PadSlot slot)
     {
         if (Player.Loadout?.Skills.GetValueOrDefault(slot) is not { } skill) return "";
-        string text = $"{skill.Name}: {skill.Class}, {skill.Type.ToLower()}. {skill.More}";
+        string text = $"{skill.Name}: {ClassDefinition.LabelOf(skill.Class)}, {skill.Type.ToLower()}. {skill.More}";
         if (Player.Loadout.Lacks(skill))
             text += $" It has no use yet without one of these: {string.Join(", ", DemoPlayer.Skills.Value.Where(s => s.Class == skill.Class && skill.With.Contains(s.Home)).Select(s => s.Name.ToLower()))}.";
         if (skill.WorksInMotion && slot is not (PadSlot.LT or PadSlot.RT)) text += $" On {PadLayout.Name(PadSlot.LT, _usingPad)} or {PadLayout.Name(PadSlot.RT, _usingPad)} it also works in the middle of a parkour move.";

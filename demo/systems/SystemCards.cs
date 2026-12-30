@@ -27,7 +27,7 @@ public static class SystemCards
     [
         new("core", "Movement core", "Running, vaulting, climbing, flipping. Everything else stands on this.",
             [], [], Restart: true, Locked: true, DefaultOn: true, []),
-        new("classes", "Classes", "Class kits and their moves: Fighter, Boxer, Gunslinger and the rest.",
+        new("classes", "Classes", "Class kits and their moves: Default Fighter, Boxer, Gunslinger and the rest.",
             ["core"], [], Restart: true, Locked: false, DefaultOn: true,
             [S("classes.combat-weight", "Combat weight", 0, 2.5, 0.1,
                 () => CombatTempo.Weight, v => CombatTempo.Weight = (float)v)]),

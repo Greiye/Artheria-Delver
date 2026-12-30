@@ -351,6 +351,7 @@ public partial class OrganTest : Node
     // Shots at someone on the floor, from every side
     private async Task Downed()
     {
+        _player.Camera.AimSway = false;
         foreach (string by in new[] { "Gunslinger", "Ranger" })
         {
             _player.UseClass(by);
@@ -363,6 +364,7 @@ public partial class OrganTest : Node
                     (Foe.Floored, Foe.Stunned, Foe.FaceDown) = (4f, 4f, front);
                     await Frames(40);
                     float before = Foe.Health;
+                    bool locked = Classes.Target == Foe;       // the heart is in there, so it may end them
                     if (by == "Gunslinger") { await Tap("gunslinger_shoot"); await Frames(30); }
                     else
                     {
@@ -370,7 +372,7 @@ public partial class OrganTest : Node
                         Projectile.Fire(new Projectile { Source = Self, Velocity = (Classes.AimPoint(from) - from).Normalized() * 40f, Hit = new HitInfo { Damage = 10f } }, from, null);
                         await Frames(30);
                     }
-                    Check($"{(by == "Ranger" ? "An arrow" : "A bullet")} finds a foe on their {(front ? "front" : "back")}, turned {turn}", Classes.Target == Foe && Foe.Health < before && Foe.LastHit is BodyZone.Torso or BodyZone.LeftArm or BodyZone.RightArm, $"{before - Foe.Health}, {Foe.LastHit}");
+                    Check($"{(by == "Ranger" ? "An arrow" : "A bullet")} finds a foe on their {(front ? "front" : "back")}, turned {turn}", locked && Foe.Health < before && Foe.LastHit is BodyZone.Torso or BodyZone.LeftArm or BodyZone.RightArm, $"{before - Foe.Health}, {Foe.LastHit}");
                 }
         }
         // Nothing stands where they stood
@@ -379,6 +381,7 @@ public partial class OrganTest : Node
         await Until(() => Foe.Floored <= 0f, 400);
         await Frames(3);
         Check("Nothing is in the air above them, until they get up", gone && _foe.GetWorld3D().DirectSpaceState.IntersectRay(ray).Count > 0, $"clear {gone}");
+        _player.Camera.AimSway = true;
         Usual();
     }
 

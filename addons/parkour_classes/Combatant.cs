@@ -269,6 +269,7 @@ public partial class Combatant : Node3D
         Blow = blocked ? hit with { At = null, Along = null } : hit;
         float grip = Grips.Of(this);        // as it was when the blow came
         if (Wounds.Enabled && !Endless) Wounds.Take(damage / costs, on, hit.Cuts && !blocked, false);
+        bool stood = Floored <= 0f;
         if (hit.Boxing)
         {
             Vector3 toAttacker = from - here;
@@ -310,6 +311,8 @@ public partial class Combatant : Node3D
             if (stun > 0f) Guarding = false;
         }
         if (!blocked && damage > 0f && !small.Weapon && on is [BodyZone.Head or BodyZone.Torso]) Pierce(hit);
+        // A punch that puts someone on their back carries them clear of the puncher's feet
+        if (hit.Boxing && stood && Floored > 0f && _knocked.Length() < CombatRules.KnockdownCarry) _knocked = new Vector3(hit.Direction.X, 0f, hit.Direction.Z).Normalized() * CombatRules.KnockdownCarry;
         if (hit.Drain > 0f) Wind(hit.Drain * (blocked ? 0.5f : 1f));
         var result = blocked ? HitResult.Blocked : HitResult.Hit;
         Struck?.Invoke(hit, result, damage);

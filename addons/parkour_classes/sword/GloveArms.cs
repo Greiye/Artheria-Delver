@@ -12,10 +12,9 @@ public partial class GloveArms : Node
     public Func<Vector3> Offset { get; init; } = () => Vector3.Zero;    // of the model from the body
 
     private const float Wrist = 0.08f;      // metres from the wrist to the middle of the fist
-    // At rest the arms are drawn no further out than this share of their length, so that the elbows stay bent on a body that leans back from its
-    // gloves. It is only for show: what stops a punch stays where it was. A guard put
-    // somewhere is drawn where it is
-    public float Tuck { get; init; }        // metres at most. 0 always draws the hands where the gloves are, as the player's must be
+    // At rest an arm is drawn no longer than Bent of its length: the shoulder comes forward to a glove that the body
+    // leans back from, so that the elbow stays bent and the hand is still where the glove is
+    public bool Hunch { get; init; }
     private const float Bent = 0.68f;
     private float _up;
     private readonly float[] _tuck = new float[2];
@@ -42,15 +41,11 @@ public partial class GloveArms : Node
         Basis frame = body.GlobalBasis.Orthonormalized();
         Vector3 side = new(limb.Left ? -1f : 1f, 1f, 1f), way = frame * (-pose.Basis.Z * side), thumb = frame * (pose.Basis.Y * side);
         float weight = Mathf.SmoothStep(0f, 1f, _up);
-        Vector3 wrist = body.GlobalPosition + Offset() + frame * (pose.Origin * side) - way * Wrist, shoulder = limb.Left ? Ik.LeftRoot : Ik.RightRoot;
         ref float tuck = ref _tuck[limb.Left ? 0 : 1];
-        float far = shoulder.DistanceTo(wrist);
-        float wanted = limb.IsBusy || limb.Spot.Length() > 0.05f || Ik.Length <= 0f ? 0f : Mathf.Clamp(far - Ik.Length * Bent, 0f, Tuck);
-        tuck = Mathf.Lerp(tuck, wanted, 1f - Mathf.Exp(-(limb.IsBusy ? 40f : 10f) * dt));
-        if (far > 0.01f) wrist = wrist.MoveToward(shoulder, tuck);
+        tuck = Mathf.Lerp(tuck, limb.IsBusy || !Hunch ? 0f : 1f, 1f - Mathf.Exp(-(limb.IsBusy ? 40f : 10f) * dt));
         return new HandIK.Hand
         {
-            Target = wrist, Weight = weight, Aim = way, Up = thumb, AimWeight = weight, Reach = 0.2f,
+            Target = body.GlobalPosition + Offset() + frame * (pose.Origin * side) - way * Wrist, Weight = weight, Aim = way, Up = thumb, AimWeight = weight, Reach = 0.2f, Bent = Mathf.Lerp(0.98f, Bent, tuck),
             Joint = Vector3.Down + frame.X * (limb.Left ? -0.5f : 0.5f),
         };
     }

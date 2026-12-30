@@ -93,6 +93,8 @@ public partial class FightFilm : Node
                 continue;
             }
             float far = Far;
+            // Gives someone on the floor room, as a boxer goes to a corner
+            if (_foe.Combatant.Floored > 0f || _foe.Combatant.Rising > 0f) { Walk(far < 1.9f ? -0.7f : 0f); await Frames(1); continue; }
             Walk(far > 1.2f ? 0.9f : far < 0.8f ? -0.7f : 0f);
             if (far < 1.35f && rest-- <= 0 && C.CanAct) { Walk(0f); await Combo(_dice.RandiRange(0, 6)); rest = _dice.RandiRange(12, 40); }
             await Frames(1);

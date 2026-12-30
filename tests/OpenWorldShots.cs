@@ -21,7 +21,7 @@ public partial class OpenWorldShots : OpenWorldProbe
         GetViewport().Disable3D = film == null;
         if (film != null) GetViewport().Scaling3DScale = 0.5f;
         foreach (var layer in Map.FindChildren("*", "CanvasLayer", true, false).Cast<CanvasLayer>()) if (film == null || layer.Name != "Journal") layer.Visible = false;
-        World.Journal.Folder = "user://journal_shots";
+        World.Journal.Folder = $"user://journal_shots_{Time.GetTicksUsec()}";
         if (film != null) await Film(film); else await Stills();
     }
 
@@ -191,8 +191,7 @@ public partial class OpenWorldShots : OpenWorldProbe
                 World.Journal.Visible = true;
                 _strokes.Clear();
                 Draw();
-                World.Journal.Undo();
-                while (World.Journal.Sheet.CanUndo > 0) World.Journal.Undo();
+                World.Journal.Turn(1);          // drawn again on a clean page, stroke by stroke
                 for (int i = 0; i < _strokes.Count; i++) { World.Journal.MoveTo(_strokes[i].At, _strokes[i].Down, false); if (i % 2 == 0) await Frames(1); }
                 await Roll(1.5f);
                 World.Journal.Close();

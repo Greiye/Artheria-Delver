@@ -25,6 +25,7 @@ public partial class TownView : Control
     private Vector3 _lookAt;
     private float _lookIn, _senseIn, _shown;
     private FloatItem _label;
+    private readonly List<Rect2> _names = new();
     private readonly PhysicsRayQueryParameters3D _ray = new() { CollisionMask = 1 };
 
     public override void _Ready()
@@ -145,31 +146,39 @@ public partial class TownView : Control
         if (GetViewport()?.GetCamera3D() is not { } camera) return;
         DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.03f, 0.05f, 0.09f, 0.34f * _shown));
         var font = ThemeDB.FallbackFont;
+        _names.Clear();
         foreach (var mark in Marks)
         {
             if (camera.IsPositionBehind(mark.At)) continue;
             Vector2 at = camera.UnprojectPosition(mark.At);
-            float far = camera.GlobalPosition.DistanceTo(mark.At), wide = Mathf.Clamp(90f / Mathf.Max(far, 1f), 5f, 14f);
+            float far = camera.GlobalPosition.DistanceTo(mark.At), wide = Mathf.Clamp(130f / Mathf.Max(far, 1f), 8f, 18f);
             var color = (mark.Kind == Kind.Person ? Talks : mark.Kind == Kind.Thing ? Uses : Climbs) with { A = _shown * Mathf.Clamp(1.2f - far / 40f, 0.45f, 1f) };
             switch (mark.Kind)
             {
                 case Kind.Handhold:
                     if (mark.At == mark.To) DrawCircle(at, wide * 0.5f, color);
-                    else if (!camera.IsPositionBehind(mark.To)) DrawLine(at, camera.UnprojectPosition(mark.To), color, 4f, true);
+                    else if (!camera.IsPositionBehind(mark.To)) DrawLine(at, camera.UnprojectPosition(mark.To), color, 5f, true);
                     break;
                 case Kind.Person:
                     DrawCircle(at, wide, color with { A = color.A * 0.35f });
-                    DrawArc(at, wide, 0f, Mathf.Tau, 24, color, 2.5f, true);
+                    DrawArc(at, wide, 0f, Mathf.Tau, 24, color, 3.5f, true);
                     break;
                 default:
                     Vector2 up = new(0f, wide), side = new(wide, 0f);
-                    DrawPolyline([at - up, at + side, at + up, at - side, at - up], color, 2.5f, true);
+                    DrawPolyline([at - up, at + side, at + up, at - side, at - up], color, 3.5f, true);
                     break;
             }
             if (mark.Text == "") continue;
-            Vector2 under = at + new Vector2(-90f, wide + 17f);
-            DrawStringOutline(font, under, mark.Text, HorizontalAlignment.Center, 180f, 14, 5, new Color(0f, 0f, 0f, color.A * 0.8f));
-            DrawString(font, under, mark.Text, HorizontalAlignment.Center, 180f, 14, color);
+            // One name over another can't be read: the first of them stays
+            float half = font.GetStringSize(mark.Text, HorizontalAlignment.Left, -1f, 16).X * 0.5f;
+            var room = new Rect2(at.X - half, at.Y + wide, half * 2f, 22f);
+            bool free = true;
+            foreach (var other in _names) if (other.Intersects(room)) { free = false; break; }
+            if (!free) continue;
+            _names.Add(room);
+            Vector2 under = at + new Vector2(-100f, wide + 19f);
+            DrawStringOutline(font, under, mark.Text, HorizontalAlignment.Center, 200f, 16, 6, new Color(0f, 0f, 0f, color.A * 0.8f));
+            DrawString(font, under, mark.Text, HorizontalAlignment.Center, 200f, 16, color);
         }
     }
 }

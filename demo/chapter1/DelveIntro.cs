@@ -242,7 +242,7 @@ public partial class DelveIntro : Node3D
                 model.Rotation = new(0f, Mathf.Pi / 2f, Mathf.Pi / 2f);
                 model.Scale = Vector3.One * (ware.Cue is "staff" or "spear" ? 0.62f : ware.Cue == "daggers" ? 1.5f : 1f);
             }
-            AddChild(new Interactable { Name = "Ware_" + ware.Cue, Called = ware.Name, Position = spot + Vector3.Right * 0.3f, AnchorHeight = 0.5f, Prompt = () => $"{ware.Name} ({ClassDefinition.LabelOf(ware.Class)})", Enabled = Shopping, Act = AskTheSeller });
+            AddChild(new Interactable { Name = "Ware_" + ware.Cue, Position = spot + Vector3.Right * 0.3f, AnchorHeight = 0.5f, Prompt = () => $"{ware.Name} ({ClassDefinition.LabelOf(ware.Class)})", Enabled = Shopping, Act = AskTheSeller });
         }
     }
 

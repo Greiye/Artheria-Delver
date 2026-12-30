@@ -520,6 +520,7 @@ public partial class AllClassesTest : Node
     private async Task Gymnast()
     {
         var kit = Kit<GymnastKit>();
+        kit.MovesOnly = false;     // the kicks as another class borrows them
         await Face(Vector3.Forward * 2.4f);
         await Press("gym_cartwheel", 60);
         Check("Cartwheel kick", Dealt > 8f && kit.Routine.Contains("Cartwheel kick"), $"{Dealt}");
@@ -1142,7 +1143,7 @@ public partial class AllClassesTest : Node
         var tall = new CsgBox3D { Size = new(6f, 4.4f, 6f), Position = Open + new Vector3(0f, 2.2f, -6.5f), UseCollision = true };
         _scene.AddChild(tall);
         await Place(Open + Vector3.Forward * 0.5f);
-        await Press("shared_lock", 5);
+        await Drawn();
         Hold("forward"); await Frames(8);
         await Tap("staff_vault");
         bool caught = await Until(() => Motor.IsOnLedge || Motor.IsMantling || Motor.IsWallClimbing, 90);
@@ -1275,6 +1276,7 @@ public partial class AllClassesTest : Node
         await Away();
         await Place(Open);
         Self.Restore();
+        await Drawn();
         await Tap("lucha_dive");
         bool landed = await Until(() => Classes.Striker.Current?.Clip == "body_land", 90);
         await Frames(5);
@@ -1462,6 +1464,9 @@ public partial class AllClassesTest : Node
         await Frames(3);
         return _foe;
     }
+
+    // On foot a pad's RT is jump power, so it takes weapons in hand first
+    private async Task Drawn() { if (!Classes.InCombat) await Press("shared_lock", 5); }
 
     private async Task Away()
     {

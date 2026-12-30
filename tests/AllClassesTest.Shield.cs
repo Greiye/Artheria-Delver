@@ -118,6 +118,7 @@ public partial class AllClassesTest
         // Called back early, off a wall, dropped, picked up
         await Away();
         await Place(Open);
+        await Drawn();
         await Press("shield_throw", 12);
         float far = kit.Thrown?.GlobalPosition.DistanceTo(_player.GlobalPosition) ?? 0f;
         await Tap("shield_throw");

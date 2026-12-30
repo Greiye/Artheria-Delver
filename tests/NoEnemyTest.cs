@@ -55,14 +55,16 @@ public partial class NoEnemyTest : Node
 
     private async Task Play(string name)
     {
-        if (name == "Parkour")
+        Mixed.Use(_player, name);
+        if (Kit is { NonCombat: true })
         {
             foreach (var slot in new[] { PadSlot.LT, PadSlot.RT })
             {
                 await Fresh(name, false);
                 string did = await Press(slot);
-                Check($"{name}: {slot} stays movement-only", !Classes.InCombat && did == "", $"{(Classes.InCombat ? "drawn" : "weapons away")}, {did}");
+                Check($"{name}: {slot} stays movement-only", !Classes.InCombat && !did.Contains("strike"), $"{(Classes.InCombat ? "drawn" : "weapons away")}, {did}");
             }
+            return;     // it has nothing to draw
         }
         else
             // Straight from traversal

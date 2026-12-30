@@ -383,6 +383,7 @@ public partial class ContextTest : Node
         await Clear();
         Motor.CancelAll();
         _player.UseClass(kind);
+        if (Classes.Kit is GymnastKit gymnast) gymnast.MovesOnly = false;
         (_player.GlobalPosition, _player.Velocity, _player.Rotation) = (Open, Vector3.Zero, Vector3.Zero);
         Self.Restore();
         await Frames(45);

@@ -73,7 +73,8 @@ public partial class ClassController : Node
     public void Mute(PadSlot slot) => _muted.Add(slot);      // the context button took this press (X/E interact)
     public void UnmuteAll() => _muted.Clear();
     public bool Muted(PadSlot slot) => _muted.Contains(slot);
-    public bool DrawsAndActs(PadSlot slot) => !InCombat && Kit != null && Taken?.Invoke(slot) != true && !Muted(slot) && slot is PadSlot.LT or PadSlot.RT or PadSlot.X && Able && !Limp && (Upright || (Kit.TriggersInMotion && slot != PadSlot.X));
+    public bool PowerOnTrigger { get; set; }                // on foot, weapons away, RT is the player's jump power and draws nothing
+    public bool DrawsAndActs(PadSlot slot) => !InCombat && Kit != null && Taken?.Invoke(slot) != true && !Muted(slot) && slot is PadSlot.LT or PadSlot.RT or PadSlot.X && !Kit.NonCombat && !(PowerOnTrigger && slot == PadSlot.RT && Upright) && Able && !Limp && (Upright || (Kit.TriggersInMotion && slot != PadSlot.X));
     private bool Upright => Motor.FreeToAct || Motor.IsRolling || Motor.IsDashing;
     private bool Limp => Motor.IsLimbClimbing || Motor.IsRagdolling || Motor.IsFallen;
     // R3 finds nobody to lock on to, so it puts weapons away
@@ -233,7 +234,8 @@ public partial class ClassController : Node
         if (Kit == null) return;
         FeelLanding();
 
-        if (Pad == null && Input.IsActionJustPressed(ButtonMap.Id(LockAction))) ToggleLock();
+        if (Kit.NonCombat) { if (InCombat) StandDown(); }
+        else if (Pad == null && Input.IsActionJustPressed(ButtonMap.Id(LockAction))) ToggleLock();
         else if (Pad == null && Array.Exists(Kit.Actions, a => DrawsAndActs(a.Slot) && Input.IsActionJustPressed(a.Name)) && !ParkourPressed()) Draw();
         if (InCombat)
         {
@@ -257,13 +259,15 @@ public partial class ClassController : Node
         string slide = SlideButton();
         if (slide != null) { Kit.Forget(PadSlot.RB); Striker.Cancel(); Self.Guarding = false; }
         Leap(dt);
-        if (InCombat && !Duck()) Kit.Tick(dt, wishDir);
+        if (Kit.NonCombat) Kit.Roam(dt, wishDir);
+        else if (InCombat && !Duck()) Kit.Tick(dt, wishDir);
         Self.HeadShift = (Kit.Lean + AvoidLean + HostLean).Head(Self.Facing);
         TickSword(dt);
         Striker.Tick(dt);
 
         // Last, so the motor's step this frame sees the right buttons
         ParkourButtons();
+        if (Kit is { NonCombat: true, ClaimsDash: true }) Motor.DashAction = ButtonMap.Id(Unused);
         if (KitListens) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = ButtonMap.Id(Unused);
         if (ContextTakes) Motor.RagdollAction = ButtonMap.Id(Unused);
         if (BlocksJump) Motor.JumpAction = ButtonMap.Id(Unused);
@@ -279,7 +283,7 @@ public partial class ClassController : Node
     // For whoever has no pad to lock on with: weapons out, and at this one. Null keeps them out with no one in mind
     public void Engage(Combatant foe)
     {
-        if (Kit == null || !Self.IsAlive) return;
+        if (Kit is null or { NonCombat: true } || !Self.IsAlive) return;
         (Target, _hadTarget) = (foe, foe != null);
         if (!InCombat) Draw();
         _quiet = 0f;

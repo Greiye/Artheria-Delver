@@ -204,7 +204,7 @@ public partial class StartMenu : Control
             row.AddChild(button);
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             var picker = new OptionButton { Name = "ArenaClass" };
-            foreach (var name in DemoPlayer.ClassNames.Skip(1)) picker.AddItem(ParkourClasses.ClassDefinition.LabelOf(name));
+            foreach (var name in DemoPlayer.ClassNames.Skip(1)) picker.AddItem(DemoPlayer.ListName(name));
             picker.Select(Math.Max(0, Array.IndexOf(DemoPlayer.ClassNames, ArenaClass) - 1));
             picker.ItemSelected += i => ArenaClass = DemoPlayer.ClassNames[i + 1];
             row.AddChild(picker);

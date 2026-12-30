@@ -111,6 +111,14 @@ public partial class DemoPlayer
         bool fullSpectrumBoxer = Classes.Kit is BoxerKit && Classes.InCombat;
         if (!fullSpectrumBoxer) ReadModeRadial(dt);
         if (Classes.Kit is ParkourSports.BasketballKit) { ReadBoxing(dt); return; }     // the triggers and the stick are for the ball
+        if (Classes.Kit is { NonCombat: true })       // no foe is ever picked out, faced or struck
+        {
+            SoftTarget = null;
+            ReadSlideQte(dt);
+            ReadParkourQte(dt);
+            _prevStick = RightStick;
+            return;
+        }
         SoftTarget = Classes.Kit is BoxerKit ? Classes.Target : SoftLock.Pick(Classes.Self);
         bool r2 = Input.IsActionPressed(ButtonMap.Id("attack")) && !(Motor.PrimeStanceEnabled && Input.IsActionPressed(Motor.PrimeStanceAction));
         // Soft lock: face nearest foe in cone while R2 held / attacking.
@@ -244,7 +252,7 @@ public partial class DemoPlayer
         else if (_lbHeld >= 0f && Input.IsActionPressed(ButtonMap.Id("grapple_throw")))
         {
             _lbHeld += dt;
-            if (_lbHeld >= StanceRules.HoldSeconds && !_lbStanceDone) { _lbStanceDone = true; ToggleStance(); }
+            if (_lbHeld >= StanceRules.HoldSeconds && !_lbStanceDone && Classes.Kit != null) { _lbStanceDone = true; ToggleStance(); }
         }
         else if (_lbHeld >= 0f) { lbTap = !_lbStanceDone && _lbHeld < StanceRules.HoldSeconds; _lbHeld = -1f; }
 
@@ -459,7 +467,7 @@ public partial class DemoPlayer
     // Crimson basic: grapple simple throw, no wall slam yet.
     private void ReadGrapple()
     {
-        if (_clinchedThisFrame || Classes.Kit is BoxerKit || (Classes.InCombat && Classes.Kit?.ActionOn(PadSlot.LB) != null) || !Input.IsActionJustPressed(ButtonMap.Id("grapple_throw")) || SoftTarget == null) return;   // LB is a move of the class's own
+        if (_clinchedThisFrame || Classes.Kit is BoxerKit || (Classes.InCombat && Classes.Kit?.ActionOn(PadSlot.LB) != null) || !(Classes.Kit == null ? _lbTapped : Input.IsActionJustPressed(ButtonMap.Id("grapple_throw"))) || SoftTarget == null) return;   // LB is a move of the class's own
         Vector3 to = SoftTarget.Body.GlobalPosition - GlobalPosition;
         if ((to with { Y = 0f }).Length() > 1.8f) return;
         if (!Classes.Self.Spend(12f)) return;

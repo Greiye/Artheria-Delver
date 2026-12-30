@@ -14,7 +14,7 @@ enum Kind { CRANK, TREADWHEEL, WINDMILL, SHAFT, COG, LARGE_COG, GEARBOX, PULLEY,
 		WINCH, BRIDGE, LIFT, WORKER, WALKER, CRANE, PUMP, HOSE, CONVEYOR,
 		SAWMILL, PRESS, MIXER,
 		HUB, SAIL, WATER_WHEEL, LARGE_WATER_WHEEL, SPEED_GAUGE, LOAD_GAUGE,
-		BEARING, PISTON }
+		BEARING, PISTON, ENGINE }
 
 const CELL := 0.5
 const MAX_BELT := 10.0
@@ -99,6 +99,8 @@ const PARTS := {
 		"hint": "Shows how much of its network's power is in use. In the red, the network is overloaded."},
 	"mech_worker": {"kind": Kind.WORKER, "name": "Worker", "w": 0.5, "d": 0.5, "price": 40,
 		"rpm": 16.0, "power": 24.0, "hint": "Someone who turns a crank all day, or only while a linked signal is on. Click a treadwheel to have them walk in it."},
+	"mech_engine": {"kind": Kind.ENGINE, "name": "Steam engine", "w": 1.5, "d": 0.5, "price": 250,
+		"rpm": 16.0, "power": 256.0, "hint": "Click the side of a boiler. It runs while the boiler has water and something hot under it, and with a link only while that is on. One for each boiler in a stack; more share the steam."},
 	# What a worker becomes on a treadwheel; not in the palette.
 	"mech_walker": {"kind": Kind.WALKER, "name": "Worker in a treadwheel", "w": 0.5, "d": 0.5, "price": 40,
 		"hint": "Walks in the treadwheel."},
@@ -127,7 +129,7 @@ class Shape:
 	var dir: Vector3       # the front, along the axle
 	var axis: int          # 0 x, 1 y, 2 z
 	var size: Vector3
-	var face: Vector3      # where a worker looks: across the axle
+	var face: Vector3      # where a worker looks, or an engine has its boiler: across the axle
 	var sails: Array[int] = []  # of a hub: how many on each arm, in ARM_ORDER
 	var ends: Array = []   # [point, axis, side, factor]: end speed = factor * speed of that side
 
@@ -137,7 +139,12 @@ static func is_part(type: Variant) -> bool:
 
 
 static func takes_signal(kind: int) -> bool:
-	return kind in [Kind.CLUTCH, Kind.GEARSHIFT, Kind.WORKER, Kind.WALKER, Kind.CRANE]
+	return kind in [Kind.CLUTCH, Kind.GEARSHIFT, Kind.WORKER, Kind.WALKER, Kind.CRANE, Kind.ENGINE]
+
+
+## Sources that run by themselves until something is linked to them: then only on its signal.
+static func waits_when_linked(kind: int) -> bool:
+	return kind in [Kind.WORKER, Kind.WALKER, Kind.ENGINE]
 
 
 ## Parts with two shafts that can turn at different speeds.
@@ -151,7 +158,7 @@ static func stands(type: Variant) -> bool:
 
 
 static func is_source(kind: int) -> bool:
-	return kind in [Kind.CRANK, Kind.TREADWHEEL, Kind.WORKER] or NaturalPower.is_natural(kind)
+	return kind in [Kind.CRANK, Kind.TREADWHEEL, Kind.WORKER, Kind.ENGINE] or NaturalPower.is_natural(kind)
 
 
 static func is_cog(kind: int) -> bool:
@@ -206,6 +213,9 @@ static func shape_of(decor: Dictionary) -> Shape:
 			s.face = s.dir.cross(UP) * (-1.0 if decor.get("left", false) else 1.0)
 			s.ends = [[axle(s) - s.dir * 0.25, s.axis, 0, 1.0]]
 		Kind.WALKER: s.face = s.dir.cross(UP)
+		Kind.ENGINE:
+			s.face = s.dir.cross(UP)
+			s.ends = [[s.centre - a * 0.25, s.axis, 0, 1.0], [s.centre + a * 0.25, s.axis, 0, 1.0]]
 		Kind.CRANE:  # the rope's axle along the front, the boom's across it
 			var side := UP.cross(s.dir)
 			for way: float in [-0.75, 0.75]:
@@ -278,6 +288,11 @@ static func place(type: String, point: Vector3, normal: Vector3, turn := 0, on :
 		Kind.SAWMILL:  # always level
 			if end != null: dir = n
 			else: dir = Vector3.RIGHT if turn % 2 == 0 else Vector3.BACK
+		Kind.ENGINE:  # its cylinder towards the wall or boiler clicked
+			if end != null: dir = n * (1.0 if turn % 2 == 0 else -1.0)
+			elif n.y == 0: dir = UP.cross(-n)
+			elif n.y > 0: dir = [Vector3.BACK, Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT][posmod(turn, 4)]
+			if dir.y != 0 or dir == Vector3.ZERO: return {}
 		Kind.SAIL: return {}  # goes on a hub: with_sail
 		Kind.WATER_WHEEL, Kind.LARGE_WATER_WHEEL:
 			if end != null or n.y == 0: dir = n
@@ -350,7 +365,7 @@ static func reach(kind: Kind, axis: int) -> Vector3:
 	match kind:
 		Kind.LARGE_COG, Kind.SAW: across = 0.75
 		Kind.RAM: across = 1.25
-		Kind.WATER_WHEEL: across = 0.75
+		Kind.WATER_WHEEL, Kind.ENGINE: across = 0.75
 		Kind.LARGE_WATER_WHEEL:
 			across = 1.75
 			along = 0.5

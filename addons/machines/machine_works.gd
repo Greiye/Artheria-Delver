@@ -13,9 +13,9 @@ signal dropped(id: int, body: int)
 ## A millstone, saw bench, press or mixer finished a job: its done-th.
 signal worked(id: int, done: int)
 ## Something made a noise at a place in this node's space. what: click (a plate or tripwire), lever, chest, warn (a trap about
-## to strike), spikes, darts, flame, blade, crush, boulder (it ran into something), shot, door, door_shut, gate, gate_shut or lid.
+## to strike), spikes, darts, flame, blade, crush, boulder (it ran into something), shot, door, door_shut, gate, gate_shut, lid or burst (a boiler).
 signal heard(id: int, what: String, at: Vector3)
-## A noise that runs on starts, or ends when what is empty: saw, wall, boulder or shock. from: what it comes from. After a new
+## A noise that runs on starts, or ends when what is empty: saw, wall, boulder, shock or whistle (a boiler that ran dry). from: what it comes from. After a new
 ## set_up those that still run start again, as the old nodes are gone.
 signal droned(id: int, what: String, from: Node3D)
 
@@ -57,6 +57,8 @@ var hoisting := CraneView.new()
 var crew := WorkerView.new()
 var flow := FlowSim.new([])
 var piping := FlowView.new(self)
+var steam := Steam.new()
+var boiling := SteamView.new(self)
 var goods := Conveyors.new()
 var loads := LoadView.new()
 var traps := TrapView.new(self)
@@ -136,6 +138,7 @@ func set_up(new_site: MachineSite, night := false) -> void:
 	cranes = Cranes.new(turning, site.decor, wires.links, site, cranes if same else null)
 	flow = FlowSim.new(site.decor, site, flow if same else null)
 	goods = Conveyors.new(turning, flow, goods if same else null)
+	steam = Steam.new(turning, flow, site, steam if same else null)
 	workshop = Workshop.new(turning, flow, goods, workshop if same else null)
 	view.rebuild(turning, site.decor, site.links)
 	_shown = -1
@@ -148,6 +151,7 @@ func set_up(new_site: MachineSite, night := false) -> void:
 	wiring.clear()
 	working.clear()
 	piping.clear()
+	boiling.clear()
 	for d: Variant in site.decor:
 		var def := MachineCatalog.def_of(d)
 		var box := PartShape.saved_bounds(d)
@@ -177,6 +181,7 @@ func set_up(new_site: MachineSite, night := false) -> void:
 	wiring.finish()
 	wire_view.rebuild(wires, site)
 	piping.finish()
+	boiling.refresh()
 	loads.rebuild(goods)
 	lifting.rebuild(movers, site.decor, true)
 	hoisting.rebuild(cranes, true, site.decor)
@@ -231,6 +236,9 @@ func _build(root: Node3D, id: int, def: MachineCatalog.MachineDef, d: Dictionary
 		Part.LOAD:  # CraneView draws and moves it
 			return
 		Part.FLOW:
+			if d.type in [Steam.BOILER, Steam.FIREBOX]:
+				boiling.build(root, id, d)
+				return
 			piping.build(root, id, d)
 			if d.type == "flow_pipe":
 				return
@@ -238,7 +246,9 @@ func _build(root: Node3D, id: int, def: MachineCatalog.MachineDef, d: Dictionary
 		Part.ROTATING:  # RotationView draws it; here only the lamp of those with a signal
 			if d.type == "mech_dynamo":
 				wiring.build(root, id, def, d)
-			if (def.has_input or def.has_output) and not RotationParts.PARTS[d.type].kind in [RotationParts.Kind.WORKER, RotationParts.Kind.WALKER]:
+			if d.type == "mech_engine":
+				boiling.engines.build(root, id, RotationParts.shape_of(d))
+			elif (def.has_input or def.has_output) and not RotationParts.PARTS[d.type].kind in [RotationParts.Kind.WORKER, RotationParts.Kind.WALKER]:
 				_lamps[id] = _block(root, Vector3(0.09, 0.05, 0.09), Vector3(0, box.size.y - 0.04, 0), IRON)
 			return
 		Part.DOOR:  # hinged on the left edge, swings towards the front
@@ -365,6 +375,12 @@ func step(delta: float, who: PackedInt64Array, at: PackedVector3Array, safe_ones
 	if not flow.is_empty():
 		flow.update(delta, turning, sim)
 		piping.refresh()
+	if not steam.boilers.is_empty():
+		for burst in steam.update(delta, flow.running):
+			_burst(burst)
+		for boiler in steam.boilers:
+			drone(boiler.ids[0], "whistle", boiler.state == Steam.State.DRY, _nodes[boiler.ids[0]])
+	boiling.refresh()
 	if not goods.rows.is_empty():
 		goods.update(delta)
 		loads.refresh()
@@ -372,6 +388,22 @@ func step(delta: float, who: PackedInt64Array, at: PackedVector3Array, safe_ones
 		_step_signals(delta)
 	wire_view.refresh(power, sim)
 	traps.refresh(delta)
+
+
+## Scalds whoever is near a boiler that bursts, unless something solid is between.
+func _burst(boiler: Steam.Boiler) -> void:
+	say(boiler.ids[0], "burst")
+	boiling.burst(boiler)
+	for i in range(safe, feet.size()):
+		var chest := feet[i] + Vector3.UP
+		var from := chest.clamp(boiler.box.position, boiler.box.end)
+		var way := chest - from
+		var far := way.length()
+		if far > Steam.BLAST:
+			continue
+		if far > 0.3 and site.clear_way(from + way / far * 0.1, way / far, far - 0.1) < far - 0.15:
+			continue
+		harmed.emit(boiler.ids[0], bodies[i], "fire", Steam.HIT, true)
 
 
 func _step_signals(delta: float) -> void:

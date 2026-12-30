@@ -101,6 +101,8 @@ var _at := {}  # cell: node
 var _pump_at := {}  # cell: pump
 var _next: Array[Dictionary] = []  # node: {node: true}
 var _stores := {}  # node: [into, out]
+## Boilers on top of one another share their water: ids of each stack, lowest first.
+var stacks: Array[PackedInt32Array] = []
 var _built := {}  # node: kind it starts with, for a store
 var _heights := {}  # store: metres
 var _open := PackedByteArray()
@@ -205,9 +207,42 @@ func _fill_stores() -> void:
 		for one: Array in row.into:
 			into.append(_vessel(y, _heights[node], one))
 		var out: Vessel = _vessel(y, _heights[node], row.out) if row.has("out") else into[0]
-		if _built[node] != "":
+		if _built[node] != "" and into[0].accepts(_built[node]):
 			into[0].fill(_built[node], into[0].capacity)
 		_stores[node] = [into, out]
+	_stack_boilers()
+
+
+## One vessel for each stack of boilers, with a layer for each.
+func _stack_boilers() -> void:
+	stacks.clear()
+	var nodes := _built.keys().filter(func(node: int) -> bool: return types[node] == Steam.BOILER)
+	nodes.sort_custom(func(a: int, b: int) -> bool: return cells[a].y < cells[b].y)
+	var stack_of := {}  # node: index in stacks
+	for node: int in nodes:
+		var under: int = _at.get(cells[node] + Vector3i.DOWN, -1)
+		if stack_of.has(under) and cells[under] == cells[node] + Vector3i.DOWN * 2 and stacks[stack_of[under]].size() < Steam.MOST:
+			stack_of[node] = stack_of[under]
+			stacks[stack_of[node]].append(ids[node])
+		else:
+			stack_of[node] = stacks.size()
+			stacks.append(PackedInt32Array([ids[node]]))
+	for stack in stacks:
+		if stack.size() == 1:
+			continue
+		var tops := PackedFloat64Array()
+		var sizes := PackedFloat64Array()
+		var volume := 0.0
+		for id in stack:
+			var own: Vessel = _stores[_index[id]][0][0]
+			tops.append(own._tops[0])
+			sizes.append(own.capacity)
+			volume += own.volume
+		var shared := Vessel.new(cells[_index[stack[0]]].y * FlowParts.CELL, tops, sizes)
+		shared.only = ["water"]
+		shared.fill("water", volume)
+		for id in stack:
+			_stores[_index[id]][0] = [shared] as Array[Vessel]
 
 
 static func _vessel(y: float, height: float, row: Array) -> Vessel:
@@ -403,8 +438,19 @@ func _carry_on(was: FlowSim) -> void:
 	_find = was._find
 	for node: int in _stores:
 		var before: int = was._index.get(ids[node], -1)
-		if was._stores.has(before) and was._built[before] == _built[node] and was.cells[before] == cells[node]:
+		if was._stores.has(before) and was._built[before] == _built[node] and was.cells[before] == cells[node] \
+				and types[node] != Steam.BOILER:
 			_stores[node] = was._stores[before]
+	for stack in stacks:  # each boiler brings its share of the water it had
+		var volume := 0.0
+		var shared: Vessel = _stores[_index[stack[0]]][0][0]
+		for id in stack:
+			var had := shared.volume / stack.size()
+			for old in was.stacks:
+				if id in old:
+					had = was.intake(id)[0].volume / old.size()
+			volume += had
+		shared.fill("water", volume)
 	for node in ids.size():
 		var before: int = was._index.get(ids[node], -1)
 		if before >= 0:

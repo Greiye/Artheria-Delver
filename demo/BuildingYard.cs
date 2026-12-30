@@ -14,7 +14,7 @@ public partial class BuildingYard : Node3D
     // Buildings with working machines and traps, made in Artheria-Architect. Each has a stand at the yard's way in
     public static readonly (string Name, string File)[] Machined =
         [("Trap hall", "trap-hall"), ("Machine hall", "machine-hall"), ("Vault", "vault"), ("Castle", "castle"), ("Pools", "pools"),
-         ("Crane yard", "crane-yard"), ("Water mill", "water-mill"), ("Bakery", "bakery")];
+         ("Crane yard", "crane-yard"), ("Water mill", "water-mill"), ("Bakery", "bakery"), ("Engine house", "engine-house")];
     private static readonly Vector3 Stands = Yard + new Vector3(0f, 0f, 22.5f);
 
     [Export] public DemoPlayer Player { get; set; }
@@ -30,7 +30,7 @@ public partial class BuildingYard : Node3D
         {
             return BuildingFile.Parse(FileAccess.GetFileAsString(YardFile)).Markers.Where(m => m.Kind == "station")
                 .Select(m => new TestStations.Station("Building yard: " + m.Text("title"), m.Text("hint"), (int)m.Number("rating", 8f), Yard + m.Position + Vector3.Up * 0.1f, Mathf.Pi))
-                .Append(new("Building yard: Machines and traps", "Press {interact} at a stand to go to a building whose levers, doors, lifts, cranes, mills and traps work, or to pools of water, lava and acid. The traps, lava and acid hurt", 8, Stands + new Vector3(0f, 0.1f, 3f), 0f)).ToArray();
+                .Append(new("Building yard: Machines and traps", "Press {interact} at a stand to go to a building whose levers, doors, lifts, cranes, mills, steam engines and traps work, or to pools of water, lava and acid. The traps, lava and acid hurt", 8, Stands + new Vector3(0f, 0.1f, 3f), 0f)).ToArray();
         }
         catch (Exception e)
         {

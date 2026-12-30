@@ -1841,7 +1841,7 @@ public partial class ParkourSmokeTest : Node
         await Stop(8, "", "forward", "walk");
         Check("No skid from a walk", skids == 0, $"{skids}");
         float before = await Stop(8, "backward", "forward");
-        Check("Pulling back skids, then runs the other way", skids == 1 && _player.GlobalPosition.Z > start.Z - 2.5f && _player.Velocity.Z > 3f, $"{before:0.0} m, then {_player.Velocity.Z:0.0} m/s back");
+        Check("Pulling back skids, then runs the other way", skids == 1 && _player.GlobalPosition.Z > start.Z - 2.5f && _player.Velocity.Z > 3f, $"{skids} skids, {before:0.0} m, {start.Z - _player.GlobalPosition.Z:0.0} m on, then {_player.Velocity.Z:0.0} m/s back");
         await Stop(8, "right", "forward");
         Check("Turning aside doesn't skid", skids == 0 && _player.Velocity.X > 3f, $"{skids}");
         motor.SkidToStop = false;

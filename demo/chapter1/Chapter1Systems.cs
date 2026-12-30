@@ -34,17 +34,17 @@ public partial class Chapter1
     private void SystemsReady()
     {
         // Off means not made: no torch lights, no monster models, no loot, no labels.
-        if (SystemRegistry.IsOn("torch")) SystemRegistry.Run("torch", MakeLights);
+        if (SystemRegistry.IsOn("torch")) { SystemRegistry.Run("torch", MakeLights); MakeEmbers(); }
         if (SystemRegistry.IsOn("monsters")) SystemRegistry.Run("monsters", MakeMonsters);
         if (SystemRegistry.IsOn("loot")) SystemRegistry.Run("loot", MakeLoot);
         // Traversal set dressing: bounce mushrooms Floor 1, anchors, checkpoint totem.
         foreach (var at in new[] { new Vector3(-3, 0.25f, -20), new Vector3(3, 0.25f, -13) })
         {
-            AddChild(new MeshInstance3D { Position = at, Mesh = new SphereMesh { Radius = 0.9f, Height = 0.7f, Material = Paint(new Color(0.25f, 0.85f, 0.75f)) } });
+            AddChild(new MeshInstance3D { Position = at, Mesh = new SphereMesh { Radius = 0.9f, Height = 0.7f, Material = new StandardMaterial3D { AlbedoColor = new(0.10f, 0.42f, 0.38f), Roughness = 0.45f, EmissionEnabled = true, Emission = new(0.05f, 0.55f, 0.48f), EmissionEnergyMultiplier = 0.5f } } });
             Label("bounce", at + new Vector3(0, 0.9f, 0), new Color(0.6f, 1f, 0.9f));
         }
         Label("rope anchor (E)", new(-6.5f, -8.6f, 40), new Color(1f, 0.9f, 0.6f));
-        Label("grapple point (E)", new(0, -6.8f, 47), new Color(1f, 0.9f, 0.6f));
+        Label("grapple point (E)", new(-2.5f, -10f, 40), new Color(1f, 0.9f, 0.6f));
         Label("checkpoint totem", new(3, -10.6f, 9), new Color(0.8f, 1f, 0.8f));
         Prop("ruin-pedestal.glb", new(3, -12, 9));
         if (SystemRegistry.IsOn("noise-map"))
@@ -78,13 +78,14 @@ public partial class Chapter1
 
     private void MakeMonsters()
     {
-        _sentinelNode = Prop("monster-sentinel.glb", new(-4, -12, 20));
+        _sentinelNode = Prop("monster-sentinel.glb", new(-5, -12, 34));
         _sporeNode = Prop("monster-mushnub.glb", new(4, -12, 28));
         _batNode = Prop("monster-bat.glb", _batHome);
         _slamRing = new MeshInstance3D { Visible = false, Mesh = new CylinderMesh { TopRadius = 3.2f, BottomRadius = 3.2f, Height = 0.08f, Material = Paint(new Color(0.9f, 0.25f, 0.15f, 0.7f)) } };
         AddChild(_slamRing);
         _puffBall = Ball(new Color(0.4f, 0.95f, 0.8f), 0.45f);
         _flareBall = Ball(new Color(1f, 0.35f, 0.2f), 0.18f);
+        _flareBall.MaterialOverride = Beacon(new Color(1f, 0.35f, 0.2f));      // marks the way back, so the dark must not hide it
     }
 
     private void MakeLoot()
@@ -92,7 +93,7 @@ public partial class Chapter1
         // Loot: relics passive, consumable, lore tablets (environmental text).
         AddPickup(new(-5, 0.6f, -18), "relic-cap", "Relic: deep-lung charm (+stamina cap)");
         AddPickup(new(5, -11.4f, 36), "relic-slow", "Relic: still-water bead (slow-time lasts longer)");
-        AddPickup(new(-5, -11.4f, 48), "consumable", "Sporecap tonic (stamina restored)");
+        AddPickup(new(-5, -11.4f, 52.5f), "consumable", "Sporecap tonic (stamina restored)");
         AddPickup(new(3, 0.6f, -9), "lore1", "Tablet: 'We fed the guardian our names. It kept the battery.'");
         AddPickup(new(-4, -11.4f, 30), "lore2", "Tablet: 'Dust falls where the wall is lying.'");
     }
@@ -118,6 +119,7 @@ public partial class Chapter1
         NoiseNow = MonsterBehavior.NoiseRadius(speed, Player.IsSprinting, Player.Motor.IsCrouching) * Chapter1Rules.NoiseScale;
         if (_noiseLabel != null) _noiseLabel.Text = Now is Phase.Floor1 or Phase.Floor2 or Phase.Golem ? $"noise {NoiseNow:0}m  torch {TorchBurn * 100:0}%" : "";
         if (_torch != null) TorchTick(dt);
+        SightTick(dt);
         if (_sentinelNode != null) MonsterTick(dt);
         PickupTick();
         if (_mapLabel != null) MapTick();
@@ -132,10 +134,10 @@ public partial class Chapter1
     private void TorchTick(float dt)
     {
         bool lit = Loan.Length > 0 && Now is Phase.Floor1 or Phase.Floor2 or Phase.Golem or Phase.Gold or Phase.Floor3;
-        if (lit && TorchBurn > 0f) TorchBurn = Mathf.Max(0f, TorchBurn - dt / 120f);
+        if (lit && TorchBurn > 0f) TorchBurn = Mathf.Max(0f, TorchBurn - dt / Chapter1Rules.TorchBurnSeconds);
         foreach (var b in _braziers)
             if (At.DistanceTo(b) < 2.4f && TorchBurn < 1f) { TorchBurn = 1f; Say("Torch relit", "Brazier flame catches."); }
-        _torch.Position = At + new Vector3(0, 1.6f, 0);
+        _torch.Position = At + new Vector3(0.5f, 2.6f, 0);      // held high: at head height it burned the face white
         float flicker = 0.9f + 0.1f * Mathf.Sin(Time * 23f) * Mathf.Sin(Time * 7.3f);
         _torch.LightEnergy = lit ? 1.7f * TorchBurn * flicker : 0f;
         _torch.OmniRange = Chapter1Rules.TorchRadius(TorchBurn);
@@ -159,7 +161,7 @@ public partial class Chapter1
         // Sentinel: slow chase + telegraphed slam.
         float dS = At.DistanceTo(_sentinelNode.Position);
         var actS = MonsterBehavior.Decide(MonsterKind.Sentinel, dS, NoiseNow, _sentinelCd);
-        if (actS == MonsterAction.Chase) MoveToward(_sentinelNode, At, MonsterBehavior.Speed(MonsterKind.Sentinel) * dt, -12f);
+        if (actS == MonsterAction.Chase) MoveToward(_sentinelNode, At with { Z = Mathf.Clamp(At.Z, SecondArea + 1f, LeapFrom - 1f) }, MonsterBehavior.Speed(MonsterKind.Sentinel) * dt, -12f);
         if (actS == MonsterAction.TelegraphSlam && _slamAt < 0f)
         {
             _slamAt = 0.9f; _sentinelCd = MonsterBehavior.Cooldown(MonsterKind.Sentinel);
@@ -249,7 +251,7 @@ public partial class Chapter1
         string room = Now switch
         {
             Phase.Floor1 => At.Z < -16 ? "Cave mouth" : "Ruin court",
-            Phase.Floor2 => At.Z < 26 ? "Trap hall" : At.Z < 46 ? "Spore dark" : "Guardian approach",
+            Phase.Floor2 => At.Z < SecondArea ? "Broken causeway" : At.Z < LeapFrom ? "Scythe gallery" : "The leap",
             Phase.Golem => "Guardian arena", Phase.Gold => "Gold room",
             Phase.Floor3 => "Collapse ascent", _ => "",
         };
@@ -288,12 +290,12 @@ public partial class Chapter1
             Say("Rope climb", "Anchor holds. Shortcut up.");
             return true;
         }
-        if (At.DistanceTo(new Vector3(0, -11f, 47)) < 3.5f)
+        if (At.DistanceTo(new Vector3(-2.5f, -11f, 40)) < 2.5f)
         {
             if (!Array.Exists(Loan, i => i == "grapple")) { Say("No grapple", "Great tier only. The long way is open."); return true; }
-            var v = Player.Velocity; v = new Vector3(0, 8.5f, 13f); Player.Velocity = v;
+            var v = Player.Velocity; v = new Vector3(0, 6.5f, 10.5f); Player.Velocity = v;
             if (!Verbs.Contains("grapple")) Verbs.Add("grapple");
-            Say("Grapple swing", "Over the trap hall.");
+            Say("Grapple swing", "Over the drop.");
             return true;
         }
         return false;

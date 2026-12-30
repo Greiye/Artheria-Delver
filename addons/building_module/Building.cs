@@ -18,12 +18,16 @@ public partial class Building : Node3D
     [Export] public bool PropModels { get; set; } = true;
 
     public BuildingFile Data { get; private set; }
+    public BuildingMachines Machines { get; private set; }      // null in a building without any
 
     // Both ends of every zip line, in this node's space. They are only drawn here: hang your own ride on them
     public IEnumerable<(Vector3 From, Vector3 To)> Cables => Data.Cables.Select(c => (c.At * new Vector3(0f, 0f, c.Size.Z * -0.5f), c.At * new Vector3(0f, 0f, c.Size.Z * 0.5f)));
 
+    public const string Group = "buildings";
+
     public override void _Ready()
     {
+        AddToGroup(Group);
         if (File != "" && Data == null) Load(File);
     }
 
@@ -48,6 +52,7 @@ public partial class Building : Node3D
     {
         foreach (var child in GetChildren()) { RemoveChild(child); child.QueueFree(); }
         Data = data;
+        Mend();
         if (data.Skipped.Count > 0) GD.PushWarning($"Building {data.Name}: left out unknown pieces {string.Join(", ", data.Skipped)}");
 
         var bodies = new Dictionary<string, StaticBody3D>();
@@ -57,7 +62,7 @@ public partial class Building : Node3D
             bool held = BuildingFile.IsHeld(box.Part);
             string key = held ? $"{box.Part}{bodies.Count}" : box.Surface;
             if (!bodies.TryGetValue(key, out var body)) bodies[key] = body = AddBody(box.Surface);
-            AddBox(body, box);
+            _solids.Add(new(box, AddBox(body, box)));
         }
         if (Furniture && data.FittingSolids.Count > 0)
         {
@@ -66,6 +71,7 @@ public partial class Building : Node3D
         }
         if (Furniture && data.Props.Count > 0) DrawProps(data);
         Draw(data);
+        if ((Machines = BuildingMachines.Of(data, Layer)) != null) AddChild(Machines);
     }
 
     // One load per model file, shared by every instance and building: clones of a PackedScene
@@ -83,65 +89,75 @@ public partial class Building : Node3D
         return scene;
     }
 
+    private static readonly Color PropWood = new("#7a5232");
+
     private void DrawProps(BuildingFile data)
     {
         var body = AddBody("wood");
         foreach (var prop in data.Props)
         {
             var size = new Vector3(prop.Def.FootX * BuildingProps.Cell, prop.Def.Height, prop.Def.FootZ * BuildingProps.Cell);
-            AddBox(body, new(prop.At.TranslatedLocal(new(0f, size.Y * 0.5f, 0f)), size, Colors.White, Colors.White, "wood", prop.Type));
+            var box = new BuildingBox(prop.At.TranslatedLocal(new(0f, size.Y * 0.5f, 0f)), size, PropWood, PropWood, "wood", prop.Type) { Material = "wood" };
+            var shape = AddBox(body, box);
+            Node3D stands;
             PackedScene scene = PropModels ? PropScene(prop.Def) : null;
             if (scene?.Instantiate() is Node3D model)
             {
                 model.Transform = prop.At * new Transform3D(Basis.FromScale(Vector3.One * prop.Def.Scale), Vector3.Zero);
-                AddChild(model);
+                AddChild(stands = model);
             }
             else
-                AddChild(new MeshInstance3D
+                AddChild(stands = new MeshInstance3D
                 {
                     Mesh = new BoxMesh { Size = size },
-                    MaterialOverride = DeltaTextures.Paint(new Color("#7a5232")), // placeholder prop: wood tile
-                    Transform = prop.At.TranslatedLocal(new(0f, size.Y * 0.5f, 0f)),
+                    MaterialOverride = DeltaTextures.Paint(PropWood), // placeholder prop: wood tile
+                    Transform = box.At,
                 });
+            _things.Add(new(box, shape, stands));
         }
     }
 
     private StaticBody3D AddBody(string surface)
     {
-        var body = new StaticBody3D { CollisionLayer = Layer, CollisionMask = 0 };
+        var body = MakeBody?.Invoke(this) ?? new StaticBody3D();
+        (body.CollisionLayer, body.CollisionMask) = (Layer, 0);
         body.SetMeta("surface", surface);   // for footsteps
         AddChild(body);
         return body;
     }
 
-    private static void AddBox(StaticBody3D body, BuildingBox box)
+    private static CollisionShape3D AddBox(StaticBody3D body, BuildingBox box)
     {
         int axis = BuildingFile.RoundAxis(box.Part);
-        body.AddChild(axis < 0
+        var shape = axis < 0
             ? new CollisionShape3D { Shape = new BoxShape3D { Size = box.Size }, Transform = box.At }
-            : new CollisionShape3D { Shape = new CylinderShape3D { Radius = box.Size.Z * 0.5f, Height = box.Size[axis] }, Transform = Upright(box, axis) });
+            : new CollisionShape3D { Shape = new CylinderShape3D { Radius = box.Size.Z * 0.5f, Height = box.Size[axis] }, Transform = Upright(box, axis) };
+        body.AddChild(shape);
+        return shape;
     }
 
     // Cylinders stand along Y; this lays one along the part's own axis
     private static Transform3D Upright(BuildingBox box, int axis) => axis == 0 ? box.At.RotatedLocal(Vector3.Back, Mathf.Pi / 2f) : box.At;
 
-    // One mesh for each colour
-    private void Draw(BuildingFile data)
+    // One mesh for each colour. With only, just those: the rest are as they were
+    private void Draw(BuildingFile data, HashSet<(Color, bool)> only = null)
     {
-        var meshes = new Dictionary<(Color, bool), SurfaceTool>();
-        void Add(Mesh mesh, Transform3D at, Color color, bool glows = false)
+        var meshes = new Dictionary<(Color, bool), BuildingMesh>();
+        bool Wanted(Color color, bool glows = false) => only == null || only.Contains((color, glows));
+        BuildingMesh Of(Color color, bool glows = false)
         {
-            if (!meshes.TryGetValue((color, glows), out var tool)) meshes[(color, glows)] = tool = new SurfaceTool();
-            tool.AppendFrom(mesh, 0, at);
+            if (!meshes.TryGetValue((color, glows), out var mesh)) meshes[(color, glows)] = mesh = new();
+            return mesh;
         }
-        void Box(Vector3 size, Transform3D at, Color color) => Add(new BoxMesh { Size = size }, at, color);
+        void Box(Vector3 size, Transform3D at, Color color) { if (Wanted(color)) Of(color).Box(size, at); }
 
-        foreach (var box in data.Visuals)
+        foreach (var (box, _) in _looks)
         {
+            if (!Wanted(box.Color) && !Wanted(box.Back)) continue;
             int axis = BuildingFile.RoundAxis(box.Part);
             if (box.Part == "stairs") Treads(box, Box);
             else if (axis >= 0)
-                Add(new CylinderMesh { TopRadius = box.Size.Z * 0.5f, BottomRadius = box.Size.Z * 0.5f, Height = box.Size[axis], RadialSegments = box.Size.Z > 2f ? 48 : 16, Rings = 1 }, Upright(box, axis), box.Color);
+                Of(box.Color).Add(new CylinderMesh { TopRadius = box.Size.Z * 0.5f, BottomRadius = box.Size.Z * 0.5f, Height = box.Size[axis], RadialSegments = box.Size.Z > 2f ? 48 : 16, Rings = 1 }, Upright(box, axis));
             else if (box.Color == box.Back) Box(box.Size, box.At, box.Color);
             else
             {
@@ -155,22 +171,28 @@ public partial class Building : Node3D
         }
         if (Furniture)
             foreach (var f in data.Fittings)
-                Add(f.Shape switch
+                if (!Wanted(f.Color, f.Glows)) continue;
+                else if (f.Shape == 'b') Of(f.Color, f.Glows).Box(new(f.Dims[0], f.Dims[1], f.Dims[2]), f.At);
+                else Of(f.Color, f.Glows).Add(f.Shape switch
                 {
-                    'b' => new BoxMesh { Size = new(f.Dims[0], f.Dims[1], f.Dims[2]) },
                     'c' => new CylinderMesh { TopRadius = f.Dims[0], BottomRadius = f.Dims[1], Height = f.Dims[2], RadialSegments = 16, Rings = 0 },
                     's' => new SphereMesh { Radius = f.Dims[0], Height = f.Dims[0] * 2f, RadialSegments = 12, Rings = 6 },
                     _ => new TorusMesh { InnerRadius = f.Dims[0] - f.Dims[1], OuterRadius = f.Dims[0] + f.Dims[1], Rings = 16, RingSegments = 8 },
-                }, f.Shape == 't' ? f.At.RotatedLocal(Vector3.Right, Mathf.Pi / 2f) : f.At, f.Color, f.Glows);
+                }, f.Shape == 't' ? f.At.RotatedLocal(Vector3.Right, Mathf.Pi / 2f) : f.At);
 
-        foreach (var ((color, glows), tool) in meshes)
-            AddChild(new MeshInstance3D
+        foreach (var (key, mesh) in meshes)
+        {
+            var (color, glows) = key;
+            if (_skins.TryGetValue(key, out var skin)) { skin.Mesh = mesh.Commit(); continue; }
+            AddChild(_skins[key] = new MeshInstance3D
             {
-                Mesh = tool.Commit(),
+                Mesh = mesh.Commit(),
                 // Delta atlas: tile by hue family, brightness preserved; glowing fittings get emissive tile.
                 // DELTA_TEXTURES=0 falls back to flat paint inside Paint/Mat.
                 MaterialOverride = glows ? DeltaTextures.Mat(DeltaTextures.Tile.EmissiveAmber, color, emissive: true) : DeltaTextures.Paint(color),
             });
+        }
+        if (only != null) foreach (var key in only) if (!meshes.ContainsKey(key) && _skins.TryGetValue(key, out var bare)) bare.Mesh = null;     // the last of it has gone
     }
 
     // The slope is what you walk on; the steps are only for show, drawn level with it

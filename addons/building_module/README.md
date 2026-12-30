@@ -12,6 +12,21 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
   or `Load(path)`. Origin is footprint centre at ground level, door side
   toward -Z. `Data` holds size, solids, markers (entrance/loot/stations);
   `Cables` gives zip-line ends for the host to hang `ZipLine`s on.
+- Block health (`Building.Damage.cs`): every block, wall cell, piece and
+  prop has its own, by material (`BuildingStrength`). `Hit(point, way,
+  damage, blow)` is one blow, `Damage(point, damage, radius)` a blast; both
+  in world space. `BlocksBroken` / static `AnyBroke` say what went,
+  `HealthAt` and `IsSolidAt` answer for a point, `Repair()` makes it whole.
+  `Building.Rules` turns it off or tougher. Set `MakeBody` before loading to
+  give the collision bodies the host's own type, so weapons can tell a wall.
+  Nothing is stored per block until it is hit. Baked furniture (`fittings`)
+  can't break, and blocks that lose their support stay up. A machine part goes
+  when the last block it touched does (`BuildingMachines.Fell`).
+- `BuildingMachines` (`Building.Machines`, null when the file has none): runs the
+  file's machine parts through `addons/machines`. The host says who is about with
+  `Bodies`, works levers with `Use(id)` (`Parts` lists them) and decides what a trap
+  does in `Hurt`, and what a boulder does to the wall it runs into in `Rammed`.
+  `Repair()` makes them anew, so wire them again on `Building.Repaired`. The demo does this in `demo/TrapHarm.cs`.
 - `BuildingFile`: parsing (blocks, walls, fittings, prop decor).
 - `DeltaTextures`: Delta-style atlas materials (512x512, 32 texels/m,
   world-space shader, cached). Building pieces + placeholder props are
@@ -26,7 +41,8 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
 
 ## Dependencies
 
-- May reference: **no other addon.** Godot + BCL only.
+- May reference: **no other addon**, except that `BuildingMachines` loads the
+  GDScript in `addons/machines`. Godot + BCL only.
 - Forbidden: every other addon namespace and any `demo/` type. The demo's
   building yard wires zip lines and stations; the reader stays ignorant
   of parkour. Export note: add `*.json` to the export filter or building
@@ -36,6 +52,8 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
 
 ```sh
 godot --headless --fixed-fps 60 --path . res://tests/building_test.tscn
+godot --headless --fixed-fps 60 --path . res://tests/block_hp_test.tscn
+godot --headless --fixed-fps 60 --path . res://tests/machines_test.tscn
 ```
 
 ## Changing this module

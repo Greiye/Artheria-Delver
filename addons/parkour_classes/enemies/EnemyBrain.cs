@@ -136,6 +136,7 @@ public sealed partial class EnemyBrain
     public void Tick(float dt)
     {
         (Wish, Run, Hop) = (Vector3.Zero, false, false);
+        if (Foe != null && !GodotObject.IsInstanceValid(Foe.Body)) (Foe, _look) = (null, 0f);      // taken out of the level
         _clock += dt;
         _rest -= dt;
         if ((_look -= dt) <= 0f) { _look = 0.1f; Perceive(0.1f); }
@@ -176,6 +177,14 @@ public sealed partial class EnemyBrain
         Vector3 to = Flat(place - Here);
         if (!Able || to.Length() < 0.8f) return;
         (Doing, Face, Wish) = ("looking into a noise", to, Steer(to.Normalized()) * 0.8f);
+    }
+
+    // As fast as it can, whoever is after it
+    public void RunFor(Vector3 place)
+    {
+        Vector3 to = Flat(place - Here);
+        if (!Able || to.Length() < 0.5f) return;
+        (Doing, Face, Wish, Run) = ("running for help", to, Steer(to.Normalized()), true);
     }
 
     private void Forget(bool escaped = false)

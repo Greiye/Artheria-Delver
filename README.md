@@ -24,6 +24,7 @@ The project began as a parkour module and has grown into a game. Its main moveme
 | `addons/parkour_weapons/` and `addons/weapon_crafting/` | Weapon use, familiarity, and crafting |
 | `addons/agent_ai/` | Game-agnostic AI core used by the enemy adapter |
 | `addons/building_module/` | Loader for `.building.json` building data |
+| `addons/machines/` | Machines and traps in buildings, copied from Artheria-Architect |
 | `addons/parkour_dialogue/` | Dialogue service and game integration |
 | `addons/capture_tool/` | Reusable screenshot and clip capture |
 | `addons/parkour_sim/` | Early simulation-core spike |
@@ -43,7 +44,7 @@ dotnet build --nologo
 godot --headless --fixed-fps 60 --path . res://tests/smoke_test.tscn
 ```
 
-The smoke test exercises movement and several connected game systems. Other focused test scenes are in `tests/`; CI runs the broader test matrix. To export the Windows build, install the matching Godot export templates and use the `Windows Desktop` preset in `export_presets.cfg`.
+The smoke test exercises movement and several connected game systems. Other focused test scenes are in `tests/`; CI runs the broader test matrix. To export the Windows build, install the matching Godot export templates and use the `Artheria Project Delver Windows Desktop` preset in `export_presets.cfg`.
 
 ## Controls
 

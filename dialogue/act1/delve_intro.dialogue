@@ -1,0 +1,91 @@
+~ gossip
+patron: New in town? Get something sharp before you go in the tavern. The Dealmaker's boys are in a mood tonight.
+patron: The stall with the red awning. She sells to anyone.
+=> END
+
+~ longsword
+if HasFlag("tried_other")
+	shopkeeper: Back to steel, then. Nobody regrets steel.
+shopkeeper: Longsword. That makes you a Fighter. A string of cuts, one heavy swing, and a shove for when the wall is close.
+- "I'll take it." (50 gold) [if Gold >= 50 /]
+	shopkeeper: Edge toward them. You'd be surprised how many forget.
+	$> TakeGold(50)
+	$> SetFlag("bought")
+- "Let me look around."
+	shopkeeper: Looking is free.
+	$> SetFlag("tried_other")
+=> END
+
+~ daggers
+if HasFlag("tried_other")
+	shopkeeper: Changed your mind for something quieter. I saw nothing.
+shopkeeper: Twin daggers. A Rogue's trade. Left hand, right hand, and a throw for the one running away.
+- "I'll take them." (50 gold) [if Gold >= 50 /]
+	shopkeeper: Then I never sold them to you.
+	$> TakeGold(50)
+	$> SetFlag("bought")
+- "Let me look around."
+	shopkeeper: Hands where I can see them.
+	$> SetFlag("tried_other")
+=> END
+
+~ staff
+if HasFlag("tried_other")
+	shopkeeper: So the plain ones didn't sing to you. This one does.
+shopkeeper: Carved staff. For a Wizard. Call fire, air, water or earth, mix two, then let it go. Stay out of arm's reach.
+- "I'll take it." (50 gold) [if Gold >= 50 /]
+	shopkeeper: Not at my awning. Please.
+	$> TakeGold(50)
+	$> SetFlag("bought")
+- "Let me look around."
+	shopkeeper: It will wait. It has waited longer than you've lived.
+	$> SetFlag("tried_other")
+=> END
+
+~ spear
+if HasFlag("tried_other")
+	shopkeeper: Ah. You counted how far the others reach.
+shopkeeper: Spear. Fought like a staff, so you'd be a Staff Fighter. Wide sweeps, a hard smash, and you can vault on it.
+- "I'll take it." (50 gold) [if Gold >= 50 /]
+	shopkeeper: Keep them at the far end and you'll keep your teeth.
+	$> TakeGold(50)
+	$> SetFlag("bought")
+- "Let me look around."
+	shopkeeper: Mind the lantern when you turn.
+	$> SetFlag("tried_other")
+=> END
+
+~ axe
+if HasFlag("tried_other")
+	shopkeeper: Done with the pretty ones? Good.
+shopkeeper: Axe. A Brawler's friend. Swing it, throw it, and when it's gone use a chair. Or your boots.
+- "I'll take it." (50 gold) [if Gold >= 50 /]
+	shopkeeper: Ha! The tavern's that way. You'll fit right in.
+	$> TakeGold(50)
+	$> SetFlag("bought")
+- "Let me look around."
+	shopkeeper: Don't take long. It gets bored.
+	$> SetFlag("tried_other")
+=> END
+
+~ bar
+barkeeper: You're not from here. What'll it be?
+- Put a coin on the bar. "I'm looking for the Dealmaker."
+	barkeeper: Not so loud.
+- "Something strong. And the Dealmaker."
+	barkeeper: You get the first one. The second one gets you.
+patron: ...
+thug: Who's asking for the boss?
+barkeeper: Take it outside, lads.
+thug: No. Here's fine.
+=> END
+
+~ offer
+dealmaker: He was called the Dealbreaker. When I regretted a deal, he broke it.
+dealmaker: And you broke him. So now I'm a man down, and you're a stranger with quick hands.
+- "What's the job?"
+	dealmaker: There's a temple past the old road. Something in it hums. I want it.
+- "What does it pay?"
+	dealmaker: You keep what gold you can carry. I keep the thing that hums.
+dealmaker: Nobody I've sent has come back up. Let's talk about what I lend you.
+=> END

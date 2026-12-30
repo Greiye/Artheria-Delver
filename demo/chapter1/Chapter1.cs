@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BuildingModule;
 using Godot;
 using ParkourClasses;
@@ -12,7 +13,7 @@ using ParkourClasses;
 // beside the monster models, golem core-drain is proximity+key, audio hum not wired.
 public partial class Chapter1 : Node3D
 {
-    public enum Phase { Tavern, Haggle, Floor1, Floor2, Golem, Gold, Floor3, Done }
+    public enum Phase { Tavern, Haggle, Floor1, Floor2, Golem, Gold, Floor3, Done, Intro }
     public static readonly Vector3 Site = new(280f, 0f, 0f);
     public const string Title = "Chapter 1: The Delve";
 
@@ -28,6 +29,7 @@ public partial class Chapter1 : Node3D
     public List<string> Verbs { get; } = [];
 
     private TavernCampaign _tavern;
+    private DelveIntro _intro;
     private CanvasLayer _ui;
     private Label _banner;
     private Node3D _goldWall, _artifact, _golem;
@@ -39,9 +41,9 @@ public partial class Chapter1 : Node3D
     private int _floorLoot, _pushes;
     private bool _dead, _goldTaken;
 
-    public int Part { get; private set; }   // 0 full chapter, 1 Tavern, 2 Dungeon, 3 Belly, 4 Escape
+    public int Part { get; private set; }   // 0 full chapter, 1 Tavern, 2 Dungeon, 3 Belly, 4 Escape, 5 the Project Delve intro and then the dungeon
     public static readonly string[] PartTitles =
-        ["Chapter 1: The Delve", "Part 1: Tavern", "Part 2: Dungeon", "Part 3: The Dungeon Belly", "Part 4: Dungeon Escape"];
+        ["Chapter 1: The Delve", "Part 1: Tavern", "Part 2: Dungeon", "Part 3: The Dungeon Belly", "Part 4: Dungeon Escape", "Project Delve"];
 
     public static Chapter1 Open(DemoPlayer player, int part = 0)
     {
@@ -76,6 +78,7 @@ public partial class Chapter1 : Node3D
             Player.Checkpoint(GlobalPosition + new Vector3(0, -11.5f, 8), Mathf.Pi);
             SpawnFoes();
             Say("Part 3: The Dungeon Belly", "Monsters, traps, guardian ahead. Loan: torch, rope, grapple.");
+            EnterBelly();
             Player.Task = PartTitles[3] + ": reach the guardian";
         }
         else
@@ -99,6 +102,12 @@ public partial class Chapter1 : Node3D
         BuildDungeon();
         BuildUi();
         SystemsReady();
+        if (Part == 5)
+        {
+            Now = Phase.Intro;
+            _intro = DelveIntro.Open(Player, this);
+            return;
+        }
         if (Part >= 2) { StartPart(); return; }
         _tavern = TavernCampaign.Open(Player);
         _tavern.SuppressEndScreen = Part == 0;   // full flow: haggle replaces win overlay; Part 1 only: win screen ends it
@@ -118,10 +127,6 @@ public partial class Chapter1 : Node3D
         AddChild(body);
     }
 
-    // Delta-style glowing route strip (visual only, no collision).
-    private void Strip(Vector3 at, Vector3 size, BuildingModule.DeltaTextures.Tile tile) =>
-        AddChild(new MeshInstance3D { Position = at, Mesh = new BoxMesh { Size = size, Material = BuildingModule.DeltaTextures.Mat(tile, Colors.White, emissive: true) } });
-
     private Node3D Prop(string file, Vector3 at, float yaw = 0f, float scale = 1f)
     {
         var packed = GD.Load<PackedScene>("res://demo/chapter1/props/" + file);
@@ -137,7 +142,7 @@ public partial class Chapter1 : Node3D
     // Physical sign board, not floating text.
     private void Label(string text, Vector3 at, Color color)
     {
-        var root = new Node3D { Name = "Sign", Position = at with { Y = at.Y - 1.2f } };
+        var root = new Node3D { Name = "Sign", Position = at with { Y = at.Y - 1.2f }, Scale = Vector3.One * 0.62f };
         var wood = Paint(new Color(0.42f, 0.30f, 0.18f));
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.12f, 1.6f, 0.12f), Material = wood }, Position = new Vector3(0f, -0.4f, 0f) });
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(2.6f, 0.9f, 0.08f), Material = Paint(new Color(0.24f, 0.18f, 0.12f)) }, Position = new Vector3(0f, 0.6f, 0f) });
@@ -148,81 +153,6 @@ public partial class Chapter1 : Node3D
             HorizontalAlignment = HorizontalAlignment.Center, Modulate = color,
         });
         AddChild(root);
-    }
-
-    private void BuildDungeon()
-    {
-        var stone = new Color(0.42f, 0.44f, 0.40f);
-        var dark = new Color(0.16f, 0.17f, 0.18f);
-        var moss = new Color(0.25f, 0.38f, 0.22f);
-
-        // Floor 1: sunlit ruin, no monsters. z -32..0, y 0.
-        Box(new(0, -0.5f, -16), new(16, 1, 34), moss, "Floor1");
-        Box(new(-8, 3, -16), new(1, 7, 34), stone); Box(new(8, 3, -16), new(1, 7, 34), stone);
-        Prop("cave-facade.glb", new(0, 0, -31));
-        Prop("ruin-arch.glb", new(0, 0, -22));
-        Prop("ruin-column.glb", new(-5, 0, -16)); Prop("ruin-column-broken.glb", new(5, 0, -16));
-        Prop("ruin-dais.glb", new(0, 0, -8));
-        Prop("ruin-teal-pool.glb", new(4.5f, 0.05f, -12));
-        Prop("ruin-pedestal.glb", new(0, 0, -5));
-        _artifact = Prop("floor2-artifact.glb", new(0, 1.1f, -5));
-        AddChild(new OmniLight3D { Position = new(0, 2.5f, -5), LightColor = new(0.2f, 0.9f, 0.85f), OmniRange = 8f, LightEnergy = 1.6f });
-        Strip(new(-7.4f, 0.06f, -16), new(0.3f, 0.18f, 32), BuildingModule.DeltaTextures.Tile.EmissiveCyan);
-        Strip(new(7.4f, 0.06f, -16), new(0.3f, 0.18f, 32), BuildingModule.DeltaTextures.Tile.EmissiveCyan);
-        Label("The treasure (it hums like a battery)", new(0, 2.6f, -5), new(0.6f, 1f, 0.95f));
-
-        // Floor 2: darker, y -12, z 4..74. Traps telegraphed by their models + labels.
-        Box(new(0, -12.5f, 39), new(16, 1, 72), dark, "Floor2");
-        Box(new(-8, -9, 39), new(1, 7, 72), dark);
-        // East wall in two segments: gap z 60..68 is the gold-room opening (fake wall covers it).
-        Box(new(8, -9, 31.5f), new(1, 7, 57), dark); Box(new(8, -9, 71.5f), new(1, 7, 7), dark);
-        Prop("floor2-spike-pit.glb", new(0, -11.9f, 16));
-        Prop("floor2-scythe.glb", new(-3, -12, 24));
-        Prop("floor2-dart-wall.glb", new(6.5f, -12, 32), -Mathf.Pi / 2);
-        Prop("monster-sentinel.glb", new(-4, -12, 20));
-        Prop("monster-mushnub.glb", new(4, -12, 28));
-        Prop("monster-bat.glb", new(0, -9.5f, 38));
-        Prop("floor2-torch-lit.glb", new(-7, -11, 12)); Prop("floor2-torch-lit.glb", new(7, -11, 44));
-        Strip(new(-7.4f, -11.94f, 39), new(0.3f, 0.18f, 68), BuildingModule.DeltaTextures.Tile.EmissiveAmber);
-        Strip(new(7.4f, -11.94f, 39), new(0.3f, 0.18f, 68), BuildingModule.DeltaTextures.Tile.EmissiveAmber);
-        AddChild(new OmniLight3D { Position = new(0, -8, 30), LightColor = new(1f, 0.6f, 0.3f), OmniRange = 16f, LightEnergy = 1.2f });
-
-        // Golem arena z 52..74: climbable leg/back/core ledges (greybox colliders).
-        _golem = Prop("floor2-golem.glb", new(0, -12, 64), Mathf.Pi);
-        Box(new(-1.6f, -11.2f, 62.5f), new(1.2f, 0.4f, 1.2f), stone, "GolemLegLedge");
-        Box(new(0, -10.2f, 63.6f), new(1.6f, 0.4f, 1.2f), stone, "GolemBackLedge");
-        Box(new(0, -9.2f, 64.6f), new(1.2f, 0.4f, 1.2f), stone, "GolemCoreLedge");
-        Label("Temple guardian — climb it, drain the core (E)", new(0, -7.6f, 64), new(1f, 0.85f, 0.5f));
-
-        // Gold room east of arena, fake wall until golem dies.
-        Box(new(14, -12.5f, 64), new(12, 1, 16), dark, "GoldFloor");
-        Prop("floor2-gold-large.glb", new(15, -12, 64)); Prop("floor2-gold-small.glb", new(12, -12, 60));
-        _goldWall = new Node3D { Name = "GoldWall", Position = new(8.5f, -9, 64) };
-        AddChild(_goldWall);
-        var wallBody = new StaticBody3D();
-        wallBody.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1, 7, 8) } });
-        wallBody.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(1, 7, 8), Material = Paint(dark) } });
-        _goldWall.AddChild(wallBody);
-        _goldGlow = new OmniLight3D { Position = new(9.5f, -9.5f, 64), LightColor = new(1f, 0.8f, 0.25f), OmniRange = 7f, LightEnergy = 0f };
-        AddChild(_goldGlow);
-
-        // Floor 3: ascent ramp z 74..112 rising y -12 -> 0, 3 loot alcoves that seal.
-        for (int i = 0; i < 8; i++)
-            Box(new(0, -12.5f + i * 1.5f, 76 + i * 4.5f), new(12, 1, 5), stone, "Ramp" + i);
-        Box(new(0, -0.5f, 114), new(14, 1, 8), moss, "Escape");
-        for (int i = 0; i < 3; i++)
-        {
-            float z = 82 + i * 10, y = -10.5f + i * 3.4f;
-            Prop("floor2-gold-small.glb", new(6.5f, y, z));
-            var door = new Node3D { Name = "Seal" + i, Position = new(5f, y + 2f, z), Visible = false };
-            var b = new StaticBody3D();
-            b.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(0.6f, 4, 4) } });
-            b.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(0.6f, 4, 4), Material = Paint(new(0.3f, 0.2f, 0.15f)) } });
-            door.AddChild(b);
-            AddChild(door);
-            _sealDoors.Add(door);
-        }
-        Label("Way out — grab loot, beat the collapse", new(0, 2.5f, 112), new(0.7f, 1f, 0.7f));
     }
 
     private void BuildUi()
@@ -241,6 +171,9 @@ public partial class Chapter1 : Node3D
     {
         foreach (var foe in _foes) if (IsInstanceValid(foe)) foe.QueueFree();
         _foes.Clear();
+        if (IsInstanceValid(Company)) Company.QueueFree();
+        LeaveCave();
+        SightOff();
     }
 
     // ---------- flow ----------
@@ -280,9 +213,11 @@ public partial class Chapter1 : Node3D
                 break;
         }
         Traps(dt);
+        BellyTick(dt);
         SystemsTick(dt);
         SlowTime(dt);
         DeathWatch();
+        CaveLook();
     }
 
     private float _trapCooldown;
@@ -290,8 +225,7 @@ public partial class Chapter1 : Node3D
     {
         _trapCooldown -= dt;
         if (Now is not (Phase.Floor2 or Phase.Golem) || _trapCooldown > 0f || !Self.IsAlive) return;
-        bool hit = (Mathf.Abs(At.Z - 16f) < 1.4f && Mathf.Abs(At.X) < 2f)      // spike pit
-                || (Mathf.Abs(At.Z - 24f) < 1.2f && At.X < 0f)                 // scythe side
+        bool hit = (Mathf.Abs(At.Z - 24f) < 1.2f && At.X < 0f)                 // scythe side; the spikes are down in the first pit
                 || (Mathf.Abs(At.Z - 32f) < 1.2f && At.X > 2f);                // dart side
         if (!hit) return;
         _trapCooldown = 1.2f;
@@ -315,13 +249,13 @@ public partial class Chapter1 : Node3D
 
     private void DeathWatch()
     {
-        if (Now is Phase.Tavern or Phase.Haggle or Phase.Done) return;
+        if (Now is Phase.Tavern or Phase.Haggle or Phase.Done or Phase.Intro) return;
         if (!Self.IsAlive && !_dead)
         {
             _dead = true;
             Deaths++;
             Gold -= _floorLoot; _floorLoot = 0;           // lose floor loot, keep loan items
-            Say("You are down", "Restart the floor. Loan items kept, floor loot lost.");
+            Say("You are down", "Back to the last safe spot. Loan items kept, floor loot lost.");
         }
         else if (Self.IsAlive && _dead)
         {
@@ -338,7 +272,7 @@ public partial class Chapter1 : Node3D
         Now = Phase.Haggle;
         _banner.Text = "";
         Tier = Chapter1Rules.Haggle(Self.Stats.Charisma);
-        ShowHaggle("\"Impressive, delver. Fetch my treasure and I'll lend you gear.\"");
+        ShowHaggle(_intro != null ? "\"Fetch me the thing that hums, delver. Pick what you want on your back when you go in.\"" : "\"Impressive, delver. Fetch my treasure and I'll lend you gear.\"");
     }
 
     private static readonly Color Cream = new(0.98f, 0.94f, 0.86f);
@@ -500,7 +434,7 @@ public partial class Chapter1 : Node3D
         plate.AddThemeStyleboxOverride("panel", Flat(VnGreen, new Color(0.35f, 0.65f, 0.30f), 2, 12));
         Place(plate, 0.150f, 0.762f, 0.385f, 0.826f);
         root.AddChild(plate);
-        var plateLabel = VnLabel("???", 19, new Color(0.16f, 0.35f, 0.14f), HorizontalAlignment.Center);
+        var plateLabel = VnLabel(_intro != null ? "The Dealmaker" : "???", 19, new Color(0.16f, 0.35f, 0.14f), HorizontalAlignment.Center);
         Place(plateLabel, 0f, 0f, 1f, 1f);
         plate.AddChild(plateLabel);
         var rich = new RichTextLabel
@@ -584,7 +518,7 @@ public partial class Chapter1 : Node3D
         {
             var card = VnCard(cardTier, label, items, top);
             var choice = cardTier;
-            card.Pressed += () => { Tier = choice; CloseVn(root); StartDungeon(); };
+            card.Pressed += () => { Tier = choice; CloseVn(root); if (_intro != null) SetOut(); else StartDungeon(); };
             root.AddChild(card);
             if (cardTier == Tier) ratedCard = card;
         }
@@ -612,6 +546,14 @@ public partial class Chapter1 : Node3D
         ratedCard?.GrabFocus();
     }
 
+    // The intro's way to the temple comes between the haggle and the dungeon
+    private void SetOut()
+    {
+        Loan = Chapter1Rules.Loan(Tier);
+        Now = Phase.Intro;
+        _intro.ToTemple(Loan);
+    }
+
     public void StartDungeon()
     {
         Loan = Chapter1Rules.Loan(Tier);
@@ -623,6 +565,8 @@ public partial class Chapter1 : Node3D
         Player.Checkpoint(GlobalPosition + new Vector3(0, 0.2f, -28), Mathf.Pi);
         Player.GoTo(GlobalPosition + new Vector3(0, 0.2f, -28), Mathf.Pi, Player.Motor.Row.Rating);
         Verbs.Add("explore");
+        Gather().Take(null, null, () => _pickups.Select(p => GlobalPosition + p.At));
+        Company.Bring();
         Say("Floor 1", $"Loan: {string.Join(", ", Loan)}. No monsters. Take the treasure.");
         Player.Task = Title + ": Floor 1 — take the artifact";
     }
@@ -639,6 +583,7 @@ public partial class Chapter1 : Node3D
         Player.GoTo(GlobalPosition + new Vector3(0, -11.5f, 8), Mathf.Pi, Player.Motor.Row.Rating);
         Player.Checkpoint(GlobalPosition + new Vector3(0, -11.5f, 8), Mathf.Pi);
         SpawnFoes();
+        EnterBelly();
         Player.Task = Title + ": Floor 2 — reach the guardian";
     }
 
@@ -647,7 +592,7 @@ public partial class Chapter1 : Node3D
         // Existing combat foes beside the monster models (stub: models are the read,
         // ClassEnemy is the fight). Sentinel/sporecap/bat positions match props.
         var squad = new EnemySquad(new EnemyTuning { GetUp = false, Sight = 30f }) { Spares = Player.OffLimits };
-        foreach (var (kind, at) in new[] { ("Fighter", new Vector3(-4, -11.8f, 21)), ("Fighter", new Vector3(4, -11.8f, 29)), ("Fighter", new Vector3(0, -11.8f, 39)) })
+        foreach (var (kind, at) in new[] { ("Fighter", new Vector3(-4.5f, -11.8f, 28)), ("Fighter", new Vector3(4.5f, -11.8f, 36)), ("Fighter", new Vector3(-3.5f, -11.8f, 53)) })
         {
             var foe = Player.MakeFoe(kind, GlobalPosition + at, squad, Mathf.Pi);
             _foes.Add(foe);

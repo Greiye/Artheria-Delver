@@ -63,7 +63,7 @@ public partial class CraftedWeapons : Node
     private void Wear(Made w, GodotObject what)
     {
         int cuts = w.Head?.Ops.Count ?? 0;
-        var hit = w.Strike(what is CharacterBody3D ? 0.5 : what is IDamageable ? 1 : 1.4);
+        var hit = w.Strike(what is CharacterBody3D ? 0.5 : what is IDamageable and not IStructure ? 1 : 1.4);
         _worn.Add(w);
         Fit(w, Carried[w]);
         // Most blows leave the shape alone

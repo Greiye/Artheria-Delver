@@ -286,6 +286,7 @@ public partial class DemoPlayer : CharacterBody3D
         AddChild(new GrabGlow { Classes = Classes });
         LimpLimbs.On(Classes.Self, Weapons.Skeleton);
         SetUpProps();
+        SetUpWalls();
         AddChild(SwordArms = new SwordArms { Sword = Classes.Sword, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(new KitProps { Classes = Classes, Skeleton = Weapons.Skeleton });
         AddChild(new StaffArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
@@ -803,6 +804,9 @@ public partial class DemoPlayer : CharacterBody3D
         if (facing.LengthSquared() < 0.01f) return;
         Rotation = new Vector3(0f, Mathf.Atan2(-facing.X, -facing.Z), 0f);
     }
+
+    // Nothing over the picture during a camera shot, unless it was hidden already
+    public void Cinematic(bool on) { if (_allHudVisible) SetHudLayersVisible(!on); }
 
     private void SetHudLayersVisible(bool visible)
     {

@@ -38,6 +38,9 @@ moss, rust, canvas, glowing runes.
 24 snow, 25 water_teal, 26 lava, 27 bone, 28 leather, 29 thatch,
 30 stone_dark, 31 marble.
 
+Exception: the Chapter 1 temple caves (`demo/chapter1/cave/`) use 1k realistic textures, to match
+reference pictures.
+
 ## Rules for other models / future assets
 1. New env texture = new tile in `tools/make_delta_atlas.py`, regenerate,
    never a standalone texture file. Atlas stays 512x512 until proven full.

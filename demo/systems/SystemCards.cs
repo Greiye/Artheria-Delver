@@ -1,4 +1,5 @@
 using System;
+using BuildingModule;
 using ParkourClasses;
 using ParkourMovement;
 using ParkourSports;
@@ -82,12 +83,20 @@ public static class SystemCards
             ["chapter1"], [], Restart: true, Locked: false, DefaultOn: true,
             [S("torch.burn", "Torch burn time", 30, 600, 10,
                 () => Chapter1Rules.TorchBurnSeconds, v => Chapter1Rules.TorchBurnSeconds = (float)v, " s")]),
+        new("limited-sight", "Limited sight", "Below ground you only see as far as your torch carries. It shrinks as the torch burns down. Off, you see the whole floor.",
+            ["chapter1"], [], Restart: false, Locked: false, DefaultOn: true,
+            [S("limited-sight.range", "Sight with a full torch", 8, 40, 1,
+                () => Chapter1Rules.SightMetres, v => Chapter1Rules.SightMetres = (float)v, " m")]),
         new("noise-map", "Noise and sketch map", "How loud you are, shown on screen, and the sketch map of visited floors.",
             ["chapter1"], [], Restart: true, Locked: false, DefaultOn: true,
             [S("noise-map.noise", "Noise radius", 0, 200, 10,
                 () => Chapter1Rules.NoiseScale * 100, v => Chapter1Rules.NoiseScale = (float)v / 100f, "%")]),
         new("building", "Building yard", "Buildings from the BuildingModule, and dropping in your own .building.json.",
-            ["core"], [], Restart: true, Locked: false, DefaultOn: true, []),
+            ["core"], [], Restart: true, Locked: false, DefaultOn: true,
+            [S("building.breakable", "Blocks can break (0 no, 1 yes)", 0, 1, 1,
+                () => Building.Rules.Breakable ? 1 : 0, v => Building.Rules.Breakable = v > 0.5),
+             S("building.toughness", "Block toughness", 25, 500, 25,
+                () => Building.Rules.Toughness * 100, v => Building.Rules.Toughness = (float)v / 100f, "%")]),
         new("props", "Props", "Things to grab, throw and break. Off, they are never placed.",
             ["core"], [], Restart: true, Locked: false, DefaultOn: true,
             [S("props.toughness", "Prop toughness", 25, 500, 25,

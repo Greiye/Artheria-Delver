@@ -22,7 +22,8 @@ forbidden. `demo/` may reference every addon; addons must never reference
 | Module | Namespace | May reference | Owns |
 |---|---|---|---|
 | `addons/agent_ai` | `AgentAi` | — (plain C#, no Godot) | game-agnostic AI minds |
-| `addons/building_module` | `BuildingModule` | — | BuildingModule `.building.json` reader |
+| `addons/building_module` | `BuildingModule` | machines (by path) | BuildingModule `.building.json` reader |
+| `addons/machines` | — (GDScript) | — | machines and traps of buildings, copied from Artheria-Architect |
 | `addons/capture_tool` | `CaptureTool` | — | photo / clip capture |
 | `addons/parkour_movement` | `ParkourMovement` | — | agility-rated parkour motor |
 | `addons/parkour_weapons` | `ParkourWeapons` | parkour_movement | carried weapons, familiarity |
@@ -30,6 +31,7 @@ forbidden. `demo/` may reference every addon; addons must never reference
 | `addons/parkour_dialogue` | `ParkourDialogue` | — (vendored Dialogue Manager v4.3.0 only) | dialogue service/state/balloon/Talkable |
 | `addons/parkour_classes` | `ParkourClasses` | parkour_movement, parkour_weapons, agent_ai | classes, combat, enemies/allies |
 | `addons/parkour_sports` | `ParkourSports` | parkour_classes, parkour_movement, parkour_weapons | basketball: ball, hoop, player class, passer |
+| `addons/scene_tuning` | `SceneTuning` | — (engine only) | occluders, distance culling, shadow reach, sparse crowd animation |
 
 Enforced by `tools/check_boundaries.py` (stdlib Python, scans
 `addons/**/*.cs` for cross-module namespace and demo references):

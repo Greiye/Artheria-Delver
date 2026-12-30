@@ -8,7 +8,10 @@ namespace BuildingModule;
 
 // One box of a building. Color is its -x/-z side, Back its +x/+z side (they only differ on painted edge walls).
 // Part names the piece it came from, "block" or "wall".
-public sealed record BuildingBox(Transform3D At, Vector3 Size, Color Color, Color Back, string Surface, string Part);
+public sealed record BuildingBox(Transform3D At, Vector3 Size, Color Color, Color Back, string Surface, string Part)
+{
+    public string Material { get; init; } = "";     // a key of BuildingFile's materials; only on what is drawn, as solids join across them
+}
 
 // Furniture, baked to simple shapes: b box, c cylinder, s sphere, t torus.
 public sealed record BuildingShape(char Shape, Transform3D At, float[] Dims, Color Color, bool Glows);
@@ -31,6 +34,7 @@ public sealed class BuildingFile
 {
     public string Name { get; private set; } = "building";
     public Vector3 Size { get; private set; }
+    public float Cell { get; private set; } = 0.5f;         // metres a block is wide
     public List<BuildingBox> Solids { get; } = new();       // merged for collision, whatever their colour
     public List<BuildingBox> Visuals { get; } = new();      // merged by colour
     public List<BuildingBox> Cables { get; } = new();       // zip lines, along their own Z. Not solid: see Building.Cables
@@ -38,6 +42,8 @@ public sealed class BuildingFile
     public List<BuildingBox> FittingSolids { get; } = new();
     public List<BuildingMarker> Markers { get; } = new();
     public List<BuildingProp> Props { get; } = new();
+    public string Machines { get; private set; } = "";      // the table of machine parts as JSON, for BuildingMachines
+    public Transform3D Settled { get; private set; } = Transform3D.Identity;     // from the file's own coordinates to these
     public List<string> Skipped { get; } = new();           // pieces this reader doesn't know
 
     // Colours and footstep sounds of core/catalog.js MATERIALS
@@ -74,6 +80,7 @@ public sealed class BuildingFile
         if (file.Solids.Count == 0) throw new FormatException("The building file has no blocks, walls or pieces");
         if (wrapped && root.TryGetProperty("fittings", out var fittings)) file.ReadFittings(fittings);
         file.ReadProps(world);
+        if (wrapped && root.TryGetProperty("machines", out var machines)) file.Machines = machines.GetRawText();
         foreach (var m in Rows(world, "markers"))
             if (m.ValueKind == JsonValueKind.Object) file.Markers.Add(new(Text(m, "kind"), new(Number(m, "x"), Number(m, "y"), Number(m, "z")), m.Clone()));
         file.Settle(wrapped ? Text(root, "front") : "-z");
@@ -82,10 +89,15 @@ public sealed class BuildingFile
 
     private void ReadBoxes(JsonElement world)
     {
-        float cell = Number(world, "cell", 0.5f), thin = Number(world, "thin", 0.15f);
+        float cell = Cell = Number(world, "cell", 0.5f), thin = Number(world, "thin", 0.15f);
         var mats = new List<string>();
         foreach (var m in Rows(world, "mats")) mats.Add(m.GetString());
-        (string color, string surface) Material(JsonElement row, int at) => Materials.GetValueOrDefault(row[at].GetInt32() is var mi && mi >= 0 && mi < mats.Count ? mats[mi] ?? "" : "", ("#9a9c95", "stone"));
+        (string color, string surface, string name) Material(JsonElement row, int at)
+        {
+            string name = row[at].GetInt32() is var mi && mi >= 0 && mi < mats.Count ? mats[mi] ?? "" : "";
+            var (color, surface) = Materials.GetValueOrDefault(name, ("#9a9c95", "stone"));
+            return (color, surface, name);
+        }
         string Paint(JsonElement row, int at, string plain) => row.GetArrayLength() > at && row[at].ValueKind == JsonValueKind.String ? row[at].GetString() : plain;
 
         // Cells go in once by surface for collision and once by colour for looks
@@ -93,42 +105,42 @@ public sealed class BuildingFile
         var looks = new Groups();
         foreach (var row in Rows(world, "cells"))
         {
-            var (color, surface) = Material(row, 3);
+            var (color, surface, name) = Material(row, 3);
             var at = new Vector3I(row[0].GetInt32(), row[1].GetInt32(), row[2].GetInt32());
-            solid.Add(("", "", surface, -1), at);
+            solid.Add(("", "", surface, "", -1), at);
             color = Paint(row, 4, color);
-            looks.Add((color, color, surface, -1), at);
+            looks.Add((color, color, surface, name, -1), at);
         }
         // Edge walls: axis 0 runs along x, axis 1 along z. Turned so that they always run along the first coordinate.
         foreach (var row in Rows(world, "walls"))
         {
-            var (color, surface) = Material(row, 4);
+            var (color, surface, name) = Material(row, 4);
             int axis = row[3].GetInt32(), x = row[0].GetInt32(), z = row[2].GetInt32();
             var at = new Vector3I(axis == 0 ? x : z, row[1].GetInt32(), axis == 0 ? z : x);
-            solid.Add(("", "", surface, axis), at);
-            looks.Add((Paint(row, 5, color), Paint(row, 6, color), surface, axis), at);
+            solid.Add(("", "", surface, "", axis), at);
+            looks.Add((Paint(row, 5, color), Paint(row, 6, color), surface, name, axis), at);
         }
         foreach (var (groups, into) in new[] { (solid, Solids), (looks, Visuals) })
-            foreach (var ((color, back, surface, axis), cells) in groups)
+            foreach (var ((color, back, surface, name, axis), cells) in groups)
                 foreach (var (from, count) in Merge(cells, axis < 0))
                 {
                     Vector3 size = (Vector3)count * cell, middle = (Vector3)from * cell + size * 0.5f;
                     if (axis >= 0) (size.Z, middle.Z) = (thin, from.Z * cell);
                     if (axis == 1) (size, middle) = (new(size.Z, size.Y, size.X), new(middle.Z, middle.Y, middle.X));
-                    into.Add(new(new(Basis.Identity, middle), size, Html(color), Html(back), surface, axis < 0 ? "block" : "wall"));
+                    into.Add(new(new(Basis.Identity, middle), size, Html(color), Html(back), surface, axis < 0 ? "block" : "wall") { Material = name });
                 }
 
         foreach (var row in Rows(world, "pieces"))
         {
             string id = row[1].GetString();
-            var (color, surface) = Material(row, 2);
+            var (color, surface, name) = Material(row, 2);
             var basis = new Basis(Vector3.Up, row.GetArrayLength() > 6 ? row[6].GetSingle() : 0f);
             if (Slopes.TryGetValue(id, out var slope))
                 basis *= new Basis(Vector3.Right, -Mathf.Atan2(slope.rise, slope.run));
             else if (!Pieces.ContainsKey(id)) { Skipped.Add(id); continue; }
             Vector3 size = Pieces.TryGetValue(id, out var box) ? box : new(2f, 0.2f, new Vector2(slope.run, slope.rise).Length());
             if (id == Cable) size = size with { X = CableThickness, Y = CableThickness };
-            var piece = new BuildingBox(new(basis, new(row[3].GetSingle(), row[4].GetSingle(), row[5].GetSingle())), size, Html(color), Html(color), surface, id);
+            var piece = new BuildingBox(new(basis, new(row[3].GetSingle(), row[4].GetSingle(), row[5].GetSingle())), size, Html(color), Html(color), surface, id) { Material = name };
             (id == Cable ? Cables : Solids).Add(piece);
             Visuals.Add(piece);
         }
@@ -227,10 +239,11 @@ public sealed class BuildingFile
         for (int i = 0; i < Fittings.Count; i++) Fittings[i] = Fittings[i] with { At = move * Fittings[i].At };
         for (int i = 0; i < Markers.Count; i++) Markers[i] = Markers[i] with { Position = move * Markers[i].Position };
         for (int i = 0; i < Props.Count; i++) Props[i] = Props[i] with { At = move * Props[i].At };
+        Settled = move;
     }
 
     // Joins neighbouring cells into as few boxes as a simple sweep finds. Walls only join along and up, never sideways.
-    private static IEnumerable<(Vector3I from, Vector3I count)> Merge(HashSet<Vector3I> cells, bool sideways)
+    internal static IEnumerable<(Vector3I from, Vector3I count)> Merge(HashSet<Vector3I> cells, bool sideways)
     {
         var left = new HashSet<Vector3I>(cells);
         var sorted = new Vector3I[cells.Count];
@@ -254,9 +267,9 @@ public sealed class BuildingFile
         }
     }
 
-    private sealed class Groups : Dictionary<(string color, string back, string surface, int axis), HashSet<Vector3I>>
+    private sealed class Groups : Dictionary<(string color, string back, string surface, string material, int axis), HashSet<Vector3I>>
     {
-        public void Add((string, string, string, int) key, Vector3I cell)
+        public void Add((string, string, string, string, int) key, Vector3I cell)
         {
             if (!TryGetValue(key, out var set)) this[key] = set = new();
             set.Add(cell);

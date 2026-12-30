@@ -20,3 +20,44 @@ VN bandit portrait: Reference-Artstyle art, chroma-keyed alpha, breathing idle a
 WebM-capable build loads the stream. Expressions beyond smirk not yet generated.
 Torch: 1 pooled shadowless OmniLight + brazier pool capped 4 nearest (distance-culled),
 emissive/label glow fakes, flicker = energy noise, 120 s burn, relight at braziers.
+
+## Temple caves (2026-12-29)
+`Chapter1.Caves.cs` lays out the three floors, `CaveKit.cs` has the pieces (worn blocks, rock sheets, roots,
+water, light shafts), `cave/` the CC0 textures, models and shaders. Rule positions (artifact, traps, pickups,
+golem ledges, gold opening) did not move. Each floor is merged per material (12 to 260 draw calls a view).
+Look: the air (fog, ambient) sits on the camera while in the caves and the map's sun is off; `LeaveCave` puts both back.
+Lights: at most one shadowed daylight shaft per open area, everything else shadowless; the torch and brazier pool are unchanged.
+These caves use smooth, realistic textures, not the 32 texel Delta atlas, to match the reference pictures.
+Stills: `res://tests/cave_shots.tscn -- out=/tmp/shots` (add `walk=2` with `--write-movie` for a clip).
+
+Limited sight (`Chapter1Sight.cs`): from Floor 2 down the world goes black past the torch, 18 m full and 6 m burnt
+out, counted from the character. Depth fog on a copy of the map's environment and on the caves' own air, no extra pass; the camera's far plane
+comes in to 80 m. Brazier embers and the flare ignore the fog. Floor 1 is sunlit and unlimited; the ascent widens
+back to daylight. Live switch and range on the Systems screen. Enemies' own senses are unchanged.
+Pictures: tests/sight_capture.tscn.
+
+## Project Delve intro (2026-12-29, rough version in plain blocks)
+Entry: start menu -> "Project Delve: from the start" (`Chapter1.Open(player, 5)`). The old Chapter 1 entry still starts at its tavern.
+Flow (`DelveIntro.cs`, `Beat`): night market, no class -> stall, five weapons, buying one sets the class -> ask at the bar ->
+first wave, the last one runs for help -> second wave -> the Dealbreaker's entrance (any confirm button skips it) -> fight in the yard ->
+the Dealmaker's offer -> Chapter 1's haggle -> fade -> temple climb with limb climbing on -> `StartDungeon()`.
+Knocked out: the fight starts over. A fall in the climb: back to the last ledge, nothing lost.
+Posts: his overhead smash breaks a post it comes down on and staggers him 2.6 s. That is the opening to finish him.
+The loan pays off in the climb on the interact button: the rope at the second wall, the grapple at the bridge.
+`Townsfolk.cs`: walkers and bystanders, the soldier model without a fighting mind. Talk: `dialogue/act1/delve_intro.dialogue`.
+Stand-ins: the longsword is the Fighter's blade with a sword's shape and the same reach; the spear is the staff with a point and has no
+thrust; the axe is a hatchet the Brawler swings as a prop; the Dealbreaker is a large Staff Fighter with a hammer head on the staff.
+Tests: `tests/delve_intro_test.tscn` (`-- --class=Rogue` for one class). Stills: `tests/delve_shots.tscn -- out=/tmp/delve`.
+
+## Set route, companion, dog and the one that climbs (2026-12-29)
+Nothing here is random: every area, hold and enemy is placed by hand. The temple climb and Floor 2 are built this way so far, in plain blocks.
+Floor 2 (`Chapter1.Belly.cs`): broken causeway -> scythe gallery -> the leap -> gate -> guardian. Amber paint is the quick way, pale paint the safe one.
+Vault, slide, vault through the gallery builds the momentum to land the 8.6 m leap on your feet; without it a jump only catches the edge.
+The shelf on the left goes round at a walk. Clumsy classes such as the Wizard stumble on the gallery blocks and are better off on the safe way.
+A pit puts you back at the last safe spot; an enemy that falls in is gone.
+The runner (one red Rogue) drops through the roof behind you in the gallery and follows by climbing and jumping. The gate shuts it out, or stop and fight it.
+Temple climb (`DelveIntro.cs`): both walls are laid out by hand (`FirstWall`, `SecondWall`). The ledge before the second wall holds for 1.3 s, then falls; the wall behind it stays climbable.
+`CameraShot.Play(...)`: a camera move between marks with the player held still and the readouts hidden. Jump, interact or accept skips it.
+`Company.cs`: the companion (a Ranger as a stand-in; who they are is not decided, lines are text only) and the dog (`Pet.cs`: follows, points at pickups, shows the way when you dawdle).
+`addons/parkour_classes/enemies/Route.cs`: stops and the moves between them (walk, jump, climb, burrow), and `RouteRunner`, which carries a body over them. Give a `ClassEnemy` a `Runner` and it can follow you anywhere the route goes; without one it stays on foot.
+Tests: `tests/level_test.tscn` (`-- --part=1..6`). Stills: `tests/level_shots.tscn -- out=/tmp/level only=leap`, clip: `film=belly` or `film=climb` with `--write-movie`.

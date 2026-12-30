@@ -11,6 +11,8 @@ public partial class ClassEnemy : CombatDummy
     public EnemySquad Squad { get; init; }
     public ClassController Classes { get; private set; }
     public EnemyBrain Brain { get; private set; }
+    public Vector3? RunsTo { get; set; }        // drops everything and runs there
+    public RouteRunner Runner { get; set; }     // one who can climb: takes the level's route where walking doesn't get there
     public ParkourMotor Motor { get; private set; }
     public HealthKits Kits { get; private set; }
 
@@ -89,6 +91,9 @@ public partial class ClassEnemy : CombatDummy
         if (Squad.Brains[0] == Brain) Squad.Tick(dt);
         Brain.Tick(dt);
         if (Combatant.IsAlive && Combatant.Lured > 0f && !Brain.Fighting) Brain.HeadFor(Combatant.LuredTo);
+        if (Combatant.IsAlive && RunsTo is { } safety) Brain.RunFor(safety);
+
+        if (Runner != null && OnRoute(dt)) return;
 
         // As the player's own: last frame's knockback out, this one's in
         Vector3 v = Velocity, wish = Brain.Wish;
@@ -130,6 +135,30 @@ public partial class ClassEnemy : CombatDummy
         if (GlobalPosition.Y < -20f) { GlobalPosition = _home; Velocity = Vector3.Zero; Motor.CancelAll(); }
     }
 
+    // Where one with a route is trying to get to. Null: nowhere
+    protected virtual Vector3? Goal => Brain.Foe?.Body is { } foe ? foe.GlobalPosition : null;
+    private Vector3? _goal;
+
+    private bool OnRoute(float dt)
+    {
+        bool up = Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !Combatant.Carried && !_floored && !IsCrawling;
+        if (Runner.On != null && (!Combatant.IsAlive || Combatant.HeldBy != null || Combatant.Carried || _floored)) Runner.LetGo();
+        // In mid-air is no place to go to: the last one that was
+        if (Goal is { } goal) { if (_goal == null || (Brain.Foe?.Body ?? Squad.Leader?.Body) is not CharacterBody3D body || body.IsOnFloor()) _goal = goal; } else _goal = null;
+        if (_goal is not { } there) { if (Runner.On == null) return false; there = GlobalPosition; }
+        bool was = Runner.On != null;
+        if (!Runner.Tick(dt, there, up && IsOnFloor() && !Striker.IsBusy))
+        {
+            if (Runner.Next is { } next) Brain.RunFor(next);
+            return false;
+        }
+        if (!was) Motor.CancelAll();
+        (Velocity, _push) = (Vector3.Zero, Vector3.Zero);
+        Rotation = new(0f, Mathf.LerpAngle(Rotation.Y, Mathf.Atan2(-Runner.Heading.X, -Runner.Heading.Z), 1f - Mathf.Exp(-12f * dt)), 0f);
+        Classes.Tick(dt, Vector3.Zero);
+        return true;
+    }
+
     // Come down on someone after a leap, it would stand there
     private void SlideOffHeads()
     {
@@ -165,6 +194,13 @@ public partial class ClassEnemy : CombatDummy
     protected override bool Gait(Vector3 velocity)
     {
         if (IsCrawling) return false;
+        if (Runner?.On is { } link)
+        {
+            if (Runner.OverTop) OneShot("ledge_climb", 0f, 2.6f, RouteRunner.Pull);
+            else if (link.Move == RouteMove.Climb) Play("wall_climb", 1.2f, 0.12f);
+            else Play("jump_air", 1f, 0.12f);
+            return true;
+        }
         velocity.Y = 0f;
         float speed = velocity.Length() / Size;     // longer legs take fewer steps
         if (Motor.IsProne) Play("prone_aim");

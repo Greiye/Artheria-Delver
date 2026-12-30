@@ -67,6 +67,7 @@ jobs:
           - all_classes_test
           - ally_test
           - basketball_test
+          - block_hp_test
           - body_part_test
           - boxing_full_spectrum_test
           - building_test
@@ -84,6 +85,7 @@ jobs:
           - crafting_bench_test
           - crafting_core_test
           - delta_textures_test
+          - delve_intro_test
           - dialogue_test
           - diegetic_test
           - dojo_interact_test
@@ -99,8 +101,10 @@ jobs:
           - gymnastics_test
           - hit_impact_test
           - jiu_jitsu_test
+          - level_test
           - lines_test
           - locomotion_input_test
+          - machines_test
           - menu_test
           - mix_test
           - mocap_boxing_test
@@ -114,6 +118,7 @@ jobs:
           - power_jump_test
           - prop_test
           - ragdoll_joint_test
+          - scene_tuning_test
           - sim_spike_test
           - skill_tree_test
           - smoke_test
@@ -239,7 +244,7 @@ jobs:
       - name: Export Windows Desktop
         run: |
           mkdir -p build/windows
-          "godot/$GODOT_BIN" --headless --path . --export-release "Windows Desktop" build/windows/ParkourMovement.exe
+          "godot/$GODOT_BIN" --headless --path . --export-release "Artheria Project Delver Windows Desktop" build/windows/ParkourMovement.exe
           ls -lh build/windows
       - name: Upload Windows build
         uses: actions/upload-artifact@v4

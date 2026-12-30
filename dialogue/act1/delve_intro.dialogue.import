@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://d4ec8mq1nxros"
+path="res://.godot/imported/delve_intro.dialogue-e25eb2a8ade91c2817c59306b5a9f7bb.tres"
+
+[deps]
+
+source_file="res://dialogue/act1/delve_intro.dialogue"
+dest_files=["res://.godot/imported/delve_intro.dialogue-e25eb2a8ade91c2817c59306b5a9f7bb.tres"]
+
+[params]
+
+defaults=true

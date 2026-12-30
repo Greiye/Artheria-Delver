@@ -52,3 +52,7 @@ The CC0 licence covers the Mesh2Motion animations only, not the soldier model or
 
 To change her, run `tools/kori/build.py` and then `write.py` (`pip install --no-deps bpy`, and `numpy` and `pillow`). `addons/parkour_movement/SoftParts.cs` swings the `Hair_*`, `Coat_*` and `*Chest` bones.
 Until December 2026 KORI came from Iron Sparrow's `tools/make-kori.py`; that game still uses that model.
+
+Since December 2026 the jacket and trousers of `soldier.glb` are one jointed body from [MakeHuman](https://github.com/makehumancommunity/mpfb2) (CC0), painted with the soldier's own clothes by `tools/soldier/build.py`. Its head, fists, boots, skeleton and clips are the ones it had.
+
+`demo/chapter1/company/dog.glb`: the dog from [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (CC0 assets), with its idle, walk, trot, run, jump, bark, sit, play bow, shake and fetch clips merged into one file.

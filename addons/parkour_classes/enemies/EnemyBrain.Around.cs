@@ -15,6 +15,7 @@ public sealed partial class EnemyBrain
     private float _insist, _low, _against;
 
     public bool Crossing { get; private set; }          // over something low, so the body may vault it
+    private bool _over;                                 // the way last looked at goes over something, until the next look
 
     // Between attacks it goes round things. On its way somewhere it goes over them
     private bool Bound => _insist > 0f || Doing is not ("circling" or "holding the front" or "behind" or "getting behind" or "keeping away" or "backing off" or "dodging" or "taking cover" or "making way")

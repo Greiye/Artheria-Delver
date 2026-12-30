@@ -603,6 +603,7 @@ public sealed partial class EnemyBrain
         if ((_steer -= dt) <= 0f || _way == Vector3.Zero) { _steer = 0.1f; _way = Steer(Wish / share); }
         // Fresh wishes count between looks, unless something was in the way
         Wish = _way * share;
+        Crossing = _over;
         if (Here.DistanceTo(_was) < 0.4f * dt && Self.Body.IsOnFloor() && !_host.Striker.IsBusy) _stuck += dt; else _stuck = Mathf.Max(0f, _stuck - dt * 2f);
         // Close up against it and the body hasn't vaulted it: too deep or too high for that, so onto it
         _against = Crossing && _low < 0.75f && Self.Body.IsOnFloor() ? _against + dt : 0f;
@@ -616,7 +617,7 @@ public sealed partial class EnemyBrain
     private Vector3 Steer(Vector3 wish)
     {
         float ahead = Ahead;
-        Crossing = false;
+        _over = false;
         Vector3 apart = Vector3.Zero;
         foreach (var mate in _squad.Brains)
             if (mate != this && mate.Self.IsAlive && Flat(Here - mate.Here) is var gap && gap.Length() is > 0.01f and < 1.5f) apart += gap.Normalized() * (1.5f - gap.Length());
@@ -651,7 +652,7 @@ public sealed partial class EnemyBrain
     private bool Clear(Vector3 way, float ahead)
     {
         Vector3 feet = Here;
-        float chest = Self.Crawling ? 0.4f : 1.25f;
+        float chest = Self.Crawling ? 0.4f : Edges.Climb;
         // At the chest: what is lower can be got over
         if (Area.Ray(Self, feet + Vector3.Up * chest, feet + Vector3.Up * chest + way * 1.3f, out _, out _, out _)) return false;
         if (Shunned(way)) return false;
@@ -661,7 +662,7 @@ public sealed partial class EnemyBrain
         for (float s = 0.9f; ; s = Mathf.Min(s + 0.7f, ahead))
         {
             if (!Edges.Floor(Self, feet + way * s)) return false;
-            if (s >= ahead) { Crossing = low; return true; }
+            if (s >= ahead) { _over = low; return true; }
         }
     }
 
@@ -689,7 +690,7 @@ public sealed partial class EnemyBrain
     }
 
     // What there is to step on over there
-    private bool Ground(Vector3 off, out Vector3 at) => Area.Ray(Self, Here + off + Vector3.Up * 1.25f, Here + off + Vector3.Down * 6f, out at, out _, out _);
+    private bool Ground(Vector3 off, out Vector3 at) => Area.Ray(Self, Here + off + Vector3.Up * Edges.Climb, Here + off + Vector3.Down * 6f, out at, out _, out _);
 }
 
 // Those who fight together: they tell each other who is there, and take turns.

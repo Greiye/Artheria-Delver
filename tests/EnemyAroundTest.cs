@@ -30,6 +30,9 @@ public partial class EnemyAroundTest : Node
         _player = _map.GetNode<DemoPlayer>("Player");
         _player.Enemies = false;
         await Frames(3);
+        // The Dojo's rope posts and stands are in the way here: 0.8 m high, so something to go over
+        foreach (var shape in _map.FindChildren("*", "CollisionShape3D", true, false).OfType<CollisionShape3D>())
+            if (shape.GetParent() is StaticBody3D && shape.Shape is CylinderShape3D or BoxShape3D { Size.X: < 1f } && ((shape.GlobalPosition - At) with { Y = 0f }).Length() < 9f) shape.GetParent().QueueFree();
         _player.UseClass("Fighter");
         Self.MaxHealth = Self.Health = 1e6f;
         try
@@ -88,6 +91,7 @@ public partial class EnemyAroundTest : Node
             for (int i = 0; i < 4; i++) Foe(i % 2 == 0 ? "Fighter" : "Brawler", new((i - 1.5f) * 1.6f, 0f, -6f), squad);
             float top = 0f, reached = -1f;
             int vaults = 0, hops = 0;
+            var leaping = new HashSet<ClassEnemy>();
             foreach (var foe in _foes) { foe.Motor.VaultStarted += () => vaults++; }
             for (int f = 0; f < 60 * 14; f++)
             {
@@ -95,7 +99,9 @@ public partial class EnemyAroundTest : Node
                 Stay(up ? tall : 0f);
                 foreach (var foe in _foes)
                 {
-                    top = Mathf.Max(top, foe.GlobalPosition.Y - At.Y);
+                    // A tackle or a flying kick leaves the ground by itself
+                    if (foe.Striker.IsBusy) leaping.Add(foe); else if (foe.IsOnFloor()) leaping.Remove(foe);
+                    if (!leaping.Contains(foe)) top = Mathf.Max(top, foe.GlobalPosition.Y - At.Y);
                     if (foe.Brain.Hop) hops++;
                     if (reached < 0f && ((foe.GlobalPosition - At) with { Y = 0f }).Length() < 2.6f && foe.GlobalPosition.Y - At.Y < tall + 0.3f && (!up || foe.GlobalPosition.Y - At.Y > tall - 0.1f || (tall < 1f && foe.Brain.Doing == "attacking"))) reached = f / 60f;
                 }

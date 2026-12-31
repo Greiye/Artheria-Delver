@@ -115,7 +115,7 @@ def bake(model, clips):
         j["accessors"].append(a); return len(j["accessors"]) - 1
 
     for name, (cap, source, keys, yaw, mirror, kind) in clips.items():
-        loop, still, gait, jump = (kind == k for k in ("loop", "still", "gait", "jump"))
+        loop, gait, jump, planted = (kind == k for k in ("loop", "gait", "jump", "planted")); still = kind == "still" or planted        # planted: turns over a foot that stays
         F = len(source); R, P = cap.pose(source); face = axis(1, -float(yaw)); flip = [1, -1, -1, 1]
         world, height = {}, cap.rest[cap.id["Hips"]][1] - cap.rest[cap.id["LeftToeBase"]][1]
         for bone, sb in BONES.items():
@@ -136,7 +136,7 @@ def bake(model, clips):
         scale = tp[id["Hips"]][0][1] / height
         hips = rot(np.tile(face, (F, 1)), P[cap.id["Hips"]]) * scale
         if mirror: hips = hips * [-1, 1, 1]
-        away = hips - (hips.mean(0) if loop else hips[0]); keep = 0 if still or jump else KEEP_PATH
+        away = hips - (hips.mean(0) if loop else hips[0]); keep = 1 if planted else 0 if still or jump else KEEP_PATH
         if gait:    # what is left once the steady part of the run is out of it is the sway
             keep, seam = 1, F - len(keys); steady = (hips[-1] - hips[seam]) / (F - 1 - seam); away = hips - np.arange(F)[:, None] * steady; away = away - away[seam:].mean(0)
         hips = np.stack([away[:, 0] * keep, hips[:, 1], away[:, 2] * keep], 1)

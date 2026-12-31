@@ -93,7 +93,8 @@ public partial class Sword
 
     private static void Disarm(Combatant foe)
     {
-        if (LooseWeapon.Drops.Real)
+        bool tied = foe.Sword is { Kind.Tied: true } line && (!foe.Armed || foe.Holding == line.Item);      // on its line: nothing to lie about
+        if (LooseWeapon.Drops.Real && !tied)
         {
             LooseWeapon.Drop(foe, ClassController.Lost(foe, foe.Holding ?? (foe.Sword is { } was && !foe.Armed ? was.Item : ParkourWeapons.WeaponItem.New(ParkourWeapons.Weapon.Knife))));
             if (foe.Sword != null) foe.Sword.Item = foe.Sword.Item.Another(true);

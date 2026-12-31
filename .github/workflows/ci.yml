@@ -145,6 +145,7 @@ jobs:
           - spell_orb_test
           - status_test
           - steam_wagon_test
+          - steam_garage_test
           - stick_fighter_test
           - strategy_test
           - stretch_bench_test

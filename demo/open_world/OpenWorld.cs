@@ -31,6 +31,7 @@ public partial class OpenWorld : Node3D
     public Rowboat Boat { get; private set; }
     public SteamMotorcycle Motorcycle { get; private set; }
     public SteamWagon.Wagon Wagon { get; private set; }
+    public WagonYard Yard { get; private set; }
     public PathTransit Ferry { get; private set; }
     public PathTransit Lift { get; private set; }
     public Bench FerryBench { get; private set; }
@@ -173,7 +174,7 @@ public partial class OpenWorld : Node3D
         Motorcycle.AddChild(new Interactable { Prompt = () => "Pick up", Act = () => Motorcycle.PickUp(), Enabled = () => Player.Ride == null && Motorcycle.Down && Motorcycle.Speed == 0f, AnchorHeight = 0.7f, Range = 2.6f });
         AddChild(Wagon = new SteamWagon.Wagon { Name = "SteamWagon", Shuns = Horse.Shuns, Position = WagonYard.Stand, Rotation = Vector3.Zero });
         Wagon.People = Combatant.FighterLayer;
-        AddChild(new WagonYard { Name = "WagonYard", Wagon = Wagon, Motorcycle = Motorcycle, Player = Player });
+        AddChild(Yard = new WagonYard { Name = "WagonYard", Wagon = Wagon, Motorcycle = Motorcycle, Player = Player });
         Offer(Wagon, "Steam wagon", "Drive", 1f, 3f);
         Offer(Horse, "Horse", "Ride", 1.6f, 2.6f);
         Offer(Boat, "Rowboat", "Row", 0.7f, 3.2f);

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using ParkourClasses;
 
@@ -75,11 +76,10 @@ public partial class PackView : Control
     private string _said = "";
     private Vector2I _grip, _pressed;       // the square of it the mouse has hold of, and where the button went down
     private Vector2? _loose;                // the mouse, while it holds something over neither the grid nor the character
-    private PackGrid Grid => Player.Pack;
 
-    private float Square => Mathf.Min(Size.X * 0.062f, Size.Y * 0.115f);
-    private Vector2 Corner => new(Size.X * 0.5f - Square * 2.8f, Size.Y * 0.16f);
-    private Rect2 Stage => new(Corner - new Vector2(Square * 4.4f, 0f), new(Square * 4f, Square * 5f));
+    private float Square => Mathf.Min(Size.X * 0.052f, Size.Y * 0.07f);
+    private Vector2 Corner => new(Size.X * 0.5f - Square * 3.8f, Size.Y * 0.14f);
+    private Rect2 Stage => new(Corner - new Vector2(Square * 4.4f, 0f), new(Square * 4f, Square * 8f));
     private Rect2 HeadBox => new(Stage.Position, new(Stage.Size.X, Stage.Size.Y * 0.23f));
     private Rect2 BodyBox => new(Stage.Position + Vector2.Down * HeadBox.Size.Y, Stage.Size - Vector2.Down * HeadBox.Size.Y);
     private Rect2 Box(Rect2I area) => new(Corner + (Vector2)area.Position * Square, (Vector2)area.Size * Square);
@@ -87,8 +87,18 @@ public partial class PackView : Control
     // On the screen, for a square of either
     public Vector2 Middle(Vector2I square) => (square.X < 0 ? (square.Y < HeadRows ? HeadBox : BodyBox) : Box(new(square, Vector2I.One))).GetCenter();
 
-    private PackKind Under => Cursor.X < 0 ? (Cursor.Y < HeadRows ? Player.Helmet : Player.Suit) : PackKind.Named(Grid.On(Cursor)?.Id);
-    private PackGrid.Laid Held => new(Lifted.Id, Cursor, Lifted.Size, Turned);
+    private PackKind Under => Cursor.X < 0 ? (Cursor.Y < HeadRows ? Player.Helmet : Player.Suit) : PackKind.Named(Player.ItemAt(Cursor)?.Id);
+
+    // Where the held thing would lie. In a slot it takes the slot, turned if that is how it goes in
+    private PackGrid.Laid Held
+    {
+        get
+        {
+            if (Player.PlaceAt(Cursor) is not { Slot: true } slot) return new(Lifted.Id, Cursor, Lifted.Size, Turned);
+            var upright = new PackGrid.Laid(Lifted.Id, slot.At.Position, Lifted.Size, false);
+            return slot.At.Encloses(upright.Area) ? upright : upright with { Turned = true };
+        }
+    }
 
     public override void _Ready()
     {
@@ -124,8 +134,8 @@ public partial class PackView : Control
         if (Lifted == null)
         {
             if (Under is not { } kind) return;
-            (Lifted, Turned) = (kind, Grid.Find(kind.Id)?.Turned ?? false);
-            if (Grid.Find(kind.Id) is { } at) Cursor = at.At;
+            (Lifted, Turned) = (kind, Player.Pack.Find(kind.Id)?.Turned ?? false);
+            if (Player.Pack.Find(kind.Id) is { } at) Cursor = at.At;
             Say("pick", "");
             return;
         }
@@ -170,23 +180,43 @@ public partial class PackView : Control
         return true;
     }
 
+    // Every square there is something to put on
+    private IEnumerable<Vector2I> Squares()
+    {
+        foreach (var place in Player.Places)
+            for (int y = place.At.Position.Y; y < place.At.End.Y; y++)
+                for (int x = place.At.Position.X; x < place.At.End.X; x++) yield return new(x, y);
+    }
+
+    // To the nearest square that way, off the whole of what is under the cursor. Left of them all is the character
     public void Step(Vector2I way)
     {
         (_grip, _loose) = (Vector2I.Zero, null);
-        var here = Lifted == null ? Under : null;
-        do Cursor += way; while (here != null && Inside(Cursor) && Under == here && Cursor.X >= 0);     // off the whole of it, not onto its next square
         if (Cursor.X < 0 && way.Y != 0) Cursor = new(-1, way.Y > 0 ? HeadRows : 0);
+        else
+        {
+            var from = Cursor.X < 0 ? new Vector2I(-1, Cursor.Y < HeadRows ? 0 : 3) : Cursor;
+            var here = Lifted == null ? Under : null;
+            var slot = Cursor.X >= 0 && Player.PlaceAt(Cursor) is { Slot: true } on ? on : null;
+            var next = Squares().Where(q => Along(q - from) > 0 && (here == null || Player.ItemAt(q)?.Id != here.Id) && slot?.At.HasPoint(q) != true && Clamped(q) != Cursor)
+                .OrderBy(q => Along(q - from) + 3 * Mathf.Abs((q - from).X * way.Y - (q - from).Y * way.X)).Select(q => (Vector2I?)q).FirstOrDefault();
+            if (next is { } to) Cursor = to;
+            else if (way.X < 0) Cursor = new(-1, Cursor.Y < 3 ? 0 : HeadRows);
+        }
         Clamp();
         Say("move", "");
+        int Along(Vector2I off) => off.X * way.X + off.Y * way.Y;
     }
 
-    private bool Inside(Vector2I square) => new Rect2I(-1, 0, Grid.Size.X + 1, Grid.Size.Y).HasPoint(square);
-
-    private void Clamp()
+    // Held in a grid, the whole of it stays inside
+    private Vector2I Clamped(Vector2I square)
     {
-        var most = Grid.Size - (Lifted != null ? Held.Covers : Vector2I.One);
-        Cursor = Cursor.X < 0 ? new(-1, Mathf.Clamp(Cursor.Y, 0, Grid.Size.Y - 1)) : Cursor.Clamp(Vector2I.Zero, most);
+        if (square.X < 0 || Lifted == null || Player.PlaceAt(square) is not { Slot: false } place) return square;
+        var most = place.At.End - (Turned ? new Vector2I(Lifted.Size.Y, Lifted.Size.X) : Lifted.Size);
+        return new(Mathf.Max(place.At.Position.X, Mathf.Min(square.X, most.X)), Mathf.Max(place.At.Position.Y, Mathf.Min(square.Y, most.Y)));
     }
+
+    private void Clamp() => Cursor = Clamped(Cursor);
 
     private void Say(string sound, string text)
     {
@@ -214,12 +244,12 @@ public partial class PackView : Control
     {
         if (e is not InputEventMouse mouse) return;
         var at = (Vector2I)((mouse.Position - Corner) / Square).Floor();
-        Vector2I? spot = HeadBox.HasPoint(mouse.Position) ? new(-1, 0) : BodyBox.HasPoint(mouse.Position) ? new(-1, HeadRows) : new Rect2I(Vector2I.Zero, Grid.Size).HasPoint(at) ? at : null;
+        Vector2I? spot = HeadBox.HasPoint(mouse.Position) ? new(-1, 0) : BodyBox.HasPoint(mouse.Position) ? new(-1, HeadRows) : Player.PlaceAt(at) != null ? at : null;
         if (e is InputEventMouseMotion)
         {
             if (Lifted != null && spot == null) { _loose = mouse.Position; QueueRedraw(); }
             if (spot is not { } to) return;
-            if (Lifted != null && to.X >= 0) to -= _grip;
+            if (Lifted != null && to.X >= 0 && Player.PlaceAt(to - _grip)?.At == Player.PlaceAt(to).At) to -= _grip;
             if (to == Cursor && _loose == null) return;
             (Cursor, _said, _loose) = (to, "", null);
             Clamp();
@@ -232,7 +262,7 @@ public partial class PackView : Control
         if (click.Pressed && Lifted == null && spot is { } on)
         {
             Cursor = _pressed = on;
-            _grip = on.X >= 0 && Grid.On(on) is { } laid ? on - laid.At : Vector2I.Zero;
+            _grip = on.X >= 0 && Player.ItemAt(on) is { } laid ? (on - laid.At).Max(Vector2I.Zero) : Vector2I.Zero;
             Use();
         }
         else if (click.Pressed) { if (spot != null) Use(); }
@@ -250,20 +280,37 @@ public partial class PackView : Control
         int big = Mathf.RoundToInt(Square * 0.42f), small = Mathf.RoundToInt(Square * 0.24f);
         void Write(Vector2 at, string text, int size, Color? color = null) => DrawString(font, at, text, HorizontalAlignment.Left, -1f, size, color ?? Colors.White);
 
-        Write(new(Stage.Position.X, Corner.Y - Square * 0.5f), "Pack", big);
-        Write(new(Corner.X, Corner.Y - Square * 0.5f), "On your belt: pistol, knives, hammer", small, new(0.7f, 0.74f, 0.8f));
-        for (int y = 0; y < Grid.Size.Y; y++)
-            for (int x = 0; x < Grid.Size.X; x++)
+        Write(new(Stage.Position.X, Corner.Y - Square * 0.7f), "Pack", big);
+        Color faint = new(0.7f, 0.74f, 0.8f);
+        foreach (var place in Player.Places)
+        {
+            Write(Box(place.At).Position + new Vector2(0f, -Square * 0.2f), place.Name, small, faint);
+            if (place.Slot)
             {
-                var box = Box(new(x, y, 1, 1)).Grow(-1.5f);
-                DrawRect(box, new(0.11f, 0.13f, 0.17f));
-                DrawRect(box, line, false, 1f);
+                var slot = Box(place.At).Grow(-1.5f);
+                DrawRect(slot, new(0.15f, 0.13f, 0.1f));
+                DrawRect(slot, new(0.6f, 0.5f, 0.3f), false, 1.5f);
+                continue;
             }
-        foreach (var laid in Grid.All) Thing(PackKind.Named(laid.Id), Box(laid.Area), laid.Turned, Lifted?.Id == laid.Id ? 0.25f : 1f);
+            for (int y = place.At.Position.Y; y < place.At.End.Y; y++)
+                for (int x = place.At.Position.X; x < place.At.End.X; x++)
+                {
+                    var box = Box(new(x, y, 1, 1)).Grow(-1.5f);
+                    DrawRect(box, new(0.11f, 0.13f, 0.17f));
+                    DrawRect(box, line, false, 1f);
+                }
+        }
+        foreach (var laid in Player.Pack.All)
+            Thing(PackKind.Named(laid.Id), Box(Player.PlaceAt(laid.At) is { Slot: true } held ? held.At : laid.Area), laid.Turned, Lifted?.Id == laid.Id ? 0.25f : 1f);
 
         DrawRect(Stage, line, false, 1f);
 
-        var spot = Cursor.X < 0 ? Lifted != null ? Stage : Cursor.Y < HeadRows ? HeadBox : BodyBox : Lifted != null ? Box(Held.Area) : Box(Grid.On(Cursor)?.Area ?? new Rect2I(Cursor, Vector2I.One));
+        Rect2I Spot()
+        {
+            if (Player.PlaceAt(Cursor) is { Slot: true } slot) return slot.At;
+            return Lifted != null ? Held.Area : Player.Pack.On(Cursor)?.Area ?? new Rect2I(Cursor, Vector2I.One);
+        }
+        var spot = Cursor.X < 0 ? Lifted != null ? Stage : Cursor.Y < HeadRows ? HeadBox : BodyBox : Box(Spot());
         if (_loose is { } free && Lifted != null)
         {
             var size = (Vector2)Held.Covers * Square;
@@ -271,14 +318,14 @@ public partial class PackView : Control
         }
         else if (Lifted != null)
         {
-            bool fits = Cursor.X < 0 ? Lifted.Armor != null : Grid.Fits(Held);
+            bool fits = Cursor.X < 0 ? Lifted.Armor != null : Player.Fits(Held);
             if (Cursor.X >= 0) { DrawRect(spot, (fits ? lit : bad) with { A = 0.25f }); Thing(Lifted, spot, Turned, 1f, false); }
             DrawRect(spot, fits ? lit : bad, false, 3f);
         }
         else DrawRect(spot, lit, false, 3f);
 
         var about = Lifted ?? Under;
-        float below = Corner.Y + Square * (Grid.Size.Y + 0.7f), left = Stage.Position.X;
+        float below = Corner.Y + Square * (PackPlace.Board.Y + 0.7f), left = Stage.Position.X;
         if (about != null) Write(new(left, below), about.Name, big);
         Write(new(left, below + Square * 0.45f), _said != "" ? _said : about?.Note ?? "", small, _said != "" ? lit : new(0.8f, 0.84f, 0.9f));
         bool pad = Player.UsingPad;

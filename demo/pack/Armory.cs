@@ -46,6 +46,13 @@ public partial class Armory : Node3D
             Place(PackKind.Named(helmet), new(armor + x, 0.1f, 0f), 1.75f, false, -0.12f);
         }
 
+        // A table of bags beyond the orbs
+        const float bags = -4.3f;
+        Board(new(bags, 0.72f, 0f), new(1.7f, 0.06f, 0.55f));
+        foreach (float side in new[] { -0.78f, 0.78f }) Board(new(bags + side, 0.35f, 0f), new(0.07f, 0.7f, 0.45f), true);
+        YardSign.Collide(this, new(bags, 0.4f, 0f), new BoxShape3D { Size = new(1.7f, 0.8f, 0.55f) });
+        for (int i = 0; i < PackKind.Bags.Length; i++) Place(PackKind.Bags[i], new(bags + (i - 1.5f) * 0.42f, 0.75f, 0f), 0.35f);
+
         const float orbs = -3f;
         YardSign.Pedestal(this, new(orbs, 0f, 0f), 0.9f);
         foreach (var (orb, x) in new[] { (PackKind.Orbs[0], -0.18f), (PackKind.Orbs[1], 0.18f) }) Place(orb, new(orbs + x, 0.98f, 0f), 0.25f);
@@ -74,7 +81,7 @@ public partial class Armory : Node3D
 
     private void Use(PackKind kind)
     {
-        if (Player.Has(kind.Id)) { Player.Discard(kind.Id); Player.Flash($"{kind.Name} put back"); }
+        if (Player.Has(kind.Id)) Player.Flash(Player.Discard(kind.Id) ? $"{kind.Name} put back" : $"Empty the {kind.Name.ToLowerInvariant()} first");
         else if (Player.Pocket(kind)) Player.Found(kind.Name);
         else Player.Flash($"No room for the {kind.Name.ToLowerInvariant()}");
     }

@@ -8,6 +8,7 @@ using ParkourWeapons;
 // Something that goes in the pack: how many squares it takes, where it is worn, if it is, and what it looks like
 public sealed record PackKind(string Id, string Name, Vector2I Size, Func<Node3D> Model)
 {
+    public PackBag Bag { get; init; }
     public Armor Armor { get; init; }       // null for what isn't worn
     public string Note { get; init; } = "";
 
@@ -21,14 +22,22 @@ public sealed record PackKind(string Id, string Name, Vector2I Size, Func<Node3D
         new("orb_lidar", "Lidar Orb", Vector2I.One, () => Orb(new(0.3f, 1f, 0.5f))) { Note = "Without a class: on the second page of the weapon wheel" },
     ];
 
-    private static readonly Dictionary<string, PackKind> ById = Weapons.Concat(Armors).Concat(Orbs).ToDictionary(k => k.Id);
+    public static readonly PackKind[] Bags =
+    [
+        new("belt", "Belt", new(2, 1), PackGear.Belt) { Bag = new("waist", [PackPlace.LeftHip, PackPlace.RightHip]), Note = "A loop on each hip" },
+        new("thigh_pouch", "Thigh pouch", new(2, 2), PackGear.Pouch) { Bag = new("thigh", [PackPlace.Thigh]), Note = "Small things, to hand" },
+        new("light_pack", "Light pack", new(3, 3), PackGear.LightPack) { Bag = new("back", [PackPlace.LightInside, PackPlace.Back]), Note = "A little room, and one long thing across it" },
+        new("backpack", "Backpack", new(4, 4), PackGear.Backpack) { Bag = new("back", [PackPlace.Inside, PackPlace.Back, PackPlace.LeftSide, PackPlace.RightSide]), Note = "Room for much, and three things outside" },
+    ];
+
+    private static readonly Dictionary<string, PackKind> ById = Weapons.Concat(Armors).Concat(Orbs).Concat(Bags).ToDictionary(k => k.Id);
     public static PackKind Named(string id) => ById.GetValueOrDefault(id ?? "");
 
     private static Vector2I SizeOf(string weapon) => weapon switch
     {
         WeaponFamiliarity.Knife => new(1, 1),
         WeaponFamiliarity.Daggers => new(2, 1),
-        WeaponFamiliarity.Sword or WeaponFamiliarity.Axe or WeaponFamiliarity.Mace => new(1, 3),
+        WeaponFamiliarity.Sword or WeaponFamiliarity.Roped or WeaponFamiliarity.Axe or WeaponFamiliarity.Mace => new(1, 3),
         WeaponFamiliarity.Hammer or WeaponFamiliarity.Sticks => new(1, 2),
         WeaponFamiliarity.Warhammer => new(2, 4),
         WeaponFamiliarity.Halberd => new(2, 5),

@@ -25,6 +25,9 @@ public partial class Wagon : RigidBody3D, IRideable, ISteamDriven
     public float Pull { get; set; }                             // 1 forward .. -1 back
     public bool Fast { get; set; }
 
+    public float Steers { get; set; } = 1f;                     // 1 is sound. Damage and wear lower it
+    public float Idling { get; set; }                           // rad/s the engine is turned over at, out of gear, while it is parked
+
     public Boiler Boiler { get; private set; }
     public SteamEngine Engine { get; private set; }
     public WagonWheel[] Wheels { get; private set; }            // front left, front right, rear left, rear right
@@ -90,7 +93,7 @@ public partial class Wagon : RigidBody3D, IRideable, ISteamDriven
             ray.TargetPosition = Vector3.Down * Wheels[i].Reach;
             node.Position = rest;
         }
-        AddChild(Effects = new SteamEffects { Name = "Effects", Engine = Engine, Chimney = WagonModel.ChimneyAt, Safety = WagonModel.SafetyAt, Whistle = WagonModel.WhistleAt, Going = () => LinearVelocity });
+        AddChild(Effects = new SteamEffects { Name = "Effects", Engine = Engine, Chimney = WagonModel.ChimneyAt, Safety = WagonModel.SafetyAt, Whistle = WagonModel.WhistleAt, Seams = WagonModel.SeamsAt, Going = () => LinearVelocity });
         _look.CollisionMask = World;
         _look.Exclude = [GetRid()];
     }
@@ -169,7 +172,7 @@ public partial class Wagon : RigidBody3D, IRideable, ISteamDriven
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
-        if (Freeze) { Engine.Regulator = 0f; Engine.Turn(dt, 0f); }
+        if (Freeze) { Engine.Regulator = 0f; Engine.Turn(dt, Idling); }
         Engine.Settle(dt);
         if (_leaving != null && (_parts -= dt) <= 0f) Part();
         if (Shuns != null && Boiler.Lit && Shuns(GlobalPosition + Vector3.Up * 0.35f)) Boiler.Douse();
@@ -266,10 +269,10 @@ public partial class Wagon : RigidBody3D, IRideable, ISteamDriven
 
     private void Turn(float dt, float speed)
     {
-        float full = Mathf.DegToRad(Tuning.SteerDegrees), want = -Mathf.Clamp(Steer, -1f, 1f) * full;
+        float full = Mathf.DegToRad(Tuning.SteerDegrees) * Mathf.Clamp(Steers, 0.01f, 1f), want = -Mathf.Clamp(Steer, -1f, 1f) * full;
         // No more lock than the tyres can use at that speed
         if (speed > 3f) want *= Mathf.Min(1f, (Mathf.Atan(2f * AxleAt * Tuning.Grip * GripScale * 9.8f * 0.8f / (speed * speed)) + 0.04f) / full);
-        _steer = Mathf.MoveToward(_steer, want, Tuning.SteerSpeed * full * dt);
+        _steer = Mathf.MoveToward(_steer, want, Tuning.SteerSpeed * Steers * full * dt);
         for (int i = 0; i < 2; i++)
             Wheels[i].Angle = Mathf.Abs(_steer) < 0.001f ? 0f : Mathf.Atan(2f * AxleAt / (2f * AxleAt / Mathf.Tan(_steer) + Wheels[i].Rest.X));
     }

@@ -58,6 +58,7 @@ public partial class Sword : Node
     public (SteerPath Path, Vector2 From, float T)? Cocked { get; set; }
 
     public SwordState State { get; private set; }
+    public float Through => State switch { SwordState.Swing => Mathf.Clamp(_time / Mathf.Max(_length, 0.001f), 0f, 1f), SwordState.Bounce or SwordState.Recover => 1f, _ => 0f };      // the swing
     public Vector2 From => _from;                           // where the latest strike began
     public Vector2 Spot { get; private set; }               // where the blade is, as Steer
     public Transform3D Pose { get; private set; } = BladePose.Slack;    // in the body's space, see BladePose

@@ -21,7 +21,7 @@ public partial class TongueTest : Node
     public override async void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
-        try { Words(); Hearing(); Tree(); Voices(); Lines(); Recorded(); await Ring(); }
+        try { Words(); Hearing(); Tree(); Voices(); Lines(); Recorded(); await Hands(); await Ring(); }
         catch (System.Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} of {_checks} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -139,6 +139,39 @@ public partial class TongueTest : Node
     }
 
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+
+    // The hands go with the words, known or not, and at the time they are heard
+    private async Task Hands()
+    {
+        var none = Elven.Words.Where(w => TalkGestures.Of(w.Id) == null).Select(w => w.Id).ToArray();
+        Check("Every word has a gesture", none.Length == 0, string.Join(", ", none));
+        var orcish = Tongues.Of("Orcish");
+        var half = orcish.Hear("I guard this door. Who are you?", g => g != orcish.Word("door").Group);
+        var acts = TalkGestures.Of(half.Runs, [.. half.Runs.Select(r => (float)SpokenLines.Of("Orcish", SpokenLines.NameOf(r)).GetLength())]);
+        float door = (float)SpokenLines.Of("Orcish", SpokenLines.NameOf(half.Runs[0])).GetLength();
+        var at = acts.FirstOrDefault(a => a.Gesture == TalkGestures.Of("door"));
+        Check("A word that isn't known is acted out when it is heard", at.Gesture != null && Mathf.Abs(at.At - door) < 0.01f, $"{at.At:0.00} s, heard at {door:0.00} s");
+        Check("In the order of the line", acts.Select(a => a.At).SequenceEqual(acts.Select(a => a.At).Order()) && acts[0].Gesture == TalkGestures.Of("me") && acts[^1].Gesture == TalkGestures.Of("you"));
+
+        var who = new Townsfolk { Name = "Speaker", Called = "" };
+        AddChild(who);
+        await Frames(5);
+        var skeleton = (Skeleton3D)who.FindChildren("*", "Skeleton3D", true, false)[0];
+        var motion = TalkMotion.On(who, skeleton);
+        Vector3 toward = new(0f, 1.6f, -3f);
+        motion.Speak("suspicious", toward, [(0.6f, TalkGestures.Of("star")), (0.7f, TalkGestures.Of("door")), (1.4f, TalkGestures.Of("not"))]);
+        await Frames(12);
+        bool early = motion.Hands != null;
+        await Frames(32);
+        Check("The hand comes up with its word, not before", !early && motion.Hands == TalkGestures.Of("star"));
+        await Frames(16);
+        Check("One gesture isn't cut off by the next word", motion.Hands == TalkGestures.Of("star"));
+        await Frames(20);
+        Check("No is a shake of the head", motion.HeadSays == TalkGestures.Of("not"));
+        motion.Speak("neutral", toward);
+        Check("A new line drops what was left", motion.Hands == null && motion.HeadSays == null);
+        who.QueueFree();
+    }
 
     private async Task Ring()
     {

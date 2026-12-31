@@ -13,3 +13,9 @@ that no language has. An answer that takes understanding: `[if KnowsLore("Orcish
 **A new language:** an entry in `RaceTongues.All` (sounds, a voice, forty words) and a drawing function in `RaceScripts`. For recorded voices it also needs an entry under `tongues` in `demo/voices/cast.json`. The skill tree, voice, subtitles and tests take it from there.
 
 **English and Japanese** are recorded: see `demo/voices/README.md`.
+
+## Hands and head
+
+Everybody in a talk acts out what they say (`demo/talk/TalkGestures.cs`): "me" is a hand on the chest, "not" a shake of the head, "door" a hand to the side. Words the
+player doesn't know are acted out as well, so the hands are a hint. The time of a word is worked out from the length of the clip it is in. To give a word another
+gesture, move it to another line of the list; any English word can stand there. All of them on one page: `tests/gesture_sheet.tscn`.

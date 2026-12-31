@@ -26,6 +26,9 @@ public static class SpokenLines
     }
     public static string NameOf((string Text, bool Foreign) run) => run.Foreign ? $"~{run.Text}" : run.Text;
 
+    // The silence the script leaves at the end of a clip in one of our languages
+    public static float PauseAfter(string run) => run[^1] is '.' or '!' or '?' ? 0.4f : run[^1] == ',' ? 0.12f : 0.03f;
+
     // Null when it has not been recorded
     public static AudioStream Of(string who, string text)
     {

@@ -2254,18 +2254,12 @@
 		"said": "has gold."
 	},
 	"orcish/0b7c97e26e3a.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~below",
-		"said": "внизу"
+		"take": "orcish.mp3",
+		"text": "~below"
 	},
 	"orcish/0bef04da6b00.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~gold.",
-		"said": "золото."
+		"take": "orcish.mp3",
+		"text": "~gold."
 	},
 	"orcish/0e6131798276.ogg": {
 		"voice": 6,
@@ -2296,25 +2290,16 @@
 		"said": "seek"
 	},
 	"orcish/18b308e7973e.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~temple.",
-		"said": "храм."
+		"take": "orcish.mp3",
+		"text": "~temple."
 	},
 	"orcish/1a64bcb9951f.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~door",
-		"said": "дверь"
+		"take": "orcish.mp3",
+		"text": "~door"
 	},
 	"orcish/1f090eed0b79.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~me guard",
-		"said": "я страж"
+		"take": "orcish.mp3",
+		"text": "~me guard"
 	},
 	"orcish/266d723a13df.ogg": {
 		"voice": 6,
@@ -2345,39 +2330,24 @@
 		"said": "Go"
 	},
 	"orcish/3504e7869281.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~door star.",
-		"said": "дверь звезда."
+		"take": "orcish.mp3",
+		"text": "~door star."
 	},
 	"orcish/39adbb4aec4b.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~who you?",
-		"said": "кто ты?"
+		"take": "orcish.mp3",
+		"text": "~who you?"
 	},
 	"orcish/3cea99672989.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~go",
-		"said": "идти"
+		"take": "orcish.mp3",
+		"text": "~go"
 	},
 	"orcish/4249f3255dc6.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~death.",
-		"said": "смерть."
+		"take": "orcish.mp3",
+		"text": "~death."
 	},
 	"orcish/44c1afd621ff.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~queen",
-		"said": "королева"
+		"take": "orcish.mp3",
+		"text": "~queen"
 	},
 	"orcish/470587ff874c.ogg": {
 		"voice": 6,
@@ -2401,11 +2371,8 @@
 		"said": "the door with the star."
 	},
 	"orcish/5ddcddd3d21a.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~go peace, friend.",
-		"said": "идти мир, друг."
+		"take": "orcish.mp3",
+		"text": "~go peace, friend."
 	},
 	"orcish/5f14e8e34f75.ogg": {
 		"voice": 6,
@@ -2429,11 +2396,8 @@
 		"said": "The queen has gold."
 	},
 	"orcish/6356255ad988.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~remember",
-		"said": "помнить"
+		"take": "orcish.mp3",
+		"text": "~remember"
 	},
 	"orcish/65611e9520e7.ogg": {
 		"voice": 6,
@@ -2443,11 +2407,8 @@
 		"said": "Hello,"
 	},
 	"orcish/6c5cd549df31.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~hello, stranger.",
-		"said": "привет, чужак."
+		"take": "orcish.mp3",
+		"text": "~hello, stranger."
 	},
 	"orcish/6f330143ef39.ogg": {
 		"voice": 6,
@@ -2464,11 +2425,8 @@
 		"said": "it, or it is death."
 	},
 	"orcish/787861759eaa.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~star.",
-		"said": "звезда."
+		"take": "orcish.mp3",
+		"text": "~star."
 	},
 	"orcish/7c3e4b1804f6.ogg": {
 		"voice": 6,
@@ -2478,11 +2436,8 @@
 		"said": "Danger!"
 	},
 	"orcish/7c78546eaa60.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~talk.",
-		"said": "говорить."
+		"take": "orcish.mp3",
+		"text": "~talk."
 	},
 	"orcish/834d40f7a1dc.ogg": {
 		"voice": 6,
@@ -2499,25 +2454,16 @@
 		"said": "is death."
 	},
 	"orcish/88e0f1768b11.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~peace, friend.",
-		"said": "мир, друг."
+		"take": "orcish.mp3",
+		"text": "~peace, friend."
 	},
 	"orcish/897c064b05de.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~me",
-		"said": "я"
+		"take": "orcish.mp3",
+		"text": "~me"
 	},
 	"orcish/8a59a2c0aa72.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~seek",
-		"said": "искать"
+		"take": "orcish.mp3",
+		"text": "~seek"
 	},
 	"orcish/8c9cd3ce739b.ogg": {
 		"voice": 6,
@@ -2534,18 +2480,12 @@
 		"said": "It is below the temple."
 	},
 	"orcish/956a70cb1766.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~hello,",
-		"said": "привет,"
+		"take": "orcish.mp3",
+		"text": "~hello,"
 	},
 	"orcish/9a9649092989.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~not seek death.",
-		"said": "не искать смерть."
+		"take": "orcish.mp3",
+		"text": "~not seek death."
 	},
 	"orcish/9bf27b06da53.ogg": {
 		"voice": 6,
@@ -2555,39 +2495,24 @@
 		"said": "Go in peace, friend."
 	},
 	"orcish/a047996586e1.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~open",
-		"said": "открыть"
+		"take": "orcish.mp3",
+		"text": "~open"
 	},
 	"orcish/a585582f3769.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~guard door.",
-		"said": "страж дверь."
+		"take": "orcish.mp3",
+		"text": "~guard door."
 	},
 	"orcish/b019eb2759a0.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~dark door death.",
-		"said": "тьма дверь смерть."
+		"take": "orcish.mp3",
+		"text": "~dark door death."
 	},
 	"orcish/b0618e7c21f5.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~not",
-		"said": "не"
+		"take": "orcish.mp3",
+		"text": "~not"
 	},
 	"orcish/c1165c3a264f.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~below temple.",
-		"said": "внизу храм."
+		"take": "orcish.mp3",
+		"text": "~below temple."
 	},
 	"orcish/c23dfe32cd37.ogg": {
 		"voice": 6,
@@ -2618,11 +2543,8 @@
 		"said": "guard"
 	},
 	"orcish/c948e8fa636f.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~door.",
-		"said": "дверь."
+		"take": "orcish.mp3",
+		"text": "~door."
 	},
 	"orcish/c971d908e568.ogg": {
 		"voice": 6,
@@ -2653,18 +2575,12 @@
 		"said": "in peace, friend."
 	},
 	"orcish/d1ff8e8b81ac.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~queen gold.",
-		"said": "королева золото."
+		"take": "orcish.mp3",
+		"text": "~queen gold."
 	},
 	"orcish/dad1d8cfbe12.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~remember star.",
-		"said": "помнить звезда."
+		"take": "orcish.mp3",
+		"text": "~remember star."
 	},
 	"orcish/db37586b84f3.ogg": {
 		"voice": 6,
@@ -2674,39 +2590,24 @@
 		"said": "Remember the star."
 	},
 	"orcish/dc312bf38e1a.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~danger!",
-		"said": "опасность!"
+		"take": "orcish.mp3",
+		"text": "~danger!"
 	},
 	"orcish/dc8c6114fef7.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~dark",
-		"said": "тьма"
+		"take": "orcish.mp3",
+		"text": "~dark"
 	},
 	"orcish/df488232342b.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~me guard door.",
-		"said": "я страж дверь."
+		"take": "orcish.mp3",
+		"text": "~me guard door."
 	},
 	"orcish/e193763fd1fd.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~guard",
-		"said": "страж"
+		"take": "orcish.mp3",
+		"text": "~guard"
 	},
 	"orcish/e6f50dd22c9a.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~stranger.",
-		"said": "чужак."
+		"take": "orcish.mp3",
+		"text": "~stranger."
 	},
 	"orcish/ea2a5df160cd.ogg": {
 		"voice": 6,
@@ -2716,11 +2617,8 @@
 		"said": "The dark door is death."
 	},
 	"orcish/f1c56ed13476.ogg": {
-		"voice": 6,
-		"speed": 0.9,
-		"language": "ru",
-		"text": "~open door star.",
-		"said": "открыть дверь звезда."
+		"take": "orcish.mp3",
+		"text": "~open door star."
 	},
 	"patron/46b9c724bc5b.ogg": {
 		"voice": "bm_george",

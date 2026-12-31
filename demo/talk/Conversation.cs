@@ -104,6 +104,15 @@ public partial class Conversation : Node
     }
 
     // The voice goes with the words as they come up. Another language stands over them the way it is written
+    // What the hands and the head do with the words of the line, and when
+    private List<(float At, TalkGesture Gesture)> Acted(DialogueLine line)
+    {
+        if (Heard == null) return TalkGestures.Of([(line.Text, false)], [Balloon.BodyText.Length / Mathf.Max(Balloon.LettersPerSecond, 1f)]);
+        var clips = Heard.Runs.Select(run => SpokenLines.Of(_tongue.Name, SpokenLines.NameOf(run))).ToArray();
+        float all = Heard.Runs.Sum(run => run.Text.Length);
+        return TalkGestures.Of(Heard.Runs, [.. Heard.Runs.Select((run, i) => clips.Contains(null) ? Voice.LastSeconds * run.Text.Length / all : (float)clips[i].GetLength())]);
+    }
+
     private void SayIt(DialogueLine line)
     {
         if (Heard == null && Voice.Say(SpokenLines.Of(line.Character, line.Text))) Balloon.LettersPerSecond = Balloon.BodyText.Length / Voice.LastSeconds;
@@ -132,12 +141,13 @@ public partial class Conversation : Node
         _speaker = _people.GetValueOrDefault(line.Character);
         if (_with == null) return;
         if (_speaker != null) _with = _speaker;
-        _speaker?.Speak(mood, Hero.Face);
+        var acted = Acted(line);
+        _speaker?.Speak(mood, Hero.Face, acted);
         foreach (var (_, other) in _people) if (other != _speaker) other.Listen(_with.Face);
         Hero.Listen(_with.Face);
         if (answered) Hero.Agree();
         var with = _with;
-        Camera.Film(() => Hero.Face, () => with.Face, line.Responses.Count > 0, answered);
+        Camera.Film(() => Hero.Face, () => with.Face, line.Responses.Count > 0, answered, acted.Any(a => a.Gesture.Arms));
         if (Shows != null && Things?.Invoke(Shows) is { } thing) Camera.FilmThing(thing.At, thing.Size, line.Responses.Count > 0);
     }
 

@@ -61,6 +61,7 @@ public partial class Sword : Node
     public float Through => State switch { SwordState.Swing => Mathf.Clamp(_time / Mathf.Max(_length, 0.001f), 0f, 1f), SwordState.Bounce or SwordState.Recover => 1f, _ => 0f };      // the swing
     public Vector2 From => _from;                           // where the latest strike began
     public Vector2 Spot { get; private set; }               // where the blade is, as Steer
+    public float? Landed => State == SwordState.Bounce && _struck.Count > 0 ? _bounced : null;     // how far through the swing it met someone
     public Transform3D Pose { get; private set; } = BladePose.Slack;    // in the body's space, see BladePose
     public Transform3D WasPose { get; private set; } = BladePose.Slack;    // a physics frame ago
     public Sword Other => _bind?.Against(this);             // whose blade it is locked with, or holds, or is held by

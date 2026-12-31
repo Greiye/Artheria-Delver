@@ -34,7 +34,7 @@ public partial class ClassEnemy : CombatDummy
         Shirt = kit.Definition.Shirt.Darkened(Shade);
         _facing = -GlobalBasis.Z;
         base._Ready();
-        foreach (var name in new[] { "jog", "sprint", "strafe_left", "strafe_right", "walk_back", "box_stance", "karate_front_stance", "karate_back_stance" }) PoseClips.Loop(_anim.GetAnimation(name));
+        foreach (var name in new[] { "jog", "sprint", "strafe_left", "strafe_right", "walk_back", "box_stance", "karate_front_stance", "karate_back_stance", "taekwondo_bounce" }) PoseClips.Loop(_anim.GetAnimation(name));
 
         // None of the player's buttons reach it
         PadLayout.Register(ClassController.Unused);
@@ -127,7 +127,7 @@ public partial class ClassEnemy : CombatDummy
         Cover(Combatant.IsAlive && Combatant.Stunned <= 0f && Combatant.HeldBy == null && !_floored && !IsCrawling);
         if (Combatant.Carried) { (Velocity, _push) = (Vector3.Zero, Vector3.Zero); return; }
 
-        if (Brain.Face.LengthSquared() > 0.01f && Combatant.IsAlive && Combatant.Stunned <= 0f && Motor.FreeToAct)
+        if (Brain.Face.LengthSquared() > 0.01f && Combatant.IsAlive && Combatant.Stunned <= 0f && Motor.FreeToAct && !Classes.Sword.Committed)
             Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-Brain.Face.X, -Brain.Face.Z), Mathf.Min((Striker.IsBusy || Classes.LimbsBusy || IsCrawling ? 0.4f : 1f) * Turn, Striker.TurnRate) * dt), 0f);
         Vector3 target = wish * (Brain.Run ? RunSpeed : WalkSpeed) * Squad.Tuning.Speed * Classes.MoveScale * Kits.MoveScale;
         // Boxer enemies take the same grounded discrete steps as the player.

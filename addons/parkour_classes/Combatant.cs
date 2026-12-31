@@ -216,7 +216,7 @@ public partial class Combatant : Node3D
             hit = hit with { Damage = hit.Damage * CombatRules.UnderWater(hit) };
         }
         bool atHead = hit.On is [BodyZone.Head] || (hit.On == null && hit.At is { } aimed && ZoneAt(aimed) == BodyZone.Head);
-        if (Invulnerable > 0f || (HeadOffLine && atHead && !hit.Touched) || Avoids(hit) || (Ducking && hit is { Ranged: false, Swept: false, OnBlade: false } && hit.On is not [BodyZone.LeftLeg or BodyZone.RightLeg, ..])) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
+        if (Invulnerable > 0f || (SlipsFor > 0f && hit.Swept && hit.Source != null && hit.Source == Slips) || (HeadOffLine && atHead && !hit.Touched) || Avoids(hit) || (Ducking && hit is { Ranged: false, Swept: false, OnBlade: false } && hit.On is not [BodyZone.LeftLeg or BodyZone.RightLeg, ..])) { Struck?.Invoke(hit, HitResult.Evaded, 0f); return HitResult.Evaded; }
 
         Vector3 here = Body.GlobalPosition, from = hit.Source?.Body.GlobalPosition ?? here - hit.Direction;
         if (Cover is { IsAlive: true } cover && CombatRules.GuardCovers(from, here, Facing)) { cover.Take(hit with { Source = this, Unblockable = true, Knockback = 0f }); return HitResult.Blocked; }
@@ -492,6 +492,7 @@ public partial class Combatant : Node3D
         TickFear(dt);
         Stunned = Mathf.Max(0f, Stunned - dt);
         Invulnerable = Mathf.Max(0f, Invulnerable - dt);
+        SlipsFor = Mathf.Max(0f, SlipsFor - dt);
         Exposed = Mathf.Max(0f, Exposed - dt);
         Floored = Mathf.Max(0f, Floored - dt);
         Parrying = Mathf.Max(0f, Parrying - dt);

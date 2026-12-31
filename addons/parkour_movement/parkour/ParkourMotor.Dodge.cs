@@ -59,6 +59,7 @@ public partial class ParkourMotor
     public float StepDuration => _dashLength;       // of that dodge step
 
     // A quick step on the feet, or a charge. Eased, it is quickest at first and has all but stopped by the end
+    public bool CanStep(Vector3 dir, float distance) => CanDodge(dir, distance);
     public bool TryDodgeStep(Vector3 dir, float distance, float duration, bool eased = false)
     {
         if (!CanDodge(dir, distance)) return false;

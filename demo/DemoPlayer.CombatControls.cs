@@ -276,9 +276,14 @@ public partial class DemoPlayer
         {
             Vector2 clock = RightStick.Length() > 0.45f ? RightStick : move;
             headByMove = RightStick.Length() <= 0.45f && move.Length() > 0.45f;
+            int slip = _head.Slip;
             if (_head.Apply(clock))
+            {
+                // With a blade on its way the head goes as far as that takes
+                if (_head.Slip != 0 && _head.Slip != slip) ((BoxerKit)Classes.Kit).SlipBlade((GlobalBasis.X with { Y = 0f }).Normalized() * _head.Slip);
                 LastCombatMove = _head.Slip != 0 ? (_head.Slip < 0 ? "Slip L" : "Slip R")
                     : _head.HeadLow ? "Head low: body shots" : "Head high";
+            }
         }
 
         // Grounded steps + flick sidestep. Sidesteps only while locked
@@ -291,7 +296,7 @@ public partial class DemoPlayer
             if (side != 0 && BoxerInput.SidestepAllowed(Classes.Target != null, ltHeld, Punching))
             {
                 Vector3 right = (GlobalBasis.X with { Y = 0f }).Normalized();
-                if (Motor.TryDodgeStep(right * side, 0.55f, 0.26f, eased: true))
+                if (((BoxerKit)Classes.Kit).SlipBlade(right * side) || Motor.TryDodgeStep(right * side, 0.55f, 0.26f, eased: true))
                 { _steps.Plant(); LastCombatMove = side < 0 ? "Sidestep L" : "Sidestep R"; Flash(LastCombatMove); }
             }
             Vector2 wish = headByMove ? Vector2.Zero : new Vector2(move.X, -move.Y);

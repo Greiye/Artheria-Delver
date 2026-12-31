@@ -146,7 +146,7 @@ public partial class Sword : Node
         _pace = work.Pace * (Familiarity?.Time(Item.Id) ?? 1f) / CharacterStats.Scale(Fighter.Stats.Strength, 0.9f, 1.1f) * (Fighter.Tired ? CombatTempo.Tired : 1f) / Fighter.Quicken / (1f + Fighter.SteeredGain(Gain.Speed));
         Fighter.Coming = from == Vector2.Zero || Mathf.Abs(from.Y) > Mathf.Abs(from.X) ? (Low ? StrikeHeight.Low : StrikeHeight.Middle, false) : (Low ? StrikeHeight.Low : StrikeHeight.High, true);
         if (work.Coming is { } coming) Fighter.Coming = coming;
-        _queued = _hurt = false;
+        _queued = _hurt = _committed = false;
         _struck.Clear(); _slipped = false;
         _start = Pose;
         Enter(SwordState.WindUp, WindUpNow * _pace);

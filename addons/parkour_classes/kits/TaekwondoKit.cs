@@ -27,6 +27,9 @@ public partial class TaekwondoKit : MonkKit
     protected override void WasHurt() { if (Chambered || KneeUp) Knock(Self, 1f); }
     protected override bool HasStances => !Steers;
     protected override void Always(float dt) => TickLegs(dt);
+    // Up and down on the balls of the feet between kicks, slower once tired, and on no account with a knee up
+    public override KitStance? StandsIn => KneeUp || Chambered ? null : new("taekwondo_bounce", 0f, Self.Tired ? 0.75f : 1f);
+    public override float? ReadyHands => KneeUp || Chambered ? null : 0.45f;
     public override KitPose Pose => Steers && KneeUp ? new(KitPoseKind.Guard) : base.Pose;
     public override float MoveScale => !Steers ? base.MoveScale : Host.LimbsBusy ? 0.15f : KneeUp ? 0.35f : 1f;
     protected override void Swap() => _height = (_height + 1) % 3;
@@ -62,6 +65,8 @@ public partial class TaekwondoKit : MonkKit
     public override string Status => Steers ? KneeUp ? $"{(LeftLeg ? "Left" : "Right")} knee up" : "Stick: raise a knee" : $"{Heights[_height]} kicks{(Chambered ? "   CHAMBERED" : "")}{(Opening ? "   OPENING" : "")}";
 
     protected override (float, float, float, float) SlipStep(Vector3 wishDir) => (DodgeRules.Step.Distance, DodgeRules.Step.Time, 0.2f, DodgeRules.Cooldown);
+
+    public override DodgeStyle BladeDodge => DodgeStyle.Taekwondo;
 
     private bool CanLeap => Toward > 0.5f && Ahead(Round.Range * 0.75f, 80f) == null;  // with room for it
 

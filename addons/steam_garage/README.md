@@ -14,6 +14,16 @@ Looks into a [steam wagon](../steam_wagon/README.md) and works on it. Adapted fr
 | Pump, tank | less water; without it the boiler runs dry, which burns the tubes |
 | Wheels, brakes, steering | less grip, weak brakes, slow steering |
 
+Each part is of one of three tiers, `PartTier.All`, picked in the garage when a new one is made (`Garage.Choose`, `WagonCondition.Replace(id, tier)`; `Make(id, tier)` sets one without work):
+
+| Tier | Wears and breaks | Gains | Price |
+| --- | --- | --- | --- |
+| Iron | as before | none | 1x |
+| Steel | 40% slower | half of the best | 2.5x |
+| Masterwork | 65% slower | the best | 6x |
+
+The best is 3 to 15% more pull a part, 5 to 15% more heat from the fire, 10% more grip, 30% more braking, 50% more water carried (`WagonParts.Gains`). Boiler shell, firebox and safety valve only last longer.
+
 Parts work fully down to 80%. Mending is for parts on the bench and tops out 8% lower each time; a new one is sound. Any steam that was up is raised again on leaving, if the boiler is whole.
 
 Parts, their order and their texts: `WagonParts.cs`. What the wagon alone doesn't show is `models/wagon-insides.marmor`, made into the `.glb` by `node tools/gen_vehicle_models.mjs wagon-insides`.

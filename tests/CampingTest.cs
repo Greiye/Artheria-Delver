@@ -45,6 +45,7 @@ public partial class CampingTest : OpenWorldProbe
         await Tap("interact");
         Check("and back", !Player.Has("tent_small"));
         Player.Pocket(PackKind.Named("tent_small"));
+        Player.Pocket(PackKind.Named("backpack"));      // the traveller's tent needs the backpack on
         Player.Pocket(PackKind.Named("tent_traveller"));
         Check("the traveller's tent takes 12", Player.Pack.Find("tent_traveller") is { } t && t.Size.X * t.Size.Y == 12);
     }

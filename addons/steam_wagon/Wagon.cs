@@ -269,7 +269,7 @@ public partial class Wagon : RigidBody3D, IRideable, ISteamDriven
 
     private void Turn(float dt, float speed)
     {
-        float full = Mathf.DegToRad(Tuning.SteerDegrees) * Mathf.Max(Steers, 0.01f), want = -Mathf.Clamp(Steer, -1f, 1f) * full;
+        float full = Mathf.DegToRad(Tuning.SteerDegrees) * Mathf.Clamp(Steers, 0.01f, 1f), want = -Mathf.Clamp(Steer, -1f, 1f) * full;
         // No more lock than the tyres can use at that speed
         if (speed > 3f) want *= Mathf.Min(1f, (Mathf.Atan(2f * AxleAt * Tuning.Grip * GripScale * 9.8f * 0.8f / (speed * speed)) + 0.04f) / full);
         _steer = Mathf.MoveToward(_steer, want, Tuning.SteerSpeed * Steers * full * dt);

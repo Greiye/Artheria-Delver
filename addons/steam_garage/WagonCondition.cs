@@ -21,7 +21,7 @@ public partial class WagonCondition : Node
     public Dictionary<string, List<MeshInstance3D>> Meshes { get; private set; }
     public event Action<string> Changed, Broke;                     // by a step that shows, or taken off, put on, mended
 
-    private sealed class State { public bool Fitted = true; public float Now = 1f, Limit = 1f, Told = 1f; }
+    private sealed class State { public bool Fitted = true; public float Now = 1f, Limit = 1f, Told = 1f; public int Tier; }
     private readonly Dictionary<string, State> _parts = WagonParts.All.Keys.ToDictionary(id => id, _ => new State());
     private Vector3[] _places;
     private float _since;
@@ -53,6 +53,7 @@ public partial class WagonCondition : Node
     public bool Fitted(string id) => _parts[id].Fitted;
     public float Now(string id) => _parts[id].Now;                              // 0 is broken, 1 new
     public float Health(string id) => _parts[id].Fitted ? _parts[id].Now : 0f;
+    public int Tier(string id) => _parts[id].Tier;                              // of PartTier.All
     public float Overall => _parts.Keys.Average(Health);
     public IEnumerable<string> Missing => _parts.Keys.Where(id => !Fitted(id));
 
@@ -98,7 +99,7 @@ public partial class WagonCondition : Node
     {
         if (!Fitted(id) || BlocksRemoval(id).Count > 0) return false;
         _parts[id].Fitted = false;
-        if (id == "tank") Wagon.Boiler.TakeWater(-Wagon.Boiler.Tuning.TankFull);
+        if (id == "tank") Wagon.Boiler.TakeWater(-Wagon.Boiler.TankMost);
         Tell(id);
         return true;
     }
@@ -113,7 +114,9 @@ public partial class WagonCondition : Node
 
     public float RepairLimit(string id) => Mathf.Max(0f, _parts[id].Limit - RepairLoss);
     public bool CanRepair(string id) => !Fitted(id) && RepairLimit(id) > Now(id) + 0.01f;
-    public int RepairCost(string id) => Mathf.CeilToInt(WagonParts.All[id].Price * RepairShare * Mathf.Max(0f, RepairLimit(id) - Now(id)));
+    public int RepairCost(string id) => Mathf.CeilToInt(Price(id, Tier(id)) * RepairShare * Mathf.Max(0f, RepairLimit(id) - Now(id)));
+
+    public static int Price(string id, int tier) => Mathf.CeilToInt(WagonParts.All[id].Price * PartTier.All[tier].Price);
 
     // Both on a part that is off the wagon
     public bool Repair(string id)
@@ -124,9 +127,10 @@ public partial class WagonCondition : Node
         return true;
     }
 
-    public bool Replace(string id)
+    public bool Replace(string id, int tier = 0)
     {
-        if (Fitted(id) || !Pays(WagonParts.All[id].Price, $"New: {WagonParts.All[id].Label}")) return false;
+        if (Fitted(id) || !Pays(Price(id, tier), $"New: {WagonParts.All[id].Label}, {PartTier.All[tier].Name.ToLower()}")) return false;
+        _parts[id].Tier = tier;
         _parts[id].Limit = _parts[id].Now = 1f;
         Tell(id);
         return true;
@@ -138,6 +142,7 @@ public partial class WagonCondition : Node
     public void Damage(string id, float much)
     {
         var part = _parts[id];
+        much *= PartTier.All[part.Tier].Wears;
         if (much <= 0f || !part.Fitted || part.Now <= 0f) return;
         part.Now = Mathf.Max(0f, part.Now - much);
         if (part.Now <= 0f) Broke?.Invoke(id);
@@ -166,6 +171,7 @@ public partial class WagonCondition : Node
         return box.GetCenter();
     }
 
+    public void Make(string id, int tier) { _parts[id].Tier = tier; Tell(id); }
     public void Set(string id, float now) { _parts[id].Now = Mathf.Clamp(now, 0f, 1f); Tell(id); }
 
     private void Crash(float lost, Vector3 at) => DamageAt(at, Mathf.Max(0f, lost - 2.5f) / 12f * CrashScale);
@@ -176,7 +182,7 @@ public partial class WagonCondition : Node
     public Godot.Collections.Dictionary Save()
     {
         var data = new Godot.Collections.Dictionary();
-        foreach (var (id, part) in _parts) data[id] = new Godot.Collections.Array { part.Fitted, part.Now, part.Limit };
+        foreach (var (id, part) in _parts) data[id] = new Godot.Collections.Array { part.Fitted, part.Now, part.Limit, part.Tier };
         return data;
     }
 
@@ -186,7 +192,8 @@ public partial class WagonCondition : Node
         foreach (var (id, part) in _parts)
         {
             var saved = data.TryGetValue(id, out var found) ? found.AsGodotArray() : null;
-            (part.Fitted, part.Now, part.Limit) = saved is { Count: 3 } ? (saved[0].AsBool(), Mathf.Clamp(saved[1].AsSingle(), 0f, 1f), Mathf.Clamp(saved[2].AsSingle(), 0f, 1f)) : (true, 1f, 1f);
+            (part.Fitted, part.Now, part.Limit) = saved is { Count: >= 3 } ? (saved[0].AsBool(), Mathf.Clamp(saved[1].AsSingle(), 0f, 1f), Mathf.Clamp(saved[2].AsSingle(), 0f, 1f)) : (true, 1f, 1f);
+            part.Tier = saved is { Count: > 3 } ? Mathf.Clamp(saved[3].AsInt32(), 0, PartTier.All.Count - 1) : 0;
             part.Told = part.Now;
         }
         Apply();
@@ -194,8 +201,8 @@ public partial class WagonCondition : Node
     }
 
     // ---------- what it does ----------
-    // Sound down to 80%, then fading to `worst` when broken. Missing is nothing at all
-    private float Does(string id, float worst) => !Fitted(id) ? 0f : Mathf.Lerp(worst, 1f, Mathf.Min(1f, Now(id) / 0.8f));
+    // Sound down to 80%, then fading to `worst` when broken, and more than sound if it is better made. Missing is nothing at all
+    private float Does(string id, float worst) => !Fitted(id) ? 0f : Mathf.Lerp(worst, 1f, Mathf.Min(1f, Now(id) / 0.8f)) * WagonParts.Gain(id, Tier(id));
 
     public void Apply()
     {
@@ -204,6 +211,8 @@ public partial class WagonCondition : Node
         boiler.Tightness = HoldsSteam ? Does("boiler", 0.4f) * Does("tubes", 0.3f) * Does("safety", 0.6f) * Does("firebox", 0.6f) : 0f;
         boiler.Draws = HoldsFire ? Mathf.Max(0.25f, Does("chimney", 0.6f)) * Does("smokebox", 0.7f) * Does("tubes", 0.7f) * Does("grate", 0.4f) : 0f;
         boiler.Feeds = Fitted("tank") ? Does("pump", 0f) : 0f;
+        boiler.TankHolds = WagonParts.Gain("tank", Tier("tank"));
+        boiler.TakeWater(0f);
         Wagon.Engine.Health = new[] { "engine", "valves", "piston_l", "piston_r", "crank", "chain" }.All(id => Health(id) > 0.02f)
             ? Does("engine", 0.6f) * Does("valves", 0.5f) * (Does("piston_l", 0.3f) + Does("piston_r", 0.3f)) * 0.5f * Does("crank", 0.7f) * Does("chain", 0.7f) : 0f;
         Wagon.Steers = Does("steering", 0.35f);
@@ -213,7 +222,23 @@ public partial class WagonCondition : Node
             Wagon.Wheels[i].Brakes = Does($"brake_{WagonParts.Ends[i]}", 0.15f);
         }
         LetOff();
-        foreach (var (id, meshes) in Meshes) foreach (var mesh in meshes) if (!Showing && mesh.GetParent() is not WagonInsides && !id.StartsWith("brake_")) mesh.Visible = Fitted(id);
+        if (Showing) return;
+        foreach (var (id, meshes) in Meshes)
+            foreach (var mesh in meshes)
+            {
+                if (mesh.GetParent() is not WagonInsides && !id.StartsWith("brake_")) mesh.Visible = Fitted(id);
+                if (mesh != Wagon.Model.Parts["fire"]) mesh.MaterialOverride = Look(id);
+            }
+    }
+
+    // Steel is bright and masterwork gilt; iron is as it was painted
+    public Material Look(string id) => Tier(id) == 0 ? null : _finishes[Tier(id)] ??= Finish(PartTier.All[Tier(id)]);
+    private readonly ShaderMaterial[] _finishes = new ShaderMaterial[PartTier.All.Count];
+    private static ShaderMaterial Finish(PartTier tier)
+    {
+        var finish = new ShaderMaterial { Shader = GD.Load<Shader>("res://addons/steam_garage/xray/finish.gdshader") };
+        finish.SetShaderParameter("metal", tier.Metal);
+        return finish;
     }
     public bool Showing { get; set; }           // the garage draws the parts itself, missing ones too
 

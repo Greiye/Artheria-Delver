@@ -299,6 +299,7 @@ public partial class DemoPlayer : CharacterBody3D
         SetUpWalls();
         UsePack();
         Classes.Sword.Steadiness = Classes.Off.Steadiness = Classes.Limb.Steadiness = Classes.OffLimb.Steadiness = Sword.Thumb;
+        Classes.Sword.Settle = Classes.Off.Settle = 3f;
         AddChild(SwordArms = new SwordArms { Sword = Classes.Sword, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(OffArms = new SwordArms { Sword = Classes.Off, Left = true, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(new GloveArms { Classes = Classes, Ik = Weapons.Ik, Offset = () => Smoother.Offset });
@@ -320,7 +321,7 @@ public partial class DemoPlayer : CharacterBody3D
     public WeaponFamiliarity Familiarity { get; } = StartMenu.Practice ?? new();
     public static readonly Dictionary<string, string> WeaponNames = new()
     {
-        [WeaponFamiliarity.Pistol] = "Pistol", [WeaponFamiliarity.Knife] = "Knife", [WeaponFamiliarity.Daggers] = "Daggers", [WeaponFamiliarity.Unarmed] = "Unarmed", [WeaponFamiliarity.Hammer] = "Hammer", [WeaponFamiliarity.Sword] = "Sword", [WeaponFamiliarity.Sticks] = "Sticks", [WeaponFamiliarity.Staff] = "Staff",
+        [WeaponFamiliarity.Pistol] = "Pistol", [WeaponFamiliarity.Roped] = "Roped sword", [WeaponFamiliarity.Knife] = "Knife", [WeaponFamiliarity.Daggers] = "Daggers", [WeaponFamiliarity.Unarmed] = "Unarmed", [WeaponFamiliarity.Hammer] = "Hammer", [WeaponFamiliarity.Sword] = "Sword", [WeaponFamiliarity.Sticks] = "Sticks", [WeaponFamiliarity.Staff] = "Staff",
     };
 
     public string NameOf(string weapon) => Weapons.Items.Find(i => i.Id == weapon) is { Made: not null } made ? made.Name : (Weapons.Items.Find(i => i.Id == weapon) is { Taken: true } ? "Taken " : "") + (WeaponNames.GetValueOrDefault(WeaponFamiliarity.KindOf(weapon)) ?? SteeredWeapon.Named(WeaponFamiliarity.KindOf(weapon))?.Name ?? weapon);

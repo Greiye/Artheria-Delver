@@ -25,7 +25,7 @@ public partial class PackTest : Node
     {
         _out = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("out="))?[4..];
         if (_out != null) RenderingServer.RenderLoopEnabled = false;
-        try { Grid(); await Hall(); await Screen(); await Protection(); await Kept(); }
+        try { Grid(); await Hall(); await Screen(); await Protection(); await Kept(); await Bags(); await Tied(); }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -70,24 +70,25 @@ public partial class PackTest : Node
     {
         await Load();
         _player.UseClass("Fighter");
-        Check("The hall starts with a sword in the pack, and no more to choose", _player.HasPack && _player.Pack.All.Single().Id == "sword" && Classes.Carried.Single().Id == "sword", string.Join(' ', Classes.Carried.Select(i => i.Id)));
+        Check("The hall starts with a sword on a belt, and no more to choose", _player.HasPack && _player.Pack.All.Single().Id == "sword" && _player.PlaceOf("sword").Id == "hipL" && _player.Bags.Single().Id == "belt" && Classes.Carried.Single().Id == "sword", string.Join(' ', Classes.Carried.Select(i => i.Id)));
         await Shoot("armory", new(-9f, 2.1f, 2.4f), new(-12.5f, 0.8f, -2.4f));
         var sword = Classes.Carried[0];
         Classes.Hold(sword);
         await Frames(10);
-        foreach (string id in new[] { "axe", "halberd", "orb_sonar", "leather_suit", "plate_suit", "plate_helmet" })
+        foreach (string id in new[] { "backpack", "halberd", "leather_suit", "plate_suit", "plate_helmet", "axe", "orb_sonar" })
         {
             await At(id);
             Check($"Taken from its peg: {id}", _player.Has(id));
         }
-        Check("The draw button's wheel offers what is in the pack, and the hand keeps what it had", Classes.Carried.Select(i => i.Id).SequenceEqual(["sword", "axe", "halberd"]) && Classes.Sword.Item == sword && Classes.SwordOut);
+        Check("Things go outside first, and the wheel offers what is to hand", _player.PlaceOf("halberd").Id == "back" && _player.PlaceOf("axe").Id == "pack" && Classes.Carried.Select(i => i.Id).SequenceEqual(["sword", "halberd"]) && Classes.Sword.Item == sword && Classes.SwordOut);
         await Shoot("taken", new(-9f, 2.1f, 2.4f), new(-12.5f, 0.8f, -2.4f));
         await At("axe");
         Check("And put back on it", !_player.Has("axe") && Classes.Carried.Count == 2);
         await At("axe");
         _player.Discard("sword");
-        Check("The one in the hand put back: it is out of the hand", Classes.Carried.Count == 2 && Classes.Sword.Item?.Id != "sword");
+        Check("The one in the hand put back: it is out of the hand", Classes.Carried.Count == 1 && Classes.Sword.Item?.Id != "sword", string.Join(' ', Classes.Carried.Select(i => i.Id)));
         _player.Pocket(Kind("sword"));
+        Check("And the backpack can't be left without room for what is in it", !_player.Discard("backpack") && _player.Has("backpack") && _player.PlaceOf("halberd").Id == "back");
         _player.UseClass("None");
         await Frames(5);
     }
@@ -154,11 +155,12 @@ public partial class PackTest : Node
         Check("Let go, it is where it was", screen.View.Lifted == null && _player.Pack.Find("sword") == was && IsInstanceValid(screen));
         await Press("ui_accept");
         await Press(JoyButton.X);
-        for (int i = 0; i < 12; i++) await Press("ui_right");
-        for (int i = 0; i < 6; i++) await Press("ui_down");
+        var long_ = _player.Pack.Find("sword").Value.Size;
+        var corner = (from y in Enumerable.Range(0, 5).Reverse() from x in Enumerable.Range(0, 4).Reverse() where _player.Fits(new("sword", new(x, y), long_, true)) select new Vector2I(x, y)).First();
+        for (int i = 0; i < 20 && screen.View.Cursor != corner; i++) await Press(screen.View.Cursor.Y > corner.Y ? "ui_up" : screen.View.Cursor.X > corner.X ? "ui_left" : screen.View.Cursor.X < corner.X ? "ui_right" : "ui_down");
         await Picture("lifted");
         await Press("ui_accept");
-        Check("Turned and laid in the far corner", _player.Pack.Find("sword") is { Turned: true, At: { X: 7, Y: 4 } }, $"{_player.Pack.Find("sword")}");
+        Check("Turned and laid inside the pack", _player.Pack.Find("sword") is { Turned: true } laid && laid.At == corner, $"{_player.Pack.Find("sword")}");
         await Picture("worn-screen");
         await Press("ui_cancel");
         await Process(4);
@@ -209,6 +211,58 @@ public partial class PackTest : Node
         Check("The items page has the orb that was taken, and not the other", orbs != null && _player.Wheel.Items.Any(i => i?.Id == "orb_sonar") && !_player.Wheel.Items.Any(i => i?.Id == "orb_lidar"));
         Input.ActionRelease("grapple_throw");
         await Frames(3);
+    }
+
+    private async Task Bags()
+    {
+        foreach (string id in _player.Pack.All.Select(l => l.Id).ToArray()) _player.Discard(id);
+        _player.Discard("backpack");
+        _player.Discard("belt");
+        Check("With no bag there are the pockets, and no sword goes in them", _player.Places.Single().Id == "pockets" && !_player.Pocket(Kind("sword")) && _player.Pocket(Kind("knife")));
+        Check("A thigh pouch takes small things", _player.Pocket(Kind("thigh_pouch")) && _player.Places.Count() == 2);
+        _player.Pocket(Kind("light_pack"));
+        Check("A light pack takes one long thing across it", _player.Pocket(Kind("sword")) && _player.PlaceOf("sword").Id == "back");
+        _player.Pocket(Kind("backpack"));
+        Check("A backpack instead of it keeps what was there", !_player.Has("light_pack") && _player.PlaceOf("sword").Id == "back" && _player.Places.Count() == 6, string.Join(' ', _player.Places.Select(p => p.Id)));
+        _player.Pocket(Kind("belt"));
+        _player.Pocket(Kind("mace"));
+        _player.Pocket(Kind("orb_lidar"));
+        await Frames(5);
+        var gear = _player.Weapons.Skeleton.GetChildren().Where(c => c.Name.ToString().StartsWith("Gear_")).Select(c => c.Name.ToString()[5..]).ToArray();
+        Check("Bags and what hangs outside are on the body, and not what is stowed", new[] { "backpack", "belt", "thigh_pouch", "sword", "mace" }.All(gear.Contains) && !gear.Contains("knife"), string.Join(' ', gear));
+        await Shoot("gear-back", _player.GlobalPosition + new Vector3(-1.9f, 1.4f, 0.7f), _player.GlobalPosition + Vector3.Up * 0.95f, true);
+        await Shoot("gear-front", _player.GlobalPosition + new Vector3(1.7f, 1.3f, -1f), _player.GlobalPosition + Vector3.Up * 0.95f, true);
+        var screen = PackScreen.Open(_player);
+        await Process(6);
+        await Picture("bags-screen");
+        await Press("ui_cancel");
+        await Process(4);
+    }
+
+    private async Task Tied()
+    {
+        _player.UseClass("Fighter");
+        _player.Discard("sword");
+        _player.Discard("mace");
+        _player.Pocket(Kind("roped"));
+        await Frames(5);
+        var rope = Classes.Carried.First(i => i.Id == "roped");
+        Classes.Hold(rope);
+        await Frames(30);
+        LooseWeapon.Drops.Real = true;
+        int Loose() => GetTree().Root.FindChildren("*", "", true, false).OfType<LooseWeapon>().Count();
+        int before = Loose();
+        ClassController.KnockLoose(Classes.Self);
+        await Frames(20);
+        Check("Knocked out of the hand, the roped sword is hauled, not dropped", !Classes.SwordOut && Loose() == before && _player.SwordArms.Hauling, $"{Loose() - before} loose");
+        if (_out != null)
+        {
+            var side = _player.GlobalTransform * new Vector3(0.3f, 1.5f, -3.2f);
+            await Shoot("hauled", side, _player.GlobalPosition + Vector3.Up * 0.8f, true);
+        }
+        await Frames((int)(ClassController.ReelTime * 60f) + 30);
+        Check("And is back, the same one", !_player.SwordArms.Hauling && Classes.Sword.Item == rope && Classes.Carried.Contains(rope));
+        LooseWeapon.Drops.Real = false;
     }
 
     // From a camera of its own, without what is drawn over the game

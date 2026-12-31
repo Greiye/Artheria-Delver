@@ -7,6 +7,17 @@ namespace SteamGarage;
 // One part that comes off. Behind: what must be off before it comes off or goes on. On: what must be on before it goes on.
 public sealed record PartInfo(string Id, string Label, string Group, string About, int Price, int Bolts, Vector3 Out, string[] Behind, string[] On, bool HoldsSteam = false, bool NeededToRoll = false);
 
+// What a part is made of. Wears: how fast it wears and breaks. Better: the share of the part's best gain that it gives
+public sealed record PartTier(string Name, float Wears, float Better, float Price, Color Ink, Color Metal)
+{
+    public static readonly IReadOnlyList<PartTier> All =
+    [
+        new("Iron", 1f, 0f, 1f, new(0.93f, 0.89f, 0.81f), Colors.White),
+        new("Steel", 0.6f, 0.5f, 2.5f, new(0.62f, 0.8f, 0.97f), new(0.72f, 0.8f, 0.9f)),
+        new("Masterwork", 0.35f, 1f, 6f, new(1f, 0.79f, 0.33f), new(1f, 0.74f, 0.3f)),
+    ];
+}
+
 // The steam wagon's parts, in the order the list shows them, and which meshes each is
 public static class WagonParts
 {
@@ -15,6 +26,22 @@ public static class WagonParts
     private static readonly string[] EndNames = { "front left", "front right", "rear left", "rear right" };
 
     public static readonly IReadOnlyDictionary<string, PartInfo> All = Build();
+
+    // What the best of a part gains, and in what. The others only last longer
+    private static readonly Dictionary<string, (float By, string What)> Gains = new()
+    {
+        ["chimney"] = (0.05f, "heat from the fire"), ["smokebox"] = (0.05f, "heat from the fire"), ["tubes"] = (0.15f, "heat from the fire"), ["grate"] = (0.15f, "heat from the fire"),
+        ["valves"] = (0.1f, "pull"), ["piston_l"] = (0.15f, "pull on its side"), ["piston_r"] = (0.15f, "pull on its side"), ["engine"] = (0.1f, "pull"), ["crank"] = (0.03f, "pull"), ["chain"] = (0.03f, "pull"),
+        ["pump"] = (0.4f, "water a second"), ["tank"] = (0.5f, "water carried"), ["steering"] = (0.3f, "turning speed"), ["wheel"] = (0.1f, "grip"), ["brake"] = (0.3f, "braking"),
+    };
+    private static (float By, string What) GainOf(string id) => Gains.TryGetValue(id.StartsWith("wheel_") ? "wheel" : id.StartsWith("brake_") ? "brake" : id, out var gain) ? gain : default;
+    public static float Gain(string id, int tier) => 1f + GainOf(id).By * PartTier.All[tier].Better;
+    public static string Says(string id, int tier)
+    {
+        var (made, (by, what)) = (PartTier.All[tier], GainOf(id));
+        string lasts = made.Wears == 1f ? "Ordinary wear" : $"Wears {(1f - made.Wears) * 100f:0}% slower";
+        return by * made.Better == 0f ? lasts : $"{lasts}, {by * made.Better * 100f:0.#}% more {what}";
+    }
 
     private static Dictionary<string, PartInfo> Build()
     {

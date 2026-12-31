@@ -23,6 +23,7 @@ public partial class PackFigure : SubViewportContainer
     private ArmsOut _arms;
     private Armor[] _on = [];
     private bool _head;
+    private PackGear _gear;
     private Vector3 _eye = Whole;
     private static readonly Vector3 Whole = new(0f, 0.95f, 4.1f), OnBody = new(0f, 1.08f, 3.1f), OnHead = new(0f, 1.58f, 1.5f);
 
@@ -43,7 +44,13 @@ public partial class PackFigure : SubViewportContainer
         _skeleton = (Skeleton3D)_body.FindChildren("*", "Skeleton3D", true, false)[0];
         _skeleton.AddChild(_arms = new ArmsOut { Name = "ArmsOut" });
         Wear(Worn(null));
+        AddChild(_gear = new PackGear());
+        Gear();
+        Player.PackChanged += Gear;
+        TreeExiting += () => Player.PackChanged -= Gear;
     }
+
+    private void Gear() => _gear.Wear(_skeleton, Player.Bags, Player.Outside);
 
     public void Present(bool head) => (Shown, _head, _body.Rotation) = (ShowFor, head, Vector3.Zero);
 

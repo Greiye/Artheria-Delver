@@ -15,7 +15,7 @@ public partial class PackFilm : Node
         var player = map.GetNode<DemoPlayer>("Player");
         player.Enemies = false;
         await Frames(10);
-        foreach (string id in new[] { "sword", "axe", "halberd", "orb_sonar", "orb_lidar", "leather_suit", "plate_suit", "plate_helmet" }) player.Pocket(PackKind.Named(id));
+        foreach (string id in new[] { "backpack", "sword", "axe", "halberd", "orb_sonar", "orb_lidar", "leather_suit", "plate_suit", "plate_helmet" }) player.Pocket(PackKind.Named(id));
         _view = PackScreen.Open(player).View;
         await Frames(30);
         Vector2 On(string id) => _view.Middle(player.Pack.Find(id).Value.At + Vector2I.Down);

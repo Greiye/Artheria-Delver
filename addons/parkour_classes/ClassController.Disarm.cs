@@ -42,7 +42,8 @@ public partial class ClassController
         return what;
     }
 
-    private float SwordBack => LooseWeapon.Drops.Real ? LooseWeapon.Drops.Spare : FetchTime;
+    public const float ReelTime = 1.2f;       // seconds to haul a tied sword back
+    private float SwordBack => Sword.Kind.Tied ? ReelTime : LooseWeapon.Drops.Real ? LooseWeapon.Drops.Spare : FetchTime;
 
     private string LoseWeapon()
     {
@@ -51,7 +52,7 @@ public partial class ClassController
         if (Sword.Drawn)
         {
             (SwordOut, SwordGone, Sword.Drawn) = (false, SwordBack, false);
-            if (real)
+            if (real && !Sword.Kind.Tied)
             {
                 LooseWeapon.Drop(Self, Lost(Self, Sword.Item));
                 Sword.Item = Sword.Item.Another(true);
@@ -66,6 +67,7 @@ public partial class ClassController
             Weapons?.Draw(Weapon.None);
             Disarmed = real ? LooseWeapon.Drops.Spare : PickUpTime;
         }
+        if (Sword.Kind.Tied && what == "sword") Sword.Yank();
         Striker.Cancel();
         Self.Guarding = false;
         Say($"Lost the {what}");

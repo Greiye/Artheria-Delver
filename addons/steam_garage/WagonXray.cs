@@ -36,7 +36,7 @@ public sealed class WagonXray
         (_wagon, _parts, _insides) = (wagon, parts, wagon.Model.GetNode<WagonInsides>("Insides"));
         var mine = parts.Meshes.Values.SelectMany(m => m).ToHashSet();
         _body = wagon.Model.Parts.Values.Where(m => !mine.Contains(m)).ToList();
-        foreach (var mesh in _body.Concat(mine)) _own[mesh] = (mesh.MaterialOverride, mesh.CastShadow);
+        foreach (var mesh in _body.Concat(mine)) _own[mesh] = (mine.Contains(mesh) && mesh != wagon.Model.Parts["fire"] ? null : mesh.MaterialOverride, mesh.CastShadow);
         _shell.Shader = Glass;
         _shell.SetShaderParameter("tint", new Color(0.25f, 0.65f, 1f));
         _shell.SetShaderParameter("edge", 0.3f);
@@ -96,7 +96,7 @@ public sealed class WagonXray
         foreach (var mesh in _parts.Meshes[id])
         {
             mesh.Visible = id != Sliding;
-            mesh.MaterialOverride = look ?? _own[mesh].Look;
+            mesh.MaterialOverride = look ?? _own[mesh].Look ?? _parts.Look(id);
             mesh.MaterialOverlay = look != null || !(on || picked || now < 0.85f) ? null : overlay;
             mesh.CastShadow = look != null ? GeometryInstance3D.ShadowCastingSetting.Off : _own[mesh].Shadow;
         }

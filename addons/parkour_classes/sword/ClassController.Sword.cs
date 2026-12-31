@@ -138,7 +138,7 @@ public partial class ClassController
     private void TickSword(float dt)
     {
         if (Kit.Fences && Pad != null) Wear();
-        if (SwordGone > 0f && !Self.MissesWeapon && (SwordGone = Mathf.Max(0f, SwordGone - dt)) <= 0f && Kit.Fences && InCombat) SwordOut = true;
+        if (SwordGone > 0f && !Self.MissesWeapon && (SwordGone = Mathf.Max(0f, SwordGone - dt)) <= 0f && (Kit.Fences || Sword.Kind.Tied) && InCombat) SwordOut = true;
         ReadDraw(dt);
         // A broken sword arm, or crawling, puts it away
         if (SwordOut && (Self.Limp(BodyZone.RightArm) || Self.Crawling || (Self.HasSmall && Self.Parts.Gone(Small.RightHand))))
@@ -193,7 +193,11 @@ public partial class ClassController
     private void Wear()
     {
         if (Self.Holding != null && Self.Holding == Sword.Item && Self.Armed && Self.IsAlive) return;
-        if (_worn && Sword.Drawn && Self.IsAlive) (SwordOut, SwordGone, Sword.Item) = (false, FetchTime, Sword.Item.Another(true));
+        if (_worn && Sword.Drawn && Self.IsAlive)
+        {
+            if (Sword.Kind.Tied) { (SwordOut, SwordGone) = (false, ReelTime); Sword.Yank(); }
+            else (SwordOut, SwordGone, Sword.Item) = (false, FetchTime, Sword.Item.Another(true));
+        }
         _worn = SwordOut && InCombat && Self.IsAlive;
         (Self.Armed, Self.Holding) = _worn ? (true, Sword.Item) : (false, null);
     }

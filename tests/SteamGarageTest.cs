@@ -138,6 +138,56 @@ public partial class SteamGarageTest : OpenWorldProbe
         await Frames(2);
     }
 
+    private async Task Tiers()
+    {
+        async Task<(float Speed, float Stop, float Up)> Run(int tier)
+        {
+            var (one, its) = await Fresh();
+            foreach (string id in WagonParts.All.Keys) its.Make(id, tier);
+            await Goes(one, 1f, 3f);
+            float early = one.RoadSpeed, up = 1f;
+            await Goes(one, 1f, 14f);
+            float speed = one.RoadSpeed, from = one.Position.Z;
+            await Goes(one, -1f, 12f, () => one.RoadSpeed < 0.3f);
+            float stop = (from - one.Position.Z) / (speed * speed);
+            await Goes(one, 1f, 8f);
+            one.Steer = 1f;
+            await Goes(one, 1f, 5f, () => { up = Mathf.Min(up, one.GlobalBasis.Y.Y); return false; });
+            return (early, stop, up);
+        }
+        var (iron, steel, best) = (await Run(0), await Run(1), await Run(2));
+        Check("each tier gets away faster than the last", steel.Speed > iron.Speed * 1.05f && best.Speed > steel.Speed * 1.05f, $"{iron.Speed:0.0}, {steel.Speed:0.0}, {best.Speed:0.0} m/s after 3 s");
+        Check("and stops shorter", steel.Stop < iron.Stop && best.Stop < steel.Stop, $"{iron.Stop:0.000}, {steel.Stop:0.000}, {best.Stop:0.000} m per (m/s)²");
+        Check("the best still stays on its wheels in a hard turn", best.Up > 0.94f, $"up {best.Up:0.000}");
+
+        var (wagon, parts) = await Fresh();
+        foreach (string id in new[] { "tubes", "grate" }) parts.Make(id, 2);
+        var plain = new Boiler();
+        foreach (var boiler in new[] { plain, wagon.Boiler }) { boiler.Load(plain.Save() with { Heat = 140f }); for (int i = 0; i < 300; i++) boiler.Step(0.1f, 0f, 0.5f); }
+        Check("better tubes and grate raise steam faster", wagon.Boiler.Pressure > plain.Pressure + 0.5f, $"{plain.Pressure:0.0} and {wagon.Boiler.Pressure:0.0} bar");
+        parts.Damage("tubes", 0.4f); parts.Damage("tank", 0.4f);
+        Check("masterwork takes a third of the damage", Mathf.IsEqualApprox(1f - parts.Now("tubes"), 0.14f, 0.002f) && Mathf.IsEqualApprox(1f - parts.Now("tank"), 0.4f, 0.002f), $"{parts.Now("tubes"):0.00}, {parts.Now("tank"):0.00}");
+
+        parts.Make("tank", 2);
+        wagon.Boiler.TakeWater(1000f);
+        float holds = wagon.Boiler.Tank;
+        parts.Remove("pump"); parts.Remove("tank");
+        int paid = 0;
+        parts.Charge = (cost, _) => { paid = cost; return true; };
+        parts.Replace("tank", 1); parts.Fit("tank");
+        wagon.Boiler.TakeWater(1000f);
+        Check("a bigger tank holds more, and costs more", holds > 224f && wagon.Boiler.Tank is > 186f and < 189f && paid == 250 && parts.Now("tank") == 1f, $"{holds:0}, {wagon.Boiler.Tank:0} kg, {paid} paid");
+        Check("steel and masterwork show on the wagon, iron as before", parts.Meshes["tank"][0].MaterialOverride != null && parts.Meshes["chimney"][0].MaterialOverride == null && wagon.Model.Parts["fire"].MaterialOverride != null);
+
+        var kept = (Godot.Collections.Dictionary)Json.ParseString(Json.Stringify(parts.Save()));
+        var (_, other) = await Fresh();
+        other.Load(kept);
+        Check("the tiers are saved", other.Tier("tank") == 1 && other.Tier("tubes") == 2 && other.Tier("chimney") == 0);
+        foreach (var part in kept.Values) part.AsGodotArray().RemoveAt(3);
+        other.Load(kept);
+        Check("and a save from before them is iron", WagonParts.All.Keys.All(id => other.Tier(id) == 0) && !other.Fitted("pump"));
+    }
+
     private void Key(Key key, bool down) => GetViewport().PushInput(new InputEventKey { PhysicalKeycode = key, Pressed = down });
     private void Pad(JoyButton button, bool down = true) => GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = button, Pressed = down });
 
@@ -180,7 +230,9 @@ public partial class SteamGarageTest : OpenWorldProbe
         await Until(() => !parts.Fitted("chimney"), 5f);
         Key(Godot.Key.Space, false);
         Check("held it comes off", !parts.Fitted("chimney") && !garage.IsWorking);
+        Pad(JoyButton.DpadRight);
         Pad(JoyButton.RightShoulder);
+        Check("the tier is picked for a new part", garage.Choice == 1 && parts.Tier("chimney") == 1);
         Pad(JoyButton.A);
         await Until(() => parts.Fitted("chimney"), 5f);
         Pad(JoyButton.A, false);
@@ -207,7 +259,7 @@ public partial class SteamGarageTest : OpenWorldProbe
         Key(Godot.Key.Escape, true); Key(Godot.Key.Escape, true);
         await Frames(60);
         Check("left again, all as it was", !garage.IsOpen && !Player.Reading && GetViewport().GetCamera3D() == camera && wagon.GlobalTransform.Origin.DistanceTo(stood.Origin) < 0.03f && wagon.Parked && wagon.Boiler.Pressure > steam - 1f && wagon.Boiler.Lit, $"{wagon.GlobalTransform.Origin.DistanceTo(stood.Origin):0.000} m off, {wagon.Boiler.Pressure:0.0} bar");
-        Check("and nothing of the garage is left on it", !wagon.Model.GetNode<WagonInsides>("Insides").Parts.Values.SelectMany(m => m).Any(m => m.Visible) && wagon.Model.Parts.Values.All(m => m.Visible && m.MaterialOverlay == null));
+        Check("and nothing of the garage is left on it", !wagon.Model.GetNode<WagonInsides>("Insides").Parts.Values.SelectMany(m => m).Any(m => m.Visible) && wagon.Model.Parts.Values.All(m => m.Visible && m.MaterialOverlay == null) && wagon.Model.Parts["chimney"].MaterialOverride == parts.Look("chimney") && wagon.Model.Parts["boiler"].MaterialOverride == null);
 
         // Hurt in the middle of it
         await Frames(30);
@@ -239,6 +291,7 @@ public partial class SteamGarageTest : OpenWorldProbe
     {
         await Taking();
         await Wear();
+        await Tiers();
         await Working();
     }
 }

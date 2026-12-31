@@ -71,7 +71,7 @@ public partial class SwordArms : Node
     {
         float heft = Sword.Kind.Heft, length = Sword.Kind.Tip;
         Vector3 end = pose.Origin - pose.Basis.Z * length;
-        if (!_trailing || dt <= 0f) (_hilt, _end, _hiltSpeed, _endSpeed, _trailing, _was, _sway, _swaySpeed, _loose) = (pose.Origin, end, Vector3.Zero, Vector3.Zero, true, end, Vector3.Zero, Vector3.Zero, 0f);
+        if (!_trailing || dt <= 0f) (_hilt, _end, _hiltSpeed, _endSpeed, _trailing, _was, _sway, _swaySpeed, _loose, _breath) = (pose.Origin, end, Vector3.Zero, Vector3.Zero, true, end, Vector3.Zero, Vector3.Zero, 0f, 0f);
         dt = Mathf.Min(dt, 1f / 30f);
         static void Spring(ref Vector3 at, ref Vector3 speed, Vector3 to, float hertz, float most, float dt)
         {

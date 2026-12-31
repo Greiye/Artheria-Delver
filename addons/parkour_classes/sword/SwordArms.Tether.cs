@@ -7,24 +7,24 @@ namespace ParkourClasses;
 public partial class SwordArms
 {
     private readonly MeshInstance3D[] _cord = new MeshInstance3D[8];
-    private Node3D _loose;
+    private Node3D _tied;
     private Vector3 _thrown, _lands;
     private float _hauled;
     private int _wrist = -1;
 
-    public bool Hauling => IsInstanceValid(_loose);
-    public Vector3 Loose => _loose.GlobalPosition;
+    public bool Hauling => IsInstanceValid(_tied);
+    public Vector3 Loose => _tied.GlobalPosition;
 
     // Out of the hand: it swings out to the end of its line and comes back
     public void Haul()
     {
         if (Mesh == null || Hauling) return;
         var body = Sword.Fighter.Body;
-        _loose = Sword.Kind.Model();
-        _loose.TopLevel = true;
-        AddChild(_loose);
-        _loose.GlobalTransform = Mesh.GlobalTransform.Orthonormalized();
-        _thrown = _loose.GlobalPosition;
+        _tied = Sword.Kind.Model();
+        _tied.TopLevel = true;
+        AddChild(_tied);
+        _tied.GlobalTransform = Mesh.GlobalTransform.Orthonormalized();
+        _thrown = _tied.GlobalPosition;
         _lands = body.GlobalPosition + body.GlobalBasis.X * (Left ? -1.5f : 1.5f) - body.GlobalBasis.Z * 0.6f + Vector3.Up * 0.05f;
         _hauled = 0f;
     }
@@ -42,22 +42,22 @@ public partial class SwordArms
         if (Hauling)
         {
             _hauled += delta / ClassController.ReelTime;
-            if (_hauled >= 1f || !Sword.Fighter.IsAlive) { _loose.QueueFree(); _loose = null; }
+            if (_hauled >= 1f || !Sword.Fighter.IsAlive) { _tied.QueueFree(); _tied = null; }
             else
             {
                 // Out and down for a third of the time, then hauled in
                 float t = _hauled;
-                _loose.GlobalPosition = t < 0.35f
+                _tied.GlobalPosition = t < 0.35f
                     ? _thrown.Lerp(_lands, t / 0.35f) + Vector3.Up * 2f * (t / 0.35f) * (1f - t / 0.35f)
                     : _lands.Lerp(Mesh.GlobalPosition, Mathf.SmoothStep(0f, 1f, (t - 0.35f) / 0.65f)) + Vector3.Up * Mathf.Sin((t - 0.35f) / 0.65f * Mathf.Pi) * 0.5f;
-                _loose.Rotate(Vector3.Up, delta * 9f);
+                _tied.Rotate(Vector3.Up, delta * 9f);
             }
         }
         bool shown = _wrist >= 0 && Sword.Kind.Tied && (Sword.Drawn || Hauling) && Skeleton.IsVisibleInTree();
         foreach (var piece in _cord) piece.Visible = shown;
         if (!shown) return;
         Vector3 from = Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(_wrist).Origin;
-        var sword = Hauling ? _loose : Mesh;
+        var sword = Hauling ? _tied : Mesh;
         Vector3 to = sword.GlobalTransform * (Vector3.Back * 0.12f);      // the pommel
         float sag = Hauling ? 0.05f : 0.18f;
         Vector3 At(float t) => from.Lerp(to, t) + Vector3.Down * sag * 4f * t * (1f - t);

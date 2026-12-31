@@ -17,13 +17,24 @@ public partial class DemoPlayer
     private void SetUpOrbs()
     {
         AddChild(Orbs = new SpellOrbRig());
-        _orbItems = [null, new WeaponItem { Id = "orb_sonar", Name = "Sonar Orb", Slot = Weapon.None }, new WeaponItem { Id = "orb_lidar", Name = "Lidar Orb", Slot = Weapon.None }, null, null];      // the last two are worn: SetUpRope
+        CarryOrbs(AllOrbs);
         Orbs.Lidar.Mask = Motor.WorldMask | Combatant.FighterLayer;
         Orbs.Lidar.Exclude = [GetRid()];
         Orbs.Lidar.IsFoe = what => what is CombatDummy { Combatant: { IsAlive: true, Team: not 0 } };
         Orbs.Foes = FoesInEarshot;
         PadLayout.Register(UseOrbAction, axis: JoyAxis.TriggerRight, mouse: MouseButton.Left);
         PadLayout.Register(WheelPageAction, JoyButton.RightShoulder, key: Key.R);
+    }
+
+    private static readonly WeaponItem[] AllOrbs = [new WeaponItem { Id = "orb_sonar", Name = "Sonar Orb", Slot = Weapon.None }, new WeaponItem { Id = "orb_lidar", Name = "Lidar Orb", Slot = Weapon.None }];
+
+    // Only these on the items page. The last two places are for what is worn: SetUpRope
+    private void CarryOrbs(WeaponItem[] orbs)
+    {
+        _orbItems = [null, .. orbs, null, null];
+        NameGear();
+        if (KindOf(_last) != OrbKind.None && !orbs.Contains(_last)) _last = null;
+        if (Orbs.Held != OrbKind.None && HeldOrbItem == null) EquipOrb(OrbKind.None);
     }
 
     // Every foe's feet within the ping's reach, dummies included

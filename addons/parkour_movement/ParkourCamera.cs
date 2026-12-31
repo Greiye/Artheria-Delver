@@ -98,6 +98,7 @@ public partial class ParkourCamera : Node3D
     // How far the aim is off just now, radians right and up. It turns the view too, so what is under the dot is what gets hit.
     public Vector2 Sway { get; private set; }
     public float SwayScale { get; set; } = 1f;      // set by the host, for a hand that is new to its weapon or used to it
+    public float Tremble { get; set; }              // 0..1, a shaking hand
     private float _swayTime, _swaySize;
 
     private void UpdateSway(float dt)
@@ -113,12 +114,14 @@ public partial class ParkourCamera : Node3D
             if (Motor.OneHanded) size *= 1.5f;
             if (Aiming) size *= 0.85f;
             size *= SwayScale;
+            size += 3f * Tremble;
         }
         _swaySize = Mathf.Lerp(_swaySize, size, 1f - Mathf.Exp(-4f * dt));
         _swayTime += dt * (1f + (Motor?.Exertion ?? 0f));
         float t = _swayTime;
         Sway = new Vector2(Mathf.Sin(t * 0.9f) + 0.55f * Mathf.Sin(t * 2.3f + 1f) + 0.18f * Mathf.Sin(t * 6.1f), 0.8f * Mathf.Sin(t * 1.3f + 2f) + 0.5f * Mathf.Sin(t * 2.9f) + 0.18f * Mathf.Sin(t * 5.3f + 1f))
             * Mathf.DegToRad(SwayDegrees * _swaySize) * 0.6f;
+        if (Tremble > 0f && size > 0f) Sway += new Vector2(Mathf.Sin(t * 31f) + 0.5f * Mathf.Sin(t * 47f), Mathf.Sin(t * 37f + 1f) + 0.5f * Mathf.Sin(t * 53f)) * Mathf.DegToRad(SwayDegrees * 0.5f * Tremble);
     }
 
     public float Pitch => _pitch;

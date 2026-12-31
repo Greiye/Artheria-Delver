@@ -48,6 +48,14 @@ public sealed record HitInfo
     public float Slow { get; init; }
     public float Root { get; init; }
     public float Burn { get; init; }
+    public float Shock { get; init; }               // muscles locked. Goes on to everyone wet close by
+
+    // Shares, 0 to 1
+    public float Wet { get; init; }
+    public float Chill { get; init; }               // at 1 in all they freeze
+    public float Wind { get; init; }                // cold air: chills the wet, and does nothing to the dry
+    public float Fright { get; init; }
+
     public float Floor { get; init; }               // knocked onto the back
 }
 

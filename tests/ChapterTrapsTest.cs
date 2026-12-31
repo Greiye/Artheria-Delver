@@ -156,6 +156,7 @@ public partial class ChapterTrapsTest : Node
         StoneFloor.Mend(_chapter);
         await Frames(5);
         Check("They are back with the floor", Spikes() == spikes, $"{Spikes()}");
+        Clear();        // the runner, set off by the walk to the plates: only the traps are asked about here
         Put(0.6f, -11.9f, 24.5f);
         await Frames(420);
         Check("The quick way is clear of all of them", _struck == 0 && Self.Health == Self.MaxHealth, $"{_struck}, health {Self.Health} of {Self.MaxHealth} at {At}, last {_last}");

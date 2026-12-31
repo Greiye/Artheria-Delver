@@ -36,7 +36,7 @@ public partial class Combatant
         return all == "" ? "" : char.ToUpper(all[0]) + all[1..];
     }
 
-    internal float HurtPace => Wounds.Pace * (HasOrgans ? Organs.Pace : 1f) * (HasSmall ? Parts.Pace : 1f);
+    internal float HurtPace => Statuses.Pace * Wounds.Pace * (HasOrgans ? Organs.Pace : 1f) * (HasSmall ? Parts.Pace : 1f);
     private int LegsGone { get { int n = 0; foreach (var leg in Wounds.Legs) if (Wounds.Broken(leg) || (HasSmall && Parts.Useless(leg))) n++; return n; } }
 
     // How much of what is out there it sees: 1 with both eyes, 0 with none
@@ -220,7 +220,7 @@ public partial class Combatant
         Health = Least;
         if (IsAlive) { Unbalance(Poise, 0.8f); return; }        // too tough for that
         Organs.TellKilled(this, organ);
-        if (tell) { Guarding = false; Died?.Invoke(); }
+        if (tell) { Guarding = false; Falls(); Died?.Invoke(); }
     }
     public event Action Grave;
 

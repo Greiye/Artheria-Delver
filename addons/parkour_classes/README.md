@@ -660,3 +660,17 @@ where boundary discipline matters most.
 ## Overlays
 
 `PadOverlay` draws the gamepad with what each button does right now. It asks the `PadPanel` for the class's slots, so a new class needs nothing; `HostNow` gives it the sticks, D-pad and menu buttons. `BodyOverlay` draws a `Combatant`'s body, coloured by its `Wounds`. A new part (eyes, jaw, an organ) is one more `BodyRegion` in `BodyOverlay.Regions`: a name, an SVG path on `BodyArt`'s page, where its label points, and a function giving its `RegionState`. It names keys instead of buttons while the keyboard is in use. Both are off until `SetDisplayed(true)`, and don't process while hidden. The demo wires them in `demo/DemoPlayer.Overlays.cs` (F1, F2, or the pause menu), with the gamepad on from the start.
+
+## Status effects and fear
+
+`Statuses` holds what a `Combatant` is under: one row per `Condition` (what it does to pace, stamina regrowth and blows), with the time and strength left in arrays, so nothing is allocated in a fight. Elements act on each other in `Combatant.Statuses.cs`:
+
+- `Ignite`, `Soak`, `Chill`, `Shock` start one; `HitInfo.Shock`, `Wet` and `Chill` do it from a blow, `HitInfo.Wind` chills only the wet.
+- Water puts out fire, cold bites twice as hard on the wet, full cold freezes, a jolt jumps between the wet nearby. `Smother` is the roll, `Struggle` a button pressed in the ice.
+- `StatusLook` shows it all on the body.
+
+A new effect is a `Condition`, its `StatusRule`, and what starts it.
+
+Fear (`Combatant.Fear.cs`) is a number from 0 to 1 that no screen shows: it shakes the hands, blade and camera. `FearTrait` sets how easily it rises, `FearRules` what raises it. An enemy at 1 is no longer an enemy: it runs, and is gone once something solid is between you (`EnemyBrain.Fear.cs`; `EnemyTuning.Flees` turns it off). Cornered, it gives up.
+
+Test: `res://tests/status_test.tscn`. Pictures: `res://tests/status_shots.tscn`.

@@ -39,7 +39,7 @@ public sealed partial class EnemyBrain
 
     // --- Noises
 
-    internal bool Listens => Self.IsAlive && Foe == null && _squad.Leader == null && Tuning is { Noises: true, Chase: true } && Mind != null && GodotObject.IsInstanceValid(Self.Body) && Self.Body.IsInsideTree();
+    internal bool Listens => Self.IsAlive && !Self.Routed && Foe == null && _squad.Leader == null && Tuning is { Noises: true, Chase: true } && Mind != null && GodotObject.IsInstanceValid(Self.Body) && Self.Body.IsInsideTree();
 
     internal void Hear(Vector3 at, float strength)
     {

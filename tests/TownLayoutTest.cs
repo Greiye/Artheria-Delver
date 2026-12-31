@@ -174,6 +174,7 @@ public partial class TownLayoutTest : OpenWorldProbe
         }
         // The wheel chooses, R3 brings it out
         Player.UseClass("Monk");
+        Player.CarrySteered("sword", ParkourWeapons.WeaponFamiliarity.Knife, "axe");
         await Stand(Street);
         Send(JoyButton.DpadRight, true);
         await Frames(25);

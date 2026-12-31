@@ -272,7 +272,7 @@ public partial class SoldierAnimator : Node
         ClimbPose.Add(skeleton, motor);
         var ik = new HandIK();
         skeleton.AddChild(ik);
-        skeleton.AddChild(Sway = new HandSway { Amount = WeaponWeight, Tired = () => Mathf.Max(motor.Exertion, 1f - Player.Classes.Self.Stamina / Player.Classes.Self.FullStamina), Grip = () => motor.LimitedGrip && motor.IsGripping ? motor.Grip : 1f });
+        skeleton.AddChild(Sway = new HandSway { Amount = WeaponWeight, Tired = () => Mathf.Max(motor.Exertion, 1f - Player.Classes.Self.Stamina / Player.Classes.Self.FullStamina), Grip = () => Mathf.Min(motor.LimitedGrip && motor.IsGripping ? motor.Grip : 1f, Player.Classes.Self.Trembles) });
         skeleton.AddChild(legs);
         AddChild(_feet = new StepFeet { Motor = motor, Ik = legs, Inertia = _inertia });
         skeleton.AddChild(Legs = new LooseLegs { Motor = motor });

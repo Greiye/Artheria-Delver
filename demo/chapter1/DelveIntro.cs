@@ -290,8 +290,9 @@ public partial class DelveIntro : Node3D
             _patrons.Add(patron);
         }
 
-        // The island teacher at her corner table (Languages, just for fun: glyph
-        // chat and Japanese lessons, no hooks into the deal or the dungeon).
+        // The island teacher at her corner table (Languages: elven, which is a
+        // skill of the tree and written on the stone before the temple, and
+        // Japanese lessons, just for fun).
         // She is only made when the system is on, and she keeps out of the brawl.
         var languageMode = LanguageCornerRules.Mode(SystemRegistry.IsOn("languages"), LanguageCornerRules.ModeSetting);
         if (languageMode != LanguageMode.Off)
@@ -319,7 +320,7 @@ public partial class DelveIntro : Node3D
                 Name = "TeacherTalk", Range = 2.8f,
                 Prompt = () => languageMode switch
                 {
-                    LanguageMode.InWorld => "Chat in glyphs",
+                    LanguageMode.InWorld => "Talk in elven",
                     LanguageMode.Study => "Japanese lesson",
                     _ => "Talk — Chat / Lesson",
                 },
@@ -328,7 +329,7 @@ public partial class DelveIntro : Node3D
                 Act = () =>
                 {
                     Teacher.Face(Player.GlobalPosition);
-                    LanguagePanel = LanguageCornerPanel.Open(this, languageMode);
+                    LanguagePanel = LanguageCornerPanel.Open(this, languageMode, Player, Teacher);
                 },
             });
         }

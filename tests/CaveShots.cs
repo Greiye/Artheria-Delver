@@ -8,6 +8,7 @@ public partial class CaveShots : Node
     private static readonly (string Name, int Part, Vector3 From, Vector3 To, float Fov)[] Views =
     [
         ("f1_entry", 2, new(-3.6f, 3.4f, -32f), new(1.2f, 5.2f, 4f), 72f),
+        ("f1_stone", 2, new(-4.9f, 1.75f, -12.6f), new(-3.5f, 1.4f, -8.4f), 55f),
         ("f1_disc", 2, new(5.5f, 6.5f, -22f), new(-1f, 3f, -4f), 75f),
         ("f1_face", 2, new(6f, 3f, -6f), new(-20f, 7f, -16f), 70f),
         ("f1_house", 2, new(-6f, 3f, -20f), new(16f, 3f, -11f), 65f),

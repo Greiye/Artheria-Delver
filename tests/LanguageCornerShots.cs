@@ -2,6 +2,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using SkillTree;
 
 // Stills of the island teacher in her tavern corner and every page of the
 // corner conversation. Needs a window (xvfb-run and Vulkan).
@@ -26,10 +27,10 @@ public partial class LanguageCornerShots : Node
         }
         // A player mid-puzzle: every word seen twice, most guessed, a few hearts
         var who = new LanguageCharacter { Hearts = 2 };
-        for (int i = 0; i < LanguageCornerData.Scenes.Length; i++) who.See(i);
-        foreach (var w in LanguageCornerData.Words) who.Guess(w.Id, w.Gloss);
-        who.Guess("seek", "see");
-        who.Guess("see", "seek");
+        for (int i = 0; i < Elven.Scenes.Length; i++) who.See(i);
+        foreach (var w in Elven.Of(Elven.Greetings)) who.Guess(w.Id, w.Gloss);
+        who.Guess("yes", "please");
+        who.Guess("please", "yes");
         LanguageCornerStore.SaveCharacter(who);
         LanguageCornerStore.SaveMastery(new LanguageMastery { LessonSessions = 1 });
 
@@ -54,18 +55,21 @@ public partial class LanguageCornerShots : Node
         await Frames(30);
         await Shot("0_corner", new(2.6f, 2.1f, 62.4f), new(7f, 1f, 66.4f));
 
-        var panel = LanguageCornerPanel.Open(_intro, LanguageMode.Both);
+        var panel = LanguageCornerPanel.Open(_intro, LanguageMode.Both, _player, _intro.Teacher);
         await Frames(10);
         await Shot("1_menu");
         panel.ShowChat();
-        await Frames(10);
+        await Frames(60);
+        panel.ShowMenu();                                                       // again, without the first talk's note
+        panel.ShowChat();
+        await Frames(25);
         await Shot("2_chat");
         panel.ShowNotebook();
         await Frames(10);
         await Shot("3_notebook");
 
         // Page locked in, for the sentence reply
-        foreach (var w in LanguageCornerData.Words) panel.Character.Validated.Add(w.Id);
+        foreach (var w in Elven.Words) panel.Character.Validated.Add(w.Id);
         panel.ShowSentence();
         await Frames(10);
         await Shot("4_sentence");
@@ -75,7 +79,22 @@ public partial class LanguageCornerShots : Node
         panel.ShowKana();
         await Frames(10);
         await Shot("6_kana");
+        foreach (string g in new[] { Elven.Greetings, Elven.Things, Elven.Warnings }) foreach (var w in Elven.Of(g)) panel.Character.Validated.Remove(w.Id);
+        _player.Learning.GiveWords(Elven.Things);
         panel.Close();
+        await Frames(5);
+        var stone = LanguageCornerPanel.Read(_intro, _player, Elven.TempleStone);
+        await Frames(10);
+        await Shot("7_stone_page");
+        stone.Close();
+        await Frames(5);
+        var tree = SkillTreeScreen.Open(_player);
+        await Frames(10);
+        var words = SkillTreeData.Node(SkillTreeData.IdOfWords(Elven.Warnings));
+        typeof(SkillTreeScreen).GetProperty("Selected").SetValue(tree, words.Id);
+        tree.Look(new(words.X, words.Y), 1.3f);
+        await Frames(5);
+        await Shot("8_tree");
         GD.Print("language shots done, teacher made: ", _intro.Teacher != null);
         GetTree().Quit();
     }

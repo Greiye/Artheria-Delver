@@ -30,7 +30,8 @@ public sealed class SkillTreeLayout
         foreach (var d in disciplines)
         {
             int all = d.Nodes.Sum(n => 1 + _gains[n.Id].Count()), wedges = Math.Max(1, (int)MathF.Round(all / (float)PerWedge));
-            var parts = Share(d.Nodes, wedges * Roads);
+            // A few skills with nothing to improve in them, like a language, stay together on the nearest road
+            var parts = d.Nodes.Length <= 8 && all == d.Nodes.Length ? [[.. d.Nodes], .. Enumerable.Range(1, Roads - 1).Select(_ => new List<NodeDef>())] : Share(d.Nodes, wedges * Roads);
             for (int w = 0; w < wedges; w++) plots.Add([.. Enumerable.Range(0, Roads).Select(r => (d.Name, parts[r * wedges + w]))]);
         }
 

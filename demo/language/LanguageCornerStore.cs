@@ -17,14 +17,14 @@ public static class LanguageCornerStore
         var who = new LanguageCharacter();
         var saved = OptionsStore.ReadSection(Section);
         if (saved.TryGetValue("hearts", out var hearts)) who.Hearts = hearts.AsInt32();
-        if (saved.TryGetValue("scene", out var scene)) who.SceneAt = scene.AsInt32();
+        if (saved.TryGetValue("elven_scene", out var scene)) who.SceneAt = scene.AsInt32();
         foreach (string pair in List(saved, "guesses"))
         {
             var bits = pair.Split('=', 2);
             if (bits.Length == 2) who.Guesses[bits[0]] = bits[1];
         }
-        foreach (string id in List(saved, "validated")) who.Validated.Add(id);
-        foreach (string pair in List(saved, "seen"))
+        foreach (string id in List(saved, "validated")) if (Elven.Word(id) != null) who.Validated.Add(id);
+        foreach (string pair in List(saved, "elven_seen"))
         {
             var bits = pair.Split('=', 2);
             if (bits.Length == 2)
@@ -38,10 +38,10 @@ public static class LanguageCornerStore
         OptionsStore.WriteSection(Section, new Dictionary<string, Variant>
         {
             ["hearts"] = who.Hearts,
-            ["scene"] = who.SceneAt,
+            ["elven_scene"] = who.SceneAt,
             ["guesses"] = who.Guesses.Select(p => $"{p.Key}={p.Value}").ToArray(),
             ["validated"] = who.Validated.ToArray(),
-            ["seen"] = who.SeenIn.Select(p => $"{p.Key}={string.Join(",", p.Value.Order())}").ToArray(),
+            ["elven_seen"] = who.SeenIn.Select(p => $"{p.Key}={string.Join(",", p.Value.Order())}").ToArray(),
         });
 
     private static string[] List(Dictionary<string, Variant> saved, string key) =>

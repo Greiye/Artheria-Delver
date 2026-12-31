@@ -3,175 +3,211 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using ParkourClasses;
+using ParkourMovement;
 
-// Move-selection / skill-tree data and rules (see docs in the PR; spec:
-// Parkour-Movement-Move-Selection-Skill-Tree-Plan). Plain C# on purpose: the
-// rules are testable headless without a scene. No move cards, no deck: the
-// tree is the vocabulary, the loadout says which move each input performs.
+// The skill tree's nodes and rules. The nodes aren't written by hand: every class's buttons come from SkillBook, and the parkour moves from
+// MoveList, so a new class or move is in the tree by itself. No scene needed, so the rules can be tested headless.
 namespace SkillTree;
 
-public enum NodeKind { Move, Minor, Keystone }
-public enum AnimKind { Block, Jab, Cross, Hook, Uppercut, FrontKick, Roundhouse, ClinchThrow, SpearThrust, StaffSweep, SwordSlash, Vault, WallRun, Parry, Avoid }
+// Root: a discipline's first skill, what the rest grows from. Major costs two points
+public enum NodeKind { Root, Skill, Major }
 
-public sealed record MoveDef(string Id, string Name, string Blurb, AnimKind Anim,
-    int Startup, float Stamina, float Range, float GuardImpact, int AdvHit, int AdvGuard,
-    string Height, string[] Tags, string[] Icons);
+// Slot for a class's skill, Move for a parkour move. One of Needs has to be learned first, and Agility is what the body must have for it
+public sealed record NodeDef(string Id, string Discipline, NodeKind Kind, string Name, string Text, string[] Needs,
+    PadSlot? Slot = null, Maneuver? Move = null, int Agility = 0)
+{
+    public int Cost => Kind == NodeKind.Major ? 2 : 1;
+    public float X { get; internal set; }
+    public float Y { get; internal set; }
+}
 
-public sealed record NodeDef(string Id, string ClusterId, NodeKind Kind, string Name, string Blurb, int Cost,
-    float DX, float DY, string Effect = "");
-
-public sealed record ClusterDef(string Id, string Name, string Family, float X, float Y,
-    bool Fundamental, string Trainer, MoveDef Move, string[] Adjacent, string KeystoneName = "", string KeystoneBlurb = "");
+public sealed record DisciplineDef(string Name, string Type, string Trainer, NodeDef[] Nodes)
+{
+    public float X { get; internal set; }
+    public float Y { get; internal set; }
+    public NodeDef Root => Nodes[0];
+}
 
 public sealed class SkillTreeState
 {
-    public int Points = 12;
-    public HashSet<string> Owned = new() { "fundamentals.move" };   // blocking is known from the start
-    public HashSet<string> Taught = new();                          // clusters a trainer has taught
-    public Dictionary<string, string> Loadout = new();              // slot -> move id
+    public int Points = 30;                                         // to try things out with. The campaign starts at none
+    public int Agility = AgilityTable.Max;                          // of whoever learns
+    public bool Open;                                               // the training hall: everything is known, nothing to buy
+    public HashSet<string> Owned = new();
+    public HashSet<string> Taught = new();                          // disciplines a trainer has taught
     public List<(string NodeId, int Seq)> History = new();          // purchases, oldest first
     public int NextSeq = 1;
     public string LastMessage = "";
+
+    public bool Has(NodeDef n) => Open || n == SkillTreeData.Core.Root || Owned.Contains(n.Id);
+    public bool Knows(DisciplineDef d) => Open || d == SkillTreeData.Core || Taught.Contains(d.Name);
 }
 
 public static class SkillTreeData
 {
     public const int RespecWindow = 5;
-    public static readonly string[] Slots = ["Light", "Heavy", "Air", "After dodge"];
-    public static readonly string[] FilterTags = ["all", "low", "launcher", "airborne", "guard-break", "evasive", "tracking"];
+    public const string Movement = "Movement", Climbing = "Climbing", Parkour = "Parkour", Freerunning = "Free-running";
 
-    private static MoveDef M(string id, string name, string blurb, AnimKind anim, int startup, float stam,
-        float range, float guard, int advHit, int advGuard, string height, string[] tags, string[] icons) =>
-        new(id, name, blurb, anim, startup, stam, range, guard, advHit, advGuard, height, tags, icons);
-
-    // Kinship geography: fist beside kick with grappling on the border,
-    // spear beside staff, parkour and free running their own clusters near
-    // the center, parry/avoid below the fundamentals.
-    public static readonly ClusterDef[] Clusters =
+    // What each move grows out of. Its set's first line is where that set begins
+    private static readonly (Maneuver Move, Maneuver? From)[] Roots =
     [
-        new("fundamentals", "Delver Fundamentals", "Delver", 500, 350, true, "",
-            M("block", "Block", "Guard high, mid or low. Known from the start — you are not a newborn.",
-                AnimKind.Block, 4, 0, 0, 0, 0, 0, "Mid", [], ["guard"]),
-            ["parkour", "fist", "spear", "parry", "avoid"]),
-        new("parkour", "Parkour", "Movement", 360, 205, false, "Rooftop runner",
-            M("vault", "Speed Vault", "One hand down, legs through, keep the run. The delver's bread and butter.",
-                AnimKind.Vault, 10, 6, 1.6f, 0, 0, 0, "—", ["airborne"], ["mobility"]),
-            ["fundamentals", "freerunning", "avoid"]),
-        new("freerunning", "Free Running", "Movement", 640, 205, false, "Rooftop runner",
-            M("wallrun", "Wall Run", "Three steps on the wall itself. Style that is also a shortcut.",
-                AnimKind.WallRun, 12, 10, 3.2f, 0, 0, 0, "—", ["airborne"], ["mobility"]),
-            ["parkour", "staff"]),
-        new("fist", "Fist — Jab", "Unarmed", 255, 430, false, "Boxing coach",
-            M("jab", "Jab", "Quick lead-hand flick. Checks range, interrupts, sets up everything else.",
-                AnimKind.Jab, 9, 5, 1.1f, 8, 4, 1, "High", ["tracking"], ["fast"]),
-            ["fundamentals", "cross", "frontkick", "parry"]),
-        new("cross", "Fist — Cross", "Unarmed", 150, 350, false, "Boxing coach",
-            M("cross", "Cross", "Rear hand straight through the guard. The power comes from the floor.",
-                AnimKind.Cross, 14, 9, 1.2f, 16, 6, -1, "High", ["guard-break"], ["power"]),
-            ["fist", "hook"]),
-        new("hook", "Fist — Hook", "Unarmed", 150, 520, false, "Boxing coach",
-            M("hook", "Hook", "Around the side of a high guard. Roll the stick, turn the hip.",
-                AnimKind.Hook, 16, 11, 0.9f, 14, 5, -2, "High", [], ["power"]),
-            ["cross", "uppercut", "clinch"]),
-        new("uppercut", "Fist — Uppercut", "Unarmed", 255, 600, false, "Boxing coach",
-            M("uppercut", "Uppercut", "Under a ducking head. Launches the careless.",
-                AnimKind.Uppercut, 18, 13, 0.8f, 18, 8, -4, "Mid", ["launcher"], ["launcher"]),
-            ["hook", "clinch"]),
-        new("frontkick", "Kick — Front Kick", "Unarmed", 330, 545, false, "Kick trainer",
-            M("frontkick", "Front Kick", "Push kick to the midsection. Makes space, stops a charge.",
-                AnimKind.FrontKick, 15, 10, 1.5f, 20, 5, -1, "Mid", ["guard-break"], ["power"]),
-            ["fist", "roundhouse", "clinch", "avoid"]),
-        new("roundhouse", "Kick — Roundhouse", "Unarmed", 330, 665, false, "Kick trainer",
-            M("roundhouse", "Roundhouse Kick", "Shin through the target, low or high. Slow, honest damage.",
-                AnimKind.Roundhouse, 21, 16, 1.6f, 26, 7, -5, "Low", ["low", "guard-break"], ["power", "low"]),
-            ["frontkick", "clinch"]),
-        new("clinch", "Grappling — Clinch Throw", "Unarmed", 255, 725, false, "Grappling coach",
-            M("clinchthrow", "Clinch Throw", "Take the torso, turn, put them on the floor. Capture starts here.",
-                AnimKind.ClinchThrow, 20, 14, 0.7f, 0, 10, 0, "Mid", [], ["grab"]),
-            ["hook", "uppercut", "frontkick", "roundhouse"]),
-        new("spear", "Spear", "Polearms", 745, 430, false, "Spear master",
-            M("spearthrust", "Spear Thrust", "Two hands, one point, all the reach. Keep them at the end of it.",
-                AnimKind.SpearThrust, 15, 10, 2.6f, 14, 4, -2, "Mid", ["tracking"], ["reach"]),
-            ["fundamentals", "staff", "sword"]),
-        new("staff", "Staff", "Polearms", 850, 320, false, "Staff master",
-            M("staffsweep", "Staff Sweep", "Low sweep with the whole length of the staff. Feet go, then the rest.",
-                AnimKind.StaffSweep, 17, 11, 2.4f, 16, 6, -3, "Low", ["low"], ["reach", "low"]),
-            ["spear", "freerunning", "sword"]),
-        new("sword", "Sword", "Blades", 850, 520, false, "Sword master",
-            M("swordslash", "Sword Slash", "A committed cut. The Spectrum Blade does the steering; you do the timing.",
-                AnimKind.SwordSlash, 16, 12, 1.8f, 20, 5, -3, "Mid", ["guard-break"], ["power"]),
-            ["spear", "staff"]),
-        new("parry", "Parrying", "Defense", 460, 495, false, "Dueling master",
-            M("parry", "Parry", "Deflect at the last moment. Poor and unreliable until the keystone — then it is a wall that bites.",
-                AnimKind.Parry, 6, 4, 0.9f, 0, 12, 0, "Mid", [], ["guard"]),
-            ["fundamentals", "fist"],
-            "Keystone: True Parry", "Parry window doubles and a successful parry always opens a counter. Before this, parrying is a gamble."),
-        new("avoid", "Avoiding", "Defense", 590, 495, false, "Dueling master",
-            M("avoid", "Avoid", "Slip past the strike instead of meeting it. Clumsy until the keystone makes it clean.",
-                AnimKind.Avoid, 7, 5, 1.0f, 0, 8, 0, "—", ["evasive"], ["evasive"]),
-            ["fundamentals", "parkour", "frontkick"],
-            "Keystone: Clean Avoid", "Avoid gains real i-frames and keeps your momentum. Before this, you mostly get clipped."),
+        (Maneuver.Mantle, null), (Maneuver.LedgeGrab, Maneuver.Mantle), (Maneuver.LedgeJump, Maneuver.LedgeGrab), (Maneuver.PoleClimb, Maneuver.Mantle),
+        (Maneuver.BarSwing, Maneuver.LedgeGrab), (Maneuver.ZipLine, Maneuver.PoleClimb),
+
+        (Maneuver.Vault, null), (Maneuver.Slide, Maneuver.Vault), (Maneuver.Roll, Maneuver.Vault), (Maneuver.Dash, Maneuver.Slide),
+        (Maneuver.PrecisionJump, Maneuver.Vault), (Maneuver.CatLeap, Maneuver.PrecisionJump), (Maneuver.WallClimb, Maneuver.Vault),
+        (Maneuver.TicTac, Maneuver.WallClimb), (Maneuver.WallKick, Maneuver.WallClimb), (Maneuver.WallRun, Maneuver.TicTac), (Maneuver.CornerSwing, Maneuver.WallRun),
+
+        (Maneuver.Cartwheel, null), (Maneuver.OneHandCartwheel, Maneuver.Cartwheel), (Maneuver.SideAerial, Maneuver.OneHandCartwheel),
+        (Maneuver.RoundOff, Maneuver.Cartwheel), (Maneuver.WallSpin, Maneuver.RoundOff), (Maneuver.Backflip, Maneuver.RoundOff),
+        (Maneuver.Layout, Maneuver.Backflip), (Maneuver.Twist, Maneuver.Backflip),
+        (Maneuver.Handstand, Maneuver.Cartwheel), (Maneuver.GiantSwing, Maneuver.Handstand), (Maneuver.Flyaway, Maneuver.GiantSwing), (Maneuver.ReleaseMove, Maneuver.GiantSwing),
+        (Maneuver.Handspring, Maneuver.Handstand), (Maneuver.KongSpring, Maneuver.Handspring),
+        (Maneuver.KipUp, Maneuver.Cartwheel), (Maneuver.FrontFlip, Maneuver.KipUp), (Maneuver.Webster, Maneuver.FrontFlip),
     ];
 
-    private static readonly (string Name, string Blurb, string Effect, float DX, float DY)[] MinorTemplates =
-    [
-        ("Quick Hands", "Startup 2 frames faster.", "startup-2", -46, -34),
-        ("Light Feet", "Stamina cost down 20%.", "stamina-20%", 46, -34),
-        ("Heavy Impact", "Guard impact up 25%.", "guard+25%", -46, 34),
-        ("Long Reach", "Range up 0.3 m.", "range+0.3", 46, 34),
-    ];
-
-    public static readonly NodeDef[] Nodes = BuildNodes();
-    public static ClusterDef Cluster(string id) => Clusters.FirstOrDefault(c => c.Id == id);
-    public static NodeDef Node(string id) => Nodes.FirstOrDefault(n => n.Id == id);
-    public static MoveDef Move(string id) => Clusters.Select(c => c.Move).FirstOrDefault(m => m.Id == id);
-    public static ClusterDef ClusterOfMove(string moveId) => Clusters.FirstOrDefault(c => c.Move.Id == moveId);
-
-    private static NodeDef[] BuildNodes()
+    private static readonly Dictionary<string, string> Trainers = new()
     {
-        var nodes = new List<NodeDef>();
-        foreach (var c in Clusters)
-        {
-            nodes.Add(new NodeDef(c.Id + ".move", c.Id, NodeKind.Move, c.Move.Name, c.Move.Blurb, 1, 0, 0));
-            for (int i = 0; i < MinorTemplates.Length; i++)
-            {
-                var t = MinorTemplates[i];
-                nodes.Add(new NodeDef($"{c.Id}.minor{i}", c.Id, NodeKind.Minor, t.Name, t.Blurb, 1, t.DX, t.DY, t.Effect));
-            }
-            if (c.KeystoneName != "")
-                nodes.Add(new NodeDef(c.Id + ".keystone", c.Id, NodeKind.Keystone, c.KeystoneName, c.KeystoneBlurb, 2, 0, 58));
-        }
-        return nodes.ToArray();
+        [Climbing] = "a climbing companion", [Parkour] = "a climbing companion", [Freerunning] = "a rooftop runner", ["Gymnast"] = "an acrobat",
+        ["Fighter"] = "a sword master", ["Duelist"] = "a dueling master", ["Rogue"] = "a knife seller", ["Shieldbearer"] = "a shield captain",
+        ["Staff Fighter"] = "a staff master", ["Stick Fighter"] = "a stick master", ["Boxer"] = "a boxing coach", ["Brawler"] = "a tavern brawler",
+        ["Karate"] = "a karate master", ["Taekwondo"] = "a kick trainer", ["Monk"] = "a monk", ["Capoeirista"] = "a capoeira mestre",
+        ["Grappler"] = "a wrestling coach", ["Jiu-Jitsu Fighter"] = "a jiu-jitsu professor", ["Luchador"] = "a masked luchador",
+        ["Ranger"] = "a ranger", ["Gunslinger"] = "a gunslinger", ["Trapper"] = "a trapper", ["Tinkerer"] = "a tinkerer", ["Generalist"] = "a jack of all trades",
+        ["Wizard"] = "a wizard", ["Sorcerer"] = "a sorcerer", ["Cartomancer"] = "a fortune teller", ["Bard"] = "a bard",
+        ["Sword-rider"] = "a sword-rider", ["Literal Trickster"] = "a trickster",
+    };
+
+    // What comes with a class from the start, where it isn't a first blow, a guard and a way out of the way
+    private static readonly Dictionary<string, PadSlot[]> FirstSkills = new()
+    {
+        ["Rogue"] = [PadSlot.X, PadSlot.Y, PadSlot.RB],
+        ["Wizard"] = [PadSlot.X, PadSlot.RT, PadSlot.RB],
+        ["Taekwondo"] = [PadSlot.X, PadSlot.RT, PadSlot.LT, PadSlot.RB],       // RT is its directional kick
+        ["Ranger"] = [PadSlot.X, PadSlot.RT, PadSlot.RB], ["Gunslinger"] = [PadSlot.X, PadSlot.RT, PadSlot.RB],
+    };
+
+    // The middle of the wheel, and of every fight: steering the blow. Known from the start and never locked, whatever else is
+    public static readonly DisciplineDef Core = new("Directional attack", "Combat", "nobody", [new("Core.Steer", "Directional attack", NodeKind.Root, "Directional attack",
+        $"Draw your weapon with {{{ClassController.SwordAction}}}. Hold {{{ClassController.SteerAction}}} and push the right stick, or move the mouse, to where the blow should start. {{{ClassController.SwingAction}}} swings from there, and a blade held in the way of theirs blocks."
+        + "\nBoxer: the right stick throws the punch. Taekwondo: it raises the knee, {class_rt} kicks.", [])]);
+
+    public static readonly DisciplineDef[] Disciplines = Build(DemoPlayer.Skills.Value);
+    public static readonly NodeDef[] Nodes = [Core.Root, .. Disciplines.SelectMany(d => d.Nodes)];
+    private static readonly Dictionary<string, NodeDef> _nodes = Nodes.ToDictionary(n => n.Id);
+    private static readonly Dictionary<string, DisciplineDef> _disciplines = Disciplines.Prepend(Core).ToDictionary(d => d.Name);
+    public static readonly string[] Types = [.. Disciplines.Select(d => d.Type).Distinct()];
+
+    public static NodeDef Node(string id) => id == null ? null : _nodes.GetValueOrDefault(id);
+    public static DisciplineDef Discipline(string name) => _disciplines.GetValueOrDefault(name);
+    public static DisciplineDef Of(NodeDef n) => _disciplines[n.Discipline];
+    public static string IdOf(Maneuver move) => $"Move.{move}";
+    public static string Label(DisciplineDef d) => ClassDefinition.LabelOf(d.Name);
+
+    // The first steps that come with being handed a class: enough to fight with
+    public static IEnumerable<NodeDef> StartOf(string className) => Discipline(className) is not { } d ? []
+        : d.Nodes.Where(n => n == d.Root || (FirstSkills.GetValueOrDefault(className) is { } own ? own.Contains(n.Slot.Value) : n.Slot is PadSlot.LT or PadSlot.RB));
+
+    // --- Building it ---
+    private static DisciplineDef[] Build(Skill[] skills)
+    {
+        DisciplineDef Of(string name, string type, NodeDef[] nodes) => new(name, type, Trainers.GetValueOrDefault(name, "a master of it"), nodes);
+        var all = new List<DisciplineDef>();
+        foreach (var (name, set) in new[] { (Climbing, MoveSet.Climbing), (Parkour, MoveSet.Parkour), (Freerunning, MoveSet.Freerunning) })
+            all.Add(Of(name, Movement, [.. Moves(name, set)]));
+        // The classes without a fight stand with the movement they are made of
+        foreach (var type in SkillBook.ByType(skills).OrderBy(t => t.Key == SkillBook.NonCombat ? 0 : 1))
+            foreach (var of in type.GroupBy(s => s.Class))
+                all.Add(Of(of.Key, type.Key == SkillBook.NonCombat ? Movement : type.Key, Skills([.. of])));
+        LayOut(all);
+        return [.. all];
     }
 
-    // --- Reveal: adjacent clusters show name + main move; the rest are
-    // family-colored silhouettes. Planner mode shows everything.
-    public static bool IsRevealed(SkillTreeState s, ClusterDef c, bool planner) =>
-        planner || c.Fundamental || s.Taught.Contains(c.Id) ||
-        c.Adjacent.Any(a => s.Owned.Contains(a + ".move")) ||
-        Clusters.Any(o => o.Adjacent.Contains(c.Id) && s.Owned.Contains(o.Id + ".move"));
+    // One that MoveSet has and Roots doesn't yet hangs on its set's first
+    private static IEnumerable<NodeDef> Moves(string name, MoveSet set)
+    {
+        var known = Roots.Where(r => ParkourMotor.SetOf(r.Move) == set).ToList();
+        foreach (var move in Enum.GetValues<Maneuver>())
+            if (ParkourMotor.SetOf(move) == set && !known.Exists(k => k.Move == move)) known.Add((move, known.Count > 0 ? known[0].Move : null));
+        int Depth(Maneuver m) => known.Find(k => k.Move == m).From is { } from ? 1 + Depth(from) : 0;
+        foreach (var (move, from) in known)
+        {
+            var info = MoveList.All.Where(i => i.Needs == move && !i.Magic).ToArray();
+            yield return new NodeDef(IdOf(move), name, from == null ? NodeKind.Root : Depth(move) >= 2 ? NodeKind.Major : NodeKind.Skill,
+                info.FirstOrDefault()?.Name ?? move.ToString(), string.Join("\n", info.Select((i, n) => n == 0 ? i.How : $"{i.Name}: {i.How}")),
+                from is { } f ? [IdOf(f)] : [], Move: move, Agility: AgilityTable.UnlockRating(move));
+        }
+    }
+
+    // A skill that only feeds others grows out of those, any other out of the class's first
+    private static NodeDef[] Skills(Skill[] skills)
+    {
+        var root = skills[0];
+        return [.. skills.Select(s =>
+        {
+            bool Leads(PadSlot home, PadSlot to) => home == to || skills.FirstOrDefault(o => o.Home == home) is { } o && o != root && o.With.Any(w => Leads(w, to));
+            string[] needs = s == root ? [] : s.Requires.Length > 0 ? s.Requires
+                : [.. s.With.Where(w => skills.Any(o => o.Home == w) && !Leads(w, s.Home)).Select(w => $"{s.Class}.{w}").DefaultIfEmpty(root.Id)];
+            var kind = s == root ? NodeKind.Root : s.Home is PadSlot.Y or PadSlot.RT or PadSlot.L3 ? NodeKind.Major : NodeKind.Skill;
+            return new NodeDef(s.Id, s.Class, kind, char.ToUpper(s.Name[0]) + s.Name[1..], s.More, needs, Slot: s.Home);
+        })];
+    }
+
+    // A wheel: the disciplines side by side round it, each a branch that grows outward from its first skill
+    public const float Inner = 640f, First = 1000f, Step = 175f, Leaf = 58f, Aside = 92f;
+    private static void LayOut(List<DisciplineDef> all)
+    {
+        var children = all.SelectMany(d => d.Nodes).Where(n => n.Needs.Length > 0).ToLookup(n => n.Needs[0]);
+        int Leaves(NodeDef n) => Math.Max(1, children[n.Id].Sum(Leaves));
+        float Wide(DisciplineDef d) => Math.Max(3, Leaves(d.Root)) + 1f;
+        float total = all.Sum(Wide) + all.Select(d => d.Type).Distinct().Count() * 1.5f, turn = MathF.Tau / total, at = -MathF.PI / 2f;
+        // As far out as it takes for the leaves not to touch
+        float first = Math.Max(First, total * Leaf / MathF.Tau - Step);
+        string type = null;
+        foreach (var d in all)
+        {
+            if (type != null && d.Type != type) at += 1.5f * turn;
+            type = d.Type;
+            float middle = at + Wide(d) * turn / 2f, from = at + (Wide(d) - Leaves(d.Root)) * turn / 2f;
+            (d.X, d.Y) = (MathF.Cos(middle) * (first - Step), MathF.Sin(middle) * (first - Step));
+            Place(d.Root, from, 0);
+            at += Wide(d) * turn;
+        }
+
+        void Place(NodeDef n, float from, int depth)
+        {
+            float angle = from + Leaves(n) * turn / 2f, out_ = first + depth * Step;
+            (n.X, n.Y) = (MathF.Cos(angle) * out_, MathF.Sin(angle) * out_);
+            int nth = 0;
+            foreach (var child in children[n.Id])
+            {
+                Place(child, from, depth + 1);
+                // Every other end of a branch stands further out, so that they fit side by side
+                if (nth++ % 2 == 1 && !children[child.Id].Any()) { float more = 1f + Aside / MathF.Sqrt(child.X * child.X + child.Y * child.Y); (child.X, child.Y) = (child.X * more, child.Y * more); }
+                from += Leaves(child) * turn;
+            }
+        }
+    }
+
+    // --- Rules ---
+    // What is unheard of is a silhouette: a discipline shows once one of its kind has been taught. The planner shows everything
+    public static bool IsRevealed(SkillTreeState s, DisciplineDef d, bool planner) => planner || s.Knows(d) || Disciplines.Any(o => o.Type == d.Type && s.Taught.Contains(o.Name));
 
     public static bool CanBuy(SkillTreeState s, NodeDef n, out string why)
     {
-        var c = Cluster(n.ClusterId);
-        why = "";
-        if (s.Owned.Contains(n.Id)) { why = "Already known."; return false; }
-        if (!c.Fundamental && !s.Taught.Contains(c.Id))
-        { why = $"A trainer must teach this first ({c.Trainer})."; return false; }
-        if (n.Kind != NodeKind.Move && !s.Owned.Contains(c.Id + ".move"))
-        { why = "Learn the move before tuning it."; return false; }
-        if (n.Kind == NodeKind.Move && !c.Fundamental &&
-            !c.Adjacent.Any(a => s.Owned.Contains(a + ".move")) &&
-            !Clusters.Any(o => o.Adjacent.Contains(c.Id) && s.Owned.Contains(o.Id + ".move")))
-        { why = "No path here yet — learn a neighboring discipline first."; return false; }
-        if (s.Points < n.Cost) { why = "Not enough skill points."; return false; }
-        return true;
+        why = s.Has(n) ? "Already known."
+            : !s.Knows(Of(n)) ? $"Not taught yet. Look for {Of(n).Trainer}."
+            : n.Needs.Length > 0 && !n.Needs.Any(s.Owned.Contains) ? $"Learn {string.Join(" or ", n.Needs.Select(id => Node(id).Name))} first."
+            : n.Agility > s.Agility ? $"Needs agility {n.Agility}. Yours is {s.Agility}."
+            : s.Points < n.Cost ? $"Costs {n.Cost}, and you have {s.Points}." : "";
+        return why == "";
     }
 
     public static bool Buy(SkillTreeState s, string nodeId)
     {
         var n = Node(nodeId);
-        string why = "No such node.";
+        string why = "No such skill.";
         if (n == null || !CanBuy(s, n, out why)) { s.LastMessage = why; return false; }
         s.Points -= n.Cost;
         s.Owned.Add(n.Id);
@@ -180,96 +216,50 @@ public static class SkillTreeData
         return true;
     }
 
-    // Only the 5 most recent purchases can be refunded; older is permanent.
-    // The window is anchored to the highest sequence ever issued, so
-    // refunding does not slide it back over permanent purchases.
+    // Only the 5 most recent purchases can be refunded, last one first; older is permanent. The window hangs on the highest number ever
+    // given out, so refunding doesn't slide it back over permanent ones.
     public static bool CanRefund(SkillTreeState s, out string why)
     {
-        why = "";
-        if (s.History.Count == 0) { why = "Nothing to refund."; return false; }
-        var last = s.History[^1];
-        if (last.Seq <= s.NextSeq - 1 - RespecWindow)
-        { why = "That purchase is permanent — only the 5 most recent can be refunded."; return false; }
-        return true;
+        why = s.History.Count == 0 ? "Nothing to take back."
+            : s.History[^1].Seq <= s.NextSeq - 1 - RespecWindow ? "That one is permanent: only the 5 most recent can be taken back." : "";
+        return why == "";
     }
 
     public static bool RefundLast(SkillTreeState s)
     {
-        if (!CanRefund(s, out var why)) { s.LastMessage = why; return false; }
-        var last = s.History[^1];
+        if (!CanRefund(s, out string why)) { s.LastMessage = why; return false; }
+        var last = Node(s.History[^1].NodeId);
         s.History.RemoveAt(s.History.Count - 1);
-        s.Owned.Remove(last.NodeId);
-        s.Points += Node(last.NodeId).Cost;
-        var moveId = Cluster(Node(last.NodeId).ClusterId).Move.Id;
-        foreach (var slot in s.Loadout.Where(kv => kv.Value == moveId).Select(kv => kv.Key).ToList())
-            if (!s.Owned.Contains(Node(last.NodeId).ClusterId + ".move")) s.Loadout.Remove(slot);
-        s.LastMessage = $"Refunded {Node(last.NodeId).Name}.";
+        s.Owned.Remove(last.Id);
+        s.Points += last.Cost;
+        s.LastMessage = $"Took back {last.Name}.";
         return true;
     }
 
-    public static bool Teach(SkillTreeState s, string clusterId)
+    public static bool Teach(SkillTreeState s, string name)
     {
-        var c = Cluster(clusterId);
-        if (c == null || c.Fundamental) { s.LastMessage = "Fundamentals need no trainer."; return false; }
-        if (!s.Taught.Add(clusterId)) { s.LastMessage = $"{c.Trainer} has already taught you this."; return false; }
-        s.LastMessage = $"{c.Trainer} teaches you: {c.Name}. Spend points to learn it.";
+        if (Discipline(name) is not { } d || d == Core) { s.LastMessage = "No such discipline."; return false; }
+        if (s.Open || !s.Taught.Add(name)) { s.LastMessage = $"{Label(d)} is known already."; return false; }
+        s.LastMessage = $"{Label(d)} taught. Spend points to learn it.";
         return true;
     }
 
-    public static bool Assign(SkillTreeState s, string slot, string moveId)
-    {
-        if (!Slots.Contains(slot)) { s.LastMessage = "No such input slot."; return false; }
-        var c = ClusterOfMove(moveId);
-        if (c == null || !s.Owned.Contains(c.Id + ".move"))
-        { s.LastMessage = "You have not learned that move."; return false; }
-        s.Loadout[slot] = moveId;
-        s.LastMessage = $"{c.Move.Name} assigned to {slot}.";
-        return true;
-    }
-
-    // Base stats plus owned tuning minors in the move's cluster.
-    public static MoveDef EffectiveStats(SkillTreeState s, string moveId)
-    {
-        var c = ClusterOfMove(moveId);
-        var m = c.Move;
-        int startup = m.Startup; float stam = m.Stamina, range = m.Range, guard = m.GuardImpact;
-        foreach (var n in Nodes.Where(n => n.ClusterId == c.Id && n.Kind == NodeKind.Minor && s.Owned.Contains(n.Id)))
-            switch (n.Effect)
-            {
-                case "startup-2": startup = Math.Max(1, startup - 2); break;
-                case "stamina-20%": stam *= 0.8f; break;
-                case "guard+25%": guard *= 1.25f; break;
-                case "range+0.3": range += 0.3f; break;
-            }
-        return m with { Startup = startup, Stamina = stam, Range = range, GuardImpact = guard };
-    }
-
-    public static bool MatchesFilter(ClusterDef c, string tag) =>
-        tag == "all" || c.Move.Tags.Contains(tag);
-
-    // --- Persistence (JSON; path supplied by the screen as user://...) ---
+    // --- Persistence (JSON; the screen gives the path) ---
     private sealed class SaveDto
     {
         public int Points { get; set; }
         public string[] Owned { get; set; } = [];
         public string[] Taught { get; set; } = [];
-        public Dictionary<string, string> Loadout { get; set; } = new();
         public string[] HistoryNodes { get; set; } = [];
         public int[] HistorySeqs { get; set; } = [];
         public int NextSeq { get; set; } = 1;
     }
 
-    public static void Save(SkillTreeState s, string path)
+    public static void Save(SkillTreeState s, string path) => File.WriteAllText(path, JsonSerializer.Serialize(new SaveDto
     {
-        var dto = new SaveDto
-        {
-            Points = s.Points, Owned = s.Owned.ToArray(), Taught = s.Taught.ToArray(),
-            Loadout = new Dictionary<string, string>(s.Loadout),
-            HistoryNodes = s.History.Select(h => h.NodeId).ToArray(),
-            HistorySeqs = s.History.Select(h => h.Seq).ToArray(), NextSeq = s.NextSeq,
-        };
-        File.WriteAllText(path, JsonSerializer.Serialize(dto));
-    }
+        Points = s.Points, Owned = [.. s.Owned], Taught = [.. s.Taught], NextSeq = s.NextSeq,
+        HistoryNodes = [.. s.History.Select(h => h.NodeId)], HistorySeqs = [.. s.History.Select(h => h.Seq)],
+    }));
 
     public static SkillTreeState Load(string path)
     {
@@ -277,15 +267,12 @@ public static class SkillTreeData
         try
         {
             var dto = JsonSerializer.Deserialize<SaveDto>(File.ReadAllText(path));
-            var s = new SkillTreeState
+            // A skill that is gone since then is left out
+            return new SkillTreeState
             {
-                Points = dto.Points, Owned = new HashSet<string>(dto.Owned),
-                Taught = new HashSet<string>(dto.Taught), Loadout = dto.Loadout, NextSeq = dto.NextSeq,
+                Points = dto.Points, NextSeq = dto.NextSeq, Owned = [.. dto.Owned.Where(_nodes.ContainsKey)], Taught = [.. dto.Taught.Where(_disciplines.ContainsKey)],
+                History = [.. dto.HistoryNodes.Zip(dto.HistorySeqs).Where(h => _nodes.ContainsKey(h.First))],
             };
-            for (int i = 0; i < dto.HistoryNodes.Length; i++)
-                s.History.Add((dto.HistoryNodes[i], dto.HistorySeqs[i]));
-            s.Owned.Add("fundamentals.move");
-            return s;
         }
         catch { return new SkillTreeState(); }
     }

@@ -565,7 +565,7 @@ public partial class DelveIntro : Node3D
                 break;
             case Beat.WaveOne:
                 Hunt(dt);
-                Task($"First wave, {Left} left. {{shared_lock}} locks on. {Bought.Tip(Player.Classes)}");
+                Task($"First wave, {Left} left. {{shared_lock}} locks on. {Player.LearnedTip() ?? Bought.Tip(Player.Classes)}");
                 if (Left <= 1) CallForHelp();
                 break;
             case Beat.Call:
@@ -631,8 +631,9 @@ public partial class DelveIntro : Node3D
         Equip(Player, ware);
         _screen.Say(ClassDefinition.LabelOf(ware.Class), char.ToUpper(ware.Name[0]) + ware.Name[1..]);
         Now = Beat.Tavern;
+        Player.Reach("weapon");
         Gather();
-        Task($"Go into The Last Coin at the end of the street and ask at the bar. {{shared_lock}} held draws your weapon. {ware.Tip(Player.Classes)}");
+        Task($"Go into The Last Coin at the end of the street and ask at the bar. {{shared_lock}} held draws your weapon. The seller shows you the first of it, the rest is in the skill tree");
     }
 
     // What the shop's weapon makes of whoever has it, and nothing else to carry
@@ -724,6 +725,7 @@ public partial class DelveIntro : Node3D
     private void SecondWave()
     {
         Now = Beat.WaveTwo;
+        Player.Reach("brawl");
         _wait = -1f;
         _front.Open = true;
         var squad = new EnemySquad(_thugs) { Spares = Player.OffLimits };
@@ -777,6 +779,7 @@ public partial class DelveIntro : Node3D
     private void EnterBoss()
     {
         _wait = -1f;
+        Player.Reach("wave");
         Now = Beat.BossEntry;
         Dismiss();
         (_front.Open, _back.Open) = (false, true);
@@ -855,6 +858,7 @@ public partial class DelveIntro : Node3D
     private void BossBeaten()
     {
         Now = Beat.Offer;
+        Player.Reach("dealbreaker");
         if (Boss.Combatant.IsAlive) Boss.Combatant.Yielded = ForGood;
         _screen.Boss(null, 0f);
         _back.Open = true;
@@ -891,6 +895,7 @@ public partial class DelveIntro : Node3D
             Player.Checkpoint(GlobalPosition + Temple + Vector3.Up * 0.1f, Mathf.Pi);
             (Now, Rest) = (Beat.Climb, 0);
             _screen.Say("", "The way in is at the top");
+            Chapter.ShowMoves();
             var company = Chapter.Gather();
             company.Take(_route, () => GlobalPosition + Entrance, () => _purses.Select(p => GlobalPosition + p.At));
             company.Bring();

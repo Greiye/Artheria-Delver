@@ -72,12 +72,14 @@ public partial class Chapter1 : Node3D
     {
         Tier = Chapter1Rules.Tier.Great;
         Loan = Chapter1Rules.Loan(Tier);
+        Player.Learning.ReachedAlready(Part switch { 2 => "dealbreaker", 3 => "artifact", _ => "guardian" });
         if (Part == 2)
         {
             _intro = DelveIntro.Open(Player, this, climbOnly: true);
             _intro.ToTemple(Loan);
             return;
         }
+        ShowMoves();
         HasArtifact = true;
         _artifact.Visible = false;
         Player.SlowMotion.Allowed = true;
@@ -102,6 +104,13 @@ public partial class Chapter1 : Node3D
         }
     }
 
+    // The companion's lesson, at the foot of the climb
+    public void ShowMoves()
+    {
+        Player.Learning.ShowMoves();
+        Player.Relearn();
+    }
+
     private void Place(Vector3 at, float yaw)
     {
         Player.GoTo(GlobalPosition + at, yaw, Player.Motor.Row.Rating);
@@ -118,6 +127,7 @@ public partial class Chapter1 : Node3D
         _debug = GameMode.Debug;
         GameMode.Debug = false;
         Player.Downed = GameOver;
+        Player.Learning = new CampaignSkills();
         BuildDungeon();
         WatchFloors();
         BuildUi();
@@ -184,7 +194,7 @@ public partial class Chapter1 : Node3D
     {
         GameMode.Debug = _debug;
         LeaveGuardian();
-        if (IsInstanceValid(Player)) { Player.Downed = null; Player.NoLimpOnPad = false; }
+        if (IsInstanceValid(Player)) { (Player.Downed, Player.Learning) = (null, null); Player.NoLimpOnPad = false; }
         foreach (var foe in _foes) if (IsInstanceValid(foe)) foe.QueueFree();
         _foes.Clear();
         if (IsInstanceValid(Company)) Company.QueueFree();
@@ -212,6 +222,7 @@ public partial class Chapter1 : Node3D
             case Phase.Gold when !_goldTaken && At.X > 10f && At.Z is > 56f and < 72f:
                 _goldTaken = true;
                 Gold += 500; _floorLoot += 500;
+                Player.Reach("gold");
                 Now = Phase.Floor3;
                 LeaveGuardian();
                 _collapse = 0f;
@@ -296,6 +307,7 @@ public partial class Chapter1 : Node3D
         Player.GoTo(GlobalPosition + new Vector3(0, 0.2f, -28), Mathf.Pi, Player.Motor.Row.Rating);
         DelveIntro.TakeUp(Player);
         Verbs.Add("explore");
+        Player.Reach("temple");
         Gather().Take(null, null, () => _pickups.Select(p => GlobalPosition + p.At));
         Company.Bring();
         Say("Floor 1", $"Loan: {string.Join(", ", Loan)}. No monsters. Take the treasure.");
@@ -308,6 +320,7 @@ public partial class Chapter1 : Node3D
         _artifact.Visible = false;
         Player.SlowMotion.Allowed = true;
         Verbs.Add("slow-time");
+        Player.Reach("artifact");
         Now = Phase.Floor2;
         Self.StaminaCap = Chapter1Rules.StaminaCap(2);
         Say("Trap!", "The floor gives way. Slow-time unlocked (slowmo key), it drains you.");
@@ -410,6 +423,7 @@ public partial class Chapter1 : Node3D
         _goldGlow.LightEnergy = 2.2f;                     // artifact-glow/dust tell (light stub)
         Now = Phase.Gold;
         Verbs.Add("loot");
+        Player.Reach("guardian");
         Say("The guardian bows and is still", "Your artifact glows east. Dust falls from a fake wall.");
         Reach(4);
         Player.Task = PartTitles[4] + ": find the gold room";
@@ -420,6 +434,7 @@ public partial class Chapter1 : Node3D
         Now = Phase.Done;
         Self.StaminaCap = 1f;
         Verbs.Add("escape");
+        Player.Reach("escape");
         _banner.Text = "";
         Player.Task = "";
         Pay();

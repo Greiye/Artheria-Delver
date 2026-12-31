@@ -120,6 +120,8 @@ public partial class PauseMenu : CanvasLayer
         Player.KeepLooks();
         var pack = Press(left, "Pack", () => { Close(); PackScreen.Open(Player); });
         _sync.Add(() => pack.Visible = Player.HasPack);
+        var tree = Press(left, "", () => { Close(); SkillTreeScreen.Open(Player); });
+        _sync.Add(() => tree.Text = Player.Learning is { } learning ? $"Skill tree ({learning.State.Points} to spend)" : "Skill tree");
         Press(left, "Closet", () => { Close(); Closet.Open(Player); });
         Press(left, "Systems", () => systems.Open());
         Press(left, "Reset options to defaults", () => { OptionsStore.Reset(); Refresh(); });

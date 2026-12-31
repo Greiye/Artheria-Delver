@@ -285,7 +285,7 @@ public partial class ClassController : Node
     }
 
     // L3 is the class's in combat, and not the host's sprint
-    public bool ClaimsSprint => KitHasButtons && Kit.ClaimsSprintToggle && !Fighting;
+    public bool ClaimsSprint => KitHasButtons && Kit.ClaimsSprintToggle && !Fighting && !IsLocked(PadSlot.L3);
 
     // The buttons, whoever is pressing them
     public bool IsHeld(string action) => Buttons is not { } pad ? Input.IsActionPressed(ButtonMap.Id(action)) : Kit.SlotOf(action) is { } slot && pad.IsHeld(slot);

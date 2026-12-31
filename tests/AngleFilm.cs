@@ -132,6 +132,12 @@ public partial class AngleFilm : Node
                     await Frames(7); await Still(); await Frames(50);
                 }
                 break;
+            case "taekwondo_stance":    // standing ready in front of someone, a kick, and ready again
+                _p.UseClass("Taekwondo"); _p.Classes.UseFighting(true);
+                map.AddChild(new CombatDummy { Position = Open + Vector3.Forward * 1.7f, Rotation = new(0f, Mathf.Pi, 0f) });
+                await At(Open); await Tap("shared_lock", 2); await Frames(40); Start(2.4f);
+                for (int i = 0; i < 3; i++) { await Frames(9); await Still(); }
+                await Frames(110); await Tap(PadLayout.ActionOf(PadSlot.Y), 2); await Frames(130); break;
             default: GD.PrintErr($"No film called {_film}"); GetTree().Quit(1); return;
         }
         GD.Print($"FILM {_from} {Engine.GetFramesDrawn()}");

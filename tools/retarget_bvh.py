@@ -44,10 +44,14 @@ MOVES = {
     "box_under_right": ("17_10", 11.74, 12.50, 57, False),
     "box_pull_back": ("17_10", 8.64, 9.44, 48, False),
 }
+# clip: how much further round to the left and down the neck and the head look, degrees, for eyes on whoever is in front
+LOOKS = {"taekwondo_bounce": {"Neck": (18, -6), "Head": (32, -16)}}
 # name: file, start of a stride, how long the stride takes, degrees, mirrored. Loops over that one stride: the seam is faded over what came before it
 GAITS = {
     "walk": ("35_01", 0.375, 1.125, -0.6, False),
     "jog": ("127_08", 0.208, 0.608, 176.9, False),
+    # one bounce on the balls of the feet, a boxer's between punches, turned a little further side-on for Taekwondo
+    "taekwondo_bounce": ("14_01", 43.55, 0.45, -13, False),
 }
 # name: file, take-off, touch-down, degrees, mirrored. The arc is taken out, since the game does the jump
 JUMPS = {
@@ -137,6 +141,7 @@ def bake(model, clips):
                 q = mul(between(tp[id[bone]][0] - tp[id[bone[:-4] + "ForeArm"]][0], (cap.rest[cap.id[bone]] - cap.rest[cap.id[bone[:-4] + "ForeArm"]])), q)
             turn = mul(np.tile(face, (F, 1)), R[cap.id[sb]])
             if mirror: turn = turn * flip
+            if bone in LOOKS.get(name, {}): turn = mul(np.tile(mul(axis(1, LOOKS[name][bone][0]), axis(0, LOOKS[name][bone][1])), (F, 1)), turn)
             world[id[bone]] = mul(turn, np.tile(q, (F, 1)))
         # The hips over the body, with a little of their travel, and as high as the lower foot asks for
         scale = tp[id["Hips"]][0][1] / height

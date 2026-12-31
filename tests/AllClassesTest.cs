@@ -381,6 +381,17 @@ public partial class AllClassesTest : Node
         TaekwondoKit.SteeredKicks = false;      // the fixed ones: taekwondo_steered_test has the others
         var kit = Kit<TaekwondoKit>();
         await Face(Vector3.Forward * 1.9f);
+        await Frames(30);
+        var bones = (Skeleton3D)_player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
+        int hips = bones.FindBone("mixamorig_Hips");
+        float low = float.MaxValue, high = float.MinValue;
+        for (int i = 0; i < 30; i++)
+        {
+            await Frames(1);
+            float y = bones.GetBoneGlobalPose(hips).Origin.Y;
+            low = Mathf.Min(low, y); high = Mathf.Max(high, y);
+        }
+        Check("Bounces on the balls of the feet", Clip == "taekwondo_bounce" && high - low is > 0.04f and < 0.2f, $"{Clip}, {(high - low) * 100f:0.0} cm");
         await Press("monk_right", 40);
         float tip = Dealt;
         await Face(Vector3.Forward * 0.85f);

@@ -76,6 +76,7 @@ jobs:
           - building_test
           - button_map_test
           - called_shot_test
+          - camping_test
           - campaign_test
           - capture_test
           - chapter1_soak_test

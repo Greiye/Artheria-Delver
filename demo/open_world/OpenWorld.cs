@@ -36,6 +36,7 @@ public partial class OpenWorld : Node3D
     public PathTransit Lift { get; private set; }
     public Bench FerryBench { get; private set; }
     public Journal Journal { get; private set; }
+    public Camp Camp { get; private set; }
 
     private Segment _segment;
     private WorldEnvironment _world;
@@ -73,6 +74,13 @@ public partial class OpenWorld : Node3D
         }
     }
 
+    // The night slept through: morning at once, without the light turning slowly
+    public void WakeTo(Segment segment)
+    {
+        Segment = segment;
+        Light(true);
+    }
+
     public override void _Ready()
     {
         Now = this;
@@ -92,6 +100,7 @@ public partial class OpenWorld : Node3D
         AddChild(new TownArea { Name = "TownArea", Position = new(99f, 0f, 81f), Size = new(58f, 25f, 142f) });      // from the church to the tavern, west side to dock
         Bell(map.GetNode<Marker3D>("Bell"));
         MakeJournal();
+        AddChild(Camp = new Camp { Name = "Camp", World = this });
         OnlyHuman(true);
 
         _world = GetParent().GetNodeOrNull<WorldEnvironment>("WorldEnvironment");
@@ -151,7 +160,7 @@ public partial class OpenWorld : Node3D
         if (!Motorcycle.Occupied && Motorcycle.Speed > 0.5f) yield return (Motorcycle.GlobalPosition, Motorcycle.Going, 0.75f);
     }
 
-    private IEnumerable<Vector3> Fights()
+    public IEnumerable<Vector3> Fights()
     {
         foreach (var other in Combatant.All) if (other.Body is ClassEnemy { Brain.Fighting: true } foe && other.IsAlive && Mine(foe.GlobalPosition)) yield return foe.GlobalPosition;
     }

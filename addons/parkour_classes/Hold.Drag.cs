@@ -42,6 +42,7 @@ public partial class Hold
 
     private void Drag(Vector3 ahead, float dt)
     {
+        if (Aside != 0f) ahead = ahead.Rotated(Vector3.Up, Aside);
         Vector3 from = Flat(Fighter.Body.GlobalPosition), was = _where ?? from + ahead * Rest, off = was - from;
         float haul = Haul, rest = Rest;
         (_yanked, _live, _stumbling) = (Mathf.Max(0f, _yanked - dt), Mathf.Max(0f, _live - dt), Mathf.Max(0f, _stumbling - dt));

@@ -7,7 +7,7 @@ using ParkourClasses;
 using ParkourMovement;
 
 // Headless test of the Grappler's holds: which part is grabbed, what each one leads to, the fight on the floor, and moves at a run.
-// Run: godot --headless --fixed-fps 60 --path . res://tests/grappling_test.tscn -- --part=1   (1 to 6, or none for all)
+// Run: godot --headless --fixed-fps 60 --path . res://tests/grappling_test.tscn -- --part=1   (1 to 7, or none for all)
 public partial class GrapplingTest : Node
 {
     private static readonly Vector3 Open = new(20f, 0.05f, 28f), Near = Vector3.Forward * 1.1f;
@@ -48,6 +48,7 @@ public partial class GrapplingTest : Node
             if (part is 0 or 4) { await OnTheMove(); await Minds(); }
             if (part is 0 or 5) { await Lights(); await Jerks(); await Bumps(); }
             if (part is 0 or 6) { await Walls(); await Edges(); await Faces(); await Shields(); await Bombs(); }
+            if (part is 0 or 7) await TwoHeads();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
@@ -627,6 +628,57 @@ public partial class GrapplingTest : Node
         await Frames(75);
         Mixed.Release("grap_suplex");
         Check("Held on to, it ends in full mount", Hold.Ground == GroundPosition.FullMount, $"{Hold.Ground}");
+    }
+
+    // Down between two people, a hand on each head
+    private async Task TwoHeads()
+    {
+        var hands = _player.Visual.FindChildren("*", "SkeletonModifier3D", true, false).OfType<HandIK>().First(h => h.LeftBones[2] == "LeftHand");
+        CombatDummy other = null;
+        async Task Above(float aside, float height = 3.5f)
+        {
+            if (IsInstanceValid(other)) other.QueueFree();
+            await Face(new(-aside, 0f, -1.2f));
+            other = Fighter(Open + new Vector3(aside, 0f, -1.2f), Mathf.Pi);
+            await Frames(3);
+            _player.GlobalPosition = Open + Vector3.Up * height;
+            await Frames(3);
+            Label = _kit.Label(PadSlot.B);
+        }
+        await Above(0.8f);
+        Vector3 one = _foe.GlobalPosition, two = other.GlobalPosition;
+        await Press("grap_grab", 2);
+        bool early = _kit.Pair != null;
+        float sunk = 0f, moved = 0f;
+        Vector3 was = _foe.GlobalPosition;
+        for (int i = 0; i < 90 && !_player.IsOnFloor(); i++) { await Frames(1); sunk = Mathf.Max(sunk, Mathf.Abs(_foe.GlobalPosition.Y - one.Y)); moved = Mathf.Max(moved, was.DistanceTo(_foe.GlobalPosition)); was = _foe.GlobalPosition; }
+        Check("Both are taken before the feet touch", Label == "Grab two heads" && !early && _kit.Pair is { } p && p.Left == _foe.Combatant && p.Right == other.Combatant, $"{Label}, held {_kit.Pair != null}");
+        Check("They stay on the floor and are never jerked", sunk < 0.1f && moved < 0.12f, $"{sunk:0.00} m off it, {moved:0.00} m in a frame");
+        await Frames(60);
+        Vector3 a = _player.ToLocal(_foe.GlobalPosition), b = _player.ToLocal(other.GlobalPosition);
+        Check("One on each side in front", a.X < -0.4f && b.X > 0.4f && a.Z < -0.3f && b.Z < -0.3f && Mathf.Abs(a.X + b.X) < 0.15f, $"{a} and {b}");
+        Check("They hardly had to move", one.DistanceTo(_foe.GlobalPosition) < 0.6f && two.DistanceTo(other.GlobalPosition) < 0.6f, $"{one.DistanceTo(_foe.GlobalPosition):0.00} and {two.DistanceTo(other.GlobalPosition):0.00} m");
+        Check("A hand reaches each head", hands.Left.Weight > 0.95f && hands.Right.Weight > 0.95f && hands.LeftShort.Length() < 0.05f && hands.RightShort.Length() < 0.05f, $"{hands.LeftShort.Length():0.00} and {hands.RightShort.Length():0.00} m short");
+        Vector3 from = _player.GlobalPosition;
+        Mixed.Press("forward"); await Frames(40); Mixed.Release("forward");
+        Check("They come along", _player.GlobalPosition.DistanceTo(from) > 0.4f && _kit.Pair != null && _player.ToLocal(other.GlobalPosition).Length() < 1.4f, $"{_player.GlobalPosition.DistanceTo(from):0.0} m");
+        Label = _kit.Label(PadSlot.B);
+        await Press("grap_drop", 5);
+        Check("Let go of both, unhurt", Label == "Let go of both" && _kit.Pair == null && Hold.Victim == null && _foe.Combatant.HeldBy == null && other.Combatant.HeldBy == null && !_foe.Combatant.Carried && !other.Combatant.Carried
+            && Dealt == 0f && other.Combatant.Health == other.Combatant.MaxHealth, $"{Label}, {Dealt:0} damage");
+        await Frames(60);
+        Check("Everyone is on their feet", Classes.CanAct && _foe.Combatant.Floored <= 0f && other.Combatant.Floored <= 0f, _foe.Current);
+
+        await Above(0.8f);
+        await Press("grap_grab", 70);
+        other.Combatant.Take(new HitInfo { Source = Self, Damage = 999f, Unblockable = true });
+        await Frames(3);
+        Check("Losing one lets go of the other", Hold.Victim == null && _foe.Combatant.HeldBy == null && !_foe.Combatant.Carried, $"held {_kit.Pair != null}");
+
+        await Above(2.2f);
+        Check("Too far apart is no pair", Label != "Grab two heads", Label);
+        other.QueueFree();
+        await Frames(60);
     }
 
     private void Look(float degrees) { _player.Camera.ResetPitch(); _player.Camera.AddPitch(Mathf.DegToRad(degrees)); }

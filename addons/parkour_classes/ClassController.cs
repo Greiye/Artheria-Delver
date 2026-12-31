@@ -99,7 +99,7 @@ public partial class ClassController : Node
     public bool FacesView => InCombat && KitHasButtons && Kit.FacesLook;
 
     // Turned toward the target by the lock. Someone in your own arms is in front already, so the camera is yours again.
-    public bool FacesTarget => FacesView && IsInstanceValid(Target) && Target.HeldBy != Self;
+    public bool FacesTarget => FacesView && !Kit.KeepsView && IsInstanceValid(Target) && Target.HeldBy != Self;
 
     // From the body toward the target, or straight ahead
     public Vector3 Aim

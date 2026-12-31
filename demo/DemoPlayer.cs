@@ -575,7 +575,7 @@ public partial class DemoPlayer : CharacterBody3D
         {
             Animator.Wrestle(clip, seconds);
             if (clip == "taunt") HitSounds.Say("taunt", this);
-            if (clip is "clothesline" or "dropkick" or "headbutt" or "taunt" or "elbow_drop") Flash(clip == "elbow_drop" ? "Flying elbow" : char.ToUpper(clip[0]) + clip[1..]);
+            if (clip is "clothesline" or "dropkick" or "headbutt" or "taunt" or "elbow_drop" or "heads_drop") Flash(clip == "elbow_drop" ? "Flying elbow" : clip == "heads_drop" ? "Two heads" : char.ToUpper(clip[0]) + clip[1..]);
         };
         grappler.Struck += (foe, damage) => HitSounds.Play("punch", foe.Body.GlobalPosition + Vector3.Up, damage >= 14f ? 2f : -1f, damage >= 14f ? 0.85f : 1.05f);
         if (grappler is not GrapplerKit wrestler) return;

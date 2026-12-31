@@ -71,6 +71,9 @@ public sealed class CampaignSkills
     public bool ReadsElven => State.Taught.Contains(SkillTreeData.ElvenTongue);
     public bool KnowsWords(string group, string language = SkillTreeData.ElvenTongue) => State.Owned.Contains(SkillTreeData.IdOfWords(group, language));
 
+    // One that isn't learned by levels is read and heard with its words
+    public bool Knows(string group, string language, Section section) => State.Owned.Contains(SkillTreeData.IdOf(group, language, Tongues.Of(language)?.Levels == true ? section : Section.Words));
+
     private void Give(IEnumerable<NodeDef> nodes)
     {
         foreach (var n in nodes.Where(n => n != null)) State.Owned.Add(n.Id);

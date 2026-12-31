@@ -84,6 +84,14 @@ public static class ElvenScript
     // Any language's
     public static void Draw(CanvasItem on, Rect2 box, Tongue tongue, GlyphWord word, Color ink, float wide)
     {
+        if (tongue.Real != null)
+        {
+            var font = ThemeDB.FallbackFont;
+            string text = tongue.Said(word);
+            int size = Mathf.Max(8, (int)(box.Size.Y * 0.5f * Mathf.Min(1f, box.Size.X * 0.94f / font.GetStringSize(text, fontSize: (int)(box.Size.Y * 0.5f)).X)));
+            on.DrawString(font, box.Position + new Vector2(0f, box.Size.Y / 2f + size * 0.35f), text, HorizontalAlignment.Center, box.Size.X, size, ink);
+            return;
+        }
         foreach (var (points, leaf) in tongue.Draw(word))
         {
             var at = Array.ConvertAll(points, p => box.Position + p * box.Size);

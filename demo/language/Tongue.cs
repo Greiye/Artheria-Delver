@@ -18,6 +18,12 @@ public sealed class Tongue
     public string Look { get; }                         // what the writing looks like to someone who can't read it
     public GlyphWord[] Words { get; }
     public string Tint { get; }                         // of its words in a subtitle
+    public bool Levels { get; init; }                   // learned in five levels of three sections, one after another. The others by a group of words at a time
+    public bool Recorded { get; init; } = true;         // there are clips of it in demo/voices. Without, the voice is made in code
+    public WorldTongue World { get; init; }             // what it can be swapped for
+    public WorldTongue Real => Tongues.RealWorld ? World : null;
+    public string Shown => Real?.Name ?? Name;
+    public string Said(GlyphWord word) => Real?.Words[word.Id] ?? word.Spoken;
     private readonly Func<GlyphWord, (Godot.Vector2[] Points, bool Filled)[]> _script;
     private readonly Dictionary<string, GlyphWord> _words;
     private readonly Dictionary<GlyphWord, (Godot.Vector2[], bool)[]> _drawn = new();
@@ -38,6 +44,7 @@ public sealed class Tongue
     // The little words of English (the, do, of) have none of their own. They come with the word they stand by
     public Heard Hear(string english, Func<string, bool> knows)
     {
+        if (Real?.Of(english) is { } line) return Hear(english, line, knows);
         var parts = Part.Matches(english).Select(m => (Word: m.Groups[1].Value, Tail: m.Groups[2].Value)).ToArray();
         var ids = parts.Select(p => Vocabulary.IdOf(p.Word)).ToArray();
         bool Ends(int i) => parts[i].Tail.IndexOfAny(['.', '!', '?']) >= 0;
@@ -72,7 +79,7 @@ public sealed class Tongue
                 bool understood = knows(own.Group);
                 said.Add(own);
                 if (understood) known++;
-                Add(understood ? word : own.Spoken, tail, !understood, id);
+                Add(understood ? word : Said(own), tail, !understood, id);
             }
             else if (!Vocabulary.IsLittle(word) || Host(i) is var h && (h < 0 || knows(Word(ids[h]).Group))) Add(word, tail, false);
             else if (tail.Trim() != "" && pieces.Count > 0) pieces[^1] = (tail, false);         // left out, but not the comma after it
@@ -84,6 +91,35 @@ public sealed class Tongue
         while (said.Count > 0 && said[^1] == null) said.RemoveAt(said.Count - 1);
         return new([.. pieces], [.. said], [.. runs], known, english.TrimEnd().EndsWith('?'));
     }
+
+    // In a language of the real world a piece of the line is known when all of its words are
+    private Heard Hear(string english, (string English, string Own)[] line, Func<string, bool> knows)
+    {
+        var pieces = new List<(string, bool)>();
+        var said = new List<GlyphWord>();
+        var (runs, acts) = (new List<(string Text, bool Foreign)>(), new List<(string Text, bool Foreign)>());
+        var written = new List<(string, string, string[])>();
+        int known = 0;
+        bool going = false;
+        foreach (var (words, own) in line)
+        {
+            var here = Part.Matches(words).Select(m => Vocabulary.IdOf(m.Groups[1].Value)).Where(id => id != null).Select(Word).ToArray();
+            bool foreign = !here.All(w => knows(w.Group)), ends = words[^1] is '.' or '!' or '?';
+            if (!foreign) known += here.Length;
+            said.AddRange(here);
+            if (ends) said.Add(null);
+            written.Add((own, words, [.. here.Select(w => w.Group)]));
+            pieces.Add((foreign ? own : words, foreign));
+            pieces.Add((" ", false));
+            string act = foreign ? string.Join(' ', here.Select(w => w.Id)) + (ends || words[^1] == ',' ? words[^1..] : "") : words;
+            if (going && runs[^1].Foreign == foreign) (runs[^1], acts[^1]) = (($"{runs[^1].Text} {pieces[^2].Item1}", foreign), ($"{acts[^1].Text} {act}", foreign));
+            else { runs.Add((pieces[^2].Item1, foreign)); acts.Add((act, foreign)); }
+            going = !ends;
+        }
+        pieces.RemoveAt(pieces.Count - 1);
+        if (said[^1] == null) said.RemoveAt(said.Count - 1);
+        return new([.. pieces], [.. said], [.. runs], known, english.TrimEnd().EndsWith('?')) { Acts = [.. acts], Written = [.. written] };
+    }
     private static readonly Regex Part = new(@"([A-Za-z']+)([^A-Za-z']*)");
 }
 
@@ -91,6 +127,10 @@ public sealed class Tongue
 // "I guard this", "door.", "Who are you?"
 public sealed record Heard((string Text, bool Foreign)[] Pieces, GlyphWord[] Words, (string Text, bool Foreign)[] Runs, int Known, bool Question)
 {
+    // The same as Runs, but always with the ids of the words: for the hands
+    public (string Text, bool Foreign)[] Acts { get => field ?? Runs; init; }
+    // A line in a language of the real world as it is written, with the English of every piece and the groups its words are from. Null in one of ours
+    public (string Own, string English, string[] Groups)[] Written { get; init; }
     public int Count => Words.Count(w => w != null);
     public string Plain => string.Concat(Pieces.Select(p => p.Text));
     // For a RichTextLabel
@@ -130,5 +170,9 @@ public static class Tongues
 {
     public static readonly Tongue Elven = new("Elven", "s v n m r l y h t d k sh", new(235f), "8ff0c4", "Vines with leaves, rings and dots", (_, w) => ElvenScript.Of(w), global::Elven.Words);
     public static readonly Tongue[] All = [Elven, .. RaceTongues.All];
+    // Whether those that have one give way to a language of the real world
+    public static bool RealWorld { get => _realWorld; set { if (_realWorld != value) { _realWorld = value; Changed?.Invoke(); } } }
+    public static event Action Changed;
+    private static bool _realWorld;
     public static Tongue Of(string name) => Array.Find(All, t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 }

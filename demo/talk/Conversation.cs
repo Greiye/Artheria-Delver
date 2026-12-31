@@ -103,9 +103,10 @@ public partial class Conversation : Node
         return Heard.Marked(_tongue.Tint);
     }
 
-    // The voice goes with the words as they come up, and over them stands how the line is written
-    private void SayIt()
+    // The voice goes with the words as they come up. Another language stands over them the way it is written
+    private void SayIt(DialogueLine line)
     {
+        if (Heard == null && Voice.Say(SpokenLines.Of(line.Character, line.Text))) Balloon.LettersPerSecond = Balloon.BodyText.Length / Voice.LastSeconds;
         if (Heard == null || Heard.Count == 0) return;
         Voice.Say(Heard.Words, Heard.Question, _tongue.Voice);
         Balloon.LettersPerSecond = Balloon.BodyText.Length / Voice.LastSeconds;
@@ -119,7 +120,7 @@ public partial class Conversation : Node
 
     private void Film(DialogueLine line, bool answered)
     {
-        SayIt();
+        SayIt(line);
         string mood = "neutral";
         Shows = null;
         foreach (string tag in line.Tags)

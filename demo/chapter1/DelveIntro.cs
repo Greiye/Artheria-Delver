@@ -799,6 +799,7 @@ public partial class DelveIntro : Node3D
         _cut.TweenMethod(Callable.From<float>(t => Film(t, boss)), 0f, 1f, 4.2f);
         _cut.TweenCallback(Callable.From(StartBoss));
         _screen.Say("\"You broke my boys.\"", "\"I break deals. And whoever brings them.\"");
+        SpokenLines.Say(this, "dealbreaker", "You broke my boys.", "I break deals. And whoever brings them.");
     }
 
     private void Film(float t, Vector3 boss)

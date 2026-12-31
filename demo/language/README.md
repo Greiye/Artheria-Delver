@@ -11,3 +11,5 @@ that no language has. An answer that takes understanding: `[if KnowsLore("Orcish
 **Learning:** the first talk with a speaker opens the language's branch in the skill tree, and each group of eight words is a skill there.
 
 **A new language:** an entry in `RaceTongues.All` (sounds, a voice, forty words) and a drawing function in `RaceScripts`. The skill tree, voice, subtitles and tests take it from there.
+
+**English and Japanese** are recorded: see `demo/voices/README.md`.

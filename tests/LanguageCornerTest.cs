@@ -200,6 +200,18 @@ public partial class LanguageCornerTest : Node
         Check("A sentence is said whole", voice.LastSeconds > one * 2.5f, $"{one:0.00} s, then {voice.LastSeconds:0.00} s");
         panel.ShowLesson();
         Check("Lesson page shows and counts a session", panel.View == "lesson" && panel.Mastery.LessonSessions == 3);
+        GetWindow().Size = new(1152, 648);
+        panel.ShowLesson();
+        await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
+        var scroll = panel.FindChildren("*", "ScrollContainer", true, false).Cast<ScrollContainer>().Last();
+        Check("The lesson opens at its top", scroll.ScrollVertical == 0 && scroll.GetVScrollBar().MaxValue > scroll.Size.Y, $"{scroll.ScrollVertical} of {scroll.GetVScrollBar().MaxValue}");
+        var hear = scroll.FindChildren("*", "Button", true, false).Cast<Button>().Where(b => b.Text == "Hear it").ToArray();
+        hear[5].GrabFocus();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        int stood = scroll.ScrollVertical;
+        hear[5].EmitSignal(BaseButton.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
+        Check("A phrase is heard and the page stays where it is", voice.Speaking && IsInstanceValid(scroll) && scroll.ScrollVertical == stood && hear[5].HasFocus());
         panel.ShowKana();
         Check("Kana page shows", panel.View == "kana");
         panel.Close();

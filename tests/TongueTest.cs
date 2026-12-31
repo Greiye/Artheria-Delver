@@ -21,10 +21,31 @@ public partial class TongueTest : Node
     public override async void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
-        try { Words(); Hearing(); Tree(); Voices(); Lines(); await Ring(); }
+        try { Words(); Hearing(); Tree(); Voices(); Lines(); Recorded(); await Ring(); }
         catch (System.Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} of {_checks} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    // Everything said in English, and the Japanese phrases, have a clip. Whoever writes a line runs tools/record_voices.py
+    private void Recorded()
+    {
+        var silent = new List<string>();
+        int lines = 0;
+        void Said(string who, string text)
+        {
+            if (!text.Any(char.IsLetter)) return;
+            lines++;
+            if (!(SpokenLines.Of(who, text)?.GetLength() > 0.4)) silent.Add($"{who}: {text}");
+        }
+        foreach (string file in System.IO.Directory.GetFiles(ProjectSettings.GlobalizePath("res://dialogue"), "*.dialogue", System.IO.SearchOption.AllDirectories))
+            foreach (Match m in Regex.Matches(System.IO.File.ReadAllText(file), @"^\s*([a-z_]+): ([^\r\n]+)", RegexOptions.Multiline))
+                if (!m.Value.Contains("#tongue=")) Said(m.Groups[1].Value, Regex.Replace(m.Groups[2].Value, @"\s*\[#.*?\]", "").Trim());
+        foreach (string file in System.IO.Directory.GetFiles(ProjectSettings.GlobalizePath("res://demo/chapter1"), "*.cs"))
+            foreach (Match m in Regex.Matches(System.IO.File.ReadAllText(file), @"ompany\??\.(?:Say|Shout)\(""[^""]*"", ""([^""]+)""\)")) Said("companion", m.Groups[1].Value);
+        foreach (var phrase in LanguageCornerData.Phrases) Said("japanese", phrase.Japanese);
+        Check("Every line has a voice: run tools/record_voices.py", lines > 70 && silent.Count == 0, $"{lines} lines. Silent: {string.Join(" / ", silent)}");
+        Check("A sum of money in a line doesn't matter to its clip", SpokenLines.Of("dealmaker", "585 gold, and you knew it was a battery. So. What does a rich delver do with it?") != null);
     }
 
     private void Words()

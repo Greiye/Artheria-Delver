@@ -1,0 +1,23 @@
+{
+	"voices": {
+		"patron": ["bm_george", 1.0],
+		"shopkeeper": ["bf_emma", 1.0],
+		"barkeeper": ["am_michael", 1.0],
+		"thug": ["am_fenrir", 1.0],
+		"dealmaker": ["bm_fable", 0.95],
+		"dealbreaker": ["am_onyx", 0.9],
+		"mira": ["af_bella", 1.0],
+		"guide": ["af_heart", 0.95],
+		"companion": ["am_puck", 1.05],
+		"japanese": ["jf_alpha", 0.85]
+	},
+	"sounds": {
+		"はじめまして": "haʥʥimemaɕite."
+	},
+	"also": [
+		["dealbreaker", "You broke my boys."],
+		["dealbreaker", "I break deals. And whoever brings them."],
+		["companion", "The dog's found something. Look."],
+		["companion", "Follow the dog. It knows the way on."]
+	]
+}

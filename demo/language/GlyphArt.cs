@@ -20,21 +20,18 @@ public partial class GlyphArt : Control
 }
 
 // A voice. A word is sung out syllable by syllable: five vowels made of a voice's overtones and a breath or a knock before them, high or low, smooth or
-// growling as the language has it (Timbre). Japanese goes through
-// the real pronunciation path: the OS text-to-speech voice for Japanese when the machine has one; otherwise a soft tone and the panel says so, rather
-// than pretending. The five kana that are only a vowel are made here in that case.
+// growling as the language has it (Timbre). English and Japanese are recorded (demo/voices).
 public partial class LanguageVoice : Node
 {
     private const int Rate = 22050;
     private const float Pause = 0.07f, Stop = 0.32f;
     private AudioStreamPlayer _player;
-    public bool JapaneseVoiceFound { get; private set; }
     public float LastSeconds { get; private set; }          // how long the last thing said takes
 
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
-        AddChild(_player = new AudioStreamPlayer { VolumeDb = -8f });
+        AddChild(_player = new AudioStreamPlayer());
     }
 
     // A null among the words is where a sentence ends
@@ -42,7 +39,6 @@ public partial class LanguageVoice : Node
     public void Hush() => _player.Stop();
     public bool Speaking => _player.Playing;
     public void Say(GlyphWord word) => Say([word]);
-    public void Vowel(char v) => Play([[("", v), ("", v)]], false, Tongues.Elven.Voice);
 
     // Where a mouth lets a voice through, for each vowel
     private static (float, float) Mouth(char v) => v switch { 'a' => (800f, 1250f), 'e' => (480f, 1950f), 'i' => (300f, 2350f), 'o' => (480f, 850f), _ => (330f, 1000f) };
@@ -96,22 +92,22 @@ public partial class LanguageVoice : Node
         _player.Play();
     }
 
-    // True when a real Japanese voice spoke it.
+    // A recorded line. False when there is no such clip
+    public bool Say(AudioStream clip)
+    {
+        if (clip == null) return false;
+        LastSeconds = (float)clip.GetLength();
+        _player.Stream = clip;
+        _player.Play();
+        return true;
+    }
+
+    // The phrases are recorded, and the five kana that are only a vowel are made here
     public bool SpeakJapanese(string text)
     {
-        try
-        {
-            foreach (var voice in DisplayServer.TtsGetVoicesForLanguage("ja"))
-            {
-                JapaneseVoiceFound = true;
-                DisplayServer.TtsSpeak(text.Replace("___", ""), voice, 50, 1f, 0.9f);
-                return true;
-            }
-        }
-        catch (Exception) { /* no TTS on this machine: the tone below */ }
-        JapaneseVoiceFound = false;
-        var kana = LanguageCornerData.KanaARow.FirstOrDefault(k => k.Kana == text);
-        Vowel(kana.Sound?[0] ?? 'u');
-        return false;
+        if (Say(SpokenLines.Of("japanese", text))) return true;
+        string vowel = LanguageCornerData.KanaARow.FirstOrDefault(k => k.Kana == text).Sound;
+        if (vowel != null) Play([[("", vowel[0]), ("", vowel[0])]], false, Tongues.Elven.Voice);
+        return vowel != null;
     }
 }

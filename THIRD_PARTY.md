@@ -214,3 +214,7 @@ SOFTWARE.
 ## Kyokushin karate motion capture (Taekwondo's front, round and spinning hook kicks)
 
 `addons/parkour_classes/taekwondo/KickCapture.Data.cs` and the clip `spin_hook_kick` in `demo/models/soldier.glb` and `kori.glb` are made by `tools/kick_capture.py` from [Multimodal dataset of one Kyokushin karate athlete (B0367)](https://doi.org/10.6084/m9.figshare.12925757), CC0 1.0, described in A. Szczęsna, M. Błaszczyszyn and M. Pawlyta, [Optical motion capture dataset of selected techniques in beginner and advanced Kyokushin karate athletes](https://doi.org/10.1038/s41597-021-00801-5) (Scientific Data, 2021).
+
+## Recorded voices
+
+The clips in `demo/voices` were made for this project with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) by `tools/record_voices.py`. The model, [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) and [misaki](https://github.com/hexgrad/misaki) are not in the game.

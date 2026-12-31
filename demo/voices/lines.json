@@ -1,0 +1,418 @@
+{
+	"barkeeper/1c9ba84128f5.ogg": {
+		"voice": "am_michael",
+		"speed": 1.0,
+		"text": "You're not from here. What'll it be?"
+	},
+	"barkeeper/41ddb08be336.ogg": {
+		"voice": "am_michael",
+		"speed": 1.0,
+		"text": "Take it outside, lads."
+	},
+	"barkeeper/cf3d4487052d.ogg": {
+		"voice": "am_michael",
+		"speed": 1.0,
+		"text": "You get the first one. The second one gets you."
+	},
+	"barkeeper/d49ba60f6a45.ogg": {
+		"voice": "am_michael",
+		"speed": 1.0,
+		"text": "Not so loud."
+	},
+	"companion/190874e71603.ogg": {
+		"voice": "am_puck",
+		"speed": 1.05,
+		"text": "That'll hold it. I hope there's another way out."
+	},
+	"companion/2a2ffd0b1248.ogg": {
+		"voice": "am_puck",
+		"speed": 1.05,
+		"text": "Follow the dog. It knows the way on."
+	},
+	"companion/3cf16c3ad26c.ogg": {
+		"voice": "am_puck",
+		"speed": 1.05,
+		"text": "Long way down. Take a run at that gap."
+	},
+	"companion/439b9b2792fb.ogg": {
+		"voice": "am_puck",
+		"speed": 1.05,
+		"text": "Behind us! That one can climb. Run!"
+	},
+	"companion/443a6a880bcb.ogg": {
+		"voice": "am_puck",
+		"speed": 1.05,
+		"text": "I don't like the look of that ledge."
+	},
+	"companion/638a51eca740.ogg": {
+		"voice": "am_puck",
+		"speed": 1.05,
+		"text": "Remind me never to follow you anywhere. Bridge is out, too."
+	},
+	"companion/696a7a61de4e.ogg": {
+		"voice": "am_puck",
+		"speed": 1.05,
+		"text": "It's going! Climb! Climb!"
+	},
+	"companion/6dc2ce8e0b77.ogg": {
+		"voice": "am_puck",
+		"speed": 1.05,
+		"text": "The dog's found something. Look."
+	},
+	"companion/79b3c67abd09.ogg": {
+		"voice": "am_puck",
+		"speed": 1.05,
+		"text": "Still in one piece? Steps on the right. If you're in a hurry, jump it on the left."
+	},
+	"companion/7e4d7f16d270.ogg": {
+		"voice": "am_puck",
+		"speed": 1.05,
+		"text": "There's the door. After you."
+	},
+	"companion/f68da36c65ac.ogg": {
+		"voice": "am_puck",
+		"speed": 1.05,
+		"text": "Keep moving and don't slow down. There's a big gap at the end."
+	},
+	"companion/fc147b66bdfb.ogg": {
+		"voice": "am_puck",
+		"speed": 1.05,
+		"text": "The Dealmaker sent me along. Says you can climb. Show me."
+	},
+	"dealbreaker/2eff78f6c254.ogg": {
+		"voice": "am_onyx",
+		"speed": 0.9,
+		"text": "I break deals. And whoever brings them."
+	},
+	"dealbreaker/9edac0ebd457.ogg": {
+		"voice": "am_onyx",
+		"speed": 0.9,
+		"text": "You broke my boys."
+	},
+	"dealmaker/0402f1dbb049.ogg": {
+		"voice": "bm_fable",
+		"speed": 0.95,
+		"text": "There's a temple past the old road. Something in it hums. I want it."
+	},
+	"dealmaker/3175c7e91777.ogg": {
+		"voice": "bm_fable",
+		"speed": 0.95,
+		"text": "You came back up. I had money on the other thing."
+	},
+	"dealmaker/35ce5c91ccb3.ogg": {
+		"voice": "bm_fable",
+		"speed": 0.95,
+		"text": "Then we have a deal. I don't regret many."
+	},
+	"dealmaker/35f5eb27dd2f.ogg": {
+		"voice": "bm_fable",
+		"speed": 0.95,
+		"text": "A torch, a rope, a grapple. Which of them am I never seeing again?"
+	},
+	"dealmaker/3f1e4301f2dd.ogg": {
+		"voice": "bm_fable",
+		"speed": 0.95,
+		"text": "Fetch me the thing that hums, and pick what you want on your back when you go in."
+	},
+	"dealmaker/5212dcd35513.ogg": {
+		"voice": "bm_fable",
+		"speed": 0.95,
+		"text": "{{Gold}} gold, and you knew it was a battery. So. What does a rich delver do with it?"
+	},
+	"dealmaker/741c05cfd633.ogg": {
+		"voice": "bm_fable",
+		"speed": 0.95,
+		"text": "He was called the Dealbreaker. When I regretted a deal, he broke it."
+	},
+	"dealmaker/7d128cf408a7.ogg": {
+		"voice": "bm_fable",
+		"speed": 0.95,
+		"text": "Then it was never a loan. I like you less already."
+	},
+	"dealmaker/94959853aaa9.ogg": {
+		"voice": "bm_fable",
+		"speed": 0.95,
+		"text": "Nobody I've sent has come back up. Let's talk about what I lend you."
+	},
+	"dealmaker/95e0433b452f.ogg": {
+		"voice": "bm_fable",
+		"speed": 0.95,
+		"text": "Fine. New terms, delver."
+	},
+	"dealmaker/b88f821944b9.ogg": {
+		"voice": "bm_fable",
+		"speed": 0.95,
+		"text": "And you broke him. So now I'm a man down, and you're a stranger with quick hands."
+	},
+	"dealmaker/cd590fed8333.ogg": {
+		"voice": "bm_fable",
+		"speed": 0.95,
+		"text": "Gold always says that."
+	},
+	"dealmaker/cdcc38913f5e.ogg": {
+		"voice": "bm_fable",
+		"speed": 0.95,
+		"text": "New tables. You did break the old ones."
+	},
+	"dealmaker/e8908b49bf10.ogg": {
+		"voice": "bm_fable",
+		"speed": 0.95,
+		"text": "You keep what gold you can carry. I keep the thing that hums."
+	},
+	"dealmaker/fa96efa3607c.ogg": {
+		"voice": "bm_fable",
+		"speed": 0.95,
+		"text": "Get some sleep. That thing you woke up was the small one."
+	},
+	"guide/24758ecb3fe9.ogg": {
+		"voice": "af_heart",
+		"speed": 0.95,
+		"text": "Legs. We don't see many of those down here."
+	},
+	"guide/4734e81ab20e.ogg": {
+		"voice": "af_heart",
+		"speed": 0.95,
+		"text": "No. You have about as long as a slow song. When your sight closes in, find air."
+	},
+	"guide/52d2d0d7c5fb.ogg": {
+		"voice": "af_heart",
+		"speed": 0.95,
+		"text": "Stay close and I will."
+	},
+	"guide/8c672d873e53.ogg": {
+		"voice": "af_heart",
+		"speed": 0.95,
+		"text": "This temple went under before my mother's mother was born. The only way out is through it."
+	},
+	"guide/90a8dec58b8b.ogg": {
+		"voice": "af_heart",
+		"speed": 0.95,
+		"text": "Look where you want to go and swim. Come."
+	},
+	"guide/a6f774748d6f.ogg": {
+		"voice": "af_heart",
+		"speed": 0.95,
+		"text": "Follow me when you're ready."
+	},
+	"guide/b2603c13ba96.ogg": {
+		"voice": "af_heart",
+		"speed": 0.95,
+		"text": "My sisters, who won't harm you. And one shark, who will."
+	},
+	"japanese/20427a708c3f.ogg": {
+		"voice": "jf_alpha",
+		"speed": 0.85,
+		"text": "こんにちは"
+	},
+	"japanese/24afcca10e22.ogg": {
+		"voice": "jf_alpha",
+		"speed": 0.85,
+		"text": "ありがとうございます"
+	},
+	"japanese/2b7c52d264e5.ogg": {
+		"voice": "jf_alpha",
+		"speed": 0.85,
+		"text": "お願いします"
+	},
+	"japanese/3772b6d24e4e.ogg": {
+		"voice": "jf_alpha",
+		"speed": 0.85,
+		"text": "高いですね"
+	},
+	"japanese/38977e3d1728.ogg": {
+		"voice": "jf_alpha",
+		"speed": 0.85,
+		"text": "ろく、なな、はち、きゅう、じゅう"
+	},
+	"japanese/5a3c5f71eeac.ogg": {
+		"voice": "jf_alpha",
+		"speed": 0.85,
+		"text": "おはようございます"
+	},
+	"japanese/75f97f586024.ogg": {
+		"voice": "jf_alpha",
+		"speed": 0.85,
+		"text": "はじめまして",
+		"sounds": "haʥʥimemaɕite."
+	},
+	"japanese/7f4f942bf431.ogg": {
+		"voice": "jf_alpha",
+		"speed": 0.85,
+		"text": "よろしくお願いします"
+	},
+	"japanese/8260af1a0133.ogg": {
+		"voice": "jf_alpha",
+		"speed": 0.85,
+		"text": "わたしは ___ です"
+	},
+	"japanese/9cf278a8c8d6.ogg": {
+		"voice": "jf_alpha",
+		"speed": 0.85,
+		"text": "いくらですか"
+	},
+	"japanese/b3e8d3f58eb5.ogg": {
+		"voice": "jf_alpha",
+		"speed": 0.85,
+		"text": "いち、に、さん、よん、ご"
+	},
+	"japanese/bbbd5a55c1bb.ogg": {
+		"voice": "jf_alpha",
+		"speed": 0.85,
+		"text": "どこから来ましたか"
+	},
+	"japanese/cb10ba29a5eb.ogg": {
+		"voice": "jf_alpha",
+		"speed": 0.85,
+		"text": "___円です"
+	},
+	"japanese/cce1862bcbd9.ogg": {
+		"voice": "jf_alpha",
+		"speed": 0.85,
+		"text": "すみません"
+	},
+	"japanese/eabdada4abd0.ogg": {
+		"voice": "jf_alpha",
+		"speed": 0.85,
+		"text": "こんばんは"
+	},
+	"mira/1897cf1faa20.ogg": {
+		"voice": "af_bella",
+		"speed": 1.0,
+		"text": "Pleasure doing business."
+	},
+	"mira/3cb91a91a010.ogg": {
+		"voice": "af_bella",
+		"speed": 1.0,
+		"text": "Two hundred gold, and I watch your back down there. That's my price."
+	},
+	"mira/401816562447.ogg": {
+		"voice": "af_bella",
+		"speed": 1.0,
+		"text": "One-fifty, and I pick my own bunk. Still the deal, delver."
+	},
+	"mira/4220490ee4ab.ogg": {
+		"voice": "af_bella",
+		"speed": 1.0,
+		"text": "Door's behind you."
+	},
+	"mira/7f4e38b8239b.ogg": {
+		"voice": "af_bella",
+		"speed": 1.0,
+		"text": "Ha. Fine. One-fifty, and I pick my own bunk."
+	},
+	"patron/46b9c724bc5b.ogg": {
+		"voice": "bm_george",
+		"speed": 1.0,
+		"text": "Watch your step going down. Everyone does, once."
+	},
+	"patron/7460a57ca9b7.ogg": {
+		"voice": "bm_george",
+		"speed": 1.0,
+		"text": "New in town? Get something sharp before you go in the tavern. The Dealmaker's boys are in a mood tonight."
+	},
+	"patron/9408d16f1f64.ogg": {
+		"voice": "bm_george",
+		"speed": 1.0,
+		"text": "Mind the stool. It's broken, and Bram charges for the splinters."
+	},
+	"patron/efd217f4f301.ogg": {
+		"voice": "bm_george",
+		"speed": 1.0,
+		"text": "The stall with the red awning. She sells to anyone."
+	},
+	"shopkeeper/0cec3e04c1e3.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Longsword. That makes you a Fighter. A string of cuts, one heavy swing, and a shove for when the wall is close."
+	},
+	"shopkeeper/1a1bc214f298.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Ha! The tavern's that way. You'll fit right in."
+	},
+	"shopkeeper/32527d537913.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Done with the pretty ones? Good."
+	},
+	"shopkeeper/326407eefbf1.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Keep them at the far end and you'll keep your teeth."
+	},
+	"shopkeeper/62c0d25fd61c.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "What weapon tonight?"
+	},
+	"shopkeeper/6827fa1093d4.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Then I never sold them to you."
+	},
+	"shopkeeper/688eb405c87e.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Spear. Fought like a staff, so you'd be a Staff Fighter. Wide sweeps, a hard smash, and you can vault on it."
+	},
+	"shopkeeper/6e8f4dc7c351.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Ah. You counted how far the others reach."
+	},
+	"shopkeeper/78aa92379b03.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Changed your mind for something quieter. I saw nothing."
+	},
+	"shopkeeper/7b9c7c1f3666.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Axe. A Brawler's friend. Swing it, throw it, and when it's gone use a chair. Or your boots."
+	},
+	"shopkeeper/90e00fba3aa1.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "So the plain ones didn't sing to you. This one does."
+	},
+	"shopkeeper/968342e6ad60.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Twin daggers. A Rogue's trade. Left hand, right hand, and a throw for the one running away."
+	},
+	"shopkeeper/96fb685a93b5.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Back to steel, then. Nobody regrets steel."
+	},
+	"shopkeeper/b2f564329efb.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Looking is free. Which one?"
+	},
+	"shopkeeper/d0c91abc2f59.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Edge toward them. You'd be surprised how many forget."
+	},
+	"shopkeeper/d7489433014a.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Not at my awning. Please."
+	},
+	"shopkeeper/d7a3466890ba.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Carved staff. For a Wizard. Call fire, air, water or earth, mix two, then let it go. Stay out of arm's reach."
+	},
+	"thug/3a322a7c9dae.ogg": {
+		"voice": "am_fenrir",
+		"speed": 1.0,
+		"text": "Who's asking for the boss?"
+	},
+	"thug/4c99aa6a29fe.ogg": {
+		"voice": "am_fenrir",
+		"speed": 1.0,
+		"text": "No. Here's fine."
+	}
+}

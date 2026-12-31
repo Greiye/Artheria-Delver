@@ -63,7 +63,9 @@ public partial class SteeredWeaponsTest : Node
         await Ready(kind);
         Lean(1f, 0f);
         await Frames(200);          // the sway of the move there has died down
-        float off = _player.SwordArms.Tip.DistanceTo(Mine.On(1f)), length = Length(_player.SwordArms.Mesh);
+        float off = 0f;
+        for (int i = 0; i < 150; i++) { off += _player.SwordArms.Tip.DistanceTo(Mine.On(1f)) / 150f; await Frames(1); }      // over a whole breath: a long one in the hands drifts 1 to 7 cm with it
+        float length = Length(_player.SwordArms.Mesh);
         Vector3 hilt = Local(0f), tip = Local(1f);
         Check($"{name}: drawn like the sword", Mine.Drawn && Mine.Kind == kind && Classes.InCombat && Classes.SwordTakes(PadSlot.X) && Classes.SwordTakes(PadSlot.LT), $"{Mine.Kind.Name}, drawn {Mine.Drawn}");
         Check($"{name}: what is seen is what hits", off < 0.06f && Mathf.Abs(length - kind.Tip) < 0.06f, $"{off * 100f:0.0} cm off, model {length:0.00} m, fights to {kind.Tip:0.00} m");

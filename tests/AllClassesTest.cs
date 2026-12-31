@@ -45,6 +45,7 @@ public partial class AllClassesTest : Node
                 Check($"{name} equips", Classes.Kit?.Definition.Name == name, Classes.Kit?.Definition.Name ?? "none");
                 await test();
             }
+            if (only is "" or "Stances") await Stances();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
@@ -375,6 +376,39 @@ public partial class AllClassesTest : Node
     }
 
     private string Clip => _player.Animator.Current;
+
+    // Each stands ready in its own way, moves a little as it does, and keeps to the old guard while it blocks
+    private async Task Stances()
+    {
+        async Task Stands(string name, string clip, string guard = null)
+        {
+            Mixed.Use(_player, name);
+            await Face(Vector3.Forward * 2.2f);
+            if (name == "Duelist" && !_player.Classes.Sword.Drawn) await Press("duel_riposte", 60);
+            await Frames(40);
+            var bones = (Skeleton3D)_player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
+            int chest = bones.FindBone("mixamorig_Spine2");
+            Vector3 low = Vector3.One * 9f, high = -low;
+            string stood = Clip;
+            for (int i = 0; i < 150; i++)
+            {
+                await Frames(1);
+                Vector3 at = bones.GetBoneGlobalPose(chest).Origin;
+                (low, high) = (low.Min(at), high.Max(at));
+            }
+            float moved = (high - low).Length() * 100f;
+            Check($"{name} stands ready its own way", stood == clip && Clip == clip && moved is > 0.5f and < 25f, $"{stood}, chest moves {moved:0.0} cm");
+            if (guard == null) return;
+            Input.ActionPress(guard); await Frames(20);
+            Check("And blocks as before", Foe != null && Self.Guarding && Clip != clip, Clip);
+            Input.ActionRelease(guard); await Frames(20);
+        }
+        await Stands("Grappler", "grapple_stance", "grap_guard_pin");
+        await Stands("Jiu-Jitsu Fighter", "bjj_stance", "bjj_guard");
+        await Stands("Luchador", "lucha_stance");
+        await Stands("Brawler", "brawl_stance", "brawl_guard");
+        await Stands("Duelist", "duel_stance");
+    }
 
     private async Task Taekwondo()
     {

@@ -45,7 +45,7 @@ public partial class SoldierAnimator : Node
     public override void _Ready()
     {
         _anim = (AnimationPlayer)Player.Visual.FindChildren("*", "AnimationPlayer", true, false)[0];
-        foreach (var name in new[] { "idle", "slow_walk", "walk", "jog", "sprint", "jump_air", "wall_kick_air", "slide", "wall_run_left", "wall_run_right", "ledge_hang", "drunk_walk", "aerial", "crouch_idle", "crouch_walk", "crawl", "beam_walk", "pole_climb", "strafe_left", "strafe_right", "walk_back", "prone_aim", "guard", "box_stance", "karate_front_stance", "karate_back_stance", "taekwondo_bounce" })
+        foreach (var name in new[] { "idle", "slow_walk", "walk", "jog", "sprint", "jump_air", "wall_kick_air", "slide", "wall_run_left", "wall_run_right", "ledge_hang", "drunk_walk", "aerial", "crouch_idle", "crouch_walk", "crawl", "beam_walk", "pole_climb", "strafe_left", "strafe_right", "walk_back", "prone_aim", "guard", "box_stance", "karate_front_stance", "karate_back_stance", "taekwondo_bounce", "grapple_stance", "bjj_stance", "lucha_stance", "brawl_stance", "duel_stance" })
             PoseClips.Loop(_anim.GetAnimation(name));
 
         var motor = Player.Motor;

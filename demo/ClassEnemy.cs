@@ -34,7 +34,7 @@ public partial class ClassEnemy : CombatDummy
         Shirt = kit.Definition.Shirt.Darkened(Shade);
         _facing = -GlobalBasis.Z;
         base._Ready();
-        foreach (var name in new[] { "jog", "sprint", "strafe_left", "strafe_right", "walk_back", "box_stance", "karate_front_stance", "karate_back_stance", "taekwondo_bounce" }) PoseClips.Loop(_anim.GetAnimation(name));
+        foreach (var name in new[] { "jog", "sprint", "strafe_left", "strafe_right", "walk_back", "box_stance", "karate_front_stance", "karate_back_stance", "taekwondo_bounce", "grapple_stance", "bjj_stance", "lucha_stance", "brawl_stance", "duel_stance" }) PoseClips.Loop(_anim.GetAnimation(name));
 
         // None of the player's buttons reach it
         PadLayout.Register(ClassController.Unused);

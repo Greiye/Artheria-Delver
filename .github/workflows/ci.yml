@@ -76,6 +76,7 @@ jobs:
           - building_test
           - button_map_test
           - called_shot_test
+          - camping_test
           - campaign_test
           - capture_test
           - chapter1_soak_test
@@ -126,6 +127,7 @@ jobs:
           - no_enemy_test
           - organ_test
           - overlay_test
+          - pack_test
           - paper_journal_test
           - pad_sheet_test
           - parkour_kit_test
@@ -144,6 +146,7 @@ jobs:
           - spell_orb_test
           - status_test
           - steam_wagon_test
+          - steam_garage_test
           - stick_fighter_test
           - strategy_test
           - stretch_bench_test

@@ -61,6 +61,13 @@ public sealed class CaveKit
         Water.SetShaderParameter("ripple_tex", new NoiseTexture2D { Width = 256, Height = 256, Seamless = true, AsNormalMap = true, BumpStrength = 6f, Noise = new FastNoiseLite { Frequency = 0.02f, Seed = 3 } });
     }
 
+    // Out in the open: moss on the upright faces as well, and a flatter grain for low light
+    public CaveKit Overgrown()
+    {
+        foreach (var mat in new[] { Masonry, Rock, Wood }) { mat.SetShaderParameter("overgrown", 0.17f); mat.SetShaderParameter("normal_depth", 0.75f); }
+        return this;
+    }
+
     public static ShaderMaterial Shaded(string shader) => new() { Shader = GD.Load<Shader>($"{Dir}{shader}.gdshader") };
     public static Texture2D Tex(string name) => GD.Load<Texture2D>(Dir + name);
 

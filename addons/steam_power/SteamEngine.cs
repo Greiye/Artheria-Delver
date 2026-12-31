@@ -25,7 +25,7 @@ public sealed class SteamEngine
     public float Regulator { get; set; }                // 0..1
     public float Reverser { get; set; }                 // -1 full back, 0 middle, 1 full forward
     public bool Whistling { get; set; }
-    public float Health { get; set; } = 1f;             // worn pistons and valves let steam past
+    public float Health { get; set; } = 1f;             // worn pistons and valves let steam past. Over 1 with better ones: more pull for less steam
 
     public float Turned { get; private set; }           // radians the crank stands at, for the rods and the flywheel
     public float Chest { get; private set; }            // bar in the valve chest
@@ -51,7 +51,7 @@ public sealed class SteamEngine
             float share = cut * (1f + MathF.Log(1f / cut));
             float mean = Math.Max(0f, (Chest + 1f) * share - 1f) * 1e5f;
             torque = mean * Tuning.Swept / MathF.Tau * Tuning.Efficient * Health * MathF.Sign(gear);
-            float used = Math.Abs(spin) / MathF.Tau * Tuning.Swept * cut * Boiler.Density(Chest) * (2f - Health);
+            float used = Math.Abs(spin) / MathF.Tau * Tuning.Swept * cut * Boiler.Density(Chest) * Math.Max(0.7f, 2f - Health);
             // A little gets past the pistons even when they stand
             _drawn += (used + 0.004f * Chest / Boiler.Tuning.Working * Tuning.Swept / 0.0227f) * dt;
             Effort = Math.Clamp(Chest * cut / (Boiler.Tuning.Working * FullGear), 0f, 1f);

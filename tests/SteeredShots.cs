@@ -18,6 +18,7 @@ public partial class SteeredShots : Node
         player.Enemies = false;
         await Frames(3);
         player.UseClass("Fighter");
+        player.CarrySteered([.. SteeredWeapon.All.Select(k => k.Id)]);
         player.GlobalPosition = Open;
         player.Rotation = Vector3.Zero;
         if (player.Dog != null) (player.Dog.Visible, player.Visual.Visible, player.Dog.ProcessMode) = (false, true, ProcessModeEnum.Disabled);     // the human body holds them

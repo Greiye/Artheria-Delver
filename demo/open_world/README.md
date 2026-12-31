@@ -8,12 +8,17 @@ Start menu, Works In Progress. 256 x 256 m in 16 cells, nothing generated: every
 | Their stand-ins | `far/`, made from the cells: `godot --headless --path . -s tools/open_world/far_meshes.gd` after changing one |
 | People's paths and spots | `town.tscn`: `TownWay` corners with the names they lead to, `TownSpot` places with what is done there and in which segments |
 | Beyond the edge | `surround.tscn` |
-| What brings it together | `OpenWorld.cs`: rides (the steam wagon's coal, water and post are `WagonYard.cs`), light by segment, water, journal |
+| What brings it together | `OpenWorld.cs`: rides (the steam wagon's coal, water, workbench and post are `WagonYard.cs`), light by segment, water, journal |
 
-`OpenWorld.Now.Segment` is the part of the day the story has reached: Morning, Market, Dusk or Night. Nothing counts time. The bell in the market sets it here until the story does.
+`OpenWorld.Now.Segment` is the part of the day the story has reached: Morning, Market, Dusk or Night. Nothing counts time. The bell in the market sets it here until the story does, and sleeping in a tent makes it Morning (`WakeTo`).
 
 The motorcycle stands by the road at the start, on the left. Roads and squares hold it better than grass: `OpenWorld.GripAt`.
 
 Things that stay as they were left are nodes with `ICellState`: `KeptDoor`, `KeptItem`, `KeptFoe`. They last until the area is closed; `CellStreamer.Export` is there for the save file the game doesn't have yet. Journal pages are saved on disk.
+
+Camping (`demo/camping/`): two tents lie on the bench by the road at the start and go into the pack, where F or Y pitches one. The pavilion is
+unloaded from the steam wagon. `Camp` says where a tent fits (outside the `TownArea`, flat, dry, clear, no fight within 40 m), keeps one standing,
+and lets the player sleep in it once it has a bed. It is saved in the options file, section `camp`. Sizes are in `TentKind`, looks and walls in `TentModel`.
+Test: `tests/camping_test.tscn`. Pictures: `tests/camp_shots.tscn`.
 
 `TownLife`: 24 people at most within 50 m, let go past 60 m, swapped only out of sight. They step 1.3 m aside, foresee 1.3 s, run from a fight within 15 m and come back 5 s after it.

@@ -44,6 +44,8 @@ The boxing, karate, walk, jog, jump and landing clips are motion capture of real
 | jump_stride_left, jump_stride_right | 127_27 (the right one mirrored) |
 | jump_up, land | 13_39 |
 
+`spin_hook_kick` is a karate athlete's, from the [Kyokushin karate captures](https://doi.org/10.6084/m9.figshare.12925757) (CC0 1.0), baked by `tools/kick_capture.py`.
+
 The CC0 licence covers the Mesh2Motion animations only, not the soldier model or its textures.
 
 `kori.glb` is KORI, the player; the enemies are `soldier.glb`. She is built by `tools/kori` on the skeleton both models share, which keeps every clip as it was:

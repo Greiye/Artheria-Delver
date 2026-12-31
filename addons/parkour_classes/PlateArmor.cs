@@ -3,7 +3,8 @@ using ParkourWeapons;
 
 namespace ParkourClasses;
 
-// A suit of plate, or of leather, over a Mixamo-style skeleton: a rigid piece a bone, each fitted to the length of its limb. For looks only.
+// A suit of plate, or of leather, over a Mixamo-style skeleton: a rigid piece a bone, each fitted to the length of its limb. For looks only:
+// what it stops is Armor's.
 // The model (parkour_weapons/models/plate-armor, leather-armor and helmet) stands with its arms down, facing +Z, its left at +X, and has the left side's pieces.
 public static class PlateArmor
 {
@@ -27,18 +28,53 @@ public static class PlateArmor
     // Leather over the body and an open helmet: lighter, and no gauntlets
     public static void WearLeather(Skeleton3D skeleton) => Wear(skeleton, "leather-armor", "helmet");
 
-    private static void Wear(Skeleton3D skeleton, string suit, string helmet)
+    // Just these, over whatever is under them. Hair under a helmet takes more room than a soldier's head: that is Roomy, about the middle of the head
+    private const float Roomy = 1.28f;
+    public static void Wear(Skeleton3D skeleton, params Armor[] worn)
+    {
+        TakeOff(skeleton);
+        Wear(skeleton, System.Array.Find(worn, a => !a.OnHead)?.Model, System.Array.Find(worn, a => a.OnHead)?.Model, roomy: Roomy);
+    }
+
+    // How it would look, all of this one material and besides what is worn. Null is none
+    public static void Preview(Skeleton3D skeleton, Armor armor, Material ghost)
+    {
+        TakeOff(skeleton, "Ghost_");
+        if (armor != null) Wear(skeleton, armor.OnHead ? null : armor.Model, armor.OnHead ? armor.Model : null, "Ghost_", ghost, Roomy);
+    }
+
+    public static void TakeOff(Skeleton3D skeleton, string named = "Plate_")
+    {
+        foreach (var child in skeleton.GetChildren())
+            if (child is BoneAttachment3D && child.Name.ToString().StartsWith(named)) { skeleton.RemoveChild(child); child.QueueFree(); }
+    }
+
+    // By itself, as it hangs on a stand: standing on y = 0 and facing +Z
+    public static Node3D Display(Armor armor)
+    {
+        var holder = new Node3D { Name = armor.Id };
+        foreach (var piece in Suit)
+        {
+            if (piece.Piece == "head" != armor.OnHead || (piece.Piece == "hand" && armor.Model != "plate-armor")) continue;
+            holder.AddChild(WeaponModels.Part(armor.Model, Basis.Identity, piece.Piece));
+            if (piece.Bone.StartsWith("Left")) holder.AddChild(WeaponModels.Part(armor.Model, Basis.FromScale(new(-1f, 1f, 1f)), piece.Piece));
+        }
+        return holder;
+    }
+
+    private static void Wear(Skeleton3D skeleton, string suit, string helmet, string named = "Plate_", Material all = null, float roomy = 1f)
     {
         foreach (var piece in Suit)
         {
             if (piece.Piece == "hand" && suit != "plate-armor") continue;
             string model = piece.Piece == "head" ? helmet : suit;
-            Fit(skeleton, piece, false, model);
-            if (piece.Bone.StartsWith("Left")) Fit(skeleton, piece, true, model);
+            if (model == null) continue;
+            Fit(skeleton, piece, false, model, named, all, piece.Piece == "head" ? roomy : 1f);
+            if (piece.Bone.StartsWith("Left")) Fit(skeleton, piece, true, model, named, all);
         }
     }
 
-    private static void Fit(Skeleton3D skeleton, (string Piece, string Bone, string From, string To, Vector3 At, Vector3 End, float Wide) piece, bool right, string model)
+    private static void Fit(Skeleton3D skeleton, (string Piece, string Bone, string From, string To, Vector3 At, Vector3 End, float Wide) piece, bool right, string model, string named, Material all, float roomy = 1f)
     {
         int Bone(string ending)
         {
@@ -51,10 +87,11 @@ public static class PlateArmor
         Vector3 from = skeleton.GetBoneGlobalRest(first).Origin, to = skeleton.GetBoneGlobalRest(last).Origin, side = right ? new(-1f, 1f, 1f) : Vector3.One, at = piece.At * side, end = piece.End * side;
         float size = from.DistanceTo(to) / at.DistanceTo(end);
         Basis turn = Along(to - from) * Basis.FromScale(new(size * piece.Wide, size, size * piece.Wide)) * Along(end - at).Transposed();
-        var holder = new BoneAttachment3D { Name = "Plate_" + piece.Piece + (right ? "_r" : ""), BoneName = skeleton.GetBoneName(bone) };
+        var holder = new BoneAttachment3D { Name = named + piece.Piece + (right ? "_r" : ""), BoneName = skeleton.GetBoneName(bone) };
         skeleton.AddChild(holder);
         var made = WeaponModels.Part(model, Basis.Identity, piece.Piece);
-        made.Transform = skeleton.GetBoneGlobalRest(bone).AffineInverse() * new Transform3D(turn, from - turn * at) * new Transform3D(Basis.FromScale(side), Vector3.Zero);
+        made.Transform = skeleton.GetBoneGlobalRest(bone).AffineInverse() * new Transform3D(turn * Basis.FromScale(Vector3.One * roomy), from - turn * at + turn * ((at + end) * 0.5f) * (1f - roomy)) * new Transform3D(Basis.FromScale(side), Vector3.Zero);
+        made.MaterialOverride = all;
         holder.AddChild(made);
     }
 

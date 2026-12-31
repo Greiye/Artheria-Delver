@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using CaptureTool;
 using Godot;
 using ParkourClasses;
+using ParkourWeapons;
 
 // Films a move from eight sides at once (AngleRig). Run it with tools/film.sh:
 //   tools/film.sh angle_film sword /tmp/out            clip, one clip per view, stills
@@ -76,6 +77,18 @@ public partial class AngleFilm : Node
                 _p.UseClass("Fighter"); await At(Open); await Tap(ClassController.SwordAction); await Frames(70); Start(3f);
                 await Frames(30); await Still();
                 for (int k = 0; k < 3; k++) { await Tap("attack", 5); await Frames(12); await Still(); await Frames(30); }
+                break;
+            case "sway":        // a weapon steered to one side and the other, held there, and let go of
+                _p.UseClass("Fighter"); _p.CarrySteered(WeaponFamiliarity.Sword, WeaponFamiliarity.Halberd); await At(Open); await Tap(ClassController.SwordAction); await Frames(30); Start(3.4f);
+                foreach (var kind in new[] { WeaponFamiliarity.Sword, WeaponFamiliarity.Halberd })
+                {
+                    _p.Classes.Hold(_p.Classes.Carried.Find(i => i.Id == kind)); await Frames(20);
+                    Input.ActionPress(ClassController.SteerAction);
+                    Input.ActionPress("look_right", 0.8f); Input.ActionPress("look_up", 0.4f); await Frames(75); await Still();
+                    Input.ActionRelease("look_right"); Input.ActionPress("look_left", 0.8f); await Frames(75);
+                    Input.ActionRelease("look_left"); Input.ActionPress("look_right", 0.8f); await Frames(30);
+                    Input.ActionRelease("look_right"); Input.ActionRelease("look_up"); Input.ActionRelease(ClassController.SteerAction); await Frames(60); await Still(); await Frames(150);
+                }
                 break;
             case "ledge":
                 m.Agility.Rating = 12; await At(new(13f, 0.05f, -18.6f)); Start(3f);

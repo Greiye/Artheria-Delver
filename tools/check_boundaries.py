@@ -32,6 +32,7 @@ NAMESPACES = {
     "steam_motorcycle": "SteamMotorcycles",
     "steam_power": "SteamPower",
     "steam_wagon": "SteamWagon",
+    "steam_garage": "SteamGarage",
 }
 
 # Module folder -> other module folders it may reference.
@@ -50,6 +51,7 @@ ALLOWED = {
     "steam_motorcycle": {"rideables", "steam_power"},
     "steam_power": set(),
     "steam_wagon": {"steam_power", "rideables"},
+    "steam_garage": {"steam_power", "steam_wagon"},
     "parkour_weapons": {"parkour_movement"},
     "weapon_crafting": {"parkour_weapons"},  # WeaponFamiliarity only
     "parkour_classes": {"parkour_movement", "parkour_weapons", "agent_ai"},

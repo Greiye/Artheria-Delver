@@ -44,6 +44,7 @@ public partial class LevelShots : Node
         _player.Classes.Self.MaxHealth = _player.Classes.Self.Health = 99999f;
         _player.Cinematic(true);
         if (_film) { if (climb) await FilmClimb(); else await FilmBelly(); }
+        else if (climb && _only.StartsWith("climbv")) await ClimbViews();
         else if (climb) await Climb();
         else await Belly();
         GetTree().Quit();
@@ -88,6 +89,26 @@ public partial class LevelShots : Node
         Put(new(4f, -11.9f, 32.6f)); await Until(() => _chapter.Company.Dog.Doing == Pet.Mind.Secret, 200); await Frames(150);
         Vector3 dog = _chapter.Company.Dog.GlobalPosition - _site;
         await Shot("10_dog", dog + new Vector3(-1.8f, 0.9f, -1.6f), dog + Vector3.Up * 0.35f);
+    }
+
+    // The same places every time, for before and after: only=climbv
+    private async Task ClimbViews()
+    {
+        _intro.Shot.End();
+        await Frames(240);                      // the opening lines are gone
+        foreach (var layer in GetTree().Root.FindChildren("*", "CanvasLayer", true, false).OfType<CanvasLayer>()) layer.Visible = false;
+        await Shot("climbv1_foot", new(3.5f, 1.8f, 199f), new(-1f, 6.5f, 216f));
+        await Shot("climbv2_side", new(-22f, 9f, 206f), new(2f, 7f, 236f));
+        await Shot("climbv3_holds", new(1.8f, 1.7f, 210.6f), new(-0.6f, 2.4f, 214f));
+        await Shot("climbv4_second", new(4.5f, 8f, 221.5f), new(-2.5f, 8.6f, 234f));
+        await Shot("climbv5_door", new(-3f, 13f, 238.5f), new(0f, 14f, 262f));
+        await Shot("climbv6_back", new(0f, 14.5f, 258f), new(0f, 8f, 200f));
+        await Shot("climbv0_wide", new(-27f, 1.7f, 198.5f), new(-2f, 9f, 232f));
+        Put(new(1.2f, 0.1f, 212.8f));
+        await Frames(10);
+        Input.ActionPress("forward"); await Frames(30); Input.ActionPress("jump"); await Frames(8); Input.ActionRelease("jump"); await Frames(150);
+        await Shot("climbv7_player");
+        Input.ActionRelease("forward");
     }
 
     private async Task Climb()

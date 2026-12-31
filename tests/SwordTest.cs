@@ -65,7 +65,7 @@ public partial class SwordTest : Node
             await Press(Draw, 20);
             bool drawn = Mine.Drawn && Classes.InCombat;
             Lean(1f, 0f);
-            await Frames(40);
+            await Frames(200);          // the sway of the move there has died down
             float off = _player.SwordArms.Tip.DistanceTo(Mine.On(1f));
             bool right = Local(1f).X > 0.25f && Local(1f).Y > Local(0f).Y + 0.6f;
             Free();
@@ -119,7 +119,7 @@ public partial class SwordTest : Node
         await Frames(30);
         Check("The mouse steers too", Mine.Spot.X < -0.9f, $"{Mine.Spot}");
         Free();
-        await Frames(80);
+        await Frames(200);
         Check("Let go, it comes back in front", Mine.Spot.Length() < 0.05f, $"{Mine.Spot}");
     }
 

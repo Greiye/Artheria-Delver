@@ -438,10 +438,19 @@ public partial class DemoPlayer
     // With nothing held, the stick's left half is the left glove's and the right half the right one's. While a hook or an uppercut is drawn the
     // glove goes along that punch's own path, and the punch takes over from there.
     private const float Drawn = 0.3f;       // the share of the path the stick takes it along
+    private const float StickFeint = 0.6f, StickFeintFools = 0.5f;      // how much of the draw it takes, and the seconds it holds a guard
+    private (PunchKind Kind, float Most) _coiled;
     private void SteerGloves(bool thrown)
     {
         Boxer.Guard(Vector2.Zero, false);
         var coil = _gesture.Coil;
+        // A hook or an uppercut drawn most of the way and let go of is a feint: whoever watched the glove guards against it
+        if (coil.Progress <= 0f && !thrown && !Punching && _coiled.Most >= StickFeint && Classes.Self.Spend(CombatRules.FeintCost))
+        {
+            if (SoftTarget?.Fool(StickFeintFools) == true) _counter.OpenNow();
+            LastCombatMove = "Fake " + _coiled.Kind; Flash(LastCombatMove);
+        }
+        _coiled = coil.Progress > 0f ? (coil.Kind, Mathf.Max(_coiled.Most, coil.Progress)) : default;
         if (coil.Progress > 0f)
         {
             var hand = Classes.LimbOn(coil.Left);

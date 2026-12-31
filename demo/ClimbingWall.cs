@@ -7,6 +7,7 @@ using Godot;
 //   middle  thin ledges and a crack across it, round a bare panel that can't be climbed
 //   right   small, poor holds with gaps, and one good ledge halfway to rest on
 // Green is good to hold, red barely there. Everything is one mesh of boxes, drawn in one go.
+// Worn: no colours. The same holds as stones of an old wall: broad and mossy is good, thin and cracked is poor.
 public partial class ClimbingWall : StaticBody3D
 {
     [Export] public Vector2 Size { get; set; } = new(10f, 5.5f);
@@ -15,12 +16,23 @@ public partial class ClimbingWall : StaticBody3D
     // Every hold placed by hand instead, the top row first. O good hold, o poor hold, = ledge, - thin ledge, . bare wall
     [Export] public string[] Map { get; set; } = [];
 
+    [Export] public bool Worn { get; set; }
+
     private readonly List<(Transform3D At, Color Colour)> _boxes = new();
+    private CaveKit _stone;
 
     public override void _Ready()
     {
         Vector3 size = new(Size.X, Size.Y, Thickness), middle = new(0f, Size.Y / 2f, -Thickness / 2f);
         AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size }, Position = middle });
+        if (Worn)
+        {
+            _stone = new CaveKit(this, -1000f, Seed).Overgrown();
+            _stone.Block(middle, size, moss: 1f, wear: 0f, shade: 0.8f);
+            if (Map.Length > 0) ByHand(); else Scatter();
+            _stone.Finish();
+            return;
+        }
         AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size, Material = BuildingModule.DeltaTextures.Paint(new Color(0.5f, 0.52f, 0.55f)) }, Position = middle });
 
         if (Map.Length > 0) ByHand(); else Scatter();
@@ -87,14 +99,29 @@ public partial class ClimbingWall : StaticBody3D
 
     private void Ledge(float from, float to, float y, float quality, float depth)
     {
-        _boxes.Add((new Transform3D(Basis.FromScale(new Vector3(to - from, 0.04f, depth)), new Vector3((from + to) / 2f, y, depth / 2f)), Shade(quality)));
+        if (_stone == null) _boxes.Add((new Transform3D(Basis.FromScale(new Vector3(to - from, 0.04f, depth)), new Vector3((from + to) / 2f, y, depth / 2f)), Shade(quality)));
+        else
+        {
+            bool good = quality > 0.7f;
+            for (float x = from; x < to - 0.05f;)       // a course of stones, some further out than others
+            {
+                float next = Mathf.Min(to, x + _stone.Rand(0.28f, 0.75f)), high = good ? _stone.Rand(0.08f, 0.13f) : _stone.Rand(0.025f, 0.05f), out_ = depth * _stone.Rand(0.8f, 1.1f);
+                _stone.Block(new((x + next) / 2f, y + 0.02f - high / 2f, out_ / 2f), new(next - x - 0.02f, high, out_), moss: good ? 1.3f : 0.3f, wear: good ? 0.014f : 0.007f, shade: good ? 0.9f : 0.62f);
+                x = next;
+            }
+        }
         int holds = Mathf.CeilToInt((to - from) / 0.15f);
         for (int i = 0; i <= holds; i++) Marker(new Vector3(Mathf.Lerp(from + 0.05f, to - 0.05f, (float)i / holds), y, 0.02f), quality);
     }
 
     private void Grip(Vector3 at, float quality, Vector3 size, Color colour, float turn)
     {
-        _boxes.Add((new Transform3D(new Basis(Vector3.Back, turn) * Basis.FromScale(size), at + Vector3.Back * size.Z / 2f), colour));
+        if (_stone == null) _boxes.Add((new Transform3D(new Basis(Vector3.Back, turn) * Basis.FromScale(size), at + Vector3.Back * size.Z / 2f), colour));
+        else
+        {
+            bool good = quality > 0.7f;
+            _stone.Block(at + Vector3.Back * size.Z / 2f, size * (good ? new Vector3(1.7f, 1.45f, 1f) : new Vector3(1.7f, 0.8f, 0.9f)), moss: good ? 1.3f : 0.3f, wear: good ? 0.02f : 0.011f, turn: new(0f, 0f, turn), shade: good ? 0.9f : 0.62f);
+        }
         Marker(at + Vector3.Back * 0.02f, quality);
     }
 

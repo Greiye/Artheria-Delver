@@ -39,7 +39,8 @@ public partial class SteeredWeaponsTest : Node
         try
         {
             _player.UseClass("Fighter");
-            Check("The hall has one of each", Classes.Carried.Select(i => i.Id).SequenceEqual(SteeredWeapon.All.Select(k => k.Id)), string.Join(' ', Classes.Carried.Select(i => i.Id)));
+            _player.CarrySteered([.. SteeredWeapon.All.Select(k => k.Id)]);      // the hall's are on the rack: PackTest
+            Check("Any of them can be carried", Classes.Carried.Select(i => i.Id).SequenceEqual(SteeredWeapon.All.Select(k => k.Id)), string.Join(' ', Classes.Carried.Select(i => i.Id)));
             foreach (var kind in SteeredWeapon.All) await Each(kind);
             await Twins();
             await Bodies();
@@ -61,7 +62,7 @@ public partial class SteeredWeaponsTest : Node
         // In the hand, and as long as it fights
         await Ready(kind);
         Lean(1f, 0f);
-        await Frames(45);
+        await Frames(200);          // the sway of the move there has died down
         float off = _player.SwordArms.Tip.DistanceTo(Mine.On(1f)), length = Length(_player.SwordArms.Mesh);
         Vector3 hilt = Local(0f), tip = Local(1f);
         Check($"{name}: drawn like the sword", Mine.Drawn && Mine.Kind == kind && Classes.InCombat && Classes.SwordTakes(PadSlot.X) && Classes.SwordTakes(PadSlot.LT), $"{Mine.Kind.Name}, drawn {Mine.Drawn}");
@@ -201,7 +202,9 @@ public partial class SteeredWeaponsTest : Node
         float right = arms.Body.Twist;
         Lean(-0.9f, 0.3f);
         float heavy = await Trailed(45);
-        float left = arms.Body.Twist, settled = arms.Trail.Length();
+        float left = arms.Body.Twist;
+        await Frames(155);
+        float settled = arms.Trail.Length();
         Check("The chest turns after the weapon, either way", right < -0.15f && left > 0.15f, $"{right:0.00} to the right, {left:0.00} to the left");
         Check("A halberd trails where it is steered, and comes to rest there", heavy > 0.08f && settled < 0.03f, $"{heavy:0.00} m behind at most, {settled:0.000} m at rest");
         Check("Both hands are on its shaft", OffShaft() < 0.16f, $"left hand {OffShaft():0.00} m from the shaft");
@@ -237,10 +240,53 @@ public partial class SteeredWeaponsTest : Node
             Mine.Tremor = 0f;
             return sum / 118f * 1000f;
         }
+        Free();
+        await Swaying();
         await Ready(SteeredWeapon.Sword);
         float steady = await Shaking(0f), old = await Shaking(1f);
         Check("A thumb's small movements on the stick don't shake the blade", steady < 1f, $"{steady:0.00} mm a frame");
         Check("An old hand's does shake", old > 8f, $"{old:0.0} mm a frame");
+        Free();
+    }
+
+    // The slow swing over it, and the way back in front
+    private async Task Swaying()
+    {
+        var arms = _player.SwordArms;
+        async Task<float> Most(int frames) { float most = 0f; for (int i = 0; i < frames; i++) { await Frames(1); most = Mathf.Max(most, arms.Sway.Length()); } return most; }
+        foreach (string id in new[] { WeaponFamiliarity.Knife, WeaponFamiliarity.Sword, WeaponFamiliarity.Halberd })
+        {
+            await Ready(SteeredWeapon.Named(id));
+            Lean(-0.9f, 0.3f);
+            await Frames(200);
+            Lean(0.9f, 0.3f);
+            float first = await Most(30), second = await Most(60), third = await Most(60);
+            await Frames(30);
+            float last = await Most(60);
+            Check($"{Mine.Kind.Name}: it swings after a move, less and less, and has settled in 3 s", first > second && second > third && third > last && last < 0.028f, $"{first * 100f:0.0}, {second * 100f:0.0}, {third * 100f:0.0} and then {last * 100f:0.0} cm");
+        }
+        await Ready(SteeredWeapon.Sword);
+        Lean(0.9f, 0.3f);
+        await Frames(60);
+        Lean(0f, 0f);
+        await Frames(60);
+        float one = Mine.Spot.Length();
+        await Frames(60);
+        float two = Mine.Spot.Length();
+        await Frames(65);
+        Check("Let go of, it takes 3 s back to the middle", one is > 0.3f and < 0.6f && two is > 0.12f and < 0.3f && Mine.Spot.Length() < 0.1f, $"{one:0.00} after 1 s, {two:0.00} after 2, {Mine.Spot.Length():0.00} after 3");
+        Lean(0.9f, 0.3f);
+        await Frames(60);
+        Lean(0f, 0f);
+        await Frames(6);
+        bool thrust = false;
+        void Swung(bool t) => thrust = t;
+        Mine.Swung += Swung;
+        await Tap(ClassController.SwingAction);
+        await Until(() => Mine.State == SwordState.Swing, 60);
+        Check("A thrust doesn't wait for that", thrust && Mine.State == SwordState.Swing, $"{Mine.State}");
+        Mine.Swung -= Swung;
+        Check("And there is no sway in a blow", arms.Sway.Length() < 0.01f, $"{arms.Sway.Length() * 100f:0.0} cm");
         Free();
     }
 

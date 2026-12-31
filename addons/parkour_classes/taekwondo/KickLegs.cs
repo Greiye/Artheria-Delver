@@ -18,7 +18,16 @@ public partial class KickLegs : SkeletonModifier3D
     private readonly int[] _thigh = new int[2], _foot = new int[2];
     private int _hips, _spine, _head;
     private int _side = 1;                                              // 0 is the left
-    private float _up, _turn, _lean, _rise, _in;
+    private float _up, _turn, _lean, _rise, _in, _real;
+    private Quaternion _hipsTurn = Quaternion.Identity, _chestTurn = Quaternion.Identity;      // of a captured kick, for the right leg
+
+    // A front kick meets them with the knee still bent and the leg is pulled back at once. The drawn one goes on through them until it is straight, as the
+    // athlete's does, and then follows the real one again
+    private const float Straight = 0.8f, SwingTakes = 0.2f, Stays = 0.09f, Goes = 0.2f;      // of the swing, then seconds: a swing, from the hit until it lets go, until it is back
+    private float _since = Goes, _met;
+    private Vector2 _thrown;
+    private bool _hit;
+    private bool Driving => _since < Goes;
 
     public override void _Ready()
     {
@@ -39,13 +48,28 @@ public partial class KickLegs : SkeletonModifier3D
         var leg = Classes.LimbOn(_side == 0);
         _up = Mathf.MoveToward(_up, on && Raised(leg) ? 1f : 0f, dt * 9f);
         bool out_ = on && leg.State is SwordState.Swing or SwordState.Bounce || (leg.State == SwordState.Recover && leg.Drawn);
-        float height = KickPath.Height(leg.From), high = Mathf.SmoothStep(0.9f, 1.5f, height);
-        var kind = KickPath.KindFrom(leg.From);
+        if (KickPath.Captured && on && !_hit && leg.Landed is { } met && KickPath.KindFrom(leg.From) == LegKick.Front) (_since, _met, _thrown) = (0f, met, leg.From);
+        else if (Driving) _since = !on || leg.State is SwordState.WindUp or SwordState.Swing ? Goes : _since + dt;
+        float through = Driving ? Mathf.Max(_met, Mathf.Min(Straight, _met + _since / SwingTakes)) : leg.Through, drive = Driving ? 1f - Mathf.SmoothStep(Stays, Goes, _since) : 0f;
+        _hit = leg.Landed != null;
+        Vector2 from = Driving ? _thrown : leg.From;
+        float height = KickPath.Height(from), high = Mathf.SmoothStep(0.9f, 1.5f, height);
+        var kind = KickPath.KindFrom(from);
         float quick = 1f - Mathf.Exp(-16f * dt);
         _turn = Mathf.Lerp(_turn, !out_ ? 0f : kind == LegKick.Round ? 0.95f : kind == LegKick.Front ? 0.3f : 0.15f, quick);
         _lean = Mathf.Lerp(_lean, !on ? 0f : out_ ? 0.12f + 0.38f * high : 0.06f, quick);
         _rise = Mathf.Lerp(_rise, out_ ? 0.15f + 0.3f * high : 0f, quick);
         _in = Mathf.Lerp(_in, out_ ? 0.13f : 0f, quick);
+        // A captured kick brings the turn of the whole body with it
+        bool real = KickPath.Captured && KickCapture.Has(kind) && (out_ || (on && leg.State == SwordState.WindUp));
+        bool moves = real && (Driving || leg.State != SwordState.Recover);
+        if (moves)
+        {
+            var (hips, chest) = KickCapture.Body(kind, height, through);
+            float follow = _real <= 0f || leg.State != SwordState.WindUp ? 1f : 1f - Mathf.Exp(-30f * dt);
+            (_hipsTurn, _chestTurn) = (_hipsTurn.Slerp(hips, follow), _chestTurn.Slerp(chest, follow));
+        }
+        _real = Mathf.MoveToward(_real, moves ? 1f : 0f, dt * (moves ? 9f : 4f));
         if (_up <= 0f || _hips < 0) return;
 
         var sk = GetSkeleton();
@@ -56,10 +80,22 @@ public partial class KickLegs : SkeletonModifier3D
         Vector3 stands = At(_foot[1 - _side]), under = body.GlobalPosition + Offset() - right * 0.05f * mirror;
         bool ground = body is not CharacterBody3D c || c.IsOnFloor();
         float sole = under.Y + (sk.GlobalTransform.Basis * sk.GetBoneGlobalRest(_foot[1 - _side]).Origin).Y;       // the ankle of a foot flat on the ground
+        float whole = Mathf.SmoothStep(0f, 1f, _real) * weight;
+        under += ahead * KickCapture.StepsAhead(kind) * whole;
         stands = stands.Lerp(under with { Y = ground ? sole : stands.Y }, 0.7f * weight);      // all the weight is on it
         if (ground) stands.Y = Mathf.Lerp(stands.Y, sole, weight);
 
         Quaternion world = sk.GlobalBasis.GetRotationQuaternion();
+        // Turned from how the bone rests, standing square to them
+        void Whole(int bone, Quaternion turn, float share)
+        {
+            if (bone < 0 || share <= 0f) return;
+            Quaternion way = body.GlobalBasis.GetRotationQuaternion() * (_side == 0 ? new Quaternion(turn.X, -turn.Y, -turn.Z, turn.W) : turn) * body.GlobalBasis.GetRotationQuaternion().Inverse();
+            Transform3D pose = sk.GetBoneGlobalPose(bone);
+            var to = (world.Inverse() * way * world * sk.GetBoneGlobalRest(bone).Basis.GetRotationQuaternion()).Normalized();
+            pose.Basis = new Basis(pose.Basis.GetRotationQuaternion().Slerp(to, share)).Scaled(pose.Basis.Scale);
+            sk.SetBoneGlobalPose(bone, pose);
+        }
         void Bend(int bone, float turn, float lean, float rise, Vector3 by)
         {
             if (bone < 0) return;
@@ -69,12 +105,25 @@ public partial class KickLegs : SkeletonModifier3D
             pose.Origin += sk.GlobalTransform.AffineInverse().Basis * by;
             sk.SetBoneGlobalPose(bone, pose);
         }
-        Bend(_hips, _turn, _lean * 0.6f, _rise, ahead * _in * weight);
-        Bend(_spine, _turn * -0.55f, _lean * 0.4f, _rise * -0.6f, Vector3.Zero);
-        Bend(_head, _turn * -0.4f, -_lean * 0.8f, _rise * -0.3f, Vector3.Zero);
-
+        float made = 1f - whole;
+        Bend(_hips, _turn * made, _lean * 0.6f * made, _rise * made, ahead * _in * weight * made);
+        Bend(_spine, _turn * -0.55f * made, _lean * 0.4f * made, _rise * -0.6f * made, Vector3.Zero);
+        Bend(_head, _turn * -0.4f * made, -_lean * 0.8f * made, _rise * -0.3f * made, Vector3.Zero);
         var frame = new Transform3D(body.GlobalBasis.Orthonormalized(), body.GlobalPosition + Offset());
+        var driven = KickPath.Leg.Strike(from, through);
+        Vector3 Foot(Transform3D shin) => shin.Origin - shin.Basis.Z * KickPath.Shin;
+        Vector3 gives = drive > 0f ? Vector3.Back * Mathf.Max(0f, Foot(KickPath.Leg.Strike(from, _met)).Z - Foot(driven).Z) * 0.5f * drive : Vector3.Zero;      // the hips give half of it, the foe the rest
+        if (whole > 0f)
+        {
+            Whole(_hips, _hipsTurn, whole);
+            Vector3 joint = KickCapture.Leg(kind, height, leg.State == SwordState.WindUp ? 0f : through).Hip + gives;
+            Bend(_hips, 0f, 0f, 0f, (frame * (joint * new Vector3(mirror, 1f, 1f)) - At(_thigh[_side])) * whole);
+            Whole(_spine, _chestTurn, whole);
+            Whole(_head, Quaternion.Identity.Slerp(_chestTurn, 0.25f), whole * 0.8f);      // eyes on them
+        }
+
         var pose = leg.WasPose.InterpolateWith(leg.Pose, (float)Engine.GetPhysicsInterpolationFraction());
+        if (drive > 0f) pose = pose.InterpolateWith(driven.Translated(gives), drive);
         Vector3 flip = new(mirror, 1f, 1f), knee = frame * (pose.Origin * flip), way = frame.Basis * (-pose.Basis.Z * flip), hip = At(_thigh[_side]);
         Ankle = knee + way * KickPath.Shin;
 

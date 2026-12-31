@@ -1,0 +1,37 @@
+# What is inside the steam wagon and only the garage shows. Same metres and axes as addons/steam_wagon/models/steam-wagon.marmor.
+# valve and brake are made round the origin; WagonParts.cs puts them in place.
+def iron(p) = p | mat("iron",color=(0.23,0.235,0.25))
+def steel(p) = p | mat("steel",color=(0.6,0.63,0.67))
+def brass(p) = p | mat("brass",color=(0.78,0.58,0.24))
+def copper(p) = p | mat("copper",color=(0.72,0.38,0.22))
+
+# ---- fire tubes, from the firebox to the smokebox
+_tube = cyl(0.03,1.26,segs=8,axis=y) | copper()
+inst(_tube, at=[(0.09*(i-(n-1)/2),-1.45,1.08+0.085*k) for (k,n) in [(0,4),(1,5),(2,6),(3,7)] for i in range(n)], name="tubes_pipe")
+_plate = cyl(0.355,0.025,segs=20,axis=y) | iron()
+inst(_plate, at=[(0,-2.08,1.27),(0,-0.83,1.27)], name="tubes_plate")
+
+# ---- grate
+_bar = box(0.035,0.5,0.05) | iron()
+inst(_bar, at=[(-0.33+0.0825*i,-0.5,0.7) for i in range(9)], name="grate_bar")
+_end = box(0.76,0.04,0.06) | iron()
+inst(_end, at=[(0,-0.74,0.7),(0,-0.26,0.7)], name="grate_end")
+
+# ---- a slide valve on its rod
+valve_slide = box(0.13,0.16,0.06) | bevel(all,0.012) | brass()
+valve_cup = box(0.08,0.08,0.04) | move(0,0,0.045) | brass()
+valve_rod = cyl(0.012,0.62,segs=8,axis=y) | move(0,0.24,0) | steel()
+
+# ---- feed pump
+pump_barrel = cyl(0.07,0.26,segs=12,axis=y) | move(0.52,0.06,0.62) | brass()
+_flange = cyl(0.09,0.025,segs=12,axis=y) | iron()
+inst(_flange, at=[(0.52,-0.08,0.62),(0.52,0.2,0.62)], name="pump_flange")
+pump_dome = icosphere(0.065,2) | move(0.52,0.06,0.73) | copper()
+pump_suck = tube([(0.52,0.2,0.62),(0.52,0.32,0.6),(0.52,0.42,0.5)],r=0.022) | copper()
+pump_push = tube([(0.52,-0.08,0.62),(0.52,-0.25,0.64),(0.5,-0.4,0.8),(0.44,-0.5,0.95)],r=0.022) | copper()
+
+# ---- a brake: drum, band and lever
+brake_drum = pipe(0.2,0.165,0.07) | rot(0,90,0) | steel()
+brake_band = pipe(0.222,0.2,0.05) | rot(0,90,0) | mat("lining",color=(0.36,0.24,0.15))
+brake_disc = cyl(0.17,0.02,segs=18,axis=x) | iron()
+brake_lever = box(0.03,0.05,0.26) | move(0,0.2,0.14) | iron()

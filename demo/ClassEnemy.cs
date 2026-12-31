@@ -25,12 +25,13 @@ public partial class ClassEnemy : CombatDummy
     private const float BackAfter = 20f;
     private bool _away;
     private float _stuckInMove, _jammed;
+    public float Shade { get; set; }                // 0..1 darker than the class's own color, to tell them from someone else in it
     public bool Human { get; set; } = true;         // someone who can go down on their knees
 
     public override void _Ready()
     {
         var kit = DemoPlayer.KitNamed(Type?.Class ?? Kind);
-        Shirt = kit.Definition.Shirt;
+        Shirt = kit.Definition.Shirt.Darkened(Shade);
         _facing = -GlobalBasis.Z;
         base._Ready();
         foreach (var name in new[] { "jog", "sprint", "strafe_left", "strafe_right", "walk_back", "box_stance", "karate_front_stance", "karate_back_stance" }) PoseClips.Loop(_anim.GetAnimation(name));
@@ -67,7 +68,7 @@ public partial class ClassEnemy : CombatDummy
         _skeleton.AddChild(new HandSway { Grip = () => Combatant.Trembles, Amount = () => !(Classes.InCombat || Classes.KeepsWeaponOut) || !Combatant.IsAlive || Striker.IsBusy || Classes.Sword.IsBusy || Classes.LimbsOut ? 0f : Classes.Sword.Drawn ? 1f : Classes.Kit.Prop != KitProp.None ? 0.8f : 0f, Tired = () => 1f - Combatant.Stamina / Combatant.FullStamina });
         AddChild(new StrikeArms { Classes = Classes, Ik = arms, Skeleton = _skeleton, Slip = _bend });
         AddChild(new SwordArms { Sword = Classes.Sword, Ik = arms, Skeleton = _skeleton, Offset = () => Vector3.Down * Sunk });
-        AddChild(new GloveArms { Classes = Classes, Ik = arms, Offset = () => Vector3.Down * Sunk });
+        AddChild(new GloveArms { Classes = Classes, Ik = arms, Hunch = true, Offset = () => Vector3.Down * Sunk });
         AddChild(new KitProps { Classes = Classes, Skeleton = _skeleton });
         AddChild(new StaffArms { Classes = Classes, Ik = arms, Skeleton = _skeleton, Owns = true });
         LimpLimbs.On(Combatant, _skeleton);

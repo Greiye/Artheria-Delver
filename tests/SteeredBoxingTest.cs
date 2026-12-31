@@ -46,6 +46,7 @@ public partial class SteeredBoxingTest : Node
                 await HowWell();
                 await Guarding();
                 await Slipping();
+                await CounterFeintClinch();
                 await AnEnemy();
                 await TheOldWay();
             }
@@ -151,6 +152,17 @@ public partial class SteeredBoxingTest : Node
             Free();
         }
 
+        // On their knees it is over: their gloves are no guard any more
+        await Boxer(1f);
+        Enemy.Combatant.Kneels = true;
+        Enemy.Combatant.Take(new HitInfo { Source = Self, Direction = Vector3.Forward, Damage = 999f, Unblockable = true, On = [BodyZone.Head] });
+        await Still(10);
+        _met.Clear();
+        bool knelt = Enemy.Combatant.Downed;
+        await Flick(30f);
+        await Still(40);
+        Check("The gloves of someone on their knees stop nothing", knelt && !_met.Any(m => m.Mine), $"downed {knelt}, {string.Join(' ', _met)}");
+
         // Moving into it as it comes
         await Boxer(0.9f);
         Input.ActionPress("boxing_guard");
@@ -180,6 +192,49 @@ public partial class SteeredBoxingTest : Node
             Free();
         }
         await HeadLow(false);
+    }
+
+    private async Task CounterFeintClinch()
+    {
+        // The arm that was slipped is still out, and a counter goes in past it
+        await Boxer(1f);
+        Input.ActionPress("lean_dodge"); Stick(90f); await Frames(20);
+        Throw(PunchKind.Cross, false, false);
+        await Until(() => _player.CounterOpen, 50);
+        Free(); await Frames(2);
+        bool out_ = Enemy.Classes.Limb.Slipped || Enemy.Classes.OffLimb.Slipped;
+        float health = _foe.Combatant.Health;
+        await Flick(-30f); await Still(25);
+        Check("A slipped fist is slow home and stops nothing", out_, $"{Enemy.Classes.Limb.State} {Enemy.Classes.OffLimb.State}");
+        Check("and the counter lands past it", _foe.Combatant.Health < health && _player.LastCombatMove.StartsWith("Counter"), $"{health - _foe.Combatant.Health:0.0} from {_player.LastCombatMove}");
+        await Until(() => !Enemy.Classes.LimbsBusy, 60);
+        await HeadLow(false);
+        Check("It blocks again once it is back", !Enemy.Classes.Limb.Slipped && !Enemy.Classes.OffLimb.Slipped, $"{Enemy.Classes.Limb.State} {Enemy.Classes.OffLimb.State}");
+
+        // A hook drawn and let go of takes their guard out to that side
+        await Boxer(1f, blocks: true);
+        await Still(10);
+        float breath = Self.Stamina;
+        Centre(); await Frames(2); foreach (float a in new[] { 90f, 75f, 60f, 45f }) { Stick(a); await Frames(2); }
+        float drawn = Enemy.Classes.Limb.Spot.Length() + Enemy.Classes.OffLimb.Spot.Length();
+        Centre(); await Frames(3);
+        Check("Letting go of a drawn hook is a feint", _player.LastCombatMove.StartsWith("Fake") && _foe.Combatant.Fooled > 0f && Self.Stamina < breath, $"{_player.LastCombatMove}, fooled {_foe.Combatant.Fooled:0.00}");
+        await Still(12);
+        float moved = Mathf.Max(Mathf.Abs(Enemy.Classes.Limb.Spot.X), Mathf.Abs(Enemy.Classes.OffLimb.Spot.X));
+        Check("Their gloves go to the hook that isn't coming", moved > 0.5f, $"{Enemy.Classes.Limb.Spot:0.00} {Enemy.Classes.OffLimb.Spot:0.00}, {drawn:0.00} while it was drawn");
+        await Until(() => _foe.Combatant.Fooled <= 0f, 60); await Still(25);
+        Check("and come back", Enemy.Classes.Limb.Spot.Length() < 0.3f, $"{Enemy.Classes.Limb.Spot:0.00}");
+
+        // Tied up chest to chest
+        await Boxer(0.9f);
+        breath = _foe.Combatant.Stamina;
+        Input.ActionPress("grapple_throw"); await Frames(3); Input.ActionRelease("grapple_throw");
+        await Until(() => ((BoxerKit)Classes.Kit).ClinchVictim != null, 40);
+        await Frames(30);
+        float apart = (_foe.GlobalPosition - _player.GlobalPosition).Length();
+        Check("A clinch ties them up chest to chest and takes their breath", ((BoxerKit)Classes.Kit).ClinchVictim != null && apart < 0.55f && _foe.Combatant.Stamina < breath, $"{apart:0.00} m, {breath - _foe.Combatant.Stamina:0} breath");
+        ((BoxerKit)Classes.Kit).BreakClinch(true);
+        await Frames(20);
     }
 
     // On its own, against someone with gloves
@@ -231,7 +286,7 @@ public partial class SteeredBoxingTest : Node
         await Flick(-30f);
         bool clip = Classes.Striker.Current is { Clip: "box_jab" };
         await Frames(25);
-        Check("Switched off, a punch is the fixed one again", put && clip && Dealt is >= 5f and <= 7f, $"{Dealt}");
+        Check("Switched off, a punch is the fixed one again", put && clip && Dealt is >= 5f and <= 7f, $"{Dealt} from {_player.LastCombatMove}, counter {_player.CounterOpen}");
         BoxerKit.RealGloves = true;
         _player.SwapLayout();
         await Frames(10);

@@ -16,6 +16,7 @@ public partial class HandIK : SkeletonModifier3D
         public Vector3 Up;
         public float AimWeight; // 0 = the hand just follows the forearm
         public float Reach;     // how far the shoulder may give, in metres, to get a target the arm is too short for
+        public float Bent;      // the shoulder gives as soon as the arm is longer than this share of itself, to keep the elbow bent. 0 = only at full stretch
         public Vector3 Shift;   // moves the animated pose by this much, world space, on top of any target
         public Vector3 Joint;   // the way the elbow or knee points, world space. Zero keeps the animation's
         public Quaternion? Tilt;    // turns the hand or foot by this, world space, e.g. onto a slope
@@ -96,7 +97,7 @@ public partial class HandIK : SkeletonModifier3D
         float ab = a.DistanceTo(b), bc = b.DistanceTo(c);
         Vector3 to = target - a;
         if (to.LengthSquared() < 1e-6f) return Vector3.Zero;
-        float over = to.Length() - (ab + bc) * 0.98f;
+        float over = to.Length() - (ab + bc) * (hand.Bent > 0f ? Mathf.Min(hand.Bent, 0.98f) : 0.98f);
         if (over > 0f && hand.Reach > 0f)
         {
             Vector3 give = to.Normalized() * Mathf.Min(over, hand.Reach / sk.GlobalBasis.Scale.X) * Mathf.Min(hand.Weight, 1f);

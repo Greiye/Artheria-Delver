@@ -37,6 +37,9 @@ public partial class Hold : Node
     public Combatant Victim { get; private set; }
     public bool Pinning { get; set; }
     public BodyPart Part { get; private set; }
+    public float Aside { get; set; }                                // radians to the left of straight ahead, for one of two held at once. Goes back to 0 once let go
+    public float? Floor { get; set; }                               // where their feet stay while the holder is still coming down
+    public const float PairDistance = 0.3f;                         // past both their radii
 
     // Tied up, leaning on each other: the holder gets breath back and the held one loses it
     public bool Clinching { get => _clinching && Victim != null && Move == HoldMove.Front && Ground == GroundPosition.None; set => _clinching = value; }
@@ -134,7 +137,7 @@ public partial class Hold : Node
     private void LetGo(bool flying)
     {
         if (Victim is not { } victim) return;
-        (Victim, Locked) = (null, null);
+        (Victim, Locked, Aside, Floor) = (null, null, 0f, null);
         Unpress();
         (Pinning, Ground) = (false, GroundPosition.None);
         Fighter.Resting = true;
@@ -208,7 +211,7 @@ public partial class Hold : Node
     }
 
     // Where the holder's arms keep each part, past a hug
-    private float Reach => Clinching ? Part == BodyPart.Torso ? BoxerClinchReach : 0.12f : Part switch { BodyPart.Head => 0.25f, BodyPart.Wrists => 0.3f, BodyPart.Ankles => 0.65f, _ => 0f };
+    private float Reach => Aside != 0f ? PairDistance + 0.15f : Clinching ? Part == BodyPart.Torso ? BoxerClinchReach : 0.12f : Part switch { BodyPart.Head => 0.25f, BodyPart.Wrists => 0.3f, BodyPart.Ankles => 0.65f, _ => 0f };
 
     // How they look meanwhile. Empty is their own business
     private string ClipHeld => Locked != null ? LockedClip : Ground switch
@@ -223,6 +226,7 @@ public partial class Hold : Node
             HoldMove.Powerbomb => "held_bomb",
             HoldMove.FaceSmash => _onTop ? "held_smash" : "held_loose",
             HoldMove.Front when Pressed != Against.None => Pressed == Against.Wall ? "held_wall" : "held_dangle",
+            HoldMove.Front when Floor != null => "held_stumble",
             HoldMove.Front when Shielding => "held_shield",
             HoldMove.Front or HoldMove.Ram => Part switch { BodyPart.Head => "held_head", BodyPart.Wrists => "held_wrists", BodyPart.Ankles => "held_ankles", _ => _stumbling > 0f ? "held_stumble" : "" },
             _ => "held_loose",
@@ -269,7 +273,8 @@ public partial class Hold : Node
 
     private void Stand(Vector3 ahead, bool turned)
     {
-        Victim.Body.GlobalPosition = Fighter.Body.GlobalPosition + Vector3.Up * 0.02f;
+        Vector3 at = Fighter.Body.GlobalPosition;
+        Victim.Body.GlobalPosition = (Floor is { } floor ? at with { Y = floor } : at) + Vector3.Up * 0.02f;
         Victim.Body.Rotation = new Vector3(0f, Mathf.Atan2(ahead.X, ahead.Z) + (turned ? Mathf.Pi : 0f), 0f);
     }
 

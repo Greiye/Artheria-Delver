@@ -37,7 +37,9 @@ public partial class GrapplerKit : ClassKit, IHolds
 
     public override string Label(PadSlot slot) => (slot, Holding) switch
     {
+        (_, _) when _pairing != Pairing.None => slot == PadSlot.B && _pairing == Pairing.Holding ? "Let go of both" : "",
         (_, true) => HoldingLabel(slot),
+        (PadSlot.B, _) when High && FindPair(out var _, out var _) => "Grab two heads",
         (PadSlot.X, _) => Host.Running ? "Clothesline" : "Palm strike",
         (PadSlot.Y, _) => High ? "Flying elbow" : Host.Running ? "Dropkick" : "Shoulder charge",
         (PadSlot.B, _) => _dodged > 0f ? "Rock Bottom" : Host.Running ? "Running tackle" : Downed() != null && AimedPart != BodyPart.Ankles ? "Mount" : $"Grab: {AimedPart.ToString().ToLower()}",
@@ -52,7 +54,7 @@ public partial class GrapplerKit : ClassKit, IHolds
     [
         PadLayer.Of("", "In combat", (PadSlot.X, "Palm strike"), (PadSlot.Y, "Shoulder charge"), (PadSlot.B, "Grab: torso. Look up for the head, down for the wrists, further for the ankles"), (PadSlot.RB, "Dodge roll"),
             (PadSlot.LB, "Taunt. Disarm, if they are armed"), (PadSlot.LT, "Guard (hold)"), (PadSlot.RT, "Command grab")),
-        PadLayer.Of("Running", "at a sprint, or as named", (PadSlot.X, "Clothesline"), (PadSlot.Y, "Dropkick. Off a height: flying elbow"), (PadSlot.B, "Running tackle. Off a dodge: Rock Bottom. At someone down: mount")),
+        PadLayer.Of("Running", "at a sprint, or as named", (PadSlot.X, "Clothesline"), (PadSlot.Y, "Dropkick. Off a height: flying elbow"), (PadSlot.B, "Running tackle. Off a height, over two people: a hand on each head. Off a dodge: Rock Bottom. At someone down: mount")),
         PadLayer.Of("Holding", "someone in your arms", (PadSlot.X, "Throw"), (PadSlot.Y, "Slam"), (PadSlot.B, "Drop"), (PadSlot.RB, "Suplex. From behind: belly-to-back throw"), (PadSlot.LB, "Spinebuster"), (PadSlot.LT, "Pin (hold): against a wall, or over an edge. From behind: human shield"), (PadSlot.RT, "Lift overhead. With the pin: shake them until they give up or lose their weapon")).With(PadPart.RightStick, "Flick: yank them that way, into a wall or a person. Slowly: look around"),
         PadLayer.Of("Head", "a headlock", (PadSlot.X, "Headbutt"), (PadSlot.Y, "Snapdown"), (PadSlot.B, "Drop"), (PadSlot.RB, "Headlock takeover"), (PadSlot.LT, "Clinch (hold): get your breath back, and lean on theirs"), (PadSlot.RT, "Ram ahead, into a wall"), (PadSlot.LB, "Face smash, at a table, rail, car or wall")).With(PadPart.RightStick, "Flick: yank them that way, into a wall or a person. Slowly: look around"),
         PadLayer.Of("Wrists", "both wrists", (PadSlot.X, "Whip"), (PadSlot.Y, "Arm drag, to their back"), (PadSlot.B, "Drop"), (PadSlot.LB, "Take the weapon"), (PadSlot.LT, "Turn them into a human shield (hold)")).With(PadPart.RightStick, "Flick: yank them that way, into a wall or a person. Slowly: look around"),
@@ -81,6 +83,8 @@ public partial class GrapplerKit : ClassKit, IHolds
     public override void Equip()
     {
         base.Equip();
+        _other.Fighter = Self;
+        Host.AddChild(_other);
         Hold.Cracked += Crack;
         BindJerk();
     }
@@ -88,11 +92,14 @@ public partial class GrapplerKit : ClassKit, IHolds
     public override void Unequip()
     {
         Hold.Cracked -= Crack;
+        EndPair();
+        _other.QueueFree();
+        Host.RemoveChild(_other);
         base.Unequip();
     }
 
-    public override void Discard() => Hold.Free();
-    public override void Exit() { _slamIn = _dodged = 0f; _elbow = false; Hold.Release(); }
+    public override void Discard() { Hold.Free(); _other.Free(); }
+    public override void Exit() { EndPair(); _slamIn = _dodged = 0f; _elbow = false; Hold.Release(); }
 
     protected override void OnReleased() { _slamIn = _gutIn = 0f; base.OnReleased(); }
 
@@ -100,6 +107,7 @@ public partial class GrapplerKit : ClassKit, IHolds
     {
         Hold.EscapeTime = Host.EscapeTime;
         _asRunning -= dt;
+        if (_pairing != Pairing.None) { PairTick(dt); return; }
         if (Holding) { WhileHolding(dt, wishDir); return; }
         if (_elbow) { Dropping(dt); return; }
         if (Dodge("grap_dodge", wishDir, DodgeRules.Roll, 0.24f)) { _dodged = OffDodge; return; }

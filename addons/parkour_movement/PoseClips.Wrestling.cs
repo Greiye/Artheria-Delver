@@ -130,6 +130,22 @@ public static partial class PoseClips
         Stood,
     };
 
+    // Knees up, both arms out for the heads below, then down into the knees with the weight going through the hands
+    private static readonly Pose[] HeadsDrop =
+    {
+        new(0f, new(30, 10, 50), new(-10, 8, 30, 20), Up, Up) { Bend = 4 },
+        new(0.25f, new(62, 20, 84, 20), new(48, 20, 92, 25), Wide, Wide) { Bend = 14, Nod = 14 },
+        new(1f, new(40, 18, 56, 15), new(32, 18, 60, 20), Reach, Reach) { Bend = 24, Nod = 18 },
+    };
+
+    private static readonly Pose[] HeadsLand =
+    {
+        new(0f, new(40, 18, 58), new(34, 18, 60), Reach, Reach) { Bend = 18, Nod = 10, Hips = new(0f, -0.12f, 0f) },
+        new(0.25f, new(56, 22, 78), new(50, 22, 80), Reach, Reach) { Bend = 24, Nod = 6, Hips = new(0f, -0.22f, -0.05f) },
+        new(0.55f, new(40, 18, 56), new(34, 18, 58), Reach, Reach) { Bend = 20, Nod = 4, Hips = new(0f, -0.12f, -0.03f) },
+        new(1f, new(8, 10, 16), new(2, 10, 14), Reach, Reach) { Bend = 10 },
+    };
+
     private static readonly Pose[] Taunt =
     {
         new(0f, new(10, 8, 16), new(4, 8, 12), Down, Down) { Bend = 4 },
@@ -230,7 +246,7 @@ public static partial class PoseClips
     [
         ("headbutt", Headbutt, false, false), ("spinebuster", Spinebuster, false, false), ("rock_bottom", RockBottom, false, false), ("takeover", Takeover, false, false),
         ("snapdown", Snapdown, false, false), ("tackle", Tackle, false, false), ("shoulder_rush", ShoulderRush, false, false), ("ankle_pick", AnklePick, false, false), ("swing_round", SwingRound, false, true),
-        ("clothesline", Clothesline, false, false), ("dropkick", Dropkick, false, false), ("elbow_drop", ElbowDrop, false, false), ("elbow_land", ElbowLand, false, false), ("taunt", Taunt, false, false),
+        ("clothesline", Clothesline, false, false), ("dropkick", Dropkick, false, false), ("elbow_drop", ElbowDrop, false, false), ("elbow_land", ElbowLand, false, false), ("heads_drop", HeadsDrop, false, false), ("heads_land", HeadsLand, false, false), ("taunt", Taunt, false, false),
         ("mount_full", Still(OnChest), false, true), ("mount_side", Still(AtSide), false, true), ("mount_half", Still(InLegs), false, true), ("mount_back", Still(OnBack), false, true),
         ("ground_punch", GroundPunch, true, false), ("ground_elbow", GroundElbow, false, false),
         ("held_head", Struggle(HeadHeld, 8f), false, true), ("held_wrists", Struggle(WristsHeld, 8f), false, true), ("held_ankles", Struggle(AnklesHeld, 10f), false, true),

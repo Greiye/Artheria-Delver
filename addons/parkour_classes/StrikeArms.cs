@@ -46,6 +46,7 @@ public partial class StrikeArms : Node
         if (Classes.Striker.Current is { Boxing: true } punch) { BoxingArm(punch); return; }   // clip does the body, IK makes the arm read
         if (Classes.Striker.Current is { Clip: not null } own) { Guide(own); return; }      // a kick, or anything else with its own animation
         if (Classes.HostCoil.Progress > 0f) { CoilArm(); return; }                          // hook/uppercut tell while the roll is drawn
+        if (Classes.Kit.As<GrapplerKit>()?.Pair is { } pair) { OnHeads(0, pair.Left); OnHeads(1, pair.Right); return; }
         bool posed = PoseArms(dt);
         if (PoseSticks(dt)) return;
         if (!Classes.KitHasButtons || Classes.Motor.IsRolling || hold is { Ground: not GroundPosition.None } or { Locked: not null } || (hold != null && hold.ClipOf(hold.Move) != null) || hold?.Move is HoldMove.Suplex or HoldMove.BellyToBack) return;
@@ -247,6 +248,24 @@ public partial class StrikeArms : Node
         palm.Joint = Vector3.Down + ahead.Cross(Vector3.Up) * (side == 0 ? -0.6f : 0.6f);
         Set(side, palm);
     }
+
+    // A hand on top of someone's head, wherever their own animation has it. The fingers go over the crown, away from the holder
+    private readonly (Combatant Who, Skeleton3D Rig, int Bone)[] _heads = new (Combatant, Skeleton3D, int)[2];
+    private void OnHeads(int side, Combatant who)
+    {
+        if (_heads[side].Who != who)
+        {
+            _heads[side] = (who, null, -1);
+            foreach (var node in who.Body.FindChildren("*", "Skeleton3D", true, false))
+                if (node is Skeleton3D rig && rig.IsVisibleInTree())
+                    for (int i = 0; i < rig.GetBoneCount(); i++) if (rig.GetBoneName(i).EndsWith("Head")) _heads[side] = (who, rig, i);
+        }
+        if (_heads[side] is not { Rig: { } body, Bone: >= 0 and var bone }) return;
+        Transform3D head = body.GlobalTransform * body.GetBoneGlobalPose(bone);
+        Vector3 crown = head.Origin + head.Basis.Y.Normalized() * HeadTop * who.Size, over = ((crown - Shoulder(side)) with { Y = 0f }).Normalized();
+        Set(side, HandIK.Palm(crown - over * 0.09f + Vector3.Up * 0.04f, _hold, over, Vector3.Down, side == 1) with { Reach = 0.12f });
+    }
+    private const float HeadTop = 0.16f;       // metres from the neck's end of the skull to where the palm goes
 
     private void Set(int side, Vector3 target, float weight) => Set(side, new HandIK.Hand { Target = target, Weight = weight });
 

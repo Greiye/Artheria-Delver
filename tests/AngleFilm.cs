@@ -107,6 +107,15 @@ public partial class AngleFilm : Node
                 Input.ActionPress("forward"); for (int i = 0; i < 90 && _p.GlobalPosition.X < -26.3f; i++) await Frames(1);
                 await Tap("jump"); for (int i = 0; i < 3; i++) { await Frames(8); await Still(); }
                 await Frames(20); break;
+            case "twoheads":    // down from a platform between two enemies, a hand on each head, a few steps with them, and let go
+                await At(Open); _p.UseClass("Grappler");
+                foreach (float x in new[] { -0.85f, 0.85f })
+                    map.AddChild(new CombatDummy { Position = Open + new Vector3(x, 0f, -1.3f), Rotation = new(0f, Mathf.Pi - x * 0.5f, 0f) });
+                await Frames(10); await Tap("shared_lock", 2); await Frames(20);
+                await At(Open + Vector3.Up * 3.2f); (_p.GlobalPosition, _p.Velocity) = (Open + Vector3.Up * 3.2f, Vector3.Zero);
+                Start(4.4f); _rig.Focus = () => Open + new Vector3(0f, 2f, -0.7f);
+                await Tap("grap_grab", 2); for (int i = 0; i < 4; i++) { await Frames(12); await Still(); }
+                await Frames(70); await Still(); await Tap("grap_drop", 2); await Frames(15); await Still(); await Frames(60); break;
             default: GD.PrintErr($"No film called {_film}"); GetTree().Quit(1); return;
         }
         GD.Print($"FILM {_from} {Engine.GetFramesDrawn()}");

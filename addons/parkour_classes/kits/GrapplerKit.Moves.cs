@@ -50,6 +50,7 @@ public partial class GrapplerKit
     {
         if (High)
         {
+            if (DropOnPair()) return true;
             if (!Pressed("grap_charge")) return false;
             (_elbow, _from) = (true, Self.Body.GlobalPosition.Y);
             Performed?.Invoke("elbow_drop", 2f);

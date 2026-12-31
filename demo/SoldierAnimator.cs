@@ -349,7 +349,7 @@ public partial class SoldierAnimator : Node
             return;
         }
         if (Wrestled is { Clinching: true } && onFloor && (v with { Y = 0f }).Length() < 0.4f) { _lock = 0f; Play("tie_up", 0.55f, 0.2f); return; }
-        if (Current.StartsWith("mount_") || Current.StartsWith("lock_") || Current is "swing_round" or "elbow_drop" && onFloor) _lock = 0f;
+        if (Current.StartsWith("mount_") || Current.StartsWith("lock_") || Current is "swing_round" or "elbow_drop" or "heads_drop" && onFloor) _lock = 0f;
         if (shoving && onFloor && Current != "two_hand_shove") { OneShot("two_hand_shove", 0f, 0.99f, shover.Duration * (1f - shover.Progress)); return; }
         if (motor.IsLimbClimbing)
         {

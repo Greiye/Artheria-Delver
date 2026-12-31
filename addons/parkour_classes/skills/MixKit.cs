@@ -153,6 +153,7 @@ public sealed class MixKit : ClassKit
     public override bool Pierces => Kits.Any(k => k.Pierces);
     public override bool BlocksJump => Kits.Any(k => k.BlocksJump);
     public override bool HandsFull => Kits.Any(k => k.HandsFull);
+    public override bool KeepsView => Kits.Any(k => k.KeepsView);
     public override bool ClaimsFlick => Kits.Any(k => k.ClaimsFlick);
     public override bool Performing => Kits.Any(k => k.Performing);
     public override Godot.Control Overlay => Kits.Select(k => k.Overlay).FirstOrDefault(o => o != null);

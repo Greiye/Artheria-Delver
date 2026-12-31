@@ -32,6 +32,10 @@ STANCES = {
     "box_stance": ("15_13", 29.8, 30.55, 15, True),
     "karate_front_stance": ("135_04", 1.2, 2.5, -3, False),
     "karate_back_stance": ("135_10", 15.2, 16.4, -15, False),
+    "grapple_stance": ("77_03", 4.75, 5.8, -85, False),
+    "bjj_stance": ("77_18", 5.3, 5.95, 183.5, False),
+    "lucha_stance": ("77_03", 1.95, 3.2, -85, False),
+    "duel_stance": ("02_08", 0.75, 1.35, -135, False),
 }
 # name: file, from, to, degrees, mirrored. Played once, and the body stays over its own spot and on the ground: the game does the running and the jump
 MOVES = {
@@ -44,14 +48,23 @@ MOVES = {
     "box_under_right": ("17_10", 11.74, 12.50, 57, False),
     "box_pull_back": ("17_10", 8.64, 9.44, 48, False),
 }
-# clip: how much further round to the left and down the neck and the head look, degrees, for eyes on whoever is in front
-LOOKS = {"taekwondo_bounce": {"Neck": (18, -6), "Head": (32, -16)}}
+# clip: how much further round to the left and down a part of the body is turned, degrees: eyes on whoever is in front, hands up
+LOOKS = {
+    "taekwondo_bounce": {"Neck": (18, -6), "Head": (32, -16)},
+    "grapple_stance": {"Neck": (0, -20), "Head": (-2, -38)},
+    "bjj_stance": {"Neck": (12, -16), "Head": (24, -30), **{side + part: (0, -40) for side in ("Left", "Right") for part in ("ForeArm", "Hand")}},
+    "lucha_stance": {"Neck": (0, -20), "Head": (-2, -38), "Spine2": (0, -8), "LeftArm": (15, -20), "RightArm": (-15, -20),
+        **{side + part: (14 if side == "Left" else -14, -75) for side in ("Left", "Right") for part in ("ForeArm", "Hand")}},
+    "brawl_stance": {"Head": (12, 0)},
+    "duel_stance": {"Neck": (-36, 4), "Head": (-62, 8)},
+}
 # name: file, start of a stride, how long the stride takes, degrees, mirrored. Loops over that one stride: the seam is faded over what came before it
 GAITS = {
     "walk": ("35_01", 0.375, 1.125, -0.6, False),
     "jog": ("127_08", 0.208, 0.608, 176.9, False),
     # one bounce on the balls of the feet, a boxer's between punches, turned a little further side-on for Taekwondo
     "taekwondo_bounce": ("14_01", 43.55, 0.45, -13, False),
+    "brawl_stance": ("56_03", 16.05, 1.6, -18, False),
 }
 # name: file, take-off, touch-down, degrees, mirrored. The arc is taken out, since the game does the jump
 JUMPS = {

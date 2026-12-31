@@ -138,6 +138,15 @@ public partial class AngleFilm : Node
                 await At(Open); await Tap("shared_lock", 2); await Frames(40); Start(2.4f);
                 for (int i = 0; i < 3; i++) { await Frames(9); await Still(); }
                 await Frames(110); await Tap(PadLayout.ActionOf(PadSlot.Y), 2); await Frames(130); break;
+            case "stance_grappler" or "stance_jiujitsu" or "stance_luchador" or "stance_brawler" or "stance_duelist":     // standing ready in front of someone, a step to the side, and ready again
+                _p.UseClass(_film switch { "stance_grappler" => "Grappler", "stance_jiujitsu" => "Jiu-Jitsu Fighter", "stance_luchador" => "Luchador", "stance_brawler" => "Brawler", _ => "Duelist" });
+                _p.Classes.UseFighting(true);
+                map.AddChild(new CombatDummy { Position = Open + Vector3.Forward * 2.2f, Rotation = new(0f, Mathf.Pi, 0f) });
+                await At(Open); await Tap("shared_lock", 2);
+                if (_film == "stance_duelist" && !_p.Classes.Sword.Drawn) await Tap(ClassController.SwordAction);
+                await Frames(60); Start(2.4f);
+                for (int i = 0; i < 3; i++) { await Frames(20); await Still(); }
+                await Frames(60); Input.ActionPress("right", 0.6f); await Frames(40); Input.ActionRelease("right"); await Frames(60); break;
             default: GD.PrintErr($"No film called {_film}"); GetTree().Quit(1); return;
         }
         GD.Print($"FILM {_from} {Engine.GetFramesDrawn()}");

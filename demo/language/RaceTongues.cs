@@ -46,5 +46,14 @@ public static class RaceTongues
             .. Elven.Group(Elven.Things, ("gold", "guulona"), ("water", "wuulo"), ("stone", "dhoomba"), ("light", "aaluum"), ("door", "moohuth"), ("star", "iivaa"), ("tree", "buuroo"), ("temple", "dhaaroom")),
             .. Elven.Group(Elven.Warnings, ("danger", "guuroth"), ("not", "noogh"), ("free", "viirahu"), ("dark", "muughoo"), ("death", "thuumo"), ("below", "dhuuvum"), ("guard", "baarugh"), ("sleep", "hoonuu")),
         ]),
+        // Felidae's towers by the toll roads are theirs
+        new("Catfolk", "m p r rr n ny s sh f y l t k g", new(205f, 1.05f, 0.16f, Rough: 0.35f, Roll: 1f, Breath: 1.3f, Swing: 0.18f), "f2c078", "Eyes with whiskers, wide open or half shut", RaceScripts.Catfolk,
+        [
+            .. Elven.Group(Elven.Greetings, ("hello", "murrau"), ("farewell", "fashio"), ("thanks", "purrua"), ("please", "miyu"), ("yes", "nyau"), ("friend", "mirrao"), ("peace", "purrasha"), ("welcome", "nyaumi")),
+            .. Elven.Group(Elven.People, ("me", "mirru"), ("you", "tirru"), ("we", "mirrunya"), ("elf", "lishai"), ("stranger", "yorrai"), ("child", "kituni"), ("queen", "marrasha"), ("who", "kiyao")),
+            .. Elven.Group(Elven.Actions, ("go", "pashu"), ("see", "yairu"), ("seek", "sunyaf"), ("help", "nyapa"), ("talk", "maoli"), ("give", "payu"), ("open", "purrik"), ("remember", "rimiya")),
+            .. Elven.Group(Elven.Things, ("gold", "shirrai"), ("water", "fishua"), ("stone", "tarrok"), ("light", "sholiu"), ("door", "parresh"), ("star", "tishai"), ("tree", "karrash"), ("temple", "felishar")),
+            .. Elven.Group(Elven.Warnings, ("danger", "shurrak"), ("not", "nyek"), ("free", "faorri"), ("dark", "nyoku"), ("death", "kirrash"), ("below", "tunyo"), ("guard", "gurrat"), ("sleep", "purrum")),
+        ]) { Levels = true, Recorded = false, World = WorldTongues.Spanish },
     ];
 }

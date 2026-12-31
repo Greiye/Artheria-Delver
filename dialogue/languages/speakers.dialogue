@@ -39,3 +39,17 @@ giant: I remember the stars. I remember my friends. They are not here now. [#ton
 elf: Peace, stranger. The light of the stars is with you. [#tongue=Elven] [#mood=pleased]
 elf: Do you seek the temple? The guard sleeps in the dark. Go below, and do not open the stone. [#tongue=Elven] [#mood=worried]
 => END
+
+~ catfolk
+catfolk: Welcome, stranger. I guard this door. Give me gold, and I open it. [#tongue=Catfolk] [#mood=suspicious]
+~ catfolk_ask
+catfolk: Speak, friend. Who are you? [#tongue=Catfolk] [#mood=neutral]
+- "What is behind the door?"
+	catfolk: The temple is below. Our queen sleeps there, so please, not a light. [#tongue=Catfolk] [#mood=worried]
+	=> catfolk_ask
+- "What should I look out for?" (needs the Catfolk warnings) [if KnowsLore("Catfolk: Warnings") /]
+	catfolk: Do not go below in the dark. There is danger, and death. [#tongue=Catfolk] [#mood=worried]
+	=> catfolk_ask
+- "I'll be on my way."
+	catfolk: Farewell, friend. Go in peace. Remember the stars. [#tongue=Catfolk] [#mood=pleased]
+=> END

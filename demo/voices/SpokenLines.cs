@@ -18,7 +18,7 @@ public static class SpokenLines
     // A line in one of our languages the way somebody hears it: the words they know in spoken English, the others in the language. Null unless all of it is recorded
     public static AudioStream Of(Tongue tongue, Heard heard)
     {
-        var clips = heard.Runs.Select(run => Of(tongue.Name, NameOf(run))).ToArray();
+        var clips = heard.Runs.Select(run => Of(tongue.Shown, NameOf(run))).ToArray();
         if (clips.Length == 0 || clips.Contains(null)) return null;
         var whole = new AudioStreamPlaylist { Loop = false, FadeTime = 0f, StreamCount = clips.Length };
         for (int i = 0; i < clips.Length; i++) whole.SetListStream(i, clips[i]);

@@ -218,3 +218,7 @@ SOFTWARE.
 ## Recorded voices
 
 The clips in `demo/voices` were made for this project with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) by `tools/record_voices.py`. The clips of the game's own languages (`tongues` in `demo/voices/cast.json`) were made with [Supertonic 3](https://github.com/supertone-inc/supertonic) (model: OpenRAIL-M). All these voices are machine-generated, except the Orcish words, which are the project owner's own recording. The models, [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) and [misaki](https://github.com/hexgrad/misaki) are not in the game.
+
+## Catfolk head
+
+`demo/models/cat-head.glb` is the head of [Tiger character OBJ](https://opengameart.org/content/tiger-character-obj) (CC0), cut off, reduced from 240,000 to about 13,000 faces, narrowed at the neck, painted, and given eyes and a dark inside of the mouth.

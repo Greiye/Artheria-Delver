@@ -21,7 +21,7 @@ public partial class TongueTest : Node
     public override async void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
-        try { Words(); Hearing(); Tree(); Voices(); Lines(); Recorded(); await Hands(); await Ring(); }
+        try { Words(); Hearing(); Tree(); Voices(); Lines(); Recorded(); Levels(); World(); await Hands(); await Ring(); await Swapped(); }
         catch (System.Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? $"ALL PASSED ({_checks} checks)" : $"{_failures} of {_checks} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -98,7 +98,7 @@ public partial class TongueTest : Node
         foreach (var t in Tongues.All)
         {
             var d = SkillTreeData.Discipline(t.Name);
-            Check($"{t.Name} is in the skill tree", d?.Type == SkillTreeData.Languages && d.Nodes.Length == 6);
+            Check($"{t.Name} is in the skill tree", d?.Type == SkillTreeData.Languages && d.Nodes.Length == (t.Levels ? 16 : 6));
         }
         Check("Not before somebody has spoken it", !SkillTreeData.Buy(c.State, "Orcish.Script") && c.State.LastMessage.Contains("speaks Orcish"), c.State.LastMessage);
         Check("Meeting a speaker shows it, once, and only that one", c.Meet("Orcish") && !c.Meet("Orcish") && !c.State.Taught.Contains("Giant"));
@@ -139,6 +139,52 @@ public partial class TongueTest : Node
     }
 
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+
+    // Five levels, the lowest first, each its words, then reading, then listening
+    private void Levels()
+    {
+        var c = new CampaignSkills();
+        c.State.Points = 15;
+        c.Meet("Catfolk");
+        string Id(string group, Section section) => SkillTreeData.IdOf(group, "Catfolk", section);
+        Check("A level can't be skipped", !SkillTreeData.Buy(c.State, Id(Elven.People, Section.Words)) && c.State.LastMessage.Contains("Level 5: Listening"), c.State.LastMessage);
+        Check("Nor its words", !SkillTreeData.Buy(c.State, Id(Elven.Greetings, Section.Listening)), c.State.LastMessage);
+        SkillTreeData.Buy(c.State, Id(Elven.Greetings, Section.Words));
+        Check("Words alone are not read or heard yet", c.Knows(Elven.Greetings, "Catfolk", Section.Words) && !c.Knows(Elven.Greetings, "Catfolk", Section.Reading) && !c.Knows(Elven.Greetings, "Catfolk", Section.Listening));
+        var rest = SkillTreeData.Discipline("Catfolk").Nodes[2..];
+        Check("All five in turn for 15 points", rest.All(n => SkillTreeData.Buy(c.State, n.Id)) && c.State.Points == 0 && rest[^1].Name.StartsWith("Level 1"), $"{rest[^1].Name}, {c.State.Points} left");
+        Check("A language without levels is read and heard with its words", !c.Knows(Elven.People, "Orcish", Section.Listening));
+    }
+
+    // The same talk in a language of the real world
+    private void World()
+    {
+        var cat = Tongues.Of("Catfolk");
+        string[] lines = [.. Regex.Matches(FileAccess.GetFileAsString(SpeakersRing.Talks), @"^\s*catfolk: ([^\[\r\n]+?) \[", RegexOptions.Multiline).Select(m => m.Groups[1].Value)];
+        string Seen(string line, params string[] groups) => cat.Hear(line, groups.Contains).Plain;
+        string ours = Seen(lines[0]);
+        Tongues.RealWorld = true;
+        Check("Swapped for Spanish it is Spanish", cat.Shown == "Spanish" && Seen(lines[0]) == "Bienvenido, forastero. Yo guardo esta puerta. Dame oro, y la abro." && ours.StartsWith("Nyaumi, yorrai."), $"{ours} / {Seen(lines[0])}");
+        Check("Known words are English there too", Seen(lines[0], Elven.People, Elven.Things) == "Bienvenido, stranger. I guardo this door. Dame gold, y la abro.", Seen(lines[0], Elven.People, Elven.Things));
+        var not = lines.Where(l => cat.Real.Of(l) == null).ToArray();
+        Check("Every line has a translation", lines.Length == 5 && not.Length == 0, string.Join(" / ", not));
+        Check("Every word too", cat.Words.All(w => cat.Real.Words.ContainsKey(w.Id)) && cat.Real.Words.Count == 40);
+        var heard = cat.Hear(lines[3], _ => false);
+        Check("The hands still know what is said", heard.Acts.Select(a => a.Text).SequenceEqual(["not go below dark.", "danger, death."]), string.Join(" / ", heard.Acts.Select(a => a.Text)));
+        Check("The others stay as they are", Tongues.Of("Orcish").Shown == "Orcish");
+        Tongues.RealWorld = false;
+        Check("And back again", Seen(lines[0]) == ours);
+    }
+
+    private async Task Swapped()
+    {
+        var ring = SpeakersRing.Now;
+        Tongues.RealWorld = true;
+        ring.Talk("Catfolk");
+        await Frames(5);
+        Check("A talk in Spanish is silent until it is recorded, and still typed out", !ring.Talking.Voice.Speaking && ring.Talking.Balloon.BodyText.StartsWith("Bienvenido"), ring.Talking.Balloon.BodyText);
+        Tongues.RealWorld = false;
+    }
 
     // The hands go with the words, known or not, and at the time they are heard
     private async Task Hands()
@@ -195,7 +241,7 @@ public partial class TongueTest : Node
                     if (talk.Heard is { } h)
                     {
                         lines++;
-                        voiced &= talk.Voice.LastSeconds > 0.2f && talk.Voice.Speaking && SpokenLines.Of(t, h) != null;
+                        voiced &= talk.Voice.LastSeconds > 0.2f && talk.Voice.Speaking && SpokenLines.Of(t, h) != null == t.Recorded;
                         right &= h.Plain == talk.Balloon.BodyText && (level == 0 ? h.Known == 0 : level < 5 || h.Known == h.Count);
                     }
                     talk.Balloon.CompleteTyping();

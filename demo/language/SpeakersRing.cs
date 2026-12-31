@@ -23,6 +23,7 @@ public partial class SpeakersRing : Node3D
         ("Elven", "elf", 1.03f, new(0.2f, 0.5f, 0.42f), new(0.75f, 0.72f, 0.6f)), ("Orcish", "orc", 1.12f, new(0.32f, 0.4f, 0.18f), new(0.25f, 0.16f, 0.1f)),
         ("Infernling", "infernling", 1f, new(0.5f, 0.12f, 0.18f), new(0.15f, 0.08f, 0.14f)), ("Halfling", "halfling", 0.62f, new(0.8f, 0.6f, 0.2f), new(0.35f, 0.22f, 0.12f)),
         ("Beastmen", "beastman", 1.08f, new(0.45f, 0.32f, 0.2f), new(0.3f, 0.24f, 0.18f)), ("Giant", "giant", 1.7f, new(0.36f, 0.4f, 0.46f), new(0.24f, 0.22f, 0.24f)),
+        ("Catfolk", "catfolk", 0.97f, new(0.27f, 0.42f, 0.22f), new(0.33f, 0.24f, 0.15f)),
     ];
 
     public static SpeakersRing Open(DemoPlayer player)
@@ -43,12 +44,21 @@ public partial class SpeakersRing : Node3D
             Name = "Post", Called = "How much you know", Position = new(0f, 0f, 2.2f), AnchorHeight = 1.2f, Prompt = () => $"You know: {Known}. Change it",
             Enabled = () => !IsInstanceValid(Talking), Act = () => Level = (Level + 1) % (Elven.Groups.Length + 1),
         });
+        Block(new(1.6f, 0.5f, 2.2f), new(0.5f, 1f, 0.3f), new(0.3f, 0.36f, 0.44f));
+        AddChild(new Interactable
+        {
+            Name = "World", Called = "Real-world languages", Position = new(1.6f, 0f, 2.2f), AnchorHeight = 1.2f, Prompt = () => $"Real-world languages: {(Tongues.RealWorld ? "on, Catfolk is Spanish" : "off")}",
+            Enabled = () => !IsInstanceValid(Talking), Act = () => Tongues.RealWorld = !Tongues.RealWorld,
+        });
         Player.GoTo(Site + Start, 0f, Player.Motor.Row.Rating);
         Player.Checkpoint(Site + Start, 0f);
         Player.Task = "Speakers' ring: talk to anyone. The post in the middle sets how many of their words you know.";
     }
 
-    public override void _ExitTree() { if (Now == this) Now = null; }
+    private Action _repaint;
+    public override void _EnterTree() => Tongues.Changed += Repaint;
+    public override void _ExitTree() { Tongues.Changed -= Repaint; if (Now == this) Now = null; }
+    private void Repaint() => _repaint?.Invoke();
 
     private string Known => Level == 0 ? "no words" : Level == Elven.Groups.Length ? "every word" : string.Join(", ", Elven.Groups.Take(Level)).ToLower();
     public bool Knows(string group) => Array.IndexOf(Elven.Groups, group) < Level;
@@ -60,7 +70,7 @@ public partial class SpeakersRing : Node3D
         float angle = (i - (Folk.Length - 1) / 2f) * Mathf.Tau / Folk.Length;
         var turn = new Basis(Vector3.Up, angle);
         Vector3 at = turn * new Vector3(0f, 0f, -8f);
-        var who = new Townsfolk { Name = name, Called = SpeakerRegistry.Get(speaker).Name, Size = size, Shirt = shirt, Pants = pants, Position = at, Rotation = new(0f, angle + Mathf.Pi, 0f) };
+        var who = new Townsfolk { Name = name, Called = SpeakerRegistry.Get(speaker).Name, Size = size, Shirt = shirt, Pants = pants, Head = name == "Catfolk" ? Townsfolk.Cat : null, Position = at, Rotation = new(0f, angle + Mathf.Pi, 0f) };
         AddChild(who);
         People[name] = who;
         who.AddChild(new Interactable
@@ -76,6 +86,7 @@ public partial class SpeakersRing : Node3D
         var ink = new Control { Size = page.Size };
         ink.Draw += () => ElvenScript.DrawLines(ink, new Rect2(20f, 20f, 728f, 856f), [["hello", "friend"], ["stranger", "not", "seek"], ["gold", "below", "temple"]], Colors.White, tongue);
         page.AddChild(ink);
+        if (tongue.World != null) _repaint += () => { ink.QueueRedraw(); page.RenderTargetUpdateMode = SubViewport.UpdateMode.Once; };
         AddChild(page);
         AddChild(new MeshInstance3D
         {
@@ -89,7 +100,7 @@ public partial class SpeakersRing : Node3D
         if (IsInstanceValid(Talking) || !SystemRegistry.IsOn("dialogue")) return;
         var who = People[name];
         who.Face(Player.GlobalPosition);
-        Talking = new Conversation { Player = Player, Knows = (_, group) => Knows(group) };
+        Talking = new Conversation { Player = Player, Knows = (_, group, _) => Knows(group) };
         AddChild(Talking);
         var talk = Talking;
         talk.Talk(Talks, name.ToLower(), new DialogueState(), () => talk.QueueFree(), (Folk.First(f => f.Tongue == name).Speaker, who));

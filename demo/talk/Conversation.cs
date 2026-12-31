@@ -17,7 +17,7 @@ public partial class Conversation : Node
 {
     public DemoPlayer Player { get; init; }
     public Func<string, (Vector3 At, float Size)?> Things { get; init; }
-    public Func<string, string, bool> Knows { get; set; }   // the language and the group of words. What the player has learned, unless it is set
+    public Func<string, string, Section, bool> Knows { get; set; }   // the language, the group of words, and whether as a word, in writing or by ear. What the player has learned, unless it is set
     public Heard Heard { get; private set; }                // the line that is on, when it is in another language
     public LanguageVoice Voice { get; private set; }
 
@@ -40,7 +40,7 @@ public partial class Conversation : Node
         ProcessMode = ProcessModeEnum.Always;
         AddChild(Service = new DialogueService { WorldRuns = true });
         AddChild(Voice = new LanguageVoice());
-        Knows ??= (tongue, group) => Player?.Learning?.KnowsWords(group, tongue) ?? true;
+        Knows ??= (tongue, group, section) => Player?.Learning?.Knows(group, tongue, section) ?? true;
         Service.Marks = Translate;
         Service.LineShown += Film;
         Service.Spoke += letter => _speaker?.Beat(letter);
@@ -77,7 +77,7 @@ public partial class Conversation : Node
         }
         foreach (var tongue in Tongues.All)
             foreach (string group in Elven.Groups)
-                if (Knows(tongue.Name, group)) state?.LearnLore($"{tongue.Name}: {group}");
+                if (Enum.GetValues<Section>().All(section => Knows(tongue.Name, group, section))) state?.LearnLore($"{tongue.Name}: {group}");
         await Service.StartTalk(GD.Load<Resource>(file), cue, state);
         GiveBack();
         if (IsInstanceValid(this) && IsInsideTree()) then?.Invoke();
@@ -99,7 +99,10 @@ public partial class Conversation : Node
         _tongue = Tongues.Of(tag[7..]);
         if (_tongue == null) { GD.PushError($"No language called {tag[7..]}"); return null; }
         Player?.Learning?.Meet(_tongue.Name);
-        Heard = _tongue.Hear(line.Text, group => Knows(_tongue.Name, group));
+        Heard = _tongue.Hear(line.Text, group => Knows(_tongue.Name, group, Section.Words));
+        // The ear may be behind
+        var ear = _tongue.Hear(line.Text, group => Knows(_tongue.Name, group, Section.Listening));
+        Heard = Heard with { Runs = ear.Runs, Acts = ear.Acts };
         return Heard.Marked(_tongue.Tint);
     }
 
@@ -107,23 +110,50 @@ public partial class Conversation : Node
     // What the hands and the head do with the words of the line, and when
     private List<(float At, TalkGesture Gesture)> Acted(DialogueLine line)
     {
-        if (Heard == null) return TalkGestures.Of([(line.Text, false)], [Balloon.BodyText.Length / Mathf.Max(Balloon.LettersPerSecond, 1f)]);
-        var clips = Heard.Runs.Select(run => SpokenLines.Of(_tongue.Name, SpokenLines.NameOf(run))).ToArray();
-        float all = Heard.Runs.Sum(run => run.Text.Length);
-        return TalkGestures.Of(Heard.Runs, [.. Heard.Runs.Select((run, i) => clips.Contains(null) ? Voice.LastSeconds * run.Text.Length / all : (float)clips[i].GetLength())]);
+        float whole = Balloon.BodyText.Length / Mathf.Max(Balloon.LettersPerSecond, 1f);
+        if (Heard == null) return TalkGestures.Of([(line.Text, false)], [whole]);
+        var clips = Heard.Runs.Select(run => SpokenLines.Of(_tongue.Shown, SpokenLines.NameOf(run))).ToArray();
+        float all = Heard.Acts.Sum(run => run.Text.Length);
+        return TalkGestures.Of(Heard.Acts, [.. Heard.Acts.Select((run, i) => clips.Contains(null) ? whole * run.Text.Length / all : (float)clips[i].GetLength())]);
     }
 
     private void SayIt(DialogueLine line)
     {
         if (Heard == null && Voice.Say(SpokenLines.Of(line.Character, line.Text))) Balloon.LettersPerSecond = Balloon.BodyText.Length / Voice.LastSeconds;
         if (Heard == null || Heard.Count == 0) return;
-        if (!Voice.Say(SpokenLines.Of(_tongue, Heard))) Voice.Say(Heard.Words, Heard.Question, _tongue.Voice);
-        Balloon.LettersPerSecond = Balloon.BodyText.Length / Voice.LastSeconds;
+        bool heard = Voice.Say(SpokenLines.Of(_tongue, Heard));
+        // Without clips the voice made in code speaks ours. It can't do a language of the real world: that stays silent until it is recorded
+        if (!heard && (heard = _tongue.Real == null)) Voice.Say(Heard.Words, Heard.Question, _tongue.Voice);
+        Balloon.LettersPerSecond = heard ? Balloon.BodyText.Length / Voice.LastSeconds : 16f;
         float side = 60f * DialogueBalloon.TextScale;
         var row = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("h_separation", 6);
-        foreach (var word in Heard.Words)
-            row.AddChild(word == null ? new Control { CustomMinimumSize = new(side * 0.3f, side) } : new GlyphArt { Tongue = _tongue, Word = word, Ink = new Color(_tongue.Tint), CustomMinimumSize = new(side, side) });
+        bool Reads(string group) => _tongue.Levels && Knows(_tongue.Name, group, Section.Reading);
+        // What it means under it, for who has learned to read it
+        Control Over(Control written, string meaning)
+        {
+            var both = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            both.AddThemeConstantOverride("separation", 0);
+            both.AddChild(written);
+            both.AddChild(Small(meaning, 15, Colors.White));
+            return both;
+        }
+        Label Small(string text, int size, Color ink)
+        {
+            var label = new Label { Text = text, HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore, Modulate = ink };
+            label.AddThemeFontSizeOverride("font_size", (int)(size * DialogueBalloon.TextScale));
+            return label;
+        }
+        var tint = new Color(_tongue.Tint);
+        if (Heard.Written != null)
+            foreach (var (own, english, groups) in Heard.Written) row.AddChild(Over(Small(own, 26, tint), groups.All(Reads) ? english : ""));
+        else
+            foreach (var word in Heard.Words)
+            {
+                if (word == null) { row.AddChild(new Control { CustomMinimumSize = new(side * 0.3f, side) }); continue; }
+                var art = new GlyphArt { Tongue = _tongue, Word = word, Ink = tint, CustomMinimumSize = new(side, side) };
+                row.AddChild(_tongue.Levels ? Over(art, Reads(word.Group) ? word.Gloss : "") : art);
+            }
         Balloon.Above(row);
     }
 

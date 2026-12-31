@@ -270,6 +270,9 @@ public partial class PauseMenu : CanvasLayer
         Slide(drops, () => $"Another after {LooseWeapon.Drops.Spare:0} s, once the lost one is gone", 1, 60, 1, () => LooseWeapon.Drops.Spare, v => LooseWeapon.Drops.Spare = (float)v);
         Press(drops, "Back to the usual numbers", () => { LooseWeapon.Drops = new(); Refresh(); });
 
+        var tongues = Group(left, "Languages");
+        Toggle(tongues, "Real-world languages (Catfolk is Spanish)", () => Tongues.RealWorld, on => Tongues.RealWorld = on);
+
         var capoeira = Group(left, "Capoeirista");
         var ginga = Ginga.Rules;
         Toggle(capoeira, "Ginga: sways, and kicks on the beat", () => ginga.Sways, on => ginga.Sways = on);     // off, every kick is on the beat
@@ -556,7 +559,7 @@ public partial class PauseMenu : CanvasLayer
         ["Combat"] = "Combat", ["Body parts"] = "Combat", ["Fear"] = "Combat", ["Organs"] = "Combat", ["Small targets"] = "Combat", ["Dropped weapons"] = "Combat", ["Hit impact"] = "Combat",
         ["Skills"] = "Classes", ["Stats"] = "Classes", ["Shields"] = "Classes", ["Capoeirista"] = "Classes",
         ["Flying moves"] = "Classes", ["Gunslinger"] = "Classes", ["Boxing and clinch"] = "Classes", ["Duelist"] = "Classes",
-        ["Enemies"] = "World", ["Allies"] = "World", ["Props"] = "World", ["Buildings"] = "World",
+        ["Enemies"] = "World", ["Allies"] = "World", ["Props"] = "World", ["Buildings"] = "World", ["Languages"] = "World",
         ["Training map"] = "Practice", ["Practice"] = "Practice", ["Campaign"] = "Practice", ["Timed trials"] = "Practice",
         ["Camera and screen"] = "System", ["Sound"] = "System", ["Buttons"] = "System",
     };
@@ -648,7 +651,7 @@ public partial class PauseMenu : CanvasLayer
         }
         Order("Classes", "Skills", "Stats", "Shields", "Capoeirista", "Flying moves", "Gunslinger", "Boxing and clinch", "Duelist");
         Order("Combat", "Combat", "Body parts", "Fear", "Organs", "Small targets", "Dropped weapons", "Hit impact");
-        Order("World", "Enemies", "Allies", "Props", "Buildings");
+        Order("World", "Enemies", "Allies", "Props", "Buildings", "Languages");
         Order("Practice", "Practice", "Training map", "Campaign", "Timed trials");
         Order("System", "Camera and screen", "Sound", "Buttons");
         _otherClasses = new Button { Text = "Other classes \u25b8", Alignment = HorizontalAlignment.Left };

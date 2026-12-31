@@ -30,7 +30,14 @@ public partial class SwordArms : Node
     private bool _trailing;
     private float _grip;                                    // metres along a long one from the hand that steers it to the other
 
+    private Vector3 _sway, _swaySpeed, _was;                // the slow swing of its end, body space
+    private float _loose, _breath;
+
+    [Export] public float SwayTime { get; set; } = 3f;      // seconds a swing of it takes to die down
+    [Export] public float SwayScale { get; set; } = 1f;     // 0 holds it as still as it is steered
+
     public SwordBody Body => _body;
+    public Vector3 Sway => _sway * _loose * SwayScale;      // as shown, metres
     public Vector3 Trail { get; private set; }              // how far its end is shown from where it is steered, body space, metres
 
     public override void _Ready()
@@ -58,7 +65,7 @@ public partial class SwordArms : Node
     {
         float heft = Sword.Kind.Heft, length = Sword.Kind.Tip;
         Vector3 end = pose.Origin - pose.Basis.Z * length;
-        if (!_trailing || dt <= 0f) (_hilt, _end, _hiltSpeed, _endSpeed, _trailing) = (pose.Origin, end, Vector3.Zero, Vector3.Zero, true);
+        if (!_trailing || dt <= 0f) (_hilt, _end, _hiltSpeed, _endSpeed, _trailing, _was, _sway, _swaySpeed, _loose) = (pose.Origin, end, Vector3.Zero, Vector3.Zero, true, end, Vector3.Zero, Vector3.Zero, 0f);
         dt = Mathf.Min(dt, 1f / 30f);
         static void Spring(ref Vector3 at, ref Vector3 speed, Vector3 to, float hertz, float most, float dt)
         {
@@ -69,14 +76,35 @@ public partial class SwordArms : Node
         }
         Spring(ref _hilt, ref _hiltSpeed, pose.Origin, Mathf.Lerp(9f, 5f, heft), Mathf.Lerp(0.02f, 0.06f, heft), dt);
         Spring(ref _end, ref _endSpeed, end, Mathf.Lerp(7f, 3f, heft), Mathf.Lerp(0.03f, 0.3f, heft) * Mathf.Min(1f, length), dt);
-        Trail = _end - end;
-        Vector3 z = _hilt - _end;
+        Vector3 sway = Loosely(end, heft, dt), hilt = _hilt + sway * 0.25f;
+        sway += _end;
+        Trail = sway - end;
+        Vector3 z = hilt - sway;
         if (z.LengthSquared() < 1e-4f) return pose;
         z = z.Normalized();
         Vector3 y = pose.Basis.Y - z * pose.Basis.Y.Dot(z);
         if (y.LengthSquared() < 1e-4f) return pose;
         y = y.Normalized();
-        return new Transform3D(new Basis(y.Cross(z), y, z), _hilt);
+        return new Transform3D(new Basis(y.Cross(z), y, z), hilt);
+    }
+
+    // Over that quick trail, a slow one: its end is left behind by every move, and swings to and fro past where it is steered until
+    // SwayTime has gone by. Nor is it ever quite still in a hand that breathes. Gone while there is a blow in it or one coming, so
+    // that what is seen is what hits and stops.
+    private Vector3 Loosely(Vector3 end, float heft, float dt)
+    {
+        float most = Mathf.Lerp(0.015f, 0.35f, Mathf.Pow(heft, 0.9f)), w = Mathf.Tau * Mathf.Lerp(1.2f, 0.7f, heft), fade = 4f / Mathf.Max(SwayTime, 0.1f);
+        _sway -= (end - _was) * 0.6f * Mathf.Max(0f, 1f - _sway.Length() / most);
+        _sway = _sway.LimitLength(most);
+        _was = end;
+        _swaySpeed += (-w * w * _sway - 2f * fade * _swaySpeed) * dt;
+        _sway += _swaySpeed * dt;
+        bool exact = Sword.State is not (SwordState.Ready or SwordState.Recover) || Sword.Threatened;
+        _loose = Mathf.MoveToward(_loose, exact ? 0f : 1f, dt * (exact ? 14f : 3f));
+        _breath += dt;
+        float size = Mathf.Lerp(0.01f, 0.025f, heft);
+        var breath = new Vector3(Mathf.Sin(_breath * 1.1f) * 0.8f, Mathf.Sin(_breath * 1.7f + 0.6f), 0.3f * Mathf.Sin(_breath * 0.9f)) * size;
+        return (_sway + breath) * _loose * SwayScale;
     }
 
     // What the weapon asks of the body that holds it
@@ -117,8 +145,8 @@ public partial class SwordArms : Node
         var body = Sword.Fighter.Body;
         float weight = Mathf.SmoothStep(0f, 1f, _up);
         var steered = Sword.WasPose.InterpolateWith(Sword.Pose, (float)Engine.GetPhysicsInterpolationFraction());
-        _body.Asks[Left ? 0 : 1] = Behind(steered, weight);
         var shown = Heavy(steered, (float)delta);
+        _body.Asks[Left ? 0 : 1] = Behind(shown, weight);
         var blade = new Transform3D(body.GlobalBasis.Orthonormalized(), body.GlobalPosition + Offset()) * shown;
         int side = Left ? 0 : 1;
         if (Left)

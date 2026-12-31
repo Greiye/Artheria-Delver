@@ -33,6 +33,7 @@ public partial class Sword : Node
     [Export] public float ShoveCost { get; set; } = 20f;            // stamina, to break a lock
     public const float Thumb = 0.035f;                              // the Steadiness for a player's
     [Export] public float Steadiness { get; set; }                  // of the stick's travel: movements this small don't reach the blade. 0 passes them all on, for whoever has no thumb
+    [Export] public float Settle { get; set; }                      // seconds the blade takes to drift back in front once the stick is let go of. 0 brings it straight back
     [Export] public float Tremor { get; set; }                      // 0..1: an old or failing hand. The blade shakes about where it is steered, a player's and anyone else's
     [Export] public bool Parries { get; set; } = true;              // false: its holder only ever blocks
     [Export] public bool Catches { get; set; } = true;
@@ -109,6 +110,17 @@ public partial class Sword : Node
     public Vector3 On(float along) => Body * Kind.On(Pose, along);
     private bool Usable => Drawn && Able && Fighter.IsAlive && Fighter.Stunned <= 0f && Fighter.HeldBy == null && Fighter.Floored <= 0f;
 
+    // Somebody near is swinging something steered
+    public bool Threatened
+    {
+        get
+        {
+            foreach (var other in All)
+                if (other.State is SwordState.WindUp or SwordState.Swing && other.Fighter.Team != Fighter.Team && other.Fighter.Body.GlobalPosition.DistanceTo(Fighter.Body.GlobalPosition) < 3.5f) return true;
+            return false;
+        }
+    }
+
     // From wherever the blade is. Pressed early, it follows the swing before.
     public bool Swing()
     {
@@ -118,7 +130,7 @@ public partial class Sword : Node
         if (HasCaught) Release();
         if (State is SwordState.WindUp or SwordState.Swing or SwordState.Bounce || (State == SwordState.Recover && _time < _length * 0.45f)) { _queued = true; return true; }
         // The stick in the middle thrusts. Let go of, the blade cuts down from the right, then back again
-        return Begin(!Steering && Called is { } called ? called.From : Steering && Spot.Length() <= 0.35f ? Vector2.Zero : Side, null);
+        return Begin(!Steering && Called is { } called ? called.From : Steering && (Spot.Length() <= 0.35f || (Settle > 0f && Steer.Length() <= 0.35f)) ? Vector2.Zero : Side, null);
     }
 
     private bool Begin(Vector2 from, SwordWork work)
@@ -255,7 +267,9 @@ public partial class Sword : Node
         Vector2 goal = Steering ? Steadied(Steer.LimitLength(1f), dt) : (_rest -= dt) > 0f ? Spot : Vector2.Zero;
         if (!Steering) _held = null;
         float quick = Quickness / Mathf.Max(Familiarity?.Time(Item.Id) ?? 1f, 0.1f);
-        Spot = Spot.MoveToward(goal, 7f * quick * dt);
+        // Quick at first and slower and slower, until it is as good as there (BladePose.At)
+        if (Settle > 0f && goal.Length() < 0.1f && Spot.Length() > 0.1f) Spot *= Mathf.Exp(-Mathf.Log(10f) / Settle * dt);
+        else Spot = Spot.MoveToward(goal, 7f * quick * dt);
         var at = Cocked is { } back ? back.Path.Strike(back.From, back.T) : Kind.Path.Rest(Spot, ref _flipped, Kind.Middle);
         if (Kind.Path.WithHead > 0f && Cocked == null) at.Origin += Body.Basis.Transposed() * Fighter.HeadShift * Kind.Path.WithHead;
         Follow(at, dt, quick);

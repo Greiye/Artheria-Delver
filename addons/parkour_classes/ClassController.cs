@@ -150,6 +150,7 @@ public partial class ClassController : Node
             _feet = (Motor.SkidBaseDuration, Motor.SkidPerSpeed, Motor.StartBaseDuration);
         }
         Kit = kit;
+        TakeOwnBlade(kit?.OwnBlade);
         if (Striker.Familiarity is { } known)
         {
             known.LearnSpeed.Clear();

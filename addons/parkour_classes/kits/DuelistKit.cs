@@ -5,7 +5,7 @@ using ParkourWeapons;
 
 namespace ParkourClasses;
 
-// The class whose own weapon is the sword. The blade is the guard: put it in the way, or move it into the cut, and the moment after belongs to
+// The class whose own weapon is the fencing foil, held in one hand and otherwise used as any sword is (another it carries works too). The blade is the guard: put it in the way, or move it into the cut, and the moment after belongs to
 // the Duelist. Steering, cutting, parrying and breaking a bind are the sword's own and any class has them. The rest is here, one move to a section.
 public class DuelistKit : ClassKit
 {
@@ -25,7 +25,7 @@ public class DuelistKit : ClassKit
     public override ClassDefinition Definition { get; } = new("Duelist", 11, 1f, MoveSet.Climbing | MoveSet.Parkour, [], 100f)
     {
         Shirt = new(1f, 0.42f, 0.4f),
-        LearnsKind = new() { [WeaponFamiliarity.Sword] = 2.5f },       // nobody learns the sword faster
+        LearnsKind = new() { [WeaponFamiliarity.Foil] = 2.5f, [WeaponFamiliarity.Sword] = 2.5f },       // nobody learns either faster
     };
 
     public override KitAction[] Actions { get; } =
@@ -35,6 +35,7 @@ public class DuelistKit : ClassKit
     ];
 
     public override bool Fences => true;
+    public override SteeredWeapon OwnBlade => SteeredWeapon.Foil;
     public override bool TriggersInMotion => true;
     public override PadSlot? Counter => Riposting ? PadSlot.RT : null;
     public override string WeaponInHand => Armed ? Blade.Item.Id : WeaponFamiliarity.Unarmed;
@@ -61,19 +62,19 @@ public class DuelistKit : ClassKit
         (PadSlot.Y, _) => "Front kick",
         (PadSlot.B, _) => "Take their weapon",
         (PadSlot.LB, _) => "",
-        (PadSlot.RT, _) => Host.SwordGone > 0f ? Host.WeaponBack("Sword", Host.SwordGone) : "Draw the sword",
+        (PadSlot.RT, _) => Host.SwordGone > 0f ? Host.WeaponBack(Blade.Kind.Name, Host.SwordGone) : $"Draw the {Blade.Kind.Name.ToLower()}",
         _ => "",
     };
 
     public override PadLayer[] Sheet { get; } =
     [
-        PadLayer.Of("", "In combat, sword drawn", (PadSlot.LT, "Steer the blade (hold): block, or parry by moving into the cut. In a parkour move: deflect"), (PadSlot.X, "Swing from where the blade is. In the middle: thrust"),
+        PadLayer.Of("", "In combat, foil drawn", (PadSlot.LT, "Steer the blade (hold): block, or parry by moving into the cut. In a parkour move: deflect"), (PadSlot.X, "Swing from where the blade is. In the middle: thrust"),
             (PadSlot.Y, "Lunge"), (PadSlot.B, "Beat their blade aside. On someone open: disarm. Blades bound: disarm or shove free"), (PadSlot.RB, "Step toward the stick"),
             (PadSlot.LB, "Feint: shows a cut, then the blade is on the other side"), (PadSlot.RT, "Step-in cut. After a block, a parry or a beat: riposte. In a parkour move: running slash")),
-        PadLayer.Of("Bare", "sword put away or knocked away", (PadSlot.LT, "Hand parry"), (PadSlot.X, "Punch"), (PadSlot.Y, "Front kick"), (PadSlot.B, "Take their weapon, when they are open"), (PadSlot.RT, "Draw the sword")),
+        PadLayer.Of("Bare", "foil put away or knocked away", (PadSlot.LT, "Hand parry"), (PadSlot.X, "Punch"), (PadSlot.Y, "Front kick"), (PadSlot.B, "Take their weapon, when they are open"), (PadSlot.RT, "Draw the foil")),
         PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "Just parried: disarm. Someone down: point at the throat, and they give up")),
     ];
-    public override Strike FinishingBlow { get; } = new(2.4f, 1.6f, 25f, 0.22f, 0.45f) { Blade = true, Depth = Depths.Thrust, Weapon = WeaponFamiliarity.Sword };
+    public override Strike FinishingBlow { get; } = new(2.4f, 1.6f, 25f, 0.22f, 0.45f) { Blade = true, Depth = Depths.Thrust, Weapon = WeaponFamiliarity.Foil };
     public override ContextMove ContextFor(Situation now, Combatant foe) => now switch
     {
         Situation.Parried when ClassController.HasWeapon(foe) => new("Disarm", () => { if (!Self.Spend(8f)) return; Host.Disarm(foe); Host.Recover(0.3f); Host.Sound("ring", Host.Chest, -3f, 1.2f); }),
@@ -89,7 +90,7 @@ public class DuelistKit : ClassKit
     }
 
     public override string SheetNote => "Stop a cut with the blade, then RT. Beat twice to disarm.";
-    public override string Status => (Armed ? "Sword" : Host.SwordGone > 0f ? Host.WeaponBack("Sword", Host.SwordGone) : "Bare hands") + (Riposting ? "   RIPOSTE" : "");
+    public override string Status => (Armed ? Blade.Kind.Name : Host.SwordGone > 0f ? Host.WeaponBack(Blade.Kind.Name, Host.SwordGone) : "Bare hands") + (Riposting ? "   RIPOSTE" : "");
 
     // --- the blade in this class's hands
     private (float Quickness, float ParryTime, float Thickness, float HiltReach, float CatchTime) _was;
@@ -124,7 +125,7 @@ public class DuelistKit : ClassKit
     {
         _ when Armed && Blade.Other != null => "The blades are bound",
         "duel_lunge" when Armed => Wait("Lunge", "lunge"),
-        "duel_feint" when !Armed => "No sword in hand to feint with",
+        "duel_feint" when !Armed => "No blade in hand to feint with",
         "duel_beat" when !Armed => SnatchWhy,
         _ => "",
     };
@@ -225,7 +226,7 @@ public class DuelistKit : ClassKit
     }
 
     // --- Running slash: RT in the middle of a parkour move, harder the faster it goes. A kick without the sword
-    private static readonly Strike Slashing = new(2f, 2.6f, 14f, 0.09f, 0.25f) { Poise = 14f, Knockback = 3f, Blade = true, Moving = true, Weapon = WeaponFamiliarity.Sword, Xp = 15f };
+    private static readonly Strike Slashing = new(2f, 2.6f, 14f, 0.09f, 0.25f) { Poise = 14f, Knockback = 3f, Blade = true, Moving = true, Weapon = WeaponFamiliarity.Foil, Xp = 15f };
     private static readonly Strike Kicking = new(1.8f, 1.6f, 11f, 0.12f, 0.25f) { Poise = 14f, Knockback = 5f, Moving = true, Weapon = WeaponFamiliarity.Unarmed, Clip = "flying_kick" };
     private string SlashLabel => Armed || !Host.InCombat ? "Running slash" : "Flying kick";
 
@@ -251,7 +252,7 @@ public class DuelistKit : ClassKit
         else if (Pressed("duel_cut")) { if (Self.Spend(4f)) Striker.Begin(Punch); }
         else if (Pressed("duel_lunge")) { if (Self.Spend(10f)) Striker.Begin(FrontKick); }
         else if (Snatchable is { } foe && Pressed("duel_beat")) Snatch(foe);
-        else if (Pressed("duel_riposte")) { if (Host.SwordGone > 0f) Host.Say(Host.WeaponBack("Sword", Host.SwordGone)); else if (!Host.SwordOut) Host.ToggleSword(); }
+        else if (Pressed("duel_riposte")) { if (Host.SwordGone > 0f) Host.Say(Host.WeaponBack(Blade.Kind.Name, Host.SwordGone)); else if (!Host.SwordOut) Host.ToggleSword(); }
     }
 
     private void Snatch(Combatant foe)

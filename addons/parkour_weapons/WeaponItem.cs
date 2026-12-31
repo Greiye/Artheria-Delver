@@ -22,6 +22,7 @@ public sealed class WeaponItem
     public string Name { get; init; }
     public Weapon Slot { get; init; }       // how it is held and used
     public bool Taken { get; internal set; }    // from an enemy
+    internal bool Players { get; set; }             // the player's own: still that one after an enemy has had it
     public int Count { get; internal set; } = 1;    // knives: how many of it are in hand
     public int Rounds { get; internal set; }        // pistols
     public bool IsOwn => !Id.Contains('#');         // the one its character started with, or one just like it

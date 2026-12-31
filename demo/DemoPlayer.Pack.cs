@@ -160,7 +160,8 @@ public partial class DemoPlayer
     private void UsePack()
     {
         if (!HasPack || Weapons?.Skeleton == null || _orbItems == null) return;
-        WeaponItem[] steered = [.. SteeredWeapon.All.Where(k => PlaceOf(k.Id) is { Quick: true }).Select(k => _steered.TryGetValue(k.Id, out var item) ? item : _steered[k.Id] = k.Item())];
+        WeaponItem[] own = Classes.OwnBlade is { } blade ? [blade] : [];
+        WeaponItem[] steered = [.. own, .. SteeredWeapon.All.Where(k => PlaceOf(k.Id) is { Quick: true }).Select(k => _steered.TryGetValue(k.Id, out var item) ? item : _steered[k.Id] = k.Item())];
         if (!steered.SequenceEqual(Classes.Carried))
         {
             if (steered.Contains(Classes.Sword.Item)) { Classes.Carried.Clear(); Classes.Carried.AddRange(steered); }     // what is in the hand stays there

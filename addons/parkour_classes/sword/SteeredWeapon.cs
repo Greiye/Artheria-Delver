@@ -12,6 +12,7 @@ public sealed record SteeredWeapon(string Id, string Name, float Guard, float Ti
 {
     public float Heft { get; init; } = 0.35f;   // 0..1, looks only: how far it trails the hand that steers it, and how much of the body goes with it
     public float Second { get; init; }          // metres from the hand to where the other hand holds it: behind is negative, 0 leaves that arm free
+    public Vector3? Free { get; init; }         // where that arm is carried when it holds nothing, in the body's space. Null is low, out on its own side
     public SteerPath Path { get; init; } = SteerPath.Blade;
     public SteeredLimb Body { get; init; }      // set for a fist or a foot: it strikes the body where it touches it, and stops there
     public bool Locks { get; init; } = true;    // binds with another that is swung into it, and catches one near the hand
@@ -33,6 +34,9 @@ public sealed record SteeredWeapon(string Id, string Name, float Guard, float Ti
         return sword;
     }
 
+    // The Duelist's own (ClassKit.OwnBlade), so not among those anyone can carry. In one hand, the other up behind
+    public static readonly SteeredWeapon Foil = new(WeaponFamiliarity.Foil, "Foil", BladePose.Guard, BladePose.Tip, true, () => Whole("Foil", "foil")) { Heft = 0.1f, Free = new(-0.36f, 1.62f, 0.26f) };
+
     // In the order they are offered
     public static readonly SteeredWeapon[] All =
     [
@@ -51,7 +55,7 @@ public sealed record SteeredWeapon(string Id, string Name, float Guard, float Ti
     ];
 
     private static readonly Dictionary<string, SteeredWeapon> ById = new();
-    static SteeredWeapon() { foreach (var kind in All) ById[kind.Id] = kind; }
+    static SteeredWeapon() { foreach (var kind in All) ById[kind.Id] = kind; ById[Foil.Id] = Foil; }
 
     // A made blade, or anything else unknown, is a sword
     public static SteeredWeapon Of(WeaponItem item) => item != null && ById.TryGetValue(WeaponFamiliarity.KindOf(item.Id), out var kind) ? kind : Sword;

@@ -184,7 +184,10 @@ public partial class SwordArms : Node
             float across = Mathf.Clamp(shown.Origin.X, -0.3f, 0.5f);
             Vector3 out_ = new Transform3D(body.GlobalBasis.Orthonormalized(), body.GlobalPosition + Offset()) * new Vector3(-0.3f - across * 0.2f, 1.02f, -0.16f + across * 0.15f);
             float free = weight * FreeArm;
-            if (free > 0.01f || Owns) Ik.Left = new HandIK.Hand { Target = out_, Weight = free, Joint = Vector3.Down - body.GlobalBasis.X * 0.8f };
+            var joint = Vector3.Down - body.GlobalBasis.X * 0.8f;
+            if (Sword.Kind.Free is { } place)
+                (out_, free, joint) = (new Transform3D(body.GlobalBasis.Orthonormalized(), body.GlobalPosition + Offset()) * place, weight, body.GlobalBasis.Z - body.GlobalBasis.X - Vector3.Up * 0.3f);
+            if (free > 0.01f || Owns) Ik.Left = new HandIK.Hand { Target = out_, Weight = free, Joint = joint };
             return;
         }
         if (second > 0f)

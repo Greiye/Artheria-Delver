@@ -40,6 +40,7 @@ public partial class DuelistTest : Node
         Mine.Met += (kind, _, _) => _met.Add(kind);
         try
         {
+            await Foil();
             await Alone();
             await Lunges();
             await Beats();
@@ -54,6 +55,33 @@ public partial class DuelistTest : Node
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
     }
+
+    // Its own weapon, and nobody else's
+    private async Task Foil()
+    {
+        _player.UseClass("Fighter");
+        await Frames(3);
+        var before = string.Join(' ', Classes.Carried.ConvertAll(i => i.Id));
+        await Ready(null);
+        await Frames(40);
+        Check("A foil in the hand, besides what was carried", Mine.Kind == SteeredWeapon.Foil && string.Join(' ', Classes.Carried.ConvertAll(i => i.Id)) == $"foil {before}", string.Join(' ', Classes.Carried.ConvertAll(i => i.Id)));
+        Check("As long as the sword", Mine.Kind.Guard == SteeredWeapon.Sword.Guard && Mine.Kind.Tip == SteeredWeapon.Sword.Tip, "");
+        var bones = _player.Weapons.Skeleton;
+        Vector3 Hand(string side) => _player.ToLocal(bones.ToGlobal(bones.GetBoneGlobalPose(HandOf(bones, side)).Origin));
+        Check("In one hand, the other up behind", Hand("Right").Z < -0.2f && Hand("Left").Y > 1.4f && Hand("Left").Z > 0.05f, $"{Hand("Right"):0.00} {Hand("Left"):0.00}");
+        if (Classes.Carried.Find(i => i.Id == "sword") is { } sword)
+        {
+            Classes.Hold(sword);
+            await Frames(10);
+            Check("The sword from the pack instead", Mine.Drawn && Mine.Kind == SteeredWeapon.Sword, "");
+            Classes.Hold(Classes.OwnBlade);
+        }
+        _player.UseClass("Fighter");
+        await Frames(3);
+        Check("Gone with the class", Mine.Kind != SteeredWeapon.Foil && string.Join(' ', Classes.Carried.ConvertAll(i => i.Id)) == before, Mine.Kind.Name);
+    }
+
+    private static int HandOf(Skeleton3D bones, string side) { for (int i = 0; i < bones.GetBoneCount(); i++) if (bones.GetBoneName(i).EndsWith(side + "Hand")) return i; return 0; }
 
     private async Task Alone()
     {
@@ -297,6 +325,7 @@ public partial class DuelistTest : Node
         await Frames(5);
         foreach (string a in new[] { Steer, Swing, "look_right" }) Mixed.Press(a);
         await Frames(4);
+        Check("It has a foil too", its.Kind == SteeredWeapon.Foil, its.Kind.Name);
         Check("An enemy's sword doesn't hear the player's pad", its.Drawn && !its.Steering && !its.IsBusy, $"drawn {its.Drawn}, {its.State}");
         Free();
         var states = new HashSet<SwordState>();

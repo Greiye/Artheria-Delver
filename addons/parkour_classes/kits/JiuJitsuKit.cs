@@ -22,6 +22,8 @@ public partial class JiuJitsuKit : ClassKit, IHolds
 
     private bool Holding => Hold.Victim != null;
     public override bool HandsFull => Holding;
+    public override KitStance? StandsIn => Holding || Self.Guarding ? null : new("bjj_stance", 0f, 0.6f);
+    public override float? ReadyHands => Holding || Self.Guarding ? null : 0.6f;
     public override bool BlocksJump => Holding;
     public override float MoveScale => !Holding ? 1f : Hold.IsBusy || Hold.Ground != GroundPosition.None ? 0f : Hold.Locked != null ? 0.2f : 0.55f * Mathf.Clamp(Mathf.Sqrt(Hold.Haul), 0.65f, 1.25f);
 

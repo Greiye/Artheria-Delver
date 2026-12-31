@@ -39,6 +39,7 @@ public class DuelistKit : ClassKit
     public override PadSlot? Counter => Riposting ? PadSlot.RT : null;
     public override string WeaponInHand => Armed ? Blade.Item.Id : WeaponFamiliarity.Unarmed;
     public override KitPose Pose => Self.Parrying > 0f ? new(KitPoseKind.Guard) : default;
+    public override KitStance? StandsIn => !Armed ? null : new("duel_stance", 0f, 0.6f);
 
     private Sword Blade => Host.Sword;
     private bool Armed => Blade.Drawn;

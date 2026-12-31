@@ -38,6 +38,8 @@ public partial class BrawlerKit : ClassKit
     private Prop Armed => Props?.Held;
     public override bool UsesProps => true;
     public override bool HandsFull => Holding || Armed != null;
+    public override KitStance? StandsIn => HandsFull || Self.Guarding ? null : new("brawl_stance", 0f, 1f);
+    public override float? ReadyHands => HandsFull || Self.Guarding ? null : 0.7f;
     public override bool BlocksJump => Holding;
     public override bool TriggersInMotion => true;
     public override PadSlot? LeapSlot => PadSlot.RT;

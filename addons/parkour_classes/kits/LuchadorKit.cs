@@ -22,6 +22,7 @@ public partial class LuchadorKit : ClassKit
     ];
 
     public override bool TriggersInMotion => true;
+    public override KitStance? StandsIn => _legs?.Victim != null ? null : new("lucha_stance", 0f, 1f);
 
     public override string Label(PadSlot slot) => slot switch
     {

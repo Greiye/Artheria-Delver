@@ -64,6 +64,7 @@ public partial class Combatant : Node3D
     public float Exposed { get; set; }              // off balance after a shove: blows hurt far more
     public float Floored { get; set; }              // on their back after a throw. For the body's owner to show and to get up from
     public bool FaceDown { get; set; }              // on their front instead
+    public float Rising { get; set; }               // still getting up: the host says for how long, and steered fists or feet wait for it
     public float Yielded { get; set; }              // has given up for now
     public const float Surrender = 60f;             // seconds of it, once spared
     public bool Tough { get; set; }                 // ordinary blows wear it down but don't end it. Off balance, it can be finished
@@ -261,6 +262,7 @@ public partial class Combatant : Node3D
         Blow = blocked ? hit with { At = null, Along = null } : hit;
         float grip = Grips.Of(this);        // as it was when the blow came
         if (Wounds.Enabled && !Endless) Wounds.Take(damage / costs, on, hit.Cuts && !blocked, false);
+        bool stood = Floored <= 0f;
         if (hit.Boxing)
         {
             Vector3 toAttacker = from - here;
@@ -300,6 +302,8 @@ public partial class Combatant : Node3D
             if (stun > 0f) Guarding = false;
         }
         if (!blocked && damage > 0f && !small.Weapon && on is [BodyZone.Head or BodyZone.Torso]) Pierce(hit);
+        // A punch that puts someone on their back carries them clear of the puncher's feet
+        if (hit.Boxing && stood && Floored > 0f && _knocked.Length() < CombatRules.KnockdownCarry) _knocked = new Vector3(hit.Direction.X, 0f, hit.Direction.Z).Normalized() * CombatRules.KnockdownCarry;
         if (hit.Drain > 0f) Wind(hit.Drain * (blocked ? 0.5f : 1f));
         var result = blocked ? HitResult.Blocked : HitResult.Hit;
         Struck?.Invoke(hit, result, damage);
@@ -499,6 +503,7 @@ public partial class Combatant : Node3D
         else if (!Guarding) Poise = Mathf.Min(MostPoise, Poise + (_sinceHit > CombatRules.RestAfter ? CombatRules.RestedRegrowth : CombatRules.PoiseRegrowth) * dt);
         if (Wounds.Enabled && IsAlive && !Downed && Wounds.Tick(dt) is > 0f and var lost) Lose(lost);
         if (!Downed) TickOrgans(dt);
+        Rising = Mathf.Max(0f, Rising - dt);
         Yielded = Mathf.Max(0f, Yielded - dt);
         if (HeldBy == null) (HeldPoseWeight, Lean) = (Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f), Lean * Mathf.Exp(-8f * dt));
         if (Resting && Breathless <= 0f && IsAlive) Stamina = Mathf.Min(Mathf.Max(FullStamina, Stamina), Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * Statuses.Breath * (Rallied > 0f ? CombatRules.Rally * (1f + CombatRules.RallyPerLevel * (SongLevel - 1)) : 1f) * Stats.Regrowth * (HasOrgans ? Organs.Regrowth : 1f) * dt);
@@ -521,7 +526,7 @@ public partial class Combatant : Node3D
         Stamina = FullStamina;
         Guarding = false;
         Resting = true;
-        Stunned = Invulnerable = Exposed = Floored = Yielded = BlowIn = 0f;
+        Stunned = Invulnerable = Exposed = Floored = Rising = Yielded = BlowIn = 0f;
         FaceDown = Tired = Downed = KnockedOut = false;
         (Avoiding, Lunge) = (Avoid.None, Vector3.Zero);
         Parrying = Lured = Staggered = Shield = _iceproof = _shockproof = Fear = 0f;

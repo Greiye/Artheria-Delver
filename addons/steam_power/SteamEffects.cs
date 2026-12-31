@@ -12,13 +12,14 @@ public partial class SteamEffects : Node3D
     public Vector3 Chimney { get; init; }               // the openings, in the space of the vehicle
     public Vector3 Safety { get; init; }
     public Vector3 Whistle { get; init; }
+    public Vector3 Seams { get; init; }                 // where a leaking boiler shows it
     public Func<Vector3> Going { get; init; } = () => Vector3.Zero;     // m/s, global
     [Export] public float Volume { get; set; } = 0f;    // dB on everything
 
     private const int Rate = 22050, Pad = 8;
     private static AudioStreamWav _chuff, _hiss, _blow;
 
-    private CpuParticles3D _smoke, _puffs, _valve, _plume;
+    private CpuParticles3D _smoke, _puffs, _valve, _plume, _weeps;
     private AudioStreamPlayer3D _beats, _fire, _leak, _pipe;
     private float _puffing, _sound;
 
@@ -28,6 +29,7 @@ public partial class SteamEffects : Node3D
         _puffs = Cloud(Chimney, 44, 1.5f, new(0.93f, 0.93f, 0.92f, 0.6f), 0.18f, 1.2f, 4.5f);
         _valve = Cloud(Safety, 24, 0.9f, new(0.96f, 0.96f, 0.96f, 0.55f), 0.08f, 0.9f, 7f);
         _plume = Cloud(Whistle, 14, 0.5f, new(0.96f, 0.96f, 0.96f, 0.6f), 0.05f, 0.5f, 5f);
+        _weeps = Cloud(Seams, 26, 0.8f, new(0.96f, 0.96f, 0.96f, 0.5f), 0.07f, 0.7f, 3f);
         _beats = Voice(_chuff ??= Loopless(Chuff()), Chimney, 8f, 80f);
         _beats.MaxPolyphony = 5;
         _leak = Voice(_hiss ??= Looped(Hiss()), Safety, 6f, 60f);
@@ -55,11 +57,13 @@ public partial class SteamEffects : Node3D
         Set(_puffs, _puffing > 0f);
         Set(_valve, boiler.Blowing);
         Set(_plume, Engine.Sounding);
+        bool leaks = boiler.Tightness < 0.85f && boiler.HasSteam;
+        Set(_weeps, leaks);
         _smoke.SpeedScale = 0.7f + boiler.Glow * 0.5f;
         // What leaves a moving chimney goes along with it for a moment only
         Vector3 local = GlobalBasis.Inverse() * Going() * 0.35f;
-        foreach (var cloud in new[] { _smoke, _puffs, _valve, _plume }) cloud.Direction = (Vector3.Up * cloud.InitialVelocityMax + local).Normalized();
-        Hold(_leak, boiler.Blowing ? -3f : -80f, 1f);
+        foreach (var cloud in new[] { _smoke, _puffs, _valve, _plume, _weeps }) cloud.Direction = (Vector3.Up * cloud.InitialVelocityMax + local).Normalized();
+        Hold(_leak, boiler.Blowing ? -3f : leaks ? Mathf.Lerp(-8f, -22f, boiler.Tightness) : -80f, 1f);
         Hold(_fire, boiler.Lit ? -26f + boiler.Glow * 5f : -80f, 0.35f);
         _sound = Mathf.MoveToward(_sound, Engine.Sounding ? 1f : 0f, dt * 9f);
         Hold(_pipe, _sound > 0f ? Mathf.LinearToDb(_sound) : -80f, (0.94f + 0.06f * _sound) / Mathf.Sqrt(Size));

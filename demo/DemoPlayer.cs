@@ -299,6 +299,7 @@ public partial class DemoPlayer : CharacterBody3D
         SetUpWalls();
         UsePack();
         Classes.Sword.Steadiness = Classes.Off.Steadiness = Classes.Limb.Steadiness = Classes.OffLimb.Steadiness = Sword.Thumb;
+        Classes.Sword.Settle = Classes.Off.Settle = 3f;
         AddChild(SwordArms = new SwordArms { Sword = Classes.Sword, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(OffArms = new SwordArms { Sword = Classes.Off, Left = true, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(new GloveArms { Classes = Classes, Ik = Weapons.Ik, Offset = () => Smoother.Offset });

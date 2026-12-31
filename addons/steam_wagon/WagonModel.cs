@@ -7,7 +7,7 @@ namespace SteamWagon;
 public partial class WagonModel : Node3D
 {
     public const string File = "res://addons/steam_wagon/models/steam-wagon.glb";
-    public static readonly Vector3 ChimneyAt = new(0f, 2.8f, -2.3f), SafetyAt = new(0.27f, 1.95f, -0.33f), WhistleAt = new(-0.27f, 2.02f, -0.33f);
+    public static readonly Vector3 ChimneyAt = new(0f, 2.8f, -2.3f), SafetyAt = new(0.27f, 1.95f, -0.33f), WhistleAt = new(-0.27f, 2.02f, -0.33f), SeamsAt = new(0.36f, 1.4f, -0.9f);
     private static readonly Vector3 CrankAt = new(0f, 1.92f, -0.62f), SteeringAt = new(0.3f, 1.7f, -0.02f), RegulatorAt = new(0.02f, 1.32f, -0.13f), ReverserAt = new(0.66f, 0.89f, 0.1f), NeedleAt = new(0.14f, 1.62f, -0.105f), CoalAt = new(0f, 0.95f, 0f);
     private const float Throw = 0.11f, Rod = 0.5f, Beside = 0.15f;
 
@@ -35,7 +35,7 @@ public partial class WagonModel : Node3D
             (under ?? this).AddChild(part);
             return Parts[name ?? mesh] = part;
         }
-        foreach (string whole in new[] { "frame", "boiler", "smokebox", "chimney", "firebox", "fire", "engine", "cab", "bunker", "tank", "bed", "lamp" }) Put(whole);
+        foreach (string whole in new[] { "frame", "boiler", "smokebox", "chimney", "firebox", "fire", "engine", "cab", "bunker", "tank", "bed", "lamp", "chain", "safety" }) Put(whole);
         for (int i = 0; i < 4; i++)
         {
             string end = i switch { 0 => "fl", 1 => "fr", 2 => "rl", _ => "rr" };

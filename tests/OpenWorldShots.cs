@@ -5,7 +5,7 @@ using Godot;
 using ParkourMovement;
 
 // Stills of the open-world area, and with --write-movie a clip of it. Needs a window (xvfb-run and Vulkan).
-//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|motorcycle|wagon|boat|ferry|lift|town|journal]
+//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|motorcycle|wagon|boat|ferry|lift|town|journal|garage]
 public partial class OpenWorldShots : OpenWorldProbe
 {
     private string _dir, _only;
@@ -85,6 +85,24 @@ public partial class OpenWorldShots : OpenWorldProbe
             await Around("lean"); await Shot("3_motorcycle_behind");
             Loose(); Player.ThrowOff();
         }
+        if (Wants("g_garage"))
+        {
+            await Put(105.2f, 157.25f, Mathf.Pi * 0.5f);
+            World.Journal.Visible = false;
+            var (yard, state) = (World.Yard, World.Yard.Condition);
+            await Shot("g_garage_bench");
+            foreach (var (id, now) in new[] { ("tubes", 0.55f), ("piston_l", 0.35f), ("brake_fl", 0.15f), ("wheel_rr", 0.6f), ("chimney", 0.7f) }) state.Set(id, now);
+            yard.WorkOn(); await Frames(60); await Shot("g_garage_1_normal");
+            yard.Garage.Look(SteamGarage.WagonXray.Mode.Body); await Frames(80); await Shot("g_garage_2_xray");
+            yard.Garage.Look(SteamGarage.WagonXray.Mode.Deep); yard.Garage.TurnOver(); await Frames(80); await Shot("g_garage_3_deep");
+            yard.Garage.Select("tubes"); await Frames(60); await Shot("g_garage_4_tubes");
+            yard.Garage.Select("piston_l"); await Frames(60); await Shot("g_garage_5_piston");
+            yard.Garage.Look(SteamGarage.WagonXray.Mode.Off);
+            yard.Garage.TakeOff("tubes"); await Frames(100); await Shot("g_garage_6_bolts");
+            await Until(() => !yard.Garage.IsWorking, 20f); await Frames(30); await Shot("g_garage_7_off");
+            yard.Garage.TakeOff("brake_fl"); await Until(() => !yard.Garage.IsWorking, 20f); yard.Garage.Select("brake_fl"); await Frames(60); await Shot("g_garage_8_brake");
+            yard.Garage.Close(true);
+        }
         if (Wants("w_wagon"))
         {
             var wagon = World.Wagon;
@@ -162,6 +180,27 @@ public partial class OpenWorldShots : OpenWorldProbe
         World.Journal.Visible = false;
         switch (which)
         {
+            case "garage":
+                await Put(105.2f, 157.25f, Mathf.Pi * 0.5f);
+                var (yard, state) = (World.Yard, World.Yard.Condition);
+                foreach (var (id, now) in new[] { ("tubes", 0.45f), ("piston_l", 0.35f), ("brake_fl", 0.15f), ("wheel_rr", 0.6f), ("chimney", 0.7f) }) state.Set(id, now);
+                yard.WorkOn();
+                var garage = yard.Garage;
+                void Round() => garage.Orbit(new(-0.006f, 0f));
+                await Roll(1.5f, Round);
+                garage.Look(SteamGarage.WagonXray.Mode.Body); await Roll(2.5f, Round);
+                garage.Look(SteamGarage.WagonXray.Mode.Deep); garage.TurnOver(); await Roll(4f, Round);
+                garage.TurnOver(); garage.Look(SteamGarage.WagonXray.Mode.Off);
+                garage.Select("tubes"); await Roll(1f); garage.TakeOff("tubes");
+                for (int i = 0; i < 900 && garage.IsWorking; i++) await Frames(1);
+                await Roll(0.6f); garage.Mend("tubes"); await Roll(1f);
+                garage.Select("brake_fl"); garage.TakeOff("brake_fl");
+                for (int i = 0; i < 900 && garage.IsWorking; i++) await Frames(1);
+                garage.MakeNew("brake_fl"); await Roll(0.8f); garage.PutAllOn();
+                for (int i = 0; i < 1500 && garage.IsWorking; i++) await Frames(1);
+                garage.Select(null); await Roll(1f); garage.Close();
+                await Roll(1f);
+                break;
             case "wagon":
                 var wagon = World.Wagon;
                 await Put(97.8f, 160f, -0.6f, 0.1f, 20);

@@ -18,14 +18,26 @@ public sealed record SteeredWeapon(string Id, string Name, float Guard, float Ti
     public Func<Vector2, SwordWork> Strikes { get; init; }      // the numbers of a strike from each spot. Null is the sword's for all
     // Whether it stops that one when it is in its way
     public bool Stops(SteeredWeapon other) => Body == null || other.Body != null || (Body.StopsWeapons && !other.Cuts);
+    public bool Tied { get; init; }             // on a line to the wrist: knocked out of the hand, it is hauled back and never lies about
     public bool Twin { get; init; }             // one in each hand. Each has its half of the stick, and the other keeps a guard by itself
 
     public static readonly SteeredWeapon Sword = new(WeaponFamiliarity.Sword, "Sword", BladePose.Guard, BladePose.Tip, true, WeaponModels.Sword) { Second = -0.12f };
+
+    public static readonly SteeredWeapon Roped = Sword with { Id = WeaponFamiliarity.Roped, Name = "Roped sword", Tied = true, Model = Knotted };
+
+    // The sword with the line's loop through its pommel
+    private static Node3D Knotted()
+    {
+        var sword = WeaponModels.Sword();
+        sword.AddChild(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.022f, OuterRadius = 0.036f }, MaterialOverride = new StandardMaterial3D { AlbedoColor = new(0.5f, 0.06f, 0.05f), Roughness = 0.9f }, Position = new(0f, 0f, 0.14f), RotationDegrees = new(0f, 0f, 90f) });
+        return sword;
+    }
 
     // In the order they are offered
     public static readonly SteeredWeapon[] All =
     [
         Sword,
+        Roped,
         new(WeaponFamiliarity.Knife, "Dagger", 0.04f, 0.26f, true, WeaponModels.Knife) { Heft = 0.05f },
         new(WeaponFamiliarity.Daggers, "Twin daggers", 0.04f, 0.26f, true, WeaponModels.Knife) { Twin = true, Heft = 0.05f },
         new(WeaponFamiliarity.Axe, "Axe", 0.1f, 0.59f, true, () => Whole("Axe", "axe")) { Heft = 0.5f },

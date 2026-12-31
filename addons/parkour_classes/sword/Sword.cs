@@ -160,6 +160,9 @@ public partial class Sword : Node
     }
 
     // Knocked out of the hand
+    public event Action Yanked;                 // a tied sword left the hand some other way than a clash
+    internal void Yank() => Yanked?.Invoke();
+
     private void Lose()
     {
         Drawn = false;

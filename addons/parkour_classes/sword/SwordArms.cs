@@ -36,7 +36,13 @@ public partial class SwordArms : Node
     public override void _Ready()
     {
         ProcessPriority = 2;
-        Sword.Disarmed += won => { if (!won && !LooseWeapon.Drops.Real) Fling(); };
+        Sword.Disarmed += won =>
+        {
+            if (won) return;
+            if (Sword.Kind.Tied) Haul();
+            else if (!LooseWeapon.Drops.Real) Fling();
+        };
+        Sword.Yanked += Haul;
     }
 
     // The skeleton's size is only settled once the host has run
@@ -106,6 +112,7 @@ public partial class SwordArms : Node
     {
         if (Mesh == null || _shown != Sword.Kind) Attach();
         Mesh.Visible = Sword.Drawn;
+        Line((float)delta);
         _up = Mathf.MoveToward(_up, Sword.Drawn && Sword.Able && Sword.Fighter.HeldBy == null && Sword.Fighter.Floored <= 0f && Sword.Fighter.IsAlive ? 1f : 0f, (float)delta * 7f);
         if (_up <= 0f)
         {

@@ -68,6 +68,8 @@ public partial class StrikeArms : Node
                         _ => body + ahead * 0.52f + outward * 0.13f + Vector3.Up * 0.85f,
                     };
                 }
+                // A boxer's clinch: chest to chest, with an arm round each side of their back
+                if (hold is { Clinching: true, Part: BodyPart.Torso, Victim: { } tied }) round = tied.Body.GlobalPosition + ahead * 0.08f + outward * 0.2f + Vector3.Up * 1.32f;
                 if (hold is { Move: HoldMove.Front, Victim: { } held }) round += ahead * hold.Stretch + held.Lean * 0.3f;     // after them as they swing
                 if (hold?.Grip is { } collar) round = collar + outward * 0.1f;
                 Set(side, round.Lerp(up, Mathf.SmoothStep(0f, 1f, _high)), _hold);

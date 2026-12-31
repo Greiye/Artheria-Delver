@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://qlfwbgffaoes"
+path="res://.godot/imported/speakers.dialogue-8760ee9a71728a45a7ea16836e4fae8b.tres"
+
+[deps]
+
+source_file="res://dialogue/languages/speakers.dialogue"
+dest_files=["res://.godot/imported/speakers.dialogue-8760ee9a71728a45a7ea16836e4fae8b.tres"]
+
+[params]
+
+defaults=true

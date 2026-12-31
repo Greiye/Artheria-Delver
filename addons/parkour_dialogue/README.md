@@ -12,6 +12,9 @@ edited). Graph rules: [../../MODULES.md](../../MODULES.md).
   With `WorldRuns` on nothing pauses: the host keeps the player still
   and films the talk. `LineShown`, `Spoke` and `Hushed` tell it when to
   cut and whose mouth moves.
+  `Marks` may give a line as BBCode instead of the way it is written, and
+  `Balloon.Above` and `LettersPerSecond` go with the line that is on: the
+  host uses them for languages the player only half understands.
 - `DialogueState` (RefCounted): the whitelist facade `.dialogue` files
   may read/write as `State.…`. Host syncs stats/class in before Talk.
 - `Talkable` (Node3D): proximity prompt + interact key; host sets

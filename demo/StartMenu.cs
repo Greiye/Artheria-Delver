@@ -33,6 +33,7 @@ public partial class StartMenu : Control
         Place("rope", "Rope course", "Work in progress: swing between buildings on the Grapple Line, get pulled up to ledges, climb plain walls with the Climbing Gloves.", "Rope course: swing"),
         new("open-world", "Open World Test", "Work in progress: a town, a river and a cliff without a loading screen. A horse, a rowboat, a ferry, tents to camp in and a paper journal to draw in.", Map, map => { Crafted(map); OpenWorld.Open(map.GetNode<DemoPlayer>("Player")); }),
         new("sunken-temple", "Sunken Temple", "Work in progress: swim and dive through a flooded temple. A mermaid shows the way, others live in the hall, and one stretch belongs to a shark.", Map, map => { Crafted(map); SunkenTemple.Open(map.GetNode<DemoPlayer>("Player")); }),
+        new("speakers", "Speakers' ring", "Work in progress: six peoples, six languages. Talk to them, and choose how many of their words you know.", Map, map => { Crafted(map); SpeakersRing.Open(map.GetNode<DemoPlayer>("Player")); }),
         new("crafting", "Weapon crafting", "Whittle, knap and bind your own knife, club or hammer, then fight with it.", Bench),
         new("classes", "Class select screen", "Four starting classes on one screen, then the arena with the one you pick.", Map, map => { Crafted(map); GoTo(map, "Class arena"); map.GetNode<DemoPlayer>("Player").UseClass(ArenaClass); }),
         new("visual-novel", "Visual novel screen", "The old conversation screen, kept for scenes that want it.", Map, map => { Crafted(map); map.AddChild(new VisualNovelSample { Name = "VisualNovelSample" }); }),
@@ -62,7 +63,7 @@ public partial class StartMenu : Control
         ["chapter1-part1"] = ["chapter1"], ["chapter1-part2"] = ["chapter1"],
         ["chapter1-part3"] = ["chapter1"], ["chapter1-part4"] = ["chapter1"],
         ["arena"] = ["classes"], ["classes"] = ["classes"], ["swords"] = ["classes", "weapons"],
-        ["weapons"] = ["weapons"], ["crafting"] = ["crafting"], ["buildings"] = ["building"],
+        ["weapons"] = ["weapons"], ["crafting"] = ["crafting"], ["buildings"] = ["building"], ["speakers"] = ["languages", "dialogue"],
     };
 
     private static bool _started;

@@ -79,9 +79,12 @@ public static class ElvenScript
         _ => [(Curve(new(0, -0.05f), new(0.5f, -0.2f), new(0.66f, 0.1f), new(0.46f, 0.34f)), false)],
     };
 
-    public static void Draw(CanvasItem on, Rect2 box, GlyphWord word, Color ink, float wide)
+    public static void Draw(CanvasItem on, Rect2 box, GlyphWord word, Color ink, float wide) => Draw(on, box, Tongues.Elven, word, ink, wide);
+
+    // Any language's
+    public static void Draw(CanvasItem on, Rect2 box, Tongue tongue, GlyphWord word, Color ink, float wide)
     {
-        foreach (var (points, leaf) in Of(word))
+        foreach (var (points, leaf) in tongue.Draw(word))
         {
             var at = Array.ConvertAll(points, p => box.Position + p * box.Size);
             if (leaf) on.DrawColoredPolygon(at[0].IsEqualApprox(at[^1]) ? at[..^1] : at, ink);
@@ -90,7 +93,7 @@ public static class ElvenScript
     }
 
     // Lines of words, as they stand on a stone. The letters keep their shape and stay in the middle
-    public static void DrawLines(CanvasItem on, Rect2 box, IReadOnlyList<string[]> lines, Color ink)
+    public static void DrawLines(CanvasItem on, Rect2 box, IReadOnlyList<string[]> lines, Color ink, Tongue tongue = null)
     {
         int most = 0;
         foreach (var line in lines) most = Math.Max(most, line.Length);
@@ -99,7 +102,7 @@ public static class ElvenScript
             for (int k = 0; k < lines[i].Length; k++)
             {
                 float x = box.GetCenter().X + (k - lines[i].Length / 2f) * side;
-                Draw(on, new Rect2(x, box.Position.Y + i * high + (high - side) / 2f, side, side), Elven.Word(lines[i][k]), ink, Mathf.Max(1.5f, side * 0.06f));
+                Draw(on, new Rect2(x, box.Position.Y + i * high + (high - side) / 2f, side, side), tongue ?? Tongues.Elven, (tongue ?? Tongues.Elven).Word(lines[i][k]), ink, Mathf.Max(1.5f, side * 0.06f));
             }
     }
 }

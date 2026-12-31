@@ -115,6 +115,7 @@ jobs:
           - idle_test
           - jiu_jitsu_test
           - language_corner_test
+          - tongue_test
           - level_test
           - lines_test
           - liquids_test

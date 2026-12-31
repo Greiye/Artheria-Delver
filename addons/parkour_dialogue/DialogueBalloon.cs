@@ -18,10 +18,14 @@ public partial class DialogueBalloon : CanvasLayer
     public event Action Hushed;
 
     private static readonly Color Light = new("f4ecdc"), Amber = new("d8a24a"), Dark = new(0.06f, 0.05f, 0.06f, 0.78f);
-    private Label _name, _body;
+    private Label _name;
+    private RichTextLabel _body;
+    private VBoxContainer _strip;
+    private Control _above;
     private VBoxContainer _responses;
     private string _fullText = "";
     private float _shown;
+    public float LettersPerSecond { get; set; } = 45f;             // for the line that is on
     public bool Typing => _shown < _fullText.Length;
     public string BodyText => _fullText;
     public string Speaker => _name.Text;
@@ -35,11 +39,13 @@ public partial class DialogueBalloon : CanvasLayer
         strip.AddThemeStyleboxOverride("panel", Box(Dark, new(0.02f, 0.02f, 0.02f), 18));
         AddChild(strip);
         var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        strip.AddChild(col);
+        strip.AddChild(_strip = col);
         _name = Text(20);
-        _body = Text(25);
-        _body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _body.CustomMinimumSize = new Vector2(0f, 66f * TextScale);
+        _body = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0f, 66f * TextScale), VisibleCharactersBehavior = TextServer.VisibleCharactersBehavior.CharsBeforeShaping };
+        foreach (string size in new[] { "normal_font_size", "italics_font_size" }) _body.AddThemeFontSizeOverride(size, (int)(25 * TextScale));
+        _body.AddThemeColorOverride("default_color", Light);
+        _body.AddThemeColorOverride("font_outline_color", new(0.03f, 0.02f, 0.03f));
+        _body.AddThemeConstantOverride("outline_size", 3);
         col.AddChild(_name);
         col.AddChild(_body);
         // The camera puts the face left of the middle when there is something to answer
@@ -65,14 +71,18 @@ public partial class DialogueBalloon : CanvasLayer
         ContentMarginLeft = margin, ContentMarginRight = margin, ContentMarginTop = margin / 2, ContentMarginBottom = margin / 2,
     };
 
-    public void ShowLine(DialogueLine line)
+    // marked: the line as BBCode, when it isn't to be shown the way it is written
+    public void ShowLine(DialogueLine line, string marked = null)
     {
+        LettersPerSecond = 45f;
+        Above(null);
         var speaker = SpeakerRegistry.Get(line.Character);
         _name.Text = speaker.Name;
         _name.AddThemeColorOverride("font_color", speaker.Colour);
-        _fullText = line.Text;
+        _body.Text = marked ?? line.Text.Replace("[", "[lb]");
+        _fullText = _body.GetParsedText();
         _shown = 0;
-        _body.Text = "";
+        _body.VisibleCharacters = 0;
         foreach (Node child in _responses.GetChildren()) { _responses.RemoveChild(child); child.QueueFree(); }
         foreach (var response in line.Responses)
         {
@@ -89,6 +99,16 @@ public partial class DialogueBalloon : CanvasLayer
             (open[i].FocusNeighborBottom, below.FocusNeighborTop) = (open[i].GetPathTo(below), below.GetPathTo(open[i]));
         }
         open.FirstOrDefault()?.GrabFocus();
+    }
+
+    // Something that goes with the line, between the name and the words. Gone with the next line
+    public void Above(Control what)
+    {
+        _above?.QueueFree();
+        _above = what;
+        if (what == null) return;
+        _strip.AddChild(what);
+        _strip.MoveChild(what, 1);
     }
 
     private static Button Answer(string text, bool allowed)
@@ -120,7 +140,7 @@ public partial class DialogueBalloon : CanvasLayer
     {
         if (!Typing) return;
         _shown = _fullText.Length;
-        _body.Text = _fullText;
+        _body.VisibleCharacters = -1;
         Hushed?.Invoke();
     }
 
@@ -128,9 +148,9 @@ public partial class DialogueBalloon : CanvasLayer
     {
         if (!Typing) return;
         int was = (int)_shown;
-        _shown = Mathf.Min(_fullText.Length, _shown + (float)delta * 45f);
+        _shown = Mathf.Min(_fullText.Length, _shown + (float)delta * LettersPerSecond);
         for (int i = was; i < (int)_shown; i++) Spoke?.Invoke(_fullText[i]);
-        _body.Text = _fullText[..(int)_shown];
+        _body.VisibleCharacters = Typing ? (int)_shown : -1;
         if (!Typing) Hushed?.Invoke();
     }
 

@@ -18,6 +18,12 @@ public static class SpeakerRegistry
         ["thug"] = new("Thug", new Color(0.8f, 0.35f, 0.3f)),
         ["dealbreaker"] = new("The Dealbreaker", new Color(0.7f, 0.72f, 0.78f)),
         ["dealmaker"] = new("The Dealmaker", new Color(0.55f, 0.85f, 0.45f)),
+        ["orc"] = new("Orc guard", new Color(0.94f, 0.63f, 0.35f)),
+        ["infernling"] = new("Infernling trader", new Color(1f, 0.5f, 0.43f)),
+        ["halfling"] = new("Halfling cook", new Color(1f, 0.85f, 0.42f)),
+        ["beastman"] = new("Beastman hunter", new Color(0.85f, 0.71f, 0.54f)),
+        ["giant"] = new("Old giant", new Color(0.62f, 0.77f, 1f)),
+        ["elf"] = new("Elven pilgrim", new Color(0.56f, 0.94f, 0.77f)),
         ["patron"] = new("Patron", new Color(0.7f, 0.75f, 0.8f)),
     };
 

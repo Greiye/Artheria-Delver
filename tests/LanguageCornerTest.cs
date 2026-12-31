@@ -94,7 +94,7 @@ public partial class LanguageCornerTest : Node
         var first = SkillTreeData.Beside(tongue.Root).First(n => n.Discipline == tongue.Name);
         Check("Words beside it can be learned for a point", SkillTreeData.Buy(c.State, first.Id) && c.State.Points == 4 && c.KnowsWords(first.Id.Split('.')[1]), first.Id);
         while (tongue.Nodes.FirstOrDefault(n => SkillTreeData.CanBuy(c.State, n, out _)) is { } n) SkillTreeData.Buy(c.State, n.Id);
-        Check("All five for five points", Elven.Groups.All(c.KnowsWords) && c.State.Points == 0, $"{c.State.Points} left");
+        Check("All five for five points", Elven.Groups.All(g => c.KnowsWords(g)) && c.State.Points == 0, $"{c.State.Points} left");
         c = new();
         c.ShowElven(); c.GiveWords(Elven.Things);
         Check("Worked out with her they cost nothing", c.KnowsWords(Elven.Things) && !c.KnowsWords(Elven.People));

@@ -42,6 +42,8 @@ public partial class DelveIntro : Node3D
     public Ware Bought { get; private set; }
     public DelveTalk Talk { get; } = new() { Gold = Purse };
     public Conversation Dialogue { get; private set; }
+    public Townsfolk Teacher { get; private set; }              // the island teacher at her corner table, if Languages is on
+    public LanguageCornerPanel LanguagePanel { get; private set; }
     public HandOver Taking { get; private set; }
     public bool ClimbOnly { get; init; }                // no town, only the way up to the temple
     public IReadOnlyList<ClassEnemy> Foes => _foes;
@@ -286,6 +288,49 @@ public partial class DelveIntro : Node3D
             var patron = new Townsfolk { Shirt = new(0.4f, 0.42f, 0.34f), Position = new(x, 0f, z), Rotation = new(0f, yaw, 0f) };
             AddChild(patron);
             _patrons.Add(patron);
+        }
+
+        // The island teacher at her corner table (Languages, just for fun: glyph
+        // chat and Japanese lessons, no hooks into the deal or the dungeon).
+        // She is only made when the system is on, and she keeps out of the brawl.
+        var languageMode = LanguageCornerRules.Mode(SystemRegistry.IsOn("languages"), LanguageCornerRules.ModeSetting);
+        if (languageMode != LanguageMode.Off)
+        {
+            var corner = new Vector3(6.6f, 0f, 66.2f);
+            Things.Add(PropKind.Table, GlobalPosition + corner);
+            Things.Add(PropKind.Chair, GlobalPosition + corner + new Vector3(0.9f, 0f, 0.4f), -Mathf.Pi / 2f);
+            Things.Add(PropKind.Bottle, GlobalPosition + corner + new Vector3(-0.25f, PropKind.Table.Mesh.GetAabb().Size.Y + 0.02f, 0.2f));
+            AddChild(new MeshInstance3D
+            {
+                Name = "TeacherNotebook",
+                Position = corner + new Vector3(0.1f, PropKind.Table.Mesh.GetAabb().Size.Y + 0.03f, -0.15f),
+                Rotation = new(0f, 0.5f, 0f),
+                Mesh = new BoxMesh { Size = new(0.42f, 0.03f, 0.3f), Material = TavernCampaign.Paint(new(0.93f, 0.9f, 0.8f)) },
+            });
+            Teacher = new Townsfolk
+            {
+                Name = "IslandTeacher", Called = "Island teacher",
+                Shirt = new(0.12f, 0.45f, 0.42f), Pants = new(0.55f, 0.42f, 0.2f),
+                Position = corner + new Vector3(1.15f, 0f, -0.3f), Rotation = new(0f, 2.2f, 0f),
+            };
+            AddChild(Teacher);
+            Teacher.AddChild(new Interactable
+            {
+                Name = "TeacherTalk", Range = 2.8f,
+                Prompt = () => languageMode switch
+                {
+                    LanguageMode.InWorld => "Chat in glyphs",
+                    LanguageMode.Study => "Japanese lesson",
+                    _ => "Talk — Chat / Lesson",
+                },
+                Enabled = () => Now is Beat.Street or Beat.Tavern && !Dialogue.IsActive
+                    && (LanguagePanel == null || !IsInstanceValid(LanguagePanel) || !LanguagePanel.IsOpen),
+                Act = () =>
+                {
+                    Teacher.Face(Player.GlobalPosition);
+                    LanguagePanel = LanguageCornerPanel.Open(this, languageMode);
+                },
+            });
         }
 
         float top = PropKind.Table.Mesh.GetAabb().Size.Y;

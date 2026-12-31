@@ -21,6 +21,7 @@ public partial class Garage : Node3D
     public bool IsOpen => Wagon != null;
     public string Selected { get; private set; }
     public bool Lifted { get; private set; }
+    public int Choice { get; private set; }                         // what a new part is made of
     public bool Turning => Wagon?.Idling > 0f;
     public event Action Opened, Closed;
     public event Action<string, bool> Worked;                       // a part came off, or went on (true)
@@ -115,7 +116,7 @@ public partial class Garage : Node3D
             Wagon.Idling = 0f;
             if (_height > 0f) Wagon.PutAt(_home.Origin, _home.Basis.GetEuler().Y);
             // The fire is made up again before one leaves
-            if (_steam.Fire > 0f && Parts.HoldsFire) Wagon.Boiler.Load(_steam);
+            if (_steam.Fire > 0f && Parts.HoldsFire) { Wagon.Boiler.Load(_steam); Wagon.Boiler.TakeWater(0f); }
         }
         (Wagon, Parts, Xray, Selected, _holding) = (null, null, null, null, false);
         _panel.Visible = _dark.Visible = _jacks.Visible = _camera.GetNode<OmniLight3D>("Lamp").Visible = false;
@@ -206,10 +207,11 @@ public partial class Garage : Node3D
     {
         if (id == null || !IsOpen) return;
         if (Parts.Fitted(id)) _panel.Say("Take it off first");
-        else if (!Parts.Replace(id)) _panel.Say("Not enough money");
+        else if (!Parts.Replace(id, Choice)) _panel.Say("Not enough money");
         Redraw();
     }
 
+    public void Choose(int tier) { Choice = Mathf.Clamp(tier, 0, PartTier.All.Count - 1); _panel.Refresh(); }
     public void Lift(bool up) { Lifted = up; _panel.Refresh(); }
     public void Look(WagonXray.Mode mode) { Xray.Look(mode); _dark.Visible = mode != WagonXray.Mode.Off; _panel.Refresh(); }
 
@@ -262,7 +264,7 @@ public partial class Garage : Node3D
             Wagon.AddChild(_sliding = new Node3D());
             foreach (var mesh in Parts.Meshes[id])
             {
-                var like = new MeshInstance3D { Mesh = mesh.Mesh };
+                var like = new MeshInstance3D { Mesh = mesh.Mesh, MaterialOverride = Parts.Look(id) };
                 _sliding.AddChild(like);
                 like.GlobalTransform = mesh.GlobalTransform;
             }
@@ -393,7 +395,7 @@ public partial class Garage : Node3D
 
     // ---------- hands ----------
     public bool OnPad { get; private set; }
-    public string Hints => OnPad ? "D-pad choose    Hold A take off or fit    X X-ray    Y lift    LB mend    RB new part    L3 refit all    R3 turn over    B leave"
+    public string Hints => OnPad ? "D-pad choose    Hold A take off or fit    X X-ray    Y lift    LB mend    D-pad left, right tier    RB new part    L3 refit all    R3 turn over    B leave"
         : "Click a part, then hold to take it off or fit it    Right-drag look round    Wheel zoom    X X-ray    L lift    T turn over    Esc leave";
 
     public void Pointer(InputEvent e)
@@ -427,7 +429,7 @@ public partial class Garage : Node3D
             case InputEventJoypadButton { ButtonIndex: JoyButton.A } a: Hold(a.Pressed); break;
             case InputEventKey { Pressed: true, PhysicalKeycode: Key.Down }: Step(1); break;
             case InputEventKey { Pressed: true, PhysicalKeycode: Key.Up }: Step(-1); break;
-            case InputEventKey { Pressed: true, Echo: false } key: mine = Press(key.PhysicalKeycode switch { Key.X => JoyButton.X, Key.L => JoyButton.Y, Key.M => JoyButton.LeftShoulder, Key.N => JoyButton.RightShoulder, Key.R => JoyButton.LeftStick, Key.T => JoyButton.RightStick, Key.Escape => JoyButton.B, _ => JoyButton.Invalid }); break;
+            case InputEventKey { Pressed: true, Echo: false } key: mine = Press(key.PhysicalKeycode switch { Key.X => JoyButton.X, Key.L => JoyButton.Y, Key.M => JoyButton.LeftShoulder, Key.N => JoyButton.RightShoulder, Key.R => JoyButton.LeftStick, Key.T => JoyButton.RightStick, Key.Left => JoyButton.DpadLeft, Key.Right => JoyButton.DpadRight, Key.Escape => JoyButton.B, _ => JoyButton.Invalid }); break;
             case InputEventJoypadButton { Pressed: true } button: mine = Press(button.ButtonIndex); break;
             default: mine = false; break;
         }
@@ -440,6 +442,8 @@ public partial class Garage : Node3D
         {
             case JoyButton.DpadDown: Step(1); break;
             case JoyButton.DpadUp: Step(-1); break;
+            case JoyButton.DpadLeft: Choose(Choice - 1); break;
+            case JoyButton.DpadRight: Choose(Choice + 1); break;
             case JoyButton.X: Look((WagonXray.Mode)(((int)Xray.View + 1) % 3)); break;
             case JoyButton.Y: Lift(!Lifted); break;
             case JoyButton.LeftShoulder: Mend(Selected); break;

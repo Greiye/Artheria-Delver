@@ -19,10 +19,11 @@ public sealed class Boiler
     public float Glow { get; private set; }                 // 0..1, how bright the fire is
     public bool Stokes { get; set; } = true;                // a fireman sees to coal and water. Off: call Shovel and Feed
 
-    // 1 is sound. Damage and wear lower them
+    // 1 is sound. Damage and wear lower them, and Draws and Feeds may be more with better parts
     public float Tightness { get; set; } = 1f;              // tubes and seams: leaks steam
     public float Draws { get; set; } = 1f;                  // grate and chimney: a dull fire
     public float Feeds { get; set; } = 1f;                  // the pump: too little and it runs dry
+    public float TankHolds { get; set; } = 1f;              // a bigger tank than the one it was made with
 
     public event Action<bool> Blew;                         // the safety valve lifts or shuts
     public event Action Stoked, Melted;
@@ -40,7 +41,8 @@ public sealed class Boiler
     public static float HeatAt(float bar) => 100f * MathF.Pow(bar + 1f, 0.25f);
     public static float Density(float bar) => 0.52f * (bar + 1f);     // kg/m³ of steam
     public float Level => Water / Tuning.WaterFull;
-    public float TankLevel => Tank / Tuning.TankFull;
+    public float TankLevel => Tank / TankMost;
+    public float TankMost => Tuning.TankFull * TankHolds;
     public float BunkerLevel => Bunker / Tuning.BunkerFull;
     public bool Lit => Fire > 0.01f;
     public bool HasSteam => Pressure > 1f;
@@ -108,7 +110,7 @@ public sealed class Boiler
         Water += much;
     }
 
-    public void TakeWater(float much) => Tank = Math.Clamp(Tank + much, 0f, Tuning.TankFull);
+    public void TakeWater(float much) => Tank = Math.Clamp(Tank + much, 0f, TankMost);
     public void TakeCoal(float much) => Bunker = Math.Clamp(Bunker + much, 0f, Tuning.BunkerFull);
 
     // Lights a dead fire. The plug is put back with it, once there is water over it

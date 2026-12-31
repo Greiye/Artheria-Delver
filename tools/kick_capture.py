@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 """Turn optical captures of a kick (C3D, Plug-In Gait markers) into the table that a steered kick follows.
 
-Usage: kick_capture.py DATA_DIR addons/parkour_classes/taekwondo/RoundCapture.Data.cs
+Usage: kick_capture.py DATA_DIR addons/parkour_classes/taekwondo/KickCapture.Data.cs
+       kick_capture.py DATA_DIR model.glb [model.glb ...]       the spinning hook kick, as the clip spin_hook_kick (retarget_bvh.py's way)
 
 DATA_DIR holds the folder B0367 out of B0367.zip, https://doi.org/10.6084/m9.figshare.12925757 (CC0): one of the 37 karate
-athletes of Szczesna, Blaszczyszyn and Pawlyta, https://doi.org/10.1038/s41597-021-00801-5. Needs numpy and ezc3d.
+athletes of Szczesna, Blaszczyszyn and Pawlyta, https://doi.org/10.1038/s41597-021-00801-5. Needs numpy and ezc3d, and retarget_bvh.py beside it.
 Every kick is lined up on the frame the shield stops the foot, turned so that the target is straight ahead, and averaged with its like.
 """
 import os, sys
 import ezc3d
 import numpy as np
+import retarget_bvh
+from retarget import between, mul, rot
 
-SESSION = "B0367/2017-01-31-B0367-S{0}/2017-01-31-B0367-S{0}-E02-T{1}.c3d"      # S03 the middle kick, S04 the high one, E02 at a shield
-KICKS = {"Middle": ("03", {"01": (1.85, 3.46, 5.27), "02": (2.21, 4.12, 6.00)}), "High": ("04", {"01": (1.82, 4.05, 6.17), "02": (2.08, 3.90, 5.62)})}
+SESSION = "B0367/2017-01-31-B0367-S{0}/2017-01-31-B0367-S{0}-E02-T{1}.c3d"      # S02 front kick, S03 roundhouse to the trunk, S04 to the head, E02 at a shield
+KICKS = {"Front": ("02", {"01": (1.08, 2.97, 4.87), "02": (2.08, 3.77, 5.54)}),
+         "Middle": ("03", {"01": (1.85, 3.46, 5.27), "02": (2.21, 4.12, 6.00)}), "High": ("04", {"01": (1.82, 4.05, 6.17), "02": (2.08, 3.90, 5.62)})}
 BEFORE, AFTER, STEP = 0.15, 0.05, 0.01      # seconds round the hit, which is the swing
 THIGH, SHIN = 0.42, 0.43                    # KickPath's leg
 
@@ -67,8 +71,60 @@ def tilt(b):                # b without its turn about the vertical, seen from i
     back = unit(b[:, 2] * [1, 0, 1]); flat = np.stack([np.cross([0, 1, 0], back), [0, 1, 0], back], -1); return flat.T @ b
 
 
-def main(folder, out):
-    text = ["// Made by tools/kick_capture.py out of public domain captures (CC0). Don't edit it by hand.", "namespace ParkourClasses;", "", "public static partial class RoundCapture", "{",
+# The spinning hook kick is thrown with the whole body, so it is a clip. In the air (E01), since the shield stops the leg half way round
+SPIN, HIT, LANDS, LONG, TARGET = "B0367/2017-01-31-B0367-S05/2017-01-31-B0367-S05-E01-T02.c3d", 2.09, 0.45, 0.95, -72      # the second it lands, how far into the clip that is, seconds, degrees they face
+
+
+def spread(q, r, share):    # some of the way from one rotation to another
+    r = np.where((q * r).sum(-1, keepdims=True) < 0, -r, r); m = q * (1 - share) + r * share
+    return unit(m)
+
+
+class Body:                 # as retarget_bvh.Capture: rotations from a rest of its own, arms out, facing +Z, left +X
+    def __init__(self, path):
+        m, self.step = capture(path); self.step = 1 / self.step; yaw = np.radians(TARGET); self.m = {}
+        ahead, left = np.array([np.cos(yaw), np.sin(yaw), 0]), np.array([-np.sin(yaw), np.cos(yaw), 0])
+        for k, v in m.items(): self.m[k] = v @ np.array([left, [0, 0, 1], ahead]).T
+        m = self.m; mid = lambda *n: np.mean([m[k] for k in n], 0); quats = lambda f: np.array([quat(x) for x in f])
+        axes = lambda left, up: (lambda x: np.stack([x, np.cross(unit(np.cross(x, up)), x), unit(np.cross(x, up))], -1))(unit(left))
+        n = int(0.6 / self.step)
+        level = lambda b: b @ np.linalg.inv(tilt(nearest(b[int(HIT / self.step) - 3 * n // 2:][:n // 2].mean(0))))
+        self.hips = mid("LHJC", "RHJC"); R = {}
+        side = m["LASI"] - m["RASI"]; pelvis = level(axes(side, np.cross(mid("LASI", "RASI") - mid("LPSI", "RPSI"), side)))
+        chest = level(axes(m["LSHO"] - m["RSHO"], mid("C7", "CLAV") - self.hips)); side = mid("LFHD", "LBHD") - mid("RFHD", "RBHD")
+        head = level(axes(side, np.cross(mid("LFHD", "RFHD") - mid("LBHD", "RBHD"), side)))
+        p, c, h = quats(pelvis), quats(chest), quats(head)
+        R.update(Hips=p, LowerBack=spread(p, c, 0.33), Spine=spread(p, c, 0.67), Spine1=c, Neck=spread(c, h, 0.5), Head=h)
+        self.rest_at = {"Hips": [0, 0.85, 0]}
+        for s, x in (("Left", 1), ("Right", -1)):
+            a = s[0]; R[s + "Shoulder"] = c; out = np.array([x, 0., 0]); was = c
+            for bone, a_, b_ in (("Arm", "SJC", "EJC"), ("ForeArm", "EJC", "WJC")):
+                way = unit(m[a + b_] - m[a + a_]); was = np.array([mul(between(rot(q, out), w), q) for q, w in zip(was, way)]); R[s + bone] = was
+            hinge = (m[a + "KNE"] - m[a + "KJC"]) * x
+            R[s + "UpLeg"] = quats(axes(hinge, m[a + "HJC"] - m[a + "KJC"])); R[s + "Leg"] = quats(axes(hinge, m[a + "KJC"] - m[a + "AJC"]))
+            foot = m[a + "TOE"] - m[a + "HEE"]; R[s + "Foot"] = R[s + "ToeBase"] = quats(level(axes(np.cross(m[a + "KJC"] - m[a + "AJC"], foot), np.cross(foot, np.cross(m[a + "KJC"] - m[a + "AJC"], foot)))))
+            self.rest_at.update({s + "Shoulder": [0.05 * x, 1.4, 0], s + "Arm": [0.18 * x, 1.4, 0], s + "ForeArm": [0.45 * x, 1.4, 0], s + "Hand": [0.7 * x, 1.4, 0],
+                s + "UpLeg": [0.1 * x, 0.85, 0], s + "Leg": [0.1 * x, 0.43, 0], s + "Foot": [0.1 * x, 0, 0], s + "ToeBase": [0.1 * x, 0, 0.1]})
+        for k in ("LowerBack", "Spine", "Spine1", "Neck", "Head"): self.rest_at[k] = [0, 1.2, 0]
+        for q in R.values():
+            for i in range(1, len(q)):
+                if q[i] @ q[i - 1] < 0: q[i] *= -1
+        self.R, self.names = R, list(self.rest_at); self.id = {n: i for i, n in enumerate(self.names)}; self.rest = [np.array(self.rest_at[n], float) for n in self.names]
+        for n in self.names: self.R.setdefault(n, p)
+
+    def pose(self, times):
+        at = np.asarray(times) / self.step; lo = at.astype(int); f = (at - lo)[:, None]
+        return [unit(self.R[n][lo] * (1 - f) + self.R[n][lo + 1] * f) for n in self.names], [self.hips[lo] * (1 - f) + self.hips[lo + 1] * f] * len(self.names)
+
+
+def clip(folder, models):
+    keys = np.linspace(0, 1, 41); body = Body(os.path.join(folder, SPIN))
+    for model in models: retarget_bvh.bake(model, {"spin_hook_kick": (body, HIT + (keys - LANDS) * LONG, keys, 0, False, "planted")}); print(model, os.path.getsize(model))
+
+
+def main(folder, out, *more):
+    if out.endswith(".glb"): return clip(folder, (out, *more))
+    text = ["// Made by tools/kick_capture.py out of public domain captures (CC0). Don't edit it by hand.", "namespace ParkourClasses;", "", "public static partial class KickCapture", "{",
             f"    public const float HitsAt = {BEFORE / (BEFORE + AFTER):.3f}f;      // of the swing", "    private const int Wide = 17;       // hip x y z, thigh x y z, shin x y z, pelvis quaternion, chest quaternion"]
     for name, (session, takes) in KICKS.items():
         all_ = []

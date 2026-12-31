@@ -151,6 +151,9 @@ Taekwondo, locked on, specialized layout (`taekwondo/`, on by default,
   RT kicks from there; let go and the foot goes down. No lock = camera.
 - Within 0.35 of centre = front kick; |x| >= 0.4 = roundhouse; above =
   axe; below = low front kick. Height 0.42-1.64 m by stick y.
+- The front kick, the roundhouse and the spinning hook kick follow optical
+  captures of a karate athlete (`KickCapture`, `tools/kick_capture.py`,
+  CC0): leg, hips and chest. The other kicks are hand-made.
 - LB held + RT = turning kick (fixed clips): back / hook / tornado (540
   at a run) / sweep below.
 - The leg is a `Sword` with a `SteeredLimb` body: it lands where it
@@ -164,7 +167,7 @@ FlickDown=Axe, Circle=Hook kick, HoldRelease=Back kick. Stats
 (reach/windup/recover/damage): Front 1.9/.10/.18/8, Roundhouse
 2.1/.18/.28/13, Crescent 2.0/.20/.30/12, Axe 1.9/.24/.34/16,
 Back 2.3/.32/.38/20, Hook 2.1/.36/.44/20. Clips: front_kick,
-round_kick, spin_back_kick, spin_hook_kick (CMU retarget set).
+round_kick, spin_back_kick (hand-posed), spin_hook_kick (captured).
 Height: >0.66 head (Low=1.3 pass-over), <0.33 low, else middle.
 
 Other styles (karate, capoeira, monk, grappler...): reuse grammar,

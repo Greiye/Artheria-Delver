@@ -26,7 +26,7 @@ public partial class TaekwondoShots : Node
         _dir = args.FirstOrDefault(a => a.StartsWith("out="))?[4..] ?? "user://";
         _angles = args.Contains("film=kicks");
         string only = args.FirstOrDefault(a => a.StartsWith("only="))?[5..];      // kicks by name
-        KickPath.Captured = !args.Contains("plain");                                // plain: the roundhouse before the capture
+        KickPath.Captured = !args.Contains("plain");                                // plain: the steered kicks before the capture
         bool film = _angles || args.Contains("film"), fixed_ = args.Contains("fixed");
         AddChild(_map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>());
         _player = _map.GetNode<DemoPlayer>("Player");

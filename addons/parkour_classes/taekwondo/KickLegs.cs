@@ -47,11 +47,11 @@ public partial class KickLegs : SkeletonModifier3D
         _lean = Mathf.Lerp(_lean, !on ? 0f : out_ ? 0.12f + 0.38f * high : 0.06f, quick);
         _rise = Mathf.Lerp(_rise, out_ ? 0.15f + 0.3f * high : 0f, quick);
         _in = Mathf.Lerp(_in, out_ ? 0.13f : 0f, quick);
-        // A captured roundhouse brings the turn of the whole body with it
-        bool real = KickPath.Captured && kind == LegKick.Round && (out_ || (on && leg.State == SwordState.WindUp));
+        // A captured kick brings the turn of the whole body with it
+        bool real = KickPath.Captured && KickCapture.Has(kind) && (out_ || (on && leg.State == SwordState.WindUp));
         if (real && leg.State != SwordState.Recover)
         {
-            var (hips, chest) = RoundCapture.Body(height, leg.Through);
+            var (hips, chest) = KickCapture.Body(kind, height, leg.Through);
             float follow = _real <= 0f || leg.State != SwordState.WindUp ? 1f : 1f - Mathf.Exp(-30f * dt);
             (_hipsTurn, _chestTurn) = (_hipsTurn.Slerp(hips, follow), _chestTurn.Slerp(chest, follow));
         }
@@ -67,7 +67,7 @@ public partial class KickLegs : SkeletonModifier3D
         bool ground = body is not CharacterBody3D c || c.IsOnFloor();
         float sole = under.Y + (sk.GlobalTransform.Basis * sk.GetBoneGlobalRest(_foot[1 - _side]).Origin).Y;       // the ankle of a foot flat on the ground
         float whole = Mathf.SmoothStep(0f, 1f, _real) * weight;
-        under += ahead * RoundCapture.StepsAhead * whole;
+        under += ahead * KickCapture.StepsAhead(kind) * whole;
         stands = stands.Lerp(under with { Y = ground ? sole : stands.Y }, 0.7f * weight);      // all the weight is on it
         if (ground) stands.Y = Mathf.Lerp(stands.Y, sole, weight);
 
@@ -99,7 +99,7 @@ public partial class KickLegs : SkeletonModifier3D
         if (whole > 0f)
         {
             Whole(_hips, _hipsTurn, whole);
-            Vector3 joint = RoundCapture.Leg(height, leg.State == SwordState.WindUp ? 0f : leg.Through).Hip;
+            Vector3 joint = KickCapture.Leg(kind, height, leg.State == SwordState.WindUp ? 0f : leg.Through).Hip;
             Bend(_hips, 0f, 0f, 0f, (frame * (joint * new Vector3(mirror, 1f, 1f)) - At(_thigh[_side])) * whole);
             Whole(_spine, _chestTurn, whole);
             Whole(_head, Quaternion.Identity.Slerp(_chestTurn, 0.25f), whole * 0.8f);      // eyes on them

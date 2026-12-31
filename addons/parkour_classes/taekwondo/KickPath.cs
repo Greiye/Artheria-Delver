@@ -14,7 +14,7 @@ public sealed class KickPath : SteerPath
     private static readonly Vector3 Hip = new(0.1f, 0.94f, 0f);
 
     public static readonly KickPath Leg = new();
-    public static bool Captured { get; set; } = true;       // the roundhouse is the one of a real athlete. Off: the plain arc it was before
+    public static bool Captured { get; set; } = true;       // the roundhouse and the front kick are a real athlete's. Off: the plain arcs they were before
 
     public static LegKick KindFrom(Vector2 spot) => spot.Length() <= 0.35f ? LegKick.Front : Mathf.Abs(spot.X) >= 0.4f ? LegKick.Round : spot.Y > 0f ? LegKick.Axe : LegKick.Front;
 
@@ -27,7 +27,7 @@ public sealed class KickPath : SteerPath
     };
 
     // Metres between two bodies at which it lands at its best
-    public static float Best(Vector2 spot) => KindFrom(spot) == LegKick.Axe ? 0.9f : KindFrom(spot) == LegKick.Round && Captured ? RoundCapture.Reach(Height(spot)) + (Height(spot) > 1.35f ? 0.16f : Height(spot) < 0.7f ? 0.03f : 0.12f) : HipsGoIn + Across(Height(spot)) + (Height(spot) is < 0.7f or > 1.35f ? 0.03f : 0.12f);      // a leg and a head are thinner than a trunk
+    public static float Best(Vector2 spot) => KindFrom(spot) == LegKick.Axe ? 0.9f : Captured ? KickCapture.Reach(KindFrom(spot), Height(spot)) + (Height(spot) > 1.35f ? 0.16f : Height(spot) < 0.7f ? 0.03f : 0.12f) : HipsGoIn + Across(Height(spot)) + (Height(spot) is < 0.7f or > 1.35f ? 0.03f : 0.12f);      // a leg and a head are thinner than a trunk
 
     // How far ahead a straight leg gets at this height
     private static float Across(float height) => Mathf.Sqrt(Mathf.Max(0.04f, Long * Long - Mathf.Pow(height - HipAt(height).Y, 2f)));
@@ -51,13 +51,14 @@ public sealed class KickPath : SteerPath
     {
         float height = Height(from);
         Vector3 hip = HipAt(height);
-        switch (KindFrom(from))
+        var kind = KindFrom(from);
+        if (Captured && KickCapture.Has(kind))
         {
-            case LegKick.Round when Captured:
-            {
-                var (from_, thigh, shin) = RoundCapture.Leg(height, t);
-                return Along(from_ + thigh * Thigh, shin);
-            }
+            var (joint, thigh, shin) = KickCapture.Leg(kind, height, t);
+            return Along(joint + thigh * Thigh, shin);
+        }
+        switch (kind)
+        {
             case LegKick.Round:
             {
                 // The knee leads, and the leg is straight as it comes to the front

@@ -211,6 +211,6 @@ SOFTWARE.
 - `demo/open_world/models/horse.glb`: the horse of [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) with its idle, walk, trot, run and eating clips in one file, CC0 1.0.
 - The textures in `demo/open_world/textures` were made for this project.
 
-## Kyokushin karate motion capture (Taekwondo's steered roundhouse)
+## Kyokushin karate motion capture (Taekwondo's front, round and spinning hook kicks)
 
-`addons/parkour_classes/taekwondo/RoundCapture.Data.cs` is made by `tools/kick_capture.py` from [Multimodal dataset of one Kyokushin karate athlete (B0367)](https://doi.org/10.6084/m9.figshare.12925757), CC0 1.0, described in A. Szczęsna, M. Błaszczyszyn and M. Pawlyta, [Optical motion capture dataset of selected techniques in beginner and advanced Kyokushin karate athletes](https://doi.org/10.1038/s41597-021-00801-5) (Scientific Data, 2021).
+`addons/parkour_classes/taekwondo/KickCapture.Data.cs` and the clip `spin_hook_kick` in `demo/models/soldier.glb` and `kori.glb` are made by `tools/kick_capture.py` from [Multimodal dataset of one Kyokushin karate athlete (B0367)](https://doi.org/10.6084/m9.figshare.12925757), CC0 1.0, described in A. Szczęsna, M. Błaszczyszyn and M. Pawlyta, [Optical motion capture dataset of selected techniques in beginner and advanced Kyokushin karate athletes](https://doi.org/10.1038/s41597-021-00801-5) (Scientific Data, 2021).

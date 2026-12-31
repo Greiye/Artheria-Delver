@@ -233,11 +233,11 @@ public partial class SkillTreeTest : Node
         await Close(tree);
         Check("Bought, it works", player.Learning.State.Points == 0 && !classes.IsLocked(PadSlot.Y) && await Swing(PadSlot.Y) != "");
         player.Learning.ShowMoves(); player.Relearn();
-        Check("The companion shows how to climb", motor.Allows(Maneuver.Mantle) && motor.Allows(Maneuver.LedgeGrab) && !motor.Allows(Maneuver.PoleClimb) && motor.Row.Has(Maneuver.Mantle) && !motor.Row.Has(Maneuver.Vault));
+        Check("The companion shows the moves the temple needs", new[] { Maneuver.Mantle, Maneuver.LedgeGrab, Maneuver.Vault, Maneuver.Slide, Maneuver.CatLeap }.All(motor.Allows) && !motor.Allows(Maneuver.PoleClimb) && motor.Row.Has(Maneuver.Vault) && !motor.Row.Has(Maneuver.WallRun));
         var other = player.MakeFoe("Boxer", player.GlobalPosition + new Vector3(8f, 0f, 0f), new EnemySquad(new EnemyTuning { Attack = false }), 0f); await Steps(3);
         Check("Enemies keep all of theirs", other.Classes.Learned == null && !other.Classes.IsLocked(PadSlot.Y));
         player.Learning = null;
-        Check("After it everything is open again", motor.Allows(Maneuver.Vault) && !classes.IsLocked(PadSlot.B));
+        Check("After it everything is open again", motor.Allows(Maneuver.PoleClimb) && !classes.IsLocked(PadSlot.B));
         map.QueueFree();
         await Frames(3);
     }

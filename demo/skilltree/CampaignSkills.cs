@@ -17,8 +17,8 @@ public sealed class CampaignSkills
         new("temple", "Up at the temple", 2), new("artifact", "The artifact is yours", 1), new("guardian", "The guardian is still", 3), new("gold", "The gold room", 1), new("escape", "Out alive", 2),
     ];
 
-    // The climb to the temple can't be done without these
-    private static readonly Maneuver[] FirstMoves = [Maneuver.Mantle, Maneuver.LedgeGrab];
+    // What the way through the temple is built for: its climb, then the gallery (over, under, over) and the chasm
+    private static readonly Maneuver[] FirstMoves = [Maneuver.Mantle, Maneuver.LedgeGrab, Maneuver.Vault, Maneuver.Slide, Maneuver.CatLeap];
 
     public SkillTreeState State { get; } = new() { Points = 0 };
     public HashSet<(string, PadSlot)> Skills { get; private set; } = new();

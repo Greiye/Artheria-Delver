@@ -249,7 +249,7 @@ public partial class Combatant : Node3D
             (on, costs) = ([end], Wounds.Costs(end) * (small.Weapon ? 0.2f : 1f));
         }
         var (hurts, shakes) = blocked ? (1f, 1f) : Build?.Invoke(hit, on) ?? (1f, 1f);
-        damage = Mathf.Round(damage * costs * hurts);
+        damage = Mathf.Round(damage * costs * hurts * (blocked ? 1f : ThroughArmor(on)));
         float poise = hit.Poise * shakes, armour = Mathf.Max(Armour, Bulk);
         float soaked = Mathf.Min(Shield, damage);
         (Shield, damage) = (Shield - soaked, damage - soaked);

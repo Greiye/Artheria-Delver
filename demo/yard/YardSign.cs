@@ -69,7 +69,7 @@ public static class YardSign
         return mesh;
     }
 
-    private static void Collide(Node3D parent, Vector3 pos, Shape3D shape, Vector3 rotation = default)
+    public static void Collide(Node3D parent, Vector3 pos, Shape3D shape, Vector3 rotation = default)
     {
         var body = new StaticBody3D { Position = pos, Rotation = rotation };
         body.AddChild(new CollisionShape3D { Shape = shape });

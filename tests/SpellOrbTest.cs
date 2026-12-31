@@ -21,6 +21,7 @@ public partial class SpellOrbTest : Node
         await Frames(3);
         _player.Enemies = false;
         await Frames(10);
+        foreach (var orb in PackKind.Orbs) _player.Pocket(orb);
         try { Rules(); await Play(); }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");

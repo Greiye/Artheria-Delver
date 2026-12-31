@@ -1,0 +1,74 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ParkourClasses;
+using ParkourWeapons;
+
+// Something that goes in the pack: how many squares it takes, where it is worn, if it is, and what it looks like
+public sealed record PackKind(string Id, string Name, Vector2I Size, Func<Node3D> Model)
+{
+    public Armor Armor { get; init; }       // null for what isn't worn
+    public string Note { get; init; } = "";
+
+    public static readonly PackKind[] Weapons = [.. SteeredWeapon.All.Select(k => new PackKind(k.Id, k.Name, SizeOf(k.Id), () => Upright(k)) { Note = "For any fighting class: hold the draw button to choose it" })];
+
+    public static readonly PackKind[] Armors = [.. Armor.All.Select(a => new PackKind(a.Id, a.Name, a.OnHead ? new(2, 2) : new(2, 4), () => PlateArmor.Display(a)) { Armor = a, Note = Says(a) })];
+
+    public static readonly PackKind[] Orbs =
+    [
+        new("orb_sonar", "Sonar Orb", Vector2I.One, () => Orb(new(0.2f, 0.9f, 1f))) { Note = "Without a class: on the second page of the weapon wheel" },
+        new("orb_lidar", "Lidar Orb", Vector2I.One, () => Orb(new(0.3f, 1f, 0.5f))) { Note = "Without a class: on the second page of the weapon wheel" },
+    ];
+
+    private static readonly Dictionary<string, PackKind> ById = Weapons.Concat(Armors).Concat(Orbs).ToDictionary(k => k.Id);
+    public static PackKind Named(string id) => ById.GetValueOrDefault(id ?? "");
+
+    private static Vector2I SizeOf(string weapon) => weapon switch
+    {
+        WeaponFamiliarity.Knife => new(1, 1),
+        WeaponFamiliarity.Daggers => new(2, 1),
+        WeaponFamiliarity.Sword or WeaponFamiliarity.Axe or WeaponFamiliarity.Mace => new(1, 3),
+        WeaponFamiliarity.Hammer or WeaponFamiliarity.Sticks => new(1, 2),
+        WeaponFamiliarity.Warhammer => new(2, 4),
+        WeaponFamiliarity.Halberd => new(2, 5),
+        _ => new(1, 5),
+    };
+
+    private static string Says(Armor a) => $"Stops {(1f - a.Through) * 100f:0}% of what hits the {(a.OnHead ? "head" : "body, arms and legs")}"
+        + (a.Burden > 1f ? $". Climbs, vaults and rolls take {(a.Burden - 1f) * 100f:0}% longer and tire more" : "");
+
+    // Point up, and one of each for a pair
+    private static Node3D Upright(SteeredWeapon kind)
+    {
+        var holder = new Node3D();
+        foreach (float side in kind.Twin ? new[] { -0.07f, 0.07f } : [0f])
+        {
+            var one = kind.Model();
+            one.Transform = new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), Vector3.Right * side) * one.Transform;
+            holder.AddChild(one);
+        }
+        return holder;
+    }
+
+    private static Node3D Orb(Color color)
+    {
+        var holder = new Node3D();
+        holder.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.09f, Height = 0.18f, Material = new StandardMaterial3D { AlbedoColor = color, EmissionEnabled = true, Emission = color, EmissionEnergyMultiplier = 0.6f, Roughness = 0.2f } } });
+        return holder;
+    }
+
+    // The box around all of a model's meshes, in its parent's space
+    public static Aabb Around(Node3D model)
+    {
+        Aabb? all = null;
+        void Look(Node node, Transform3D up)
+        {
+            if (node is Node3D here) up *= here.Transform;
+            if (node is MeshInstance3D { Mesh: not null } mesh) all = all is { } so ? so.Merge(up * mesh.GetAabb()) : up * mesh.GetAabb();
+            foreach (var child in node.GetChildren()) Look(child, up);
+        }
+        Look(model, Transform3D.Identity);
+        return all ?? new Aabb();
+    }
+}

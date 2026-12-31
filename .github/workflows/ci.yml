@@ -126,6 +126,7 @@ jobs:
           - no_enemy_test
           - organ_test
           - overlay_test
+          - pack_test
           - paper_journal_test
           - pad_sheet_test
           - parkour_kit_test

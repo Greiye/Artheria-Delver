@@ -39,7 +39,8 @@ public partial class SteeredWeaponsTest : Node
         try
         {
             _player.UseClass("Fighter");
-            Check("The hall has one of each", Classes.Carried.Select(i => i.Id).SequenceEqual(SteeredWeapon.All.Select(k => k.Id)), string.Join(' ', Classes.Carried.Select(i => i.Id)));
+            _player.CarrySteered([.. SteeredWeapon.All.Select(k => k.Id)]);      // the hall's are on the rack: PackTest
+            Check("Any of them can be carried", Classes.Carried.Select(i => i.Id).SequenceEqual(SteeredWeapon.All.Select(k => k.Id)), string.Join(' ', Classes.Carried.Select(i => i.Id)));
             foreach (var kind in SteeredWeapon.All) await Each(kind);
             await Twins();
             await Bodies();

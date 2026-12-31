@@ -297,6 +297,7 @@ public partial class DemoPlayer : CharacterBody3D
         LimpLimbs.On(Classes.Self, Weapons.Skeleton);
         SetUpProps();
         SetUpWalls();
+        UsePack();
         Classes.Sword.Steadiness = Classes.Off.Steadiness = Classes.Limb.Steadiness = Classes.OffLimb.Steadiness = Sword.Thumb;
         AddChild(SwordArms = new SwordArms { Sword = Classes.Sword, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(OffArms = new SwordArms { Sword = Classes.Off, Left = true, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });

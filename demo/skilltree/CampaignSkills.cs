@@ -10,11 +10,11 @@ public sealed class CampaignSkills
 {
     public sealed record Milestone(string Id, string Said, int Points);
 
-    // In the order they come. 14 in all
+    // In the order they come. 60 in all
     public static readonly Milestone[] Milestones =
     [
-        new("weapon", "A weapon of your own", 1), new("brawl", "The taproom is quiet", 1), new("wave", "The second lot is down", 1), new("dealbreaker", "The Dealbreaker is beaten", 2),
-        new("temple", "Up at the temple", 2), new("artifact", "The artifact is yours", 1), new("guardian", "The guardian is still", 3), new("gold", "The gold room", 1), new("escape", "Out alive", 2),
+        new("weapon", "A weapon of your own", 3), new("brawl", "The taproom is quiet", 5), new("wave", "The second lot is down", 5), new("dealbreaker", "The Dealbreaker is beaten", 8),
+        new("temple", "Up at the temple", 8), new("artifact", "The artifact is yours", 5), new("guardian", "The guardian is still", 12), new("gold", "The gold room", 5), new("escape", "Out alive", 9),
     ];
 
     // What the way through the temple is built for: its climb, then the gallery (over, under, over) and the chasm
@@ -23,6 +23,8 @@ public sealed class CampaignSkills
     public SkillTreeState State { get; } = new() { Points = 0 };
     public HashSet<(string, PadSlot)> Skills { get; private set; } = new();
     public HashSet<Maneuver> Moves { get; private set; } = new();
+    private readonly Dictionary<(string Skill, Gain Gain), float> _gains = new();
+    private readonly Dictionary<string, int> _attributes = new();
     private readonly HashSet<string> _reached = new();
 
     // Each only once, also when a fight is done over. Null when it was reached before
@@ -57,7 +59,7 @@ public sealed class CampaignSkills
 
     private void Give(IEnumerable<NodeDef> nodes)
     {
-        foreach (var n in nodes) State.Owned.Add(n.Id);
+        foreach (var n in nodes.Where(n => n != null)) State.Owned.Add(n.Id);
         Refresh();
     }
 
@@ -67,5 +69,16 @@ public sealed class CampaignSkills
         var owned = State.Owned.Select(SkillTreeData.Node).ToArray();
         Skills = [.. owned.Where(n => n.Slot != null).Select(n => (n.Discipline, n.Slot.Value))];
         Moves = [.. owned.Where(n => n.Move != null).Select(n => n.Move.Value)];
+        _gains.Clear();
+        _attributes.Clear();
+        foreach (var n in owned)
+        {
+            if (n.Gain is { } gain) _gains[(n.For, gain)] = _gains.GetValueOrDefault((n.For, gain)) + SkillTreeData.GainStep;
+            if (n.Kind == NodeKind.Attribute) _attributes[n.For] = _attributes.GetValueOrDefault(n.For) + 1;
+        }
     }
+
+    // How much better a skill has become, as a share, and the points an attribute has got
+    public float Gained(string skillId, Gain gain) => _gains.GetValueOrDefault((skillId, gain));
+    public int Added(string attribute) => _attributes.GetValueOrDefault(attribute);
 }

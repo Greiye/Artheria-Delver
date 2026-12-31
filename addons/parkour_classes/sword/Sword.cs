@@ -140,10 +140,10 @@ public partial class Sword : Node
     private bool Begin(Vector2 from, SwordWork work)
     {
         work ??= Kind.Strikes?.Invoke(from) ?? Plain;
-        if (!Fighter.Spend(work.Stamina)) return false;
+        if (!Fighter.Spend(work.Stamina, true)) return false;
         (_from, _for, _work, _feint) = (from, Steering ? null : Called?.Part, work, false);
         _spot = Called?.Spot ?? AimSpot.Middle;
-        _pace = work.Pace * (Familiarity?.Time(Item.Id) ?? 1f) / CharacterStats.Scale(Fighter.Stats.Strength, 0.9f, 1.1f) * (Fighter.Tired ? CombatTempo.Tired : 1f) / Fighter.Quicken;
+        _pace = work.Pace * (Familiarity?.Time(Item.Id) ?? 1f) / CharacterStats.Scale(Fighter.Stats.Strength, 0.9f, 1.1f) * (Fighter.Tired ? CombatTempo.Tired : 1f) / Fighter.Quicken / (1f + Fighter.SteeredGain(Gain.Speed));
         Fighter.Coming = from == Vector2.Zero || Mathf.Abs(from.Y) > Mathf.Abs(from.X) ? (Low ? StrikeHeight.Low : StrikeHeight.Middle, false) : (Low ? StrikeHeight.Low : StrikeHeight.High, true);
         if (work.Coming is { } coming) Fighter.Coming = coming;
         _queued = _hurt = false;
@@ -356,8 +356,8 @@ public partial class Sword : Node
 
     private HitInfo Blow(Combatant foe) => new()
     {
-        Source = Fighter, Direction = ((foe.Body.GlobalPosition - Fighter.Body.GlobalPosition) with { Y = 0f }).Normalized(), Swept = true, Poise = _work.Poise, Recover = RecoverNow * _pace, Height = Fighter.Coming.Height, Round = Fighter.Coming.Round,
-        Damage = (_work.Deals ?? (_from == Vector2.Zero ? ThrustDamage : Damage)) * _work.Damage * Fighter.Wounds.Force * (Familiarity?.Damage(Item.Id) ?? 1f), Knockback = (_work.Pushes ?? Knockback) * _work.Knockback, Stun = 0.15f, BackstabMult = _from == Vector2.Zero ? 2f : 1f,
+        Source = Fighter, Direction = ((foe.Body.GlobalPosition - Fighter.Body.GlobalPosition) with { Y = 0f }).Normalized(), Swept = true, Poise = _work.Poise * (1f + Fighter.SteeredGain(Gain.Force)), Recover = RecoverNow * _pace, Height = Fighter.Coming.Height, Round = Fighter.Coming.Round,
+        Damage = (_work.Deals ?? (_from == Vector2.Zero ? ThrustDamage : Damage)) * _work.Damage * Fighter.Wounds.Force * (Familiarity?.Damage(Item.Id) ?? 1f) * (1f + Fighter.SteeredGain(Gain.Damage)), Knockback = (_work.Pushes ?? Knockback) * _work.Knockback * (1f + Fighter.SteeredGain(Gain.Force)), Stun = 0.15f, BackstabMult = _from == Vector2.Zero ? 2f : 1f,
     };
 
     // How well the latest strike of a fist or a foot landed, 0..1: full speed, and square on. It is the share of its damage that gets through, from Glancing up

@@ -18,6 +18,10 @@ public partial class TreeFilm : Node
         await Move(side, 15); await Wheel(true, 10); await Frames(20);
         foreach (var by in new Vector2[] { new(-150f, 40f), new(110f, -30f), new(180f, 60f) }) { await Move(side + by, 14); await Frames(26); }
         foreach (var key in new[] { Key.Right, Key.Right, Key.Down, Key.Left }) { await Press(key); await Frames(28); }
+        // A lesson, and what it opens
+        await Press(Key.T); await Frames(15);
+        await Press(Key.Enter); await Frames(20);
+        foreach (var key in new[] { Key.Up, Key.Left, Key.Right, Key.Right, Key.Down }) { await Press(key); await Press(Key.Enter); await Frames(18); }
         await Press(Key.Key0); await Frames(45);
         GetTree().Quit();
     }

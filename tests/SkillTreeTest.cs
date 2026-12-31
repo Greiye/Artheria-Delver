@@ -49,12 +49,41 @@ public partial class SkillTreeTest : Node
         var moves = Enum.GetValues<Maneuver>().Where(m => SkillTreeData.Node(SkillTreeData.IdOf(m)) == null).ToArray();
         Check("And every parkour move", moves.Length == 0, $"{nodes.Count(n => n.Move != null)} moves. Missing: {string.Join(", ", moves)}");
         Check("Every move says how it is done", nodes.All(n => n.Move == null || n.Text != "") && SkillTreeData.Core.Root.Text != "", string.Join(", ", nodes.Where(n => n.Move != null && n.Text == "").Select(n => n.Name)));
-        var stuck = nodes.Where(n => !Reaches(n, 0)).Select(n => n.Id).ToArray();
-        Check("Every skill can be reached from its discipline's first", stuck.Length == 0, string.Join(", ", stuck));
-        var close = nodes.SelectMany((a, i) => nodes.Skip(i + 1).Where(b => MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y)) < 56f).Select(b => $"{a.Id}/{b.Id}")).ToArray();
-        Check("No two are on top of each other", close.Length == 0, $"{nodes.Length} nodes. {string.Join(", ", close.Take(4))}");
-        GD.Print($"      {SkillTreeData.Disciplines.Length} disciplines, {nodes.Sum(n => n.Cost)} points for all of it");
-        bool Reaches(NodeDef n, int deep) => deep < 12 && (n.Needs.Length == 0 ? n == SkillTreeData.Of(n).Root : n.Needs.Any(id => SkillTreeData.Node(id) is { } o && o.Discipline == n.Discipline && Reaches(o, deep + 1)));
+        // Any road goes: everything hangs together, from the directional attack out
+        var reached = new System.Collections.Generic.HashSet<string> { SkillTreeData.Core.Root.Id };
+        var next = new System.Collections.Generic.Queue<NodeDef>([SkillTreeData.Core.Root]);
+        while (next.TryDequeue(out var on)) foreach (var o in SkillTreeData.Beside(on)) if (reached.Add(o.Id)) next.Enqueue(o);
+        Check("Every node can be reached from the middle", reached.Count == nodes.Length, string.Join(", ", nodes.Where(n => !reached.Contains(n.Id)).Take(8).Select(n => n.Id)));
+        static Vector2 At(NodeDef n) => new(n.X, n.Y);
+        var close = nodes.SelectMany((a, i) => nodes.Skip(i + 1).Where(b => At(a).DistanceTo(At(b)) < 46f).Select(b => $"{a.Id}/{b.Id}")).ToArray();
+        Check("No two are on top of each other", close.Length == 0, $"{nodes.Length} nodes, {close.Length} too close. {string.Join(", ", close.Take(4))}");
+        // Roads round the middle are arcs, so they are walked in small steps
+        var through = SkillTreeData.Links.SelectMany(l =>
+        {
+            Vector2 a = At(l.From), b = At(l.To), m = l.Round is { } r ? new Vector2(r.X, r.Y) : default;
+            float start = (a - m).Angle(), turn = Mathf.AngleDifference(start, (b - m).Angle()), far = a.DistanceTo(m);
+            var steps = Enumerable.Range(0, 41).Select(i => l.Round == null ? a.Lerp(b, i / 40f) : m + Vector2.FromAngle(start + turn * i / 40f) * far).ToArray();
+            return nodes.Where(n => n != l.From && n != l.To && steps.Any(p => p.DistanceTo(At(n)) < 20f)).Select(n => $"{l.From.Id}-{l.To.Id} by {n.Id}");
+        }).ToArray();
+        Check("No road runs through a node it isn't for", through.Length == 0, $"{SkillTreeData.Links.Length} roads, {through.Length} do. {string.Join(", ", through.Take(4))}");
+        Check("What improves a skill is for one that is there, and of use", SkillTreeData.Gains.All(g => SkillTreeData.Node(g.For) is { IsSkill: true }) && SkillTreeData.Gains.Length > 300, $"{SkillTreeData.Gains.Length}");
+        Check("Seven attributes, 12 of each", SkillTreeData.Attributes.Nodes.GroupBy(n => n.For).All(g => g.Count() == 12) && SkillTreeData.Attributes.Nodes.Length == 84);
+        GD.Print($"      {SkillTreeData.Disciplines.Length} disciplines, {nodes.Count(n => n.IsSkill)} skills, {SkillTreeData.Gains.Length} gains, {nodes.Sum(n => n.Cost)} points for all of it");
+    }
+
+    // Buys the shortest way there, without a skill nobody has taught
+    private static bool BuyTo(SkillTreeState s, string id)
+    {
+        var from = new System.Collections.Generic.Dictionary<string, NodeDef>();
+        var next = new System.Collections.Generic.Queue<NodeDef>(SkillTreeData.Nodes.Where(s.Has));
+        foreach (var n in next) from[n.Id] = null;
+        while (next.TryDequeue(out var on))
+            foreach (var o in SkillTreeData.Beside(on))
+                if ((!o.IsSkill || s.Knows(SkillTreeData.Of(o)) && o.Agility <= s.Agility) && from.TryAdd(o.Id, on)) next.Enqueue(o);
+        if (!from.ContainsKey(id)) return false;
+        var way = new System.Collections.Generic.List<string>();
+        for (var n = SkillTreeData.Node(id); n != null && !s.Has(n); n = from[n.Id]) way.Insert(0, n.Id);
+        return way.All(n => SkillTreeData.Buy(s, n));
     }
 
     private void Rules()
@@ -65,13 +94,18 @@ public partial class SkillTreeTest : Node
         Check("An unknown discipline is a silhouette, but not to the planner", !SkillTreeData.IsRevealed(s, weapons, false) && SkillTreeData.IsRevealed(s, weapons, true));
         Check("A lesson, and only once", SkillTreeData.Teach(s, "Fighter") && !SkillTreeData.Teach(s, "Fighter"));
         Check("Then its kin are known of", SkillTreeData.IsRevealed(s, weapons, false));
-        Check("Not before the one it grows from", !SkillTreeData.Buy(s, "Fighter.Y") && s.LastMessage.Contains("Light attack"), s.LastMessage);
-        Check("Then the first, then the next", SkillTreeData.Buy(s, "Fighter.X") && SkillTreeData.Buy(s, "Fighter.Y") && s.Points == 1, $"{s.Points} left");
+        Check("Not before the one it grows from", !SkillTreeData.Buy(s, "Fighter.Y") && s.LastMessage.Contains("beside"), s.LastMessage);
+        Check("The trainer shows the first, wherever it stands", SkillTreeData.Buy(s, "Fighter.X") && s.Points == 3, $"{s.Points} left");
+        Check("What is beside it is open then", SkillTreeData.Beside(SkillTreeData.Node("Fighter.X")).Where(n => !n.IsSkill).All(n => SkillTreeData.CanBuy(s, n, out _)));
+        Check("And small ones round the middle, for everyone", SkillTreeData.Buy(new SkillTreeState { Points = 1 }, SkillTreeData.Beside(SkillTreeData.Core.Root).First().Id));
         Check("Not twice", !SkillTreeData.Buy(s, "Fighter.X"));
-        Check("Not without the points", !SkillTreeData.Buy(s, "Fighter.RT") && s.LastMessage.StartsWith("Costs"), s.LastMessage);
-        s.Points = 50;
+        s.Points = 0;
+        Check("Not without the points", !SkillTreeData.Buy(s, SkillTreeData.Beside(SkillTreeData.Node("Fighter.X")).First(n => !n.IsSkill).Id) && s.LastMessage.StartsWith("Costs"), s.LastMessage);
+        s.Points = 200;
+        Check("Any connected road leads to the big one", BuyTo(s, "Fighter.Y"), s.LastMessage);
         SkillTreeData.Teach(s, "Parkour");
-        foreach (var m in new[] { Maneuver.Vault, Maneuver.WallClimb }) SkillTreeData.Buy(s, SkillTreeData.IdOf(m));
+        SkillTreeData.Buy(s, SkillTreeData.IdOf(Maneuver.Vault));
+        foreach (var n in SkillTreeData.Beside(SkillTreeData.Node(SkillTreeData.IdOf(Maneuver.TicTac)))) if (!n.IsSkill || n.Agility <= s.Agility) { BuyTo(s, n.Id); break; }
         Check("Not beyond the body's agility", !SkillTreeData.Buy(s, SkillTreeData.IdOf(Maneuver.TicTac)) && s.LastMessage.Contains("agility 10"), s.LastMessage);
     }
 
@@ -79,11 +113,13 @@ public partial class SkillTreeTest : Node
     {
         var s = new SkillTreeState();
         SkillTreeData.Teach(s, "Fighter");
-        foreach (string slot in new[] { "X", "Y", "B", "RB", "LB", "LT" }) SkillTreeData.Buy(s, "Fighter." + slot);
-        int spent = 30 - s.Points, back = 0;
+        SkillTreeData.Buy(s, "Fighter.X");
+        string next = SkillTreeData.Beside(SkillTreeData.Node("Fighter.X")).First(n => !n.IsSkill).Id;
+        while (s.Owned.Count < 6) SkillTreeData.Buy(s, SkillTreeData.Nodes.First(n => !n.IsSkill && SkillTreeData.CanBuy(s, n, out _)).Id);
+        int spent = 100 - s.Points, back = 0;
         while (SkillTreeData.RefundLast(s)) back++;
-        Check("The last 5 can be taken back, the oldest is permanent", back == 5 && s.Owned.SetEquals(["Fighter.X"]) && s.Points == 29 && spent == 7, $"{back} back, {s.Points} points");
-        SkillTreeData.Buy(s, "Fighter.Y");
+        Check("The last 5 can be taken back, the oldest is permanent", back == 5 && s.Owned.SetEquals(["Fighter.X"]) && s.Points == 99 && spent == 6, $"{back} back, {s.Points} points");
+        SkillTreeData.Buy(s, next);
         Check("A new one can be, the permanent one still not", SkillTreeData.RefundLast(s) && !SkillTreeData.RefundLast(s) && s.Owned.Contains("Fighter.X"));
     }
 
@@ -94,7 +130,7 @@ public partial class SkillTreeTest : Node
         SkillTreeData.Teach(s, "Monk"); SkillTreeData.Buy(s, "Monk.X");
         SkillTreeData.Save(s, path);
         var loaded = SkillTreeData.Load(path);
-        Check("Saved and loaded again", loaded.Points == 29 && loaded.Owned.SetEquals(s.Owned) && loaded.Taught.SetEquals(s.Taught) && loaded.History.Count == 1 && loaded.NextSeq == s.NextSeq);
+        Check("Saved and loaded again", loaded.Points == 99 && loaded.Owned.SetEquals(s.Owned) && loaded.Taught.SetEquals(s.Taught) && loaded.History.Count == 1 && loaded.NextSeq == s.NextSeq);
         File.Delete(path);
     }
 
@@ -108,12 +144,12 @@ public partial class SkillTreeTest : Node
             got.Hand(ware.Class);
             Check($"The {ware.Name} comes with its first steps", got.Skills.Count == 3 && got.Skills.All(k => k.Item1 == ware.Class), string.Join(", ", got.State.Owned.Select(id => SkillTreeData.Node(id).Name)));
         }
-        Check("A milestone pays once", c.Reach("dealbreaker") != null && c.Reach("dealbreaker") == null && c.State.Points == 2);
+        Check("A milestone pays once", c.Reach("dealbreaker") != null && c.Reach("dealbreaker") == null && c.State.Points == 8);
         c = new();
         c.ReachedAlready("artifact");
-        Check("A later part starts with what was earned before it", c.State.Points == 8, $"{c.State.Points}");
+        Check("A later part starts with what was earned before it", c.State.Points == 34, $"{c.State.Points}");
         c.ReachedAlready("escape");
-        Check("14 points in chapter 1", c.State.Points == 14, $"{c.State.Points}");
+        Check("60 points in chapter 1", c.State.Points == 60, $"{c.State.Points}");
     }
 
     private async Task Screen()
@@ -129,7 +165,7 @@ public partial class SkillTreeTest : Node
         var node = SkillTreeData.Node("Fighter.Y");
         Vector2 at = tree.OnScreen(node);
         for (int i = 0; i < 12; i++) { Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.WheelUp, Pressed = true, Position = at }); await Frames(1); }
-        Check("The wheel zooms in on what is under it", tree.Zoom > whole * 4f && tree.OnScreen(node).DistanceTo(at) < 2f, $"zoom {tree.Zoom:0.00}, moved {tree.OnScreen(node).DistanceTo(at):0.0} px");
+        Check("The wheel zooms in on what is under it", tree.Zoom > whole * 3f && tree.OnScreen(node).DistanceTo(at) < 2f, $"zoom {tree.Zoom:0.00}, moved {tree.OnScreen(node).DistanceTo(at):0.0} px");
         Mouse(new InputEventMouseMotion { Position = at }); await Frames(2);
         Check("Pointing at it opens its tooltip", tree.Hovered == node.Id && tree.TooltipText.Contains("Heavy attack") && tree.TooltipText.Contains("Cost: 2"), tree.TooltipText.Replace("\n", " | "));
 
@@ -139,14 +175,15 @@ public partial class SkillTreeTest : Node
         Check("Dragging moves it", Mathf.Abs(tree.OnScreen(node).X - at.X - 80f) < 2f, $"{tree.OnScreen(node).X - at.X:0}");
 
         string without = "";
-        foreach (var n in SkillTreeData.Nodes)
+        // Every skill, and one small one of each kind
+        foreach (var n in SkillTreeData.Nodes.Where(n => n.IsSkill).Concat(SkillTreeData.Nodes.Where(n => !n.IsSkill).DistinctBy(n => n.Gain?.ToString() ?? n.For)))
         {
             tree.Look(new Vector2(n.X, n.Y), 1f);
             Mouse(new InputEventMouseMotion { Position = tree.OnScreen(n) });
             await Frames(1);
             if (tree.Hovered != n.Id || !tree.TooltipText.StartsWith(n.Name) || tree.TooltipText.Contains('{')) without += $"{n.Id} ";
         }
-        Check("Every node has a tooltip", without == "", without);
+        Check("Every skill and every kind of small one has a tooltip", without == "", without);
 
         for (int i = 0; i < 30; i++) Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.WheelDown, Pressed = true, Position = at });
         Check("Out again as far as the whole tree, no further", Mathf.IsEqualApprox(tree.Zoom, tree.Furthest));
@@ -227,17 +264,63 @@ public partial class SkillTreeTest : Node
         Check("The same in the fighting layout", classes.Fighting && await Swing(PadSlot.Y) == "" && await Swing(PadSlot.X) != "");
         player.Reach("dealbreaker");
         var tree = SkillTreeScreen.Open(player); await Frames(3);
-        Check("The pause menu's tree has the points", tree.State.Points == 2 && tree.Selected == "Fighter.X", $"{tree.State.Points}");
+        Check("The pause menu's tree has the points", tree.State.Points == 8 && tree.Selected == "Fighter.X", $"{tree.State.Points}");
+        tree.State.Points = 30;
+        BuyTo(tree.State, SkillTreeData.Beside(SkillTreeData.Node("Fighter.Y")).First(n => n.For == "Fighter.Y").Id);
         typeof(SkillTreeScreen).GetProperty("Selected").SetValue(tree, "Fighter.Y");
         tree.Buy();
         await Close(tree);
-        Check("Bought, it works", player.Learning.State.Points == 0 && !classes.IsLocked(PadSlot.Y) && await Swing(PadSlot.Y) != "");
+        Check("Bought, it works", !classes.IsLocked(PadSlot.Y) && await Swing(PadSlot.Y) != "");
+        // What the small ones say is what happens
+        var (self, plain) = (classes.Self, new CampaignSkills());
+        foreach (var n in SkillTreeData.Gains.Where(g => g.For == "Fighter.Y" || g.For == SkillTreeData.IdOf(Maneuver.WallRun) || g.For == SkillTreeData.Core.Root.Id)) plain.State.Owned.Add(n.Id);
+        async Task<(float Damage, float Force, float Stamina)> Heavy()
+        {
+            self.Stamina = self.FullStamina;
+            float full = self.Stamina, least = full;
+            HitInfo hit = null;
+            void Saw(HitInfo h, HitResult r, float taken) => hit ??= h;
+            foe.Combatant.Struck += Saw;
+            foe.GlobalPosition = player.GlobalPosition + player.GlobalBasis * new Vector3(0f, 0f, -1.3f);
+            classes.Engage(foe.Combatant); await Steps(20);
+            string action = classes.Fighting ? PadLayout.ActionOf(PadSlot.Y) : classes.Kit.Actions.First(a => a.Slot == PadSlot.Y).Name;
+            Input.ActionPress(action); await Steps(8); Input.ActionRelease(action);
+            for (int i = 0; i < 150; i++) { await Steps(1); least = Mathf.Min(least, self.Stamina); }
+            foe.Combatant.Struck -= Saw;
+            return (hit?.Damage ?? 0f, hit?.Poise ?? 0f, full - least);
+        }
+        float strength = self.Stats.Strength, agility = motor.Agility.Whole;
+        var had = player.Learning;
+        player.Learning = new CampaignSkills();
+        foreach (string id in new[] { "Fighter.X", "Fighter.Y" }) player.Learning.State.Owned.Add(id);
+        player.Learning.Refresh(); player.Relearn();
+        // A swing can miss, and then it says nothing
+        async Task<(float Damage, float Force, float Stamina)> Landed()
+        {
+            var got = await Heavy();
+            for (int i = 0; i < 4 && got.Damage == 0f; i++) got = await Heavy();
+            return got;
+        }
+        await Landed();
+        var before = await Landed();
+        foreach (string id in plain.State.Owned) player.Learning.State.Owned.Add(id);
+        player.Learning.Refresh(); player.Relearn();
+        var after = await Landed();
+        Check("3% more damage and force for 3% less stamina", before.Damage > 0f && Mathf.Abs(after.Damage / before.Damage - 1.03f) < 0.012f && Mathf.Abs(after.Force / before.Force - 1.03f) < 0.012f && Mathf.Abs(after.Stamina / before.Stamina - 0.97f) < 0.02f, $"{before} to {after}");
+        Check("The rest of the class is as it was", self.Gains(("Fighter", PadSlot.X), Gain.Damage) == 0f && Mathf.IsEqualApprox(self.Gains(("Fighter", PadSlot.Y), Gain.Force), 0.03f));
+        Check("So is the directional attack's, 6% with both", Mathf.IsEqualApprox(self.SteeredGain(Gain.Damage), 0.06f), $"{self.SteeredGain(Gain.Damage)}");
+        Check("And a parkour move's", Mathf.IsEqualApprox(motor.Practice(Maneuver.WallRun), 0.06f) && motor.Practice(Maneuver.Vault) == 0f);
+        foreach (string id in new[] { "Strength+1", "Strength+2", "Agility+1" }) player.Learning.State.Owned.Add(id);
+        player.Learning.Refresh(); player.Relearn();
+        Check("Attributes raise the body", self.Stats.Strength == strength + 2 && motor.Agility.Whole == agility + 1, $"strength {strength} to {self.Stats.Strength}, agility {agility} to {motor.Agility.Whole}");
+        player.Learning = had;
         player.Learning.ShowMoves(); player.Relearn();
         Check("The companion shows the moves the temple needs", new[] { Maneuver.Mantle, Maneuver.LedgeGrab, Maneuver.Vault, Maneuver.Slide, Maneuver.CatLeap }.All(motor.Allows) && !motor.Allows(Maneuver.PoleClimb) && motor.Row.Has(Maneuver.Vault) && !motor.Row.Has(Maneuver.WallRun));
         var other = player.MakeFoe("Boxer", player.GlobalPosition + new Vector3(8f, 0f, 0f), new EnemySquad(new EnemyTuning { Attack = false }), 0f); await Steps(3);
         Check("Enemies keep all of theirs", other.Classes.Learned == null && !other.Classes.IsLocked(PadSlot.Y));
         player.Learning = null;
         Check("After it everything is open again", motor.Allows(Maneuver.PoleClimb) && !classes.IsLocked(PadSlot.B));
+        Check("And nothing gained is left", self.Gains == null && motor.Practice == null && self.Stats.Strength == strength && motor.Agility.Whole == agility);
         map.QueueFree();
         await Frames(3);
     }

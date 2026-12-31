@@ -166,7 +166,7 @@ public class RangerKit : ClassKit
         Host.Sound("bow_shot", from, Mathf.Lerp(-3f, 2f, draw), Mathf.Lerp(1.06f, 0.96f, draw));
         Projectile.Fire(new Projectile
         {
-            Source = Self, Velocity = way * ArrowSpeed, Gravity = ArrowGravity, Hit = hit, Sticks = true, Trail = Perched ? CombatFx.Gold : arrow == Arrow.Broadhead ? null : Paints[_now],
+            Source = Self, Velocity = way * ArrowSpeed, Gravity = ArrowGravity, Hit = Self.Better(hit), Sticks = true, Trail = Perched ? CombatFx.Gold : arrow == Arrow.Broadhead ? null : Paints[_now],
             Struck = (_, foe, result) =>
             {
                 Host.Sound(result == HitResult.Hit ? "cut" : "clang", Area.Middle(foe), -2f);

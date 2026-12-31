@@ -96,7 +96,7 @@ public partial class ParkourMotor
                 if (!Fits(feet)) LineDistance = was;
                 float gone = Mathf.Abs(LineDistance - was);
                 if (gone > 0f) _lineWork = 0.15f;
-                Tire(gone / LineClimb * 0.98f * Mathf.Lerp(1f / 3f, 1f, steep));
+                Tire(gone / LineClimb * 0.98f * Mathf.Lerp(1f / 3f, 1f, steep) * Eased(Maneuver.ZipLine));
             }
         }
         _lineWork -= dt;

@@ -13,14 +13,23 @@ public partial class CharacterStats : Resource
 {
     public const int Min = 1, Max = 20, Normal = 8;
 
-    [Export(PropertyHint.Range, "1,20,1")] public int Strength { get => _strength; set => _strength = Clamp(value); }       // lifts, throws, grip
-    [Export(PropertyHint.Range, "1,20,1")] public int Endurance { get => _endurance; set => _endurance = Clamp(value); }    // stamina, how long a hold lasts
-    [Export(PropertyHint.Range, "1,20,1")] public int Wisdom { get => _wisdom; set => _wisdom = Clamp(value); }             // sees escapes and blows coming
-    [Export(PropertyHint.Range, "1,20,1")] public int Charisma { get => _charisma; set => _charisma = Clamp(value); }       // taunts, and foes who give up
-    [Export(PropertyHint.Range, "1,20,1")] public int Intellect { get => _intellect; set => _intellect = Clamp(value); }    // research, appraisal, remembering the map
-    [Export(PropertyHint.Range, "1,20,1")] public int Willpower { get => _willpower; set => _willpower = Clamp(value); }    // mana burn, fear, pain, refusing a hold
+    [Export(PropertyHint.Range, "1,20,1")] public int Strength { get => With(_strength, Stat.Strength); set => _strength = Clamp(value) - Learned[Stat.Strength]; }       // lifts, throws, grip
+    [Export(PropertyHint.Range, "1,20,1")] public int Endurance { get => With(_endurance, Stat.Endurance); set => _endurance = Clamp(value) - Learned[Stat.Endurance]; }    // stamina, how long a hold lasts
+    [Export(PropertyHint.Range, "1,20,1")] public int Wisdom { get => With(_wisdom, Stat.Wisdom); set => _wisdom = Clamp(value) - Learned[Stat.Wisdom]; }             // sees escapes and blows coming
+    [Export(PropertyHint.Range, "1,20,1")] public int Charisma { get => With(_charisma, Stat.Charisma); set => _charisma = Clamp(value) - Learned[Stat.Charisma]; }       // taunts, and foes who give up
+    [Export(PropertyHint.Range, "1,20,1")] public int Intellect { get => With(_intellect, Stat.Intellect); set => _intellect = Clamp(value) - Learned[Stat.Intellect]; }    // research, appraisal, remembering the map
+    [Export(PropertyHint.Range, "1,20,1")] public int Willpower { get => With(_willpower, Stat.Willpower); set => _willpower = Clamp(value) - Learned[Stat.Willpower]; }    // mana burn, fear, pain, refusing a hold
 
     private int _strength = Normal, _endurance = Normal, _wisdom = Normal, _charisma = Normal, _intellect = Normal, _willpower = Normal;
+
+    // Points added on top, as from a skill tree, which stay when the rating under them changes. Setting a stat sets what the two come to
+    public sealed class Extra
+    {
+        private readonly int[] _by = new int[Enum.GetValues<Stat>().Length];
+        public int this[Stat stat] { get => _by[(int)stat]; set => _by[(int)stat] = value; }
+    }
+    public Extra Learned { get; } = new();
+    private int With(int rating, Stat stat) => Clamp(rating + Learned[stat]);
 
     public int this[Stat stat]
     {

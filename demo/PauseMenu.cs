@@ -345,7 +345,7 @@ public partial class PauseMenu : CanvasLayer
 
         var stats = Group(left, "Stats");
         var self = Player.Classes.Self.Stats;
-        Slide(stats, () => $"Agility {motor.Row.Rating} ({motor.Row.Label})", AgilityTable.Min, AgilityTable.Max, 1, () => motor.Row.Rating, v => motor.Agility.Rating = (int)v);
+        Slide(stats, () => $"Agility {motor.Row.Rating} ({motor.Row.Label})", AgilityTable.Min, AgilityTable.Max, 1, () => motor.Row.Rating, v => motor.Agility.Rating = (int)v - motor.Agility.Learned);
         Slide(stats, () => $"Strength {self.Strength}", 1, 20, 1, () => self.Strength, v => self.Strength = (int)v);
         Slide(stats, () => $"Endurance {self.Endurance}", 1, 20, 1, () => self.Endurance, v => self.Endurance = (int)v);
         Slide(stats, () => $"Wisdom {self.Wisdom}", 1, 20, 1, () => self.Wisdom, v => self.Wisdom = (int)v);

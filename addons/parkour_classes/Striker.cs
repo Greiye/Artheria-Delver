@@ -93,7 +93,7 @@ public partial class Striker : Node
 
     public void Begin(Strike strike)
     {
-        strike = LowBlow.Able(Fighter, strike);
+        strike = LowBlow.Able(Fighter, Fighter.Better(strike));
         if (strike.Blade && Fighter.Sword is { Drawn: true } sword) strike = strike with { Weapon = sword.Item.Id };
         strike = CombatTempo.Apply(strike, Fighter);
         if (Fighter.Quicken != 1f && !strike.Timed) strike = strike with { WindUp = strike.WindUp / Fighter.Quicken, Recover = strike.Recover / Fighter.Quicken };

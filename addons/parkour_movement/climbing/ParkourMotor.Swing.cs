@@ -200,7 +200,7 @@ public partial class ParkourMotor
             _swingSpeed = Mathf.Clamp(_swingSpeed, -GiantSwingMax, GiantSwingMax);
             if (Mathf.Abs(next) > 1.9f) _giant = true;
             else if (Mathf.Abs(next) < 0.4f && Mathf.Abs(_swingSpeed) < 4.6f) _giant = false;   // too slow to get over again
-            if (Mathf.Abs(next) > Mathf.Pi) { next -= Mathf.Tau * Mathf.Sign(next); GiantTurns++; Tire(0.03f); GiantTurned?.Invoke(); }
+            if (Mathf.Abs(next) > Mathf.Pi) { next -= Mathf.Tau * Mathf.Sign(next); GiantTurns++; Tire(0.03f * Eased(Maneuver.GiantSwing)); GiantTurned?.Invoke(); }
         }
         else if (Mathf.Abs(next) > max) { next = Mathf.Clamp(next, -max, max); _swingSpeed = 0f; }
         if (!Fits(SwingPosition(next))) { _swingSpeed *= -0.3f; next = SwingAngle; } // feet meet a wall

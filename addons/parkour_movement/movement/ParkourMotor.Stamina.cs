@@ -21,6 +21,18 @@ public partial class ParkourMotor
     // What moves cost now, as a share: 0 for free. Running is not a move
     public float Effort { get; set; } = 1f;
 
+    // For a skill tree: the share of a move's stamina that practice saves, 0.03 for 3%
+    public Func<Maneuver, float> Practice { get; set; }
+    private float Eased(Maneuver move) => 1f - (Practice?.Invoke(move) ?? 0f);
+
+    // The moves that tire at all
+    public static readonly Maneuver[] Tiring =
+    [
+        Maneuver.WallKick, Maneuver.WallClimb, Maneuver.WallRun, Maneuver.Mantle, Maneuver.LedgeGrab, Maneuver.LedgeJump, Maneuver.Vault, Maneuver.Dash, Maneuver.CatLeap, Maneuver.ZipLine,
+        Maneuver.Backflip, Maneuver.RoundOff, Maneuver.FrontFlip, Maneuver.WallSpin, Maneuver.SideAerial, Maneuver.OneHandCartwheel, Maneuver.Cartwheel, Maneuver.Handspring, Maneuver.Webster,
+        Maneuver.KipUp, Maneuver.Flyaway, Maneuver.KongSpring, Maneuver.GiantSwing, Maneuver.Handstand,
+    ];
+
     private float _staminaCeiling = 1f;
     // Cap on how far stamina can recover (e.g. lowered with dungeon depth). 1 = no cap, the old behaviour.
     // Lowering it below the current stamina brings stamina down to it at once.
@@ -36,17 +48,17 @@ public partial class ParkourMotor
 
     public ParkourMotor()
     {
-        void Cost(float part) => Tire(part * Effort);
-        WallKicked += () => Cost(0.05f);
-        WallClimbStarted += () => Cost(0.08f);
-        WallRunStarted += () => Cost(0.05f);
-        MantleStarted += () => Cost(0.05f);
-        LedgeClimbStarted += () => Cost(0.06f);
-        LedgeJumped += () => Cost(0.06f);
-        VaultStarted += () => Cost(0.02f);
-        Dashed += () => Cost(0.04f);
-        CatLeaped += () => Cost(0.05f);
-        FlipStarted += _ => Cost(0.05f);
+        void Cost(Maneuver move, float part) => Tire(part * Effort * Eased(move));
+        WallKicked += () => Cost(Maneuver.WallKick, 0.05f);
+        WallClimbStarted += () => Cost(Maneuver.WallClimb, 0.08f);
+        WallRunStarted += () => Cost(Maneuver.WallRun, 0.05f);
+        MantleStarted += () => Cost(Maneuver.Mantle, 0.05f);
+        LedgeClimbStarted += () => Cost(Maneuver.LedgeGrab, 0.06f);
+        LedgeJumped += () => Cost(Maneuver.LedgeJump, 0.06f);
+        VaultStarted += () => Cost(Maneuver.Vault, 0.02f);
+        Dashed += () => Cost(Maneuver.Dash, 0.04f);
+        CatLeaped += () => Cost(Maneuver.CatLeap, 0.05f);
+        FlipStarted += kind => Cost(FlipManeuver(kind), 0.05f);
     }
 
     // How long this character lasts compared with a normal one: 0.45 at rating 1, 1 at 8, 3 at 20

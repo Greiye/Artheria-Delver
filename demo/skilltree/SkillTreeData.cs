@@ -6,32 +6,37 @@ using System.Text.Json;
 using ParkourClasses;
 using ParkourMovement;
 
-// The skill tree's nodes and rules. The nodes aren't written by hand: every class's buttons come from SkillBook, and the parkour moves from
-// MoveList, so a new class or move is in the tree by itself. No scene needed, so the rules can be tested headless.
+// The skill tree's nodes and rules. The nodes aren't written by hand: every class's buttons come from SkillBook, the parkour moves from MoveList, and what
+// there is to improve in each from SkillGains, so a new class or move is in the tree by itself. No scene needed, so the rules can be tested headless.
 namespace SkillTree;
 
-// Root: a discipline's first skill, what the rest grows from. Major costs two points
-public enum NodeKind { Root, Skill, Major }
+// Root: a discipline's first skill. Major is one of its big ones, for two points. Gain makes one skill a little better, and Attribute the whole body
+public enum NodeKind { Root, Skill, Major, Gain, Attribute }
 
-// Slot for a class's skill, Move for a parkour move. One of Needs has to be learned first, and Agility is what the body must have for it
+// Slot for a class's skill, Move for a parkour move, and Agility is what the body must have for it. Needs is what it grows out of, which decides what stands
+// beside what. A gain is For a skill, by its id
 public sealed record NodeDef(string Id, string Discipline, NodeKind Kind, string Name, string Text, string[] Needs,
-    PadSlot? Slot = null, Maneuver? Move = null, int Agility = 0)
+    PadSlot? Slot = null, Maneuver? Move = null, int Agility = 0, string For = null, Gain? Gain = null)
 {
     public int Cost => Kind == NodeKind.Major ? 2 : 1;
+    public bool IsSkill => Kind <= NodeKind.Major;
     public float X { get; internal set; }
     public float Y { get; internal set; }
 }
 
 public sealed record DisciplineDef(string Name, string Type, string Trainer, NodeDef[] Nodes)
 {
-    public float X { get; internal set; }
-    public float Y { get; internal set; }
     public NodeDef Root => Nodes[0];
 }
 
+// A way from one node to the next, straight or round a middle
+public sealed record LinkDef(NodeDef From, NodeDef To, (float X, float Y)? Round = null);
+// A ring of nodes, for what is drawn behind it
+public sealed record ClusterDef(string Discipline, float X, float Y, float Radius, NodeDef[] Nodes);
+
 public sealed class SkillTreeState
 {
-    public int Points = 30;                                         // to try things out with. The campaign starts at none
+    public int Points = 100;                                        // to try things out with. The campaign starts at none
     public int Agility = AgilityTable.Max;                          // of whoever learns
     public bool Open;                                               // the training hall: everything is known, nothing to buy
     public HashSet<string> Owned = new();
@@ -41,13 +46,18 @@ public sealed class SkillTreeState
     public string LastMessage = "";
 
     public bool Has(NodeDef n) => Open || n == SkillTreeData.Core.Root || Owned.Contains(n.Id);
-    public bool Knows(DisciplineDef d) => Open || d == SkillTreeData.Core || Taught.Contains(d.Name);
+    public bool Knows(DisciplineDef d) => Open || d == SkillTreeData.Core || d == SkillTreeData.Attributes || Taught.Contains(d.Name);
 }
 
 public static class SkillTreeData
 {
     public const int RespecWindow = 5;
     public const string Movement = "Movement", Climbing = "Climbing", Parkour = "Parkour", Freerunning = "Free-running";
+    public const float GainStep = 0.03f;                            // what one gain adds: 3%
+    public const int AttributePoints = 12;                          // of each attribute, which takes a normal 8 to the most there is, 20
+
+    // What isn't wanted in the tree: a class ("Bard"), one of its skills ("Bard.LT"), a move set ("Free-running") or a move ("Move.KipUp"). What only improves it goes too
+    public static readonly string[] LeftOut = [];
 
     // What each move grows out of. Its set's first line is where that set begins
     private static readonly (Maneuver Move, Maneuver? From)[] Roots =
@@ -93,11 +103,34 @@ public static class SkillTreeData
         $"Draw your weapon with {{{ClassController.SwordAction}}}. Hold {{{ClassController.SteerAction}}} and push the right stick, or move the mouse, to where the blow should start. {{{ClassController.SwingAction}}} swings from there, and a blade held in the way of theirs blocks."
         + "\nBoxer: the right stick throws the punch. Taekwondo: it raises the knee, {class_rt} kicks.", [])]);
 
+    // The body itself, for every class
+    public static readonly (string Name, string Text)[] Stats =
+    [
+        ("Strength", "Lifts, throws, grips and swings harder."), ("Endurance", "Every move costs less stamina, and it comes back sooner."), ("Agility", "Runs, jumps and climbs better, and reaches harder moves."),
+        ("Wisdom", "Sees blows and escapes coming sooner."), ("Intellect", "Knowledge: research, appraisal and remembering the map."), ("Willpower", "Stands up to fear."), ("Charisma", "Foes give up sooner."),
+    ];
+    public static readonly DisciplineDef Attributes = new("Attributes", "Attributes", "nobody", [.. Stats.SelectMany(s => Enumerable.Range(1, AttributePoints)
+        .Select(i => new NodeDef($"{s.Name}+{i}", "Attributes", NodeKind.Attribute, $"{s.Name} +1", s.Text, [], For: s.Name)))]);
+
     public static readonly DisciplineDef[] Disciplines = Build(DemoPlayer.Skills.Value);
-    public static readonly NodeDef[] Nodes = [Core.Root, .. Disciplines.SelectMany(d => d.Nodes)];
+    public static readonly NodeDef[] Gains = [.. Improve(Core.Root, Enum.GetValues<Gain>(), 2), .. Disciplines.SelectMany(d => d.Nodes).SelectMany(n => Improve(n, GainsOf(n), n.Move != null ? 2 : 1))];
+    public static readonly NodeDef[] Nodes = [Core.Root, .. Disciplines.SelectMany(d => d.Nodes), .. Gains, .. Attributes.Nodes];
     private static readonly Dictionary<string, NodeDef> _nodes = Nodes.ToDictionary(n => n.Id);
-    private static readonly Dictionary<string, DisciplineDef> _disciplines = Disciplines.Prepend(Core).ToDictionary(d => d.Name);
+    private static readonly Dictionary<string, DisciplineDef> _disciplines = Disciplines.Prepend(Core).Append(Attributes).ToDictionary(d => d.Name);
     public static readonly string[] Types = [.. Disciplines.Select(d => d.Type).Distinct()];
+    private static readonly SkillTreeLayout _layout = new(Disciplines, Gains, Attributes.Nodes);
+    public static LinkDef[] Links => _layout.Links;
+    public static ClusterDef[] Clusters => _layout.Clusters;
+    private static readonly ILookup<string, NodeDef> _beside = Links.SelectMany(l => new[] { (l.From, l.To), (l.To, l.From) }).ToLookup(l => l.Item1.Id, l => l.Item2);
+    public static IEnumerable<NodeDef> Beside(NodeDef n) => _beside[n.Id];
+
+    private static Gain[] GainsOf(NodeDef n) => n.Move is { } move ? ParkourMotor.Tiring.Contains(move) ? [Gain.Stamina] : [] : SkillGains.Of(n.Id);
+    private static IEnumerable<NodeDef> Improve(NodeDef n, Gain[] gains, int each) => gains.SelectMany(g => Enumerable.Range(1, each).Select(i =>
+        new NodeDef($"{n.Id}+{g}{(i > 1 ? i : "")}", n.Discipline, NodeKind.Gain, $"{n.Name}: {g.ToString().ToLower()}", g switch
+        {
+            Gain.Stamina => $"{GainStep * 100f:0}% less stamina for this move.", Gain.Speed => $"This move is {GainStep * 100f:0}% faster, or ready again that much sooner.",
+            Gain.Damage => $"{GainStep * 100f:0}% more damage from this move.", _ => $"{GainStep * 100f:0}% more force behind this move: balance and distance.",
+        }, [n.Id], For: n.Id, Gain: g)));
 
     public static NodeDef Node(string id) => id == null ? null : _nodes.GetValueOrDefault(id);
     public static DisciplineDef Discipline(string name) => _disciplines.GetValueOrDefault(name);
@@ -117,21 +150,23 @@ public static class SkillTreeData
         foreach (var (name, set) in new[] { (Climbing, MoveSet.Climbing), (Parkour, MoveSet.Parkour), (Freerunning, MoveSet.Freerunning) })
             all.Add(Of(name, Movement, [.. Moves(name, set)]));
         // The classes without a fight stand with the movement they are made of
+        skills = [.. skills.Where(s => !LeftOut.Contains(s.Class) && !LeftOut.Contains(s.Id))];
         foreach (var type in SkillBook.ByType(skills).OrderBy(t => t.Key == SkillBook.NonCombat ? 0 : 1))
             foreach (var of in type.GroupBy(s => s.Class))
                 all.Add(Of(of.Key, type.Key == SkillBook.NonCombat ? Movement : type.Key, Skills([.. of])));
-        LayOut(all);
-        return [.. all];
+        // Where the first of them is left out, the next one is what the trainer shows
+        return [.. all.Where(d => d.Nodes.Length > 0).Select(d => d.Root.Kind == NodeKind.Root ? d : d with { Nodes = [d.Root with { Kind = NodeKind.Root }, .. d.Nodes[1..]] })];
     }
 
     // One that MoveSet has and Roots doesn't yet hangs on its set's first
     private static IEnumerable<NodeDef> Moves(string name, MoveSet set)
     {
+        if (LeftOut.Contains(name)) yield break;
         var known = Roots.Where(r => ParkourMotor.SetOf(r.Move) == set).ToList();
         foreach (var move in Enum.GetValues<Maneuver>())
             if (ParkourMotor.SetOf(move) == set && !known.Exists(k => k.Move == move)) known.Add((move, known.Count > 0 ? known[0].Move : null));
         int Depth(Maneuver m) => known.Find(k => k.Move == m).From is { } from ? 1 + Depth(from) : 0;
-        foreach (var (move, from) in known)
+        foreach (var (move, from) in known.Where(k => !LeftOut.Contains(IdOf(k.Move))))
         {
             var info = MoveList.All.Where(i => i.Needs == move && !i.Magic).ToArray();
             yield return new NodeDef(IdOf(move), name, from == null ? NodeKind.Root : Depth(move) >= 2 ? NodeKind.Major : NodeKind.Skill,
@@ -154,42 +189,6 @@ public static class SkillTreeData
         })];
     }
 
-    // A wheel: the disciplines side by side round it, each a branch that grows outward from its first skill
-    public const float Inner = 640f, First = 1000f, Step = 175f, Leaf = 58f, Aside = 92f;
-    private static void LayOut(List<DisciplineDef> all)
-    {
-        var children = all.SelectMany(d => d.Nodes).Where(n => n.Needs.Length > 0).ToLookup(n => n.Needs[0]);
-        int Leaves(NodeDef n) => Math.Max(1, children[n.Id].Sum(Leaves));
-        float Wide(DisciplineDef d) => Math.Max(3, Leaves(d.Root)) + 1f;
-        float total = all.Sum(Wide) + all.Select(d => d.Type).Distinct().Count() * 1.5f, turn = MathF.Tau / total, at = -MathF.PI / 2f;
-        // As far out as it takes for the leaves not to touch
-        float first = Math.Max(First, total * Leaf / MathF.Tau - Step);
-        string type = null;
-        foreach (var d in all)
-        {
-            if (type != null && d.Type != type) at += 1.5f * turn;
-            type = d.Type;
-            float middle = at + Wide(d) * turn / 2f, from = at + (Wide(d) - Leaves(d.Root)) * turn / 2f;
-            (d.X, d.Y) = (MathF.Cos(middle) * (first - Step), MathF.Sin(middle) * (first - Step));
-            Place(d.Root, from, 0);
-            at += Wide(d) * turn;
-        }
-
-        void Place(NodeDef n, float from, int depth)
-        {
-            float angle = from + Leaves(n) * turn / 2f, out_ = first + depth * Step;
-            (n.X, n.Y) = (MathF.Cos(angle) * out_, MathF.Sin(angle) * out_);
-            int nth = 0;
-            foreach (var child in children[n.Id])
-            {
-                Place(child, from, depth + 1);
-                // Every other end of a branch stands further out, so that they fit side by side
-                if (nth++ % 2 == 1 && !children[child.Id].Any()) { float more = 1f + Aside / MathF.Sqrt(child.X * child.X + child.Y * child.Y); (child.X, child.Y) = (child.X * more, child.Y * more); }
-                from += Leaves(child) * turn;
-            }
-        }
-    }
-
     // --- Rules ---
     // What is unheard of is a silhouette: a discipline shows once one of its kind has been taught. The planner shows everything
     public static bool IsRevealed(SkillTreeState s, DisciplineDef d, bool planner) => planner || s.Knows(d) || Disciplines.Any(o => o.Type == d.Type && s.Taught.Contains(o.Name));
@@ -197,8 +196,8 @@ public static class SkillTreeData
     public static bool CanBuy(SkillTreeState s, NodeDef n, out string why)
     {
         why = s.Has(n) ? "Already known."
-            : !s.Knows(Of(n)) ? $"Not taught yet. Look for {Of(n).Trainer}."
-            : n.Needs.Length > 0 && !n.Needs.Any(s.Owned.Contains) ? $"Learn {string.Join(" or ", n.Needs.Select(id => Node(id).Name))} first."
+            : n.IsSkill && !s.Knows(Of(n)) ? $"Not taught yet. Look for {Of(n).Trainer}."
+            : n.Kind != NodeKind.Root && !Beside(n).Any(s.Has) ? "Learn one beside it first."      // a trainer shows the first one, wherever it is
             : n.Agility > s.Agility ? $"Needs agility {n.Agility}. Yours is {s.Agility}."
             : s.Points < n.Cost ? $"Costs {n.Cost}, and you have {s.Points}." : "";
         return why == "";
@@ -238,7 +237,7 @@ public static class SkillTreeData
 
     public static bool Teach(SkillTreeState s, string name)
     {
-        if (Discipline(name) is not { } d || d == Core) { s.LastMessage = "No such discipline."; return false; }
+        if (Discipline(name) is not { } d || d == Core || d == Attributes) { s.LastMessage = "No such discipline."; return false; }
         if (s.Open || !s.Taught.Add(name)) { s.LastMessage = $"{Label(d)} is known already."; return false; }
         s.LastMessage = $"{Label(d)} taught. Spend points to learn it.";
         return true;

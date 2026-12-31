@@ -466,9 +466,10 @@ public partial class Combatant : Node3D
 
     // There is always enough to move, if only badly: what it can't afford leaves it worn out, with shorter dodges and slower blows
     public bool CanAfford(float stamina) => Endless || Stamina >= stamina * Stats.StaminaCost * 0.5f;
-    public bool Spend(float stamina)
+    public bool Spend(float stamina, bool steered = false)
     {
         if (Endless) return true;
+        stamina *= 1f - (steered ? SteeredGain(Gain.Stamina) : Gained(Gain.Stamina));
         if (!CanAfford(stamina))
         {
             if (!Tired) TooTired?.Invoke();

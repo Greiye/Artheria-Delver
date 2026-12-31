@@ -66,9 +66,9 @@ public partial class DuelistTest : Node
         await Frames(40);
         Check("A foil in the hand, besides what was carried", Mine.Kind == SteeredWeapon.Foil && string.Join(' ', Classes.Carried.ConvertAll(i => i.Id)) == $"foil {before}", string.Join(' ', Classes.Carried.ConvertAll(i => i.Id)));
         Check("As long as the sword", Mine.Kind.Guard == SteeredWeapon.Sword.Guard && Mine.Kind.Tip == SteeredWeapon.Sword.Tip, "");
-        var bones = _player.Weapons.Skeleton;
-        Vector3 Hand(string side) => _player.ToLocal(bones.ToGlobal(bones.GetBoneGlobalPose(HandOf(bones, side)).Origin));
-        Check("In one hand, the other up behind", Hand("Right").Z < -0.2f && Hand("Left").Y > 1.4f && Hand("Left").Z > 0.05f, $"{Hand("Right"):0.00} {Hand("Left"):0.00}");
+        var hands = _player.Weapons.Ik;
+        Vector3 left = _player.ToLocal(hands.Left.Target), right = _player.ToLocal(hands.Right.Target);
+        Check("In one hand, the other up behind", right.Z < -0.2f && hands.Right.Weight > 0.9f && left.Y > 1.4f && left.Z > 0.1f && hands.Left.Weight > 0.9f, $"{right:0.00} {left:0.00}");
         if (Classes.Carried.Find(i => i.Id == "sword") is { } sword)
         {
             Classes.Hold(sword);
@@ -80,8 +80,6 @@ public partial class DuelistTest : Node
         await Frames(3);
         Check("Gone with the class", Mine.Kind != SteeredWeapon.Foil && string.Join(' ', Classes.Carried.ConvertAll(i => i.Id)) == before, Mine.Kind.Name);
     }
-
-    private static int HandOf(Skeleton3D bones, string side) { for (int i = 0; i < bones.GetBoneCount(); i++) if (bones.GetBoneName(i).EndsWith(side + "Hand")) return i; return 0; }
 
     private async Task Alone()
     {

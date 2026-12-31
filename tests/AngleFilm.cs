@@ -146,7 +146,9 @@ public partial class AngleFilm : Node
                 if (_film == "stance_duelist" && !_p.Classes.Sword.Drawn) await Tap(ClassController.SwordAction);
                 await Frames(60); Start(2.4f);
                 for (int i = 0; i < 3; i++) { await Frames(20); await Still(); }
-                await Frames(60); Input.ActionPress("right", 0.6f); await Frames(40); Input.ActionRelease("right"); await Frames(60); break;
+                await Frames(60); Input.ActionPress("right", 0.6f); await Frames(40); Input.ActionRelease("right"); await Frames(60);
+                if (_film == "stance_duelist") { await Tap("duel_lunge", 2); await Frames(24); await Still(); await Frames(50); await Tap("duel_riposte", 2); await Frames(22); await Still(); await Frames(60); }
+                break;
             default: GD.PrintErr($"No film called {_film}"); GetTree().Quit(1); return;
         }
         GD.Print($"FILM {_from} {Engine.GetFramesDrawn()}");

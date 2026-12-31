@@ -14,7 +14,6 @@ public partial class TaekwondoSteeredTest : Node
     private DemoPlayer _player;
     private CombatDummy _foe;
     private int _failures;
-    private readonly BoneAttachment3D[] _feet = new BoneAttachment3D[2];
     private HitInfo _landed;
     private HitResult _result;
 
@@ -33,7 +32,7 @@ public partial class TaekwondoSteeredTest : Node
         try
         {
             _player.UseClass("Taekwondo");
-            (Foot(true), Foot(false)).ToString();
+            (Stretch(true), Stretch(false)).ToString();
             await Knees();
             await Kicks();
             await TurningKicks();
@@ -90,6 +89,20 @@ public partial class TaekwondoSteeredTest : Node
                 await Frames(40);
                 Check($"{name} from {away:0.0} m", _landed is { Kick: true, On: { } hit } && on.Contains(hit[0]) && Dealt >= least * (away < 1.2f ? 0.5f : 1f) && Dealt <= most, $"{_landed?.On?[0]} after {took / 60f:0.00} s, {Dealt:0.0} damage, clean {clean:0.00}");
             }
+        foreach (float y in new[] { 0f, -1f })
+        {
+            await Ready(1.5f);
+            Lean(0f, y);
+            await Frames(y == 0f ? 1 : 30);
+            bool left = Kit.LeftLeg;
+            await Tap(Kick);
+            for (int i = 0; i < 60 && _landed == null; i++) await Frames(1);
+            float met = Stretch(left), most = 0f;
+            for (int i = 0; i < 12; i++) { await Frames(1); most = Mathf.Max(most, Stretch(left)); }
+            Free();
+            await Frames(40);
+            Check($"The leg goes on to straight after a {(y == 0f ? "" : "low ")}front kick lands", _landed != null && most > 0.92f, $"{met:0.00} of its length at the hit, then {most:0.00}");
+        }
         await Ready(3.2f);
         await Tap(Kick);
         await Frames(50);
@@ -177,16 +190,23 @@ public partial class TaekwondoSteeredTest : Node
 
     private Vector3 Inside(Vector3 at) => _player.GlobalTransform.Orthonormalized().AffineInverse() * at;
     private Vector3 Local(Sword leg, float along) => Inside(leg.On(along));
-    private Vector3 Foot(bool left)
+    private readonly System.Collections.Generic.Dictionary<string, BoneAttachment3D> _bones = new();
+    private Vector3 Foot(bool left) => Drawn(left ? "LeftFoot" : "RightFoot");
+    private Vector3 Drawn(string name)
     {
-        ref var at = ref _feet[left ? 0 : 1];       // the bone as it is drawn, after everything that moves it
-        if (at == null)
+        if (!_bones.TryGetValue(name, out var at))       // the bone as it is drawn, after everything that moves it
         {
             var sk = _player.Animator.Kicks.GetSkeleton();
-            string bone = Enumerable.Range(0, sk.GetBoneCount()).Select(sk.GetBoneName).First(n => n.EndsWith(left ? "LeftFoot" : "RightFoot"));
-            sk.AddChild(at = new BoneAttachment3D { BoneName = bone });
+            sk.AddChild(at = _bones[name] = new BoneAttachment3D { BoneName = Enumerable.Range(0, sk.GetBoneCount()).Select(sk.GetBoneName).First(n => n.EndsWith(name)) });
         }
         return Inside(at.GlobalPosition);
+    }
+    // How straight a leg is drawn: 1 is straight
+    private float Stretch(bool left)
+    {
+        string side = left ? "Left" : "Right";
+        Vector3 hip = Drawn(side + "UpLeg"), knee = Drawn(side + "Leg"), foot = Foot(left);
+        return hip.DistanceTo(foot) / (hip.DistanceTo(knee) + knee.DistanceTo(foot));
     }
 
     private async Task Ready(float away, DummyMode mode = DummyMode.Idle)

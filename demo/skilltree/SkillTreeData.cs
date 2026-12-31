@@ -40,8 +40,8 @@ public sealed class SkillTreeState
     public int NextSeq = 1;
     public string LastMessage = "";
 
-    public bool Has(NodeDef n) => Open || Owned.Contains(n.Id);
-    public bool Knows(DisciplineDef d) => Open || Taught.Contains(d.Name);
+    public bool Has(NodeDef n) => Open || n == SkillTreeData.Core.Root || Owned.Contains(n.Id);
+    public bool Knows(DisciplineDef d) => Open || d == SkillTreeData.Core || Taught.Contains(d.Name);
 }
 
 public static class SkillTreeData
@@ -84,13 +84,19 @@ public static class SkillTreeData
     {
         ["Rogue"] = [PadSlot.X, PadSlot.Y, PadSlot.RB],
         ["Wizard"] = [PadSlot.X, PadSlot.RT, PadSlot.RB],
+        ["Taekwondo"] = [PadSlot.X, PadSlot.RT, PadSlot.LT, PadSlot.RB],       // RT is its directional kick
         ["Ranger"] = [PadSlot.X, PadSlot.RT, PadSlot.RB], ["Gunslinger"] = [PadSlot.X, PadSlot.RT, PadSlot.RB],
     };
 
+    // The middle of the wheel, and of every fight: steering the blow. Known from the start and never locked, whatever else is
+    public static readonly DisciplineDef Core = new("Directional attack", "Combat", "nobody", [new("Core.Steer", "Directional attack", NodeKind.Root, "Directional attack",
+        $"Draw your weapon with {{{ClassController.SwordAction}}}. Hold {{{ClassController.SteerAction}}} and push the right stick, or move the mouse, to where the blow should start. {{{ClassController.SwingAction}}} swings from there, and a blade held in the way of theirs blocks."
+        + "\nBoxer: the right stick throws the punch. Taekwondo: it raises the knee, {class_rt} kicks.", [])]);
+
     public static readonly DisciplineDef[] Disciplines = Build(DemoPlayer.Skills.Value);
-    public static readonly NodeDef[] Nodes = [.. Disciplines.SelectMany(d => d.Nodes)];
+    public static readonly NodeDef[] Nodes = [Core.Root, .. Disciplines.SelectMany(d => d.Nodes)];
     private static readonly Dictionary<string, NodeDef> _nodes = Nodes.ToDictionary(n => n.Id);
-    private static readonly Dictionary<string, DisciplineDef> _disciplines = Disciplines.ToDictionary(d => d.Name);
+    private static readonly Dictionary<string, DisciplineDef> _disciplines = Disciplines.Prepend(Core).ToDictionary(d => d.Name);
     public static readonly string[] Types = [.. Disciplines.Select(d => d.Type).Distinct()];
 
     public static NodeDef Node(string id) => id == null ? null : _nodes.GetValueOrDefault(id);
@@ -149,7 +155,7 @@ public static class SkillTreeData
     }
 
     // A wheel: the disciplines side by side round it, each a branch that grows outward from its first skill
-    public const float Inner = 620f, First = 1500f, Step = 175f, Leaf = 74f;
+    public const float Inner = 640f, First = 1000f, Step = 175f, Leaf = 58f, Aside = 92f;
     private static void LayOut(List<DisciplineDef> all)
     {
         var children = all.SelectMany(d => d.Nodes).Where(n => n.Needs.Length > 0).ToLookup(n => n.Needs[0]);
@@ -173,7 +179,14 @@ public static class SkillTreeData
         {
             float angle = from + Leaves(n) * turn / 2f, out_ = first + depth * Step;
             (n.X, n.Y) = (MathF.Cos(angle) * out_, MathF.Sin(angle) * out_);
-            foreach (var child in children[n.Id]) { Place(child, from, depth + 1); from += Leaves(child) * turn; }
+            int nth = 0;
+            foreach (var child in children[n.Id])
+            {
+                Place(child, from, depth + 1);
+                // Every other end of a branch stands further out, so that they fit side by side
+                if (nth++ % 2 == 1 && !children[child.Id].Any()) { float more = 1f + Aside / MathF.Sqrt(child.X * child.X + child.Y * child.Y); (child.X, child.Y) = (child.X * more, child.Y * more); }
+                from += Leaves(child) * turn;
+            }
         }
     }
 
@@ -225,7 +238,7 @@ public static class SkillTreeData
 
     public static bool Teach(SkillTreeState s, string name)
     {
-        if (Discipline(name) is not { } d) { s.LastMessage = "No such discipline."; return false; }
+        if (Discipline(name) is not { } d || d == Core) { s.LastMessage = "No such discipline."; return false; }
         if (s.Open || !s.Taught.Add(name)) { s.LastMessage = $"{Label(d)} is known already."; return false; }
         s.LastMessage = $"{Label(d)} taught. Spend points to learn it.";
         return true;

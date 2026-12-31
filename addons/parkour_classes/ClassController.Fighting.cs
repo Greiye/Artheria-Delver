@@ -81,7 +81,7 @@ public partial class ClassController
     private void Send(PadSlot slot)
     {
         if (On(slot, SkillsHeld) is not { } move) return;
-        if (!Knows(HomeOf(move))) { Say($"Not learned: {move.Text ?? Kit.QuickText(move.Pick) ?? Kit.TextFor(HomeOf(move).Value)}"); return; }
+        if (IsLocked(slot, move)) { Say($"Not learned: {move.Text ?? Kit.QuickText(move.Pick) ?? Kit.TextFor(HomeOf(move).Value)}"); return; }
         if (move.Pick >= 0 && !Kit.QuickPick(move.Pick)) return;
         _sent[(int)slot] = move;
         if (move.Own == OwnMove.Shove) _shoveWaits = ClassKit.PressMemory;
@@ -111,7 +111,7 @@ public partial class ClassController
     {
         if (On(slot, SkillsHeld) is { } move)
         {
-            if (!Knows(HomeOf(move))) return Unlearned;
+            if (IsLocked(slot, move)) return Unlearned;
             if (move == Same[(int)slot] && SwordLabel(slot) is { } blade) return blade;
             if (slot == PadSlot.RB && !Kit.TakesOver(slot) && Kit is not BoxerKit) return FightingLayout.StepText;
             return (move.Pick >= 0 ? Kit.QuickText(move.Pick) : null) ?? move.Text ?? Kit.TextFor(move.Home.Value);

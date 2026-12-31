@@ -18,7 +18,8 @@ public partial class DemoPlayer
 
     // What the class can do so far, for a task line. Null where nothing has to be learned
     public string LearnedTip() => _learning == null || Loadout == null ? null
-        : string.Join(", ", new[] { PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.LT }.Where(s => _learning.Skills.Contains((Loadout.Class, s)))
+        : $"{{{ClassController.SwordAction}}} draws it to steer: hold {{{ClassController.SteerAction}}} and push the right stick, {{{ClassController.SwingAction}}} swings from there. Or "
+            + string.Join(", ", new[] { PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.LT }.Where(s => _learning.Skills.Contains((Loadout.Class, s)))
             .Select(s => $"{{class_{s.ToString().ToLower()}}} {SkillTree.SkillTreeData.Node($"{Loadout.Class}.{s}").Name.ToLower()}"));
 
     public void Reach(string milestone)

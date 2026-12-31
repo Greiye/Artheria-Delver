@@ -19,6 +19,9 @@ public partial class ClassController
     private PadSlot? HomeOf(FightMove move) => move.Home ?? (move.Pick < 0 ? null
         : Kit is WizardKit ? FightingLayout.SkillSlots[move.Pick] : Kit is BardKit ? PadSlot.LT : PadSlot.RT);
 
+    // Steering the weapon in hand, and what comes of it, is never locked: the directional attack comes before every class's skills
+    private bool IsLocked(PadSlot slot, FightMove move) => !SwordTakes(slot) && Sword.Other == null && !Knows(HomeOf(move));
+
     // The class has something on this button of its own layout, and it isn't learned yet
-    public bool IsLocked(PadSlot slot) => Learned != null && Kit is not (null or MixKit) && Kit.ActionOn(slot) != null && !Knows(slot);
+    public bool IsLocked(PadSlot slot) => Learned != null && Kit is not (null or MixKit) && Kit.ActionOn(slot) != null && !SwordTakes(slot) && !Knows(slot);
 }

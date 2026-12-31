@@ -48,7 +48,7 @@ public partial class SkillTreeTest : Node
         Check("Every class's every skill is in it", missing.Length == 0, $"{nodes.Count(n => n.Slot != null)} skills. Missing: {string.Join(", ", missing)}");
         var moves = Enum.GetValues<Maneuver>().Where(m => SkillTreeData.Node(SkillTreeData.IdOf(m)) == null).ToArray();
         Check("And every parkour move", moves.Length == 0, $"{nodes.Count(n => n.Move != null)} moves. Missing: {string.Join(", ", moves)}");
-        Check("Every move says how it is done", nodes.All(n => n.Move == null || n.Text != ""), string.Join(", ", nodes.Where(n => n.Move != null && n.Text == "").Select(n => n.Name)));
+        Check("Every move says how it is done", nodes.All(n => n.Move == null || n.Text != "") && SkillTreeData.Core.Root.Text != "", string.Join(", ", nodes.Where(n => n.Move != null && n.Text == "").Select(n => n.Name)));
         var stuck = nodes.Where(n => !Reaches(n, 0)).Select(n => n.Id).ToArray();
         Check("Every skill can be reached from its discipline's first", stuck.Length == 0, string.Join(", ", stuck));
         var close = nodes.SelectMany((a, i) => nodes.Skip(i + 1).Where(b => MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y)) < 56f).Select(b => $"{a.Id}/{b.Id}")).ToArray();
@@ -176,15 +176,17 @@ public partial class SkillTreeTest : Node
         var foe = player.MakeFoe("Fighter", player.GlobalPosition + new Vector3(1.6f, 0f, 0f), new EnemySquad(new EnemyTuning { Attack = false }), Mathf.Pi); await Steps(3);
         string last = "";
         classes.Striker.Started += st => last = st.Clip;
-        async Task<string> Swing(string action)
+        // The specialized layout hears the class's own actions, the fighting one the shared buttons
+        async Task<string> Swing(PadSlot slot)
         {
+            string action = classes.Fighting ? PadLayout.ActionOf(slot) : classes.Kit.Actions.First(a => a.Slot == slot).Name;
             last = "";
             classes.Engage(foe.Combatant); await Steps(20);
             Input.ActionPress(action); await Steps(8); Input.ActionRelease(action); await Steps(6);
             await Steps(150);
             return last;
         }
-        string probe = await Swing(PadLayout.ActionOf(PadSlot.Y));
+        string probe = await Swing(PadSlot.Y);
         Check("In the training hall everything works", player.Learning == null && probe != "" && motor.Allows(Maneuver.Vault) && !classes.IsLocked(PadSlot.Y), $"kit {classes.Kit?.Definition.Name}, strike '{probe}', draws {classes.InCombat}, weapon {player.Weapons.Current}, learning {player.Learning != null}, locked {classes.IsLocked(PadSlot.Y)}");
         var hall = SkillTreeScreen.Open(player); await Frames(3);
         Check("Its tree shows everything open", hall.State.Open && GetTree().Paused);
@@ -193,18 +195,43 @@ public partial class SkillTreeTest : Node
 
         player.Learning = new CampaignSkills();
         classes.Engage(null); await Steps(20);
-        Check("In the campaign the first blow works", await Swing(PadLayout.ActionOf(PadSlot.X)) != "");
-        Check("One that isn't learned doesn't, and says so", await Swing(PadLayout.ActionOf(PadSlot.Y)) == "" && classes.IsLocked(PadSlot.Y) && player.Pad.TextFor(PadSlot.Y) == ClassController.Unlearned, player.Pad.TextFor(PadSlot.Y));
+        Check("In the campaign the first blow works", await Swing(PadSlot.X) != "");
+        Check("One that isn't learned doesn't, and says so", await Swing(PadSlot.Y) == "" && classes.IsLocked(PadSlot.Y) && player.Pad.TextFor(PadSlot.Y) == ClassController.Unlearned, player.Pad.TextFor(PadSlot.Y));
+        // Directional attack comes before all of it: it works with not one skill learned
+        var known = classes.Learned;
+        classes.Learned = new System.Collections.Generic.HashSet<(string, PadSlot)>();
+        foreach (bool shared in new[] { false, true })
+        {
+            classes.UseFighting(shared);
+            foe.GlobalPosition = player.GlobalPosition + player.GlobalBasis * new Vector3(0f, 0f, -1.6f);
+            foe.Combatant.Health = foe.Combatant.MaxHealth;
+            classes.Hold(classes.Carried.First());
+            classes.Engage(foe.Combatant); await Steps(40);
+            int swung = 0;
+            Action<bool> count = _ => swung++;
+            classes.Sword.Swung += count;
+            string steer = shared ? PadLayout.ActionOf(PadSlot.LT) : ClassController.SteerAction, swing = shared ? PadLayout.ActionOf(PadSlot.X) : ClassController.SwingAction;
+            Input.ActionPress(steer); Input.ActionPress("look_right"); await Steps(25);
+            bool steers = classes.Sword.Steering;
+            float side = classes.Sword.Spot.X;
+            Input.ActionPress(swing); await Steps(6); Input.ActionRelease(swing); await Steps(50);
+            Input.ActionRelease("look_right"); Input.ActionRelease(steer); await Steps(10);
+            classes.Sword.Swung -= count;
+            Check($"Directional attack is never locked, {(shared ? "fighting" : "specialized")} buttons", classes.SwordOut && steers && swung == 1, $"out {classes.SwordOut}, steers {steers} to {side:0.00}, {swung} swings, foe at {foe.Combatant.Health:0}");
+        }
+        classes.UseFighting(false);
+        classes.Hold(null); await Steps(20);
+        classes.Learned = known;
         Check("Nor do the parkour moves", Enum.GetValues<Maneuver>().All(m => !motor.Allows(m)));
         classes.UseFighting(true); await Steps(5);
-        Check("The same in the fighting layout", classes.Fighting && await Swing(PadLayout.ActionOf(PadSlot.Y)) == "" && await Swing(PadLayout.ActionOf(PadSlot.X)) != "");
+        Check("The same in the fighting layout", classes.Fighting && await Swing(PadSlot.Y) == "" && await Swing(PadSlot.X) != "");
         player.Reach("dealbreaker");
         var tree = SkillTreeScreen.Open(player); await Frames(3);
         Check("The pause menu's tree has the points", tree.State.Points == 2 && tree.Selected == "Fighter.X", $"{tree.State.Points}");
         typeof(SkillTreeScreen).GetProperty("Selected").SetValue(tree, "Fighter.Y");
         tree.Buy();
         await Close(tree);
-        Check("Bought, it works", player.Learning.State.Points == 0 && !classes.IsLocked(PadSlot.Y) && await Swing(PadLayout.ActionOf(PadSlot.Y)) != "");
+        Check("Bought, it works", player.Learning.State.Points == 0 && !classes.IsLocked(PadSlot.Y) && await Swing(PadSlot.Y) != "");
         player.Learning.ShowMoves(); player.Relearn();
         Check("The companion shows how to climb", motor.Allows(Maneuver.Mantle) && motor.Allows(Maneuver.LedgeGrab) && !motor.Allows(Maneuver.PoleClimb) && motor.Row.Has(Maneuver.Mantle) && !motor.Row.Has(Maneuver.Vault));
         var other = player.MakeFoe("Boxer", player.GlobalPosition + new Vector3(8f, 0f, 0f), new EnemySquad(new EnemyTuning { Attack = false }), 0f); await Steps(3);

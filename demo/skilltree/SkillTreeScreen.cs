@@ -26,7 +26,7 @@ public partial class SkillTreeScreen : Control
     private static readonly Dictionary<string, Color> TypeColors = new()
     {
         [SkillTreeData.Movement] = new(0.35f, 0.78f, 0.88f), ["Strikers"] = new(0.92f, 0.48f, 0.36f), ["Grapplers"] = new(0.9f, 0.66f, 0.3f), ["Weapons"] = new(0.78f, 0.8f, 0.9f),
-        ["Ranged and gadgets"] = new(0.5f, 0.82f, 0.45f), ["Magic"] = new(0.7f, 0.55f, 0.95f),
+        ["Ranged and gadgets"] = new(0.5f, 0.82f, 0.45f), ["Magic"] = new(0.7f, 0.55f, 0.95f), [SkillTreeData.Core.Type] = new(0.95f, 0.8f, 0.35f),
     };
     private static readonly Color Gold = new(0.95f, 0.8f, 0.35f), Pale = new(0.75f, 0.78f, 0.85f), Dark = new(0.07f, 0.08f, 0.11f), Good = new(0.5f, 0.95f, 0.55f), Bad = new(0.98f, 0.6f, 0.5f);
     private static Color ColorOf(string type) => TypeColors.GetValueOrDefault(type, new(0.8f, 0.6f, 0.75f));
@@ -58,6 +58,7 @@ public partial class SkillTreeScreen : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         ClipContents = true;
         _font = ThemeDB.FallbackFont;
+        ClassController.BindSword();                    // from the start menu nobody has yet, and the tooltips name its buttons
         (_wasPaused, _mouse) = (GetTree().Paused, Input.MouseMode);
         if (Player != null)
         {
@@ -167,7 +168,7 @@ public partial class SkillTreeScreen : Control
 
     private void Pan(Vector2 to) { _middle = to.LimitLength(Reach); QueueRedraw(); }
 
-    private static float Radius(NodeDef n) => n.Kind switch { NodeKind.Root => 26f, NodeKind.Major => 22f, _ => 17f };
+    private static float Radius(NodeDef n) => n == SkillTreeData.Core.Root ? 90f : n.Kind switch { NodeKind.Root => 26f, NodeKind.Major => 22f, _ => 17f };
     private bool Known(NodeDef n) => SkillTreeData.IsRevealed(State, SkillTreeData.Of(n), Planner);
 
     // A little beside it counts too, however far out the view is
@@ -325,7 +326,7 @@ public partial class SkillTreeScreen : Control
             var col = ColorOf(d.Type);
             bool taught = State.Knows(d), known = SkillTreeData.IsRevealed(State, d, Planner);
             var spot = Place(new(d.X, d.Y));
-            var faint = new Color(col, taught ? 0.5f : 0.16f);
+            var faint = new Color(col, taught ? 0.5f : 0.22f);
             DrawLine(hub, spot, faint, Mathf.Max(1f, 3f * Zoom), true);
             DrawLine(spot, OnScreen(d.Root), faint, Mathf.Max(1f, 3f * Zoom), true);
             foreach (var n in d.Nodes)
@@ -342,9 +343,12 @@ public partial class SkillTreeScreen : Control
                 Middle(known ? SkillTreeData.Label(d) : "?", spot + new Vector2(0f, -16f * Zoom), Mathf.Clamp((int)(30f * Zoom), 12, 30), new Color(col, taught ? 1f : 0.7f));
             }
         }
-        DrawCircle(hub, hubSize, new Color(0.13f, 0.14f, 0.19f), antialiased: true);
-        DrawArc(hub, hubSize, 0f, Mathf.Tau, 48, Gold, 2.5f, true);
-        if (Zoom > 0.18f) Middle("Delver", hub + new Vector2(0f, 6f), Mathf.Clamp((int)(32f * Zoom), 13, 34), Gold);
+        // The middle: the directional attack
+        var core = SkillTreeData.Core.Root;
+        DrawCircle(hub, hubSize, new Color(0.24f, 0.2f, 0.1f), antialiased: true);
+        DrawArc(hub, hubSize, 0f, Mathf.Tau, 48, Gold, 3f, true);
+        if (core.Id == Selected || core.Id == Hovered) DrawArc(hub, hubSize + 5f, 0f, Mathf.Tau, 48, Colors.White, core.Id == Selected ? 3f : 1.5f, true);
+        Middle(core.Name, hub + new Vector2(0f, hubSize + 18f), Mathf.Clamp((int)(32f * Zoom), 14, 30), Gold);
         foreach (string type in SkillTreeData.Types)
         {
             var all = SkillTreeData.Disciplines.Where(d => d.Type == type).ToArray();
@@ -362,7 +366,7 @@ public partial class SkillTreeScreen : Control
         else
         {
             DrawCircle(p, r, has ? col : new Color(0.16f, 0.17f, 0.22f), antialiased: true);
-            DrawArc(p, r, 0f, Mathf.Tau, 28, new Color(col, has || can ? 1f : taught ? 0.65f : 0.4f), can ? 3.5f : 2f, true);
+            DrawArc(p, r, 0f, Mathf.Tau, 28, new Color(col, has || can ? 1f : taught ? 0.8f : 0.6f), can ? 3.5f : 2f, true);
             if (n.Kind != NodeKind.Skill) DrawArc(p, r + 5f * Zoom, 0f, Mathf.Tau, 28, new Color(Gold, has || can ? 0.9f : 0.35f), 1.5f, true);
             if (Zoom > 0.55f)
             {
@@ -391,7 +395,7 @@ public partial class SkillTreeScreen : Control
         if (n.Slot is { } slot) yield return ($"Button: {PadLayout.Name(slot, _pad)}" + (Player?.Classes.Fighting == true && Player.Loadout?.Class == n.Discipline ? " in the specialized layout" : ""), 15, Colors.White);
         if (n.Text != "") yield return (MoveList.Fill(n.Text, _pad), 15, Colors.White);
         if (n.Agility > 0) yield return ($"Agility {n.Agility}", 14, n.Agility > State.Agility ? Bad : Pale);
-        if (State.Has(n)) { yield return (State.Open ? "Open" : "Learned", 15, Good); yield break; }
+        if (State.Has(n)) { yield return (State.Open ? "Open" : n == SkillTreeData.Core.Root ? "Known from the start, never locked" : "Learned", 15, Good); yield break; }
         if (n.Needs.Length > 0) yield return ($"After {string.Join(" or ", n.Needs.Select(id => SkillTreeData.Node(id).Name))}", 14, n.Needs.Any(State.Owned.Contains) ? Pale : Bad);
         yield return ($"Cost: {n.Cost} point{(n.Cost == 1 ? "" : "s")}", 14, State.Points < n.Cost ? Bad : Pale);
         yield return SkillTreeData.CanBuy(State, n, out string why) ? ($"{(_pad ? "A" : "Enter")} to learn it", 15, Good) : (why, 15, Bad);
@@ -449,7 +453,7 @@ public partial class SkillTreeScreen : Control
     // Poses by numbers: e is the move, 0 at guard and 1 at full stretch
     private void DrawFigure(Rect2 r, AnimKind kind)
     {
-        float groundY = r.End.Y - 8f, scale = r.Size.Y / 270f;
+        float groundY = r.End.Y - 8f, scale = r.Size.Y / 350f;
         DrawLine(new Vector2(r.Position.X, groundY), new Vector2(r.End.X, groundY), new Color(0.4f, 0.43f, 0.5f), 2f);
         float e = Mathf.SmoothStep(0f, 1f, Mathf.Sin(Mathf.Pi * Mathf.Min(1f, (float)(_time % 1.4 / 1.4) * 1.35f)));
         var hip = new Vector2(r.Position.X + r.Size.X * 0.42f, groundY - 150f * scale);

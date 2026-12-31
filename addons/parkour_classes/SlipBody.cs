@@ -44,7 +44,7 @@ public partial class SlipBody : SkeletonModifier3D
 
     private BodyLean _lean;
     private readonly Vector3[] _shoulders = new Vector3[2];
-    private readonly int[] _spine = new int[3], _arms = new int[2];
+    private readonly int[] _spine = new int[3], _arms = new int[2], _legs = new int[2];
     private int _hips, _neck, _head;
 
     public override void _Ready()
@@ -53,6 +53,7 @@ public partial class SlipBody : SkeletonModifier3D
         int Bone(string ending) { for (int i = 0; i < sk.GetBoneCount(); i++) if (sk.GetBoneName(i).EndsWith(ending)) return i; return -1; }
         (_hips, _spine[0], _spine[1], _spine[2], _neck, _head) = (Bone("Hips"), Bone("Spine"), Bone("Spine1"), Bone("Spine2"), Bone("Neck"), Bone("Head"));
         (_arms[0], _arms[1]) = (Bone("LeftArm"), Bone("RightArm"));
+        (_legs[0], _legs[1]) = (Bone("LeftUpLeg"), Bone("RightUpLeg"));
     }
 
     public override void _ProcessModificationWithDelta(double delta)
@@ -60,9 +61,13 @@ public partial class SlipBody : SkeletonModifier3D
         var want = (Classes is { Kit: not null, KitHasButtons: true } ? Classes.Lean : default) + (Classes?.LedgeLean ?? default);
         _lean = _lean.Toward(want, 1f - Mathf.Exp(-Quickness * (float)delta));
         _shoulders[0] = _shoulders[1] = Vector3.Zero;
+        var sk = GetSkeleton();
+        // Out of a blade's way a clip of its own plays, which moves the head as it likes. What is added then is what is left to where it has to be
+        bool fitted = Classes is { Dodging.Shape: not DodgeShape.Aside } && _hips >= 0 && _head >= 0;
+        if (fitted) _lean = Left(sk, default) with { Turn = _lean.Turn };
+        else if (_head >= 0 && _hips >= 0 && Classes != null) _stood = Head(sk);
         if (Mathf.Abs(_lean.Side) + Mathf.Abs(_lean.Fore) + Mathf.Abs(_lean.Turn) < 0.004f || _hips < 0 || _head < 0) return;
 
-        var sk = GetSkeleton();
         Quaternion world = sk.GlobalBasis.GetRotationQuaternion();
         Vector3 ahead = Classes.Self.Facing, right = ahead.Cross(Vector3.Up);
         void Bend(int bone, float side, float fore, float turn)
@@ -75,12 +80,43 @@ public partial class SlipBody : SkeletonModifier3D
         }
         Vector3 At(int bone) => sk.GlobalTransform * sk.GetBoneGlobalPose(bone).Origin;
         var (left, other) = (At(_arms[0]), At(_arms[1]));
-        Bend(_hips, _lean.Side * 0.18f, _lean.Fore * 0.3f, _lean.Turn * 0.2f);
-        Bend(_spine[0], _lean.Side * 0.34f, _lean.Fore * 0.3f, _lean.Turn * 0.25f);
-        Bend(_spine[1], _lean.Side * 0.3f, _lean.Fore * 0.25f, _lean.Turn * 0.3f);
-        Bend(_spine[2], _lean.Side * 0.22f, _lean.Fore * 0.15f, _lean.Turn * 0.25f);
-        Bend(_neck, _lean.Side * 0.1f, _lean.Fore * -0.3f, _lean.Turn * -0.45f);
-        Bend(_head, _lean.Side * -0.5f, _lean.Fore * -0.45f, _lean.Turn * -0.5f);
+        Transform3D[] legs = fitted ? [sk.GetBoneGlobalPose(_legs[0]), sk.GetBoneGlobalPose(_legs[1])] : null;
+        Stoop(_lean);
+        if (fitted) for (int i = 0; i < 2; i++)
+        {
+            var more = Left(sk, _lean);
+            _lean += more;
+            Stoop(more);
+        }
+        // The feet stay where the clip has them
+        if (fitted) for (int i = 0; i < 2; i++) sk.SetBoneGlobalPose(_legs[i], legs[i]);
         (_shoulders[0], _shoulders[1]) = (At(_arms[0]) - left, At(_arms[1]) - other);
+
+        void Stoop(BodyLean by)
+        {
+            Bend(_hips, by.Side * 0.18f, by.Fore * 0.3f, by.Turn * 0.2f);
+            Bend(_spine[0], by.Side * 0.34f, by.Fore * 0.3f, by.Turn * 0.25f);
+            Bend(_spine[1], by.Side * 0.3f, by.Fore * 0.25f, by.Turn * 0.3f);
+            Bend(_spine[2], by.Side * 0.22f, by.Fore * 0.15f, by.Turn * 0.25f);
+            Bend(_neck, by.Side * 0.1f, by.Fore * -0.3f, by.Turn * -0.45f);
+            Bend(_head, by.Side * -0.5f, by.Fore * -0.45f, by.Turn * -0.5f);
+        }
+    }
+
+    // The head from the feet, to the right, up and ahead of them
+    private Vector3 _stood;
+    private Vector3 Head(Skeleton3D sk)
+    {
+        Vector3 at = sk.GlobalBasis * sk.GetBoneGlobalPose(_head).Origin, ahead = Classes.Self.Facing;
+        return new(at.Dot(ahead.Cross(Vector3.Up)), at.Y, at.Dot(ahead));
+    }
+
+    // What it takes to have it where the blade goes by, on top of a lean that is already in the pose. The hips only ever go down
+    private BodyLean Left(Skeleton3D sk, BodyLean has)
+    {
+        const float Spine = 0.62f;
+        Vector3 shift = Classes.Self.HeadShift, ahead = Classes.Self.Facing, off = _stood + new Vector3(shift.Dot(ahead.Cross(Vector3.Up)), shift.Y, shift.Dot(ahead)) - Head(sk);
+        float side = Mathf.Clamp(off.X / Spine, -0.9f, 0.9f), fore = Mathf.Clamp(off.Z / Spine, -0.9f, 0.9f);
+        return new(side, fore, 0f, Mathf.Max(0f, -off.Y) - has.Sink);
     }
 }

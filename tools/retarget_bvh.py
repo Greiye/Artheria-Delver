@@ -37,6 +37,12 @@ STANCES = {
 MOVES = {
     "ball_jump_shot": ("124_05", 2.85, 3.85, 70, False),
     "ball_layup": ("124_06", 2.75, 3.75, 10, False),
+    # a boxer's slips and ducks, out of sparring alone (DodgeStyle.Boxer)
+    "box_slip_left": ("13_18", 14.10, 15.05, 17, False),
+    "box_slip_right": ("17_10", 4.62, 5.50, -11, False),
+    "box_under_left": ("14_02", 11.98, 12.88, 39, False),
+    "box_under_right": ("17_10", 11.74, 12.50, 57, False),
+    "box_pull_back": ("17_10", 8.64, 9.44, 48, False),
 }
 # name: file, start of a stride, how long the stride takes, degrees, mirrored. Loops over that one stride: the seam is faded over what came before it
 GAITS = {

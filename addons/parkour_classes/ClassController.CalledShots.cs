@@ -181,6 +181,7 @@ public partial class ClassController
 
     // Host-driven lean (boxing lean rig: hold lean + left stick, feet planted)
     public BodyLean HostLean { get; set; }
+    private BodyLean HeldLean => _slipAt >= 0f ? default : HostLean;
 
     // Host-driven boxing visuals/state the rig reads: hook/uppercut
     // coil tell, guard height for the hands, stance mirror, and the
@@ -196,7 +197,7 @@ public partial class ClassController
     {
         get
         {
-            var own = (Kit?.Lean ?? default) + AvoidLean + HostLean + LimbLean + new BodyLean(0f, 0.4f, 0f, 0.05f) * Self.Doubled;
+            var own = (Kit?.Lean ?? default) + AvoidLean + HeldLean + LimbLean + BladeLean + new BodyLean(0f, 0.4f, 0f, 0.05f) * Self.Doubled;
             if (Striker.Current is not { Whole: false, Both: false, On: null } strike || strike is not ({ Clip: null } or { Aimed: true, Lands: > 0f })) return own;
             bool low = ZoneFor(false, strike.Left) is BodyZone.LeftLeg or BodyZone.RightLeg;
             if (!low && (Called == null || BlowPoint(strike) == null)) return own;

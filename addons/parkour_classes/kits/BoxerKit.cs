@@ -100,7 +100,7 @@ public class BoxerKit : MonkKit
     private bool Clinched => Hold.Victim != null;
     public override bool HandsFull => Clinched;
     public override bool BlocksJump => Clinched;
-    public override float MoveScale => Clinched ? 0.45f : _leaning < 1f || Rolling ? 0f : 1f;     // through a slip or a roll the feet stay under it
+    public override float MoveScale => Clinched ? 0.45f : _leaning < 1f || Rolling || Host.Dodging != null ? 0f : 1f;     // through a slip or a roll the feet stay under it
 
     private static readonly string[] Punches = ["monk_left", "monk_right", "monk_kick"];
     private float _roll, _slipHeld = -1f, _stance = -1f, _acting, _sinceParry = 9f;
@@ -121,7 +121,7 @@ public class BoxerKit : MonkKit
     // Hands visibly up whenever guarding (LT host guard included),
     // slipping, or holding the parry button.
     public override KitPose Pose => _acting > 0f || Clinched ? default
-        : Self.Guarding || _leaning < 0.9f || Held("monk_parry") ? new(KitPoseKind.Guard, 1f) : base.Pose;
+        : Self.Guarding || _leaning < 0.9f || Host.Dodging != null || Held("monk_parry") ? new(KitPoseKind.Guard, 1f) : base.Pose;
 
     // The head goes first and furthest, the feet follow. In peek-a-boo less far, quicker, and with the hands up
     private const float LeanTime = 0.52f, WeaveTime = 0.62f, Tight = 0.68f;
@@ -191,6 +191,15 @@ public class BoxerKit : MonkKit
     protected override float SlipCost => _wall ? 0f : 5f;
     public override bool Plants => false;              // the slip already is one
     public override string StepClip => "";
+    public override DodgeStyle BladeDodge => DodgeStyle.Boxer;
+    // Sparring boxers', from CMU's motion capture (tools/retarget_bvh.py)
+    public override string DodgeClip(DodgeTry dodge) => dodge.Shape switch
+    {
+        DodgeShape.Slip => dodge.Side < 0f ? "box_slip_left" : "box_slip_right",
+        DodgeShape.Under => dodge.Side < 0f ? "box_under_left" : "box_under_right",
+        DodgeShape.Back => "box_pull_back",
+        _ => null,
+    };
     protected override (float, float, float, float) SlipStep(Vector3 wishDir) => PeekABoo ? (0.3f, 0.1f, 0.2f, 0.28f) : (0.45f, 0.2f, 0.24f, 0.45f);     // a small step: the head is what gets out of the way
 
     protected override void Always(float dt)

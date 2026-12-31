@@ -116,6 +116,22 @@ public partial class AngleFilm : Node
                 Start(4.4f); _rig.Focus = () => Open + new Vector3(0f, 2f, -0.7f);
                 await Tap("grap_grab", 2); for (int i = 0; i < 4; i++) { await Frames(12); await Still(); }
                 await Frames(70); await Still(); await Tap("grap_drop", 2); await Frames(15); await Still(); await Frames(60); break;
+            case "dodges_boxer" or "dodges_taekwondo":      // RB with the stick let go, just after a sword begins a thrust, a cut from above, a flat one and a rising one
+                _p.UseClass(_film == "dodges_boxer" ? "Boxer" : "Taekwondo"); _p.Classes.UseFighting(true); _p.BodyParts = false;
+                CombatDummy foe = null;
+                foreach (var from in new[] { Vector2.Zero, Vector2.Down, Vector2.Right, new Vector2(-0.7f, -0.7f) })
+                {
+                    if (foe != null) { _p.Classes.StandDown(); foe.QueueFree(); await Frames(2); }
+                    map.AddChild(foe = new CombatDummy { Mode = DummyMode.Sword, Position = Open + Vector3.Forward * 1.25f, Rotation = new(0f, Mathf.Pi, 0f) });
+                    foe.Drill.On = false; _p.Classes.Self.Restore();
+                    await At(Open); await Tap("shared_lock", 2); await Frames(20);
+                    if (_rig == null) { Start(3f); _rig.Focus = () => Open + new Vector3(0.2f, 1f, -0.4f); }
+                    (foe.Sword.Steering, foe.Sword.Steer) = (true, from); await Frames(35);
+                    foe.Sword.Swing(); await Frames(4); await Tap(PadLayout.ActionOf(PadSlot.RB), 2);
+                    for (int i = 0; i < 60 && foe.Sword.State != SwordState.Swing; i++) await Frames(1);
+                    await Frames(7); await Still(); await Frames(50);
+                }
+                break;
             default: GD.PrintErr($"No film called {_film}"); GetTree().Quit(1); return;
         }
         GD.Print($"FILM {_from} {Engine.GetFramesDrawn()}");

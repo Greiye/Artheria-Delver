@@ -63,6 +63,8 @@ public partial class TaekwondoKit : MonkKit
 
     protected override (float, float, float, float) SlipStep(Vector3 wishDir) => (DodgeRules.Step.Distance, DodgeRules.Step.Time, 0.2f, DodgeRules.Cooldown);
 
+    public override DodgeStyle BladeDodge => DodgeStyle.Taekwondo;
+
     private bool CanLeap => Toward > 0.5f && Ahead(Round.Range * 0.75f, 80f) == null;  // with room for it
 
     // Round in the air on the way to someone, or as far as it goes

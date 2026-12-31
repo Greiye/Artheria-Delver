@@ -259,6 +259,7 @@ public partial class ClassController : Node
         Self.Agility = Motor.Row.Rating;
         _stepsIn = wishDir.Dot(Self.Facing) > -0.3f;       // not while backing off
         TickAvoid(dt);
+        TickBlade(dt);
         TickContext(dt);
         ReadFighting();
         Kit.Advance(dt);
@@ -268,7 +269,7 @@ public partial class ClassController : Node
         if (Kit.NonCombat) Kit.Roam(dt, wishDir);
         else if (InCombat && !Duck()) Kit.Tick(dt, wishDir);
         TickOwnMoves(dt);
-        Self.HeadShift = (Kit.Lean + AvoidLean + HostLean + LimbLean).Head(Self.Facing);
+        Self.HeadShift = (Kit.Lean + AvoidLean + HeldLean + LimbLean + BladeLean).Head(Self.Facing);
         TickSword(dt);
         TickLimbs(dt);
         Striker.Tick(dt);

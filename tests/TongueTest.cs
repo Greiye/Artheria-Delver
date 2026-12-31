@@ -45,6 +45,12 @@ public partial class TongueTest : Node
             foreach (Match m in Regex.Matches(System.IO.File.ReadAllText(file), @"ompany\??\.(?:Say|Shout)\(""[^""]*"", ""([^""]+)""\)")) Said("companion", m.Groups[1].Value);
         foreach (var phrase in LanguageCornerData.Phrases) Said("japanese", phrase.Japanese);
         Check("Every line has a voice: run tools/record_voices.py", lines > 70 && silent.Count == 0, $"{lines} lines. Silent: {string.Join(" / ", silent)}");
+        var runs = TongueRuns.All().DistinctBy(r => (r.Tongue.Name, r.Name)).ToArray();
+        var unsaid = runs.Where(r => !(SpokenLines.Of(r.Tongue.Name, r.Name)?.GetLength() > 0.15)).ToArray();
+        Check("So has every mix of known and unknown words, in our languages", runs.Length > 300 && unsaid.Length == 0, $"{runs.Length} pieces. Silent: {string.Join(" / ", unsaid.Take(8).Select(r => $"{r.Tongue.Name}: {r.Name}"))}");
+        var half = Tongues.Of("Orcish").Hear("Hello, stranger. I guard this door. Who are you?", g => g is Elven.People or Elven.Actions);
+        var whole = SpokenLines.Of(Tongues.Of("Orcish"), half);
+        Check("A line is one sound, as long as its pieces", whole != null && Mathf.Abs(whole.GetLength() - half.Runs.Sum(r => SpokenLines.Of("Orcish", SpokenLines.NameOf(r)).GetLength())) < 0.05, $"{whole?.GetLength():0.00} s");
         Check("A sum of money in a line doesn't matter to its clip", SpokenLines.Of("dealmaker", "585 gold, and you knew it was a battery. So. What does a rich delver do with it?") != null);
     }
 
@@ -80,6 +86,8 @@ public partial class TongueTest : Node
         var heard = orc.Hear(line, g => g == Elven.People);
         Check("What isn't understood is marked", heard.Pieces.Where(p => p.Foreign).Count() == 5 && heard.Known == 1 && heard.Count == 6, $"{heard.Known} of {heard.Count}");
         Check("The voice says every word, known or not", orc.Hear(line, _ => true).Words.SequenceEqual(orc.Hear(line, _ => false).Words));
+        string Runs(params string[] known) => string.Join(" | ", orc.Hear(line, known.Contains).Runs.Select(SpokenLines.NameOf));
+        Check("What is known is said in English, the rest in the language", Runs(Elven.People, Elven.Things) == "Stranger, | ~not seek | the gold. | ~guard sleep." && Runs(Elven.Groups) == line.Replace(". ", ". | ") && Runs() == "~stranger, not seek gold. | ~guard sleep.", Runs(Elven.People, Elven.Things) + " / " + Runs());
         Check("A question is one", orc.Hear("Who are you?", _ => true).Question && !heard.Question);
     }
 
@@ -154,7 +162,7 @@ public partial class TongueTest : Node
                     if (talk.Heard is { } h)
                     {
                         lines++;
-                        voiced &= talk.Voice.LastSeconds > 0.2f;
+                        voiced &= talk.Voice.LastSeconds > 0.2f && talk.Voice.Speaking && SpokenLines.Of(t, h) != null;
                         right &= h.Plain == talk.Balloon.BodyText && (level == 0 ? h.Known == 0 : level < 5 || h.Known == h.Count);
                     }
                     talk.Balloon.CompleteTyping();

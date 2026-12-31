@@ -51,12 +51,17 @@ public sealed class Tongue
         var pieces = new List<(string Text, bool Foreign)>();
         var said = new List<GlyphWord>();
         int known = 0;
-        bool first = true;
-        void Add(string word, string tail, bool foreign)
+        bool first = true, going = false;
+        var runs = new List<(string Text, bool Foreign)>();
+        void Add(string word, string tail, bool foreign, string id = null)
         {
             pieces.Add((first ? char.ToUpper(word[0]) + word[1..] : word, foreign));
             pieces.Add((tail, false));
+            string aloud = (foreign ? id : pieces[^2].Text) + (tail.Contains(',') ? "," : "");
+            if (going && runs[^1].Foreign == foreign) runs[^1] = ($"{runs[^1].Text} {aloud}", foreign);
+            else runs.Add((aloud, foreign));
             first = false;
+            going = true;
         }
         for (int i = 0; i < parts.Length; i++)
         {
@@ -67,22 +72,24 @@ public sealed class Tongue
                 bool understood = knows(own.Group);
                 said.Add(own);
                 if (understood) known++;
-                Add(understood ? word : own.Spoken, tail, !understood);
+                Add(understood ? word : own.Spoken, tail, !understood, id);
             }
             else if (!Vocabulary.IsLittle(word) || Host(i) is var h && (h < 0 || knows(Word(ids[h]).Group))) Add(word, tail, false);
             else if (tail.Trim() != "" && pieces.Count > 0) pieces[^1] = (tail, false);         // left out, but not the comma after it
             if (!Ends(i)) continue;
-            first = true;
+            if (going) runs[^1] = (runs[^1].Text + tail.First(c => c is '.' or '!' or '?'), runs[^1].Foreign);
+            (first, going) = (true, false);
             said.Add(null);
         }
         while (said.Count > 0 && said[^1] == null) said.RemoveAt(said.Count - 1);
-        return new([.. pieces], [.. said], known, english.TrimEnd().EndsWith('?'));
+        return new([.. pieces], [.. said], [.. runs], known, english.TrimEnd().EndsWith('?'));
     }
     private static readonly Regex Part = new(@"([A-Za-z']+)([^A-Za-z']*)");
 }
 
-// Words has a null where a sentence ends
-public sealed record Heard((string Text, bool Foreign)[] Pieces, GlyphWord[] Words, int Known, bool Question)
+// Words has a null where a sentence ends. Runs is what is said in one go, in English or in the other language, with the ids of the words for the latter:
+// "I guard this", "door.", "Who are you?"
+public sealed record Heard((string Text, bool Foreign)[] Pieces, GlyphWord[] Words, (string Text, bool Foreign)[] Runs, int Known, bool Question)
 {
     public int Count => Words.Count(w => w != null);
     public string Plain => string.Concat(Pieces.Select(p => p.Text));

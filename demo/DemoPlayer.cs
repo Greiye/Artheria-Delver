@@ -321,7 +321,7 @@ public partial class DemoPlayer : CharacterBody3D
     public WeaponFamiliarity Familiarity { get; } = StartMenu.Practice ?? new();
     public static readonly Dictionary<string, string> WeaponNames = new()
     {
-        [WeaponFamiliarity.Pistol] = "Pistol", [WeaponFamiliarity.Knife] = "Knife", [WeaponFamiliarity.Daggers] = "Daggers", [WeaponFamiliarity.Unarmed] = "Unarmed", [WeaponFamiliarity.Hammer] = "Hammer", [WeaponFamiliarity.Sword] = "Sword", [WeaponFamiliarity.Sticks] = "Sticks", [WeaponFamiliarity.Staff] = "Staff",
+        [WeaponFamiliarity.Pistol] = "Pistol", [WeaponFamiliarity.Roped] = "Roped sword", [WeaponFamiliarity.Knife] = "Knife", [WeaponFamiliarity.Daggers] = "Daggers", [WeaponFamiliarity.Unarmed] = "Unarmed", [WeaponFamiliarity.Hammer] = "Hammer", [WeaponFamiliarity.Sword] = "Sword", [WeaponFamiliarity.Sticks] = "Sticks", [WeaponFamiliarity.Staff] = "Staff",
     };
 
     public string NameOf(string weapon) => Weapons.Items.Find(i => i.Id == weapon) is { Made: not null } made ? made.Name : (Weapons.Items.Find(i => i.Id == weapon) is { Taken: true } ? "Taken " : "") + (WeaponNames.GetValueOrDefault(WeaponFamiliarity.KindOf(weapon)) ?? SteeredWeapon.Named(WeaponFamiliarity.KindOf(weapon))?.Name ?? weapon);

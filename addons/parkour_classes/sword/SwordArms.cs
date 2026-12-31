@@ -43,7 +43,13 @@ public partial class SwordArms : Node
     public override void _Ready()
     {
         ProcessPriority = 2;
-        Sword.Disarmed += won => { if (!won && !LooseWeapon.Drops.Real) Fling(); };
+        Sword.Disarmed += won =>
+        {
+            if (won) return;
+            if (Sword.Kind.Tied) Haul();
+            else if (!LooseWeapon.Drops.Real) Fling();
+        };
+        Sword.Yanked += Haul;
     }
 
     // The skeleton's size is only settled once the host has run
@@ -65,7 +71,7 @@ public partial class SwordArms : Node
     {
         float heft = Sword.Kind.Heft, length = Sword.Kind.Tip;
         Vector3 end = pose.Origin - pose.Basis.Z * length;
-        if (!_trailing || dt <= 0f) (_hilt, _end, _hiltSpeed, _endSpeed, _trailing, _was, _sway, _swaySpeed, _loose) = (pose.Origin, end, Vector3.Zero, Vector3.Zero, true, end, Vector3.Zero, Vector3.Zero, 0f);
+        if (!_trailing || dt <= 0f) (_hilt, _end, _hiltSpeed, _endSpeed, _trailing, _was, _sway, _swaySpeed, _loose, _breath) = (pose.Origin, end, Vector3.Zero, Vector3.Zero, true, end, Vector3.Zero, Vector3.Zero, 0f, 0f);
         dt = Mathf.Min(dt, 1f / 30f);
         static void Spring(ref Vector3 at, ref Vector3 speed, Vector3 to, float hertz, float most, float dt)
         {
@@ -134,6 +140,7 @@ public partial class SwordArms : Node
     {
         if (Mesh == null || _shown != Sword.Kind) Attach();
         Mesh.Visible = Sword.Drawn;
+        Line((float)delta);
         _up = Mathf.MoveToward(_up, Sword.Drawn && Sword.Able && Sword.Fighter.HeldBy == null && Sword.Fighter.Floored <= 0f && Sword.Fighter.IsAlive ? 1f : 0f, (float)delta * 7f);
         if (_up <= 0f)
         {

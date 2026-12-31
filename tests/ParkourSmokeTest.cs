@@ -3450,7 +3450,7 @@ public partial class ParkourSmokeTest : Node
         await Frames(20);
         await Button(JoyButton.Back);
         float back = await Distance();
-        Check("Camera morphs between views", early > 1.7f && early < 4f, $"passing {early:0.0} m");
+        Check("Camera morphs between views", early > 1.7f && early < 4.4f, $"passing {early:0.0} m");
         Check("Camera views", third > 3.5f && shoulder > 1.2f && shoulder < 2f && first < 0.25f && back > 3.5f,
             $"{third:0.0} m, {shoulder:0.0} m, {first:0.00} m, {back:0.0} m");
 

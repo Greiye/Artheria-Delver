@@ -1,0 +1,258 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ParkourClasses;
+
+// The player's camp in the open world: choosing where a tent goes, the tent that stands, its bed, and sleeping until morning. One stands at
+// a time. It is kept in the options file, section "camp", so it is still there after quitting.
+public partial class Camp : Node3D
+{
+    public const float WagonReach = 8f, FightReach = 40f;
+    private const string Section = "camp";
+    private const float Gap = 1.6f, Uneven = 0.35f, Room = 0.35f;      // to the door from the player; of the ground; clear around the tent, m
+    private const float Dark = 0.6f, Asleep = 0.7f;
+
+    public OpenWorld World { get; init; }
+    public TentKind Pitching { get; private set; }          // being placed now
+    public string Trouble { get; private set; } = "";       // why it can't go where it is shown. Empty when it can
+    public TentKind Standing => _tent?.Kind;
+    public bool HasBed => _tent?.HasBed ?? false;
+    public bool Sleeping { get; private set; }
+    public TentModel Tent => _tent;
+
+    private TentModel _tent, _preview;
+    private bool _inside;
+    private readonly HashSet<string> _furnished = new();    // tents whose bed goes up with them
+    private DemoPlayer Player => World.Player;
+
+    public override void _Ready()
+    {
+        Stall();
+        // On the player, so nothing else is nearer while a place is being chosen
+        _place = new Interactable { Name = "PitchHere", Prompt = () => Trouble == "" ? $"Pitch the {Lower(Pitching)} here" : $"Not here: {Trouble}", Act = Pitch, Enabled = () => Pitching != null, AnchorHeight = 2.1f };
+        Player.AddChild(_place);
+        World.Wagon.AddChild(new Interactable { Name = "Pavilion", Prompt = () => "Unload the pavilion", Act = () => Begin(TentKind.Great), AnchorHeight = 1.2f, Range = 3f, Position = new(0f, 0f, 2.6f),
+            Enabled = () => Standing == null && Pitching == null && !World.Wagon.Occupied && !World.Wagon.Fallen && !TownArea.Holds(Player.GlobalPosition) });
+        Restore();
+    }
+    private Interactable _place;
+
+    private static string Lower(TentKind kind) => kind == null ? "" : kind.Name.ToLower();
+
+    // ---------- where the tents come from ----------
+    private void Stall()
+    {
+        var stall = new Node3D { Name = "CampStall", Position = new(101.6f, 0f, 118.5f), Rotation = new(0f, -Mathf.Pi / 2f, 0f) };
+        AddChild(stall);
+        YardSign.Box(stall, new(0f, 0.7f, 0f), new(2.6f, 0.08f, 0.8f), YardSign.Wood);
+        foreach (float side in new[] { -1.15f, 1.15f }) YardSign.Box(stall, new(side, 0.33f, 0f), new(0.1f, 0.66f, 0.7f), YardSign.WoodDark);
+        YardSign.Collide(stall, new(0f, 0.37f, 0f), new BoxShape3D { Size = new(2.6f, 0.74f, 0.8f) });
+        foreach (var (kind, x) in new[] { (TentKind.Small, -0.75f), (TentKind.Traveller, 0.55f) })
+        {
+            var pack = PackKind.Named(kind.Id);
+            var roll = TentModel.Rolled(kind);
+            roll.Position = new(x, 0.74f - PackKind.Around(roll).Position.Y, 0f);
+            stall.AddChild(roll);
+            stall.AddChild(new Interactable { Name = kind.Id, Called = kind.Name, Position = new(x, 0f, 0f), AnchorHeight = 1.5f,
+                Prompt = () => Player.Has(kind.Id) ? $"Put the {Lower(kind)} back" : $"Take the {Lower(kind)}",
+                Act = () => { if (Player.Has(kind.Id)) Player.Discard(kind.Id); else if (Player.Pocket(pack)) Player.Found(kind.Name); else Player.Flash("No room in the pack"); },
+                Enabled = () => Player.HasPack && Pitching == null && Standing != kind });
+            _rolls[kind.Id] = roll;
+        }
+    }
+    private readonly Dictionary<string, Node3D> _rolls = new();
+
+    // ---------- choosing the place ----------
+    // Null when it began, or what is in the way of it
+    public string Begin(TentKind kind)
+    {
+        if (Standing != null) return Say($"Pack up the {Lower(Standing)} first");
+        if (Player.Ride != null) return Say("Not while riding");
+        Cancel();
+        Pitching = kind;
+        AddChild(_preview = new TentModel { Name = "Preview", Kind = kind, Preview = true });
+        Aim();
+        return null;
+    }
+
+    private string Say(string what) { Player.Flash(what); return what; }
+
+    public void Cancel()
+    {
+        Pitching = null;
+        _preview?.QueueFree();
+        _preview = null;
+    }
+
+    // In front of the player, its door toward them
+    private void Aim()
+    {
+        Vector3 ahead = (-Player.GlobalBasis.Z with { Y = 0f }).Normalized();
+        Vector3 at = Player.GlobalPosition + ahead * (Gap + Pitching.Floor.Y * 0.5f);
+        _preview.GlobalTransform = new(new Basis(Vector3.Up, Mathf.Atan2(-ahead.X, -ahead.Z)), at);
+        Trouble = WhyNot(Pitching, ref at) ?? "";
+        _preview.GlobalPosition = at;
+        _preview.Tint(Trouble == "");
+    }
+
+    private string WhyNot(TentKind kind, ref Vector3 at)
+    {
+        if (kind.Pavilion && World.Wagon.GlobalPosition.DistanceTo(at) > WagonReach + kind.Floor.Y * 0.5f) return "too far from the wagon";
+        if (InFight()) return "a fight is near";
+        var space = GetWorld3D().DirectSpaceState;
+        var turn = _preview.GlobalBasis;
+        float low = float.MaxValue, high = float.MinValue;
+        bool ground = true;
+        float x = kind.Floor.X * 0.5f, z = kind.Floor.Y * 0.5f;
+        foreach (var corner in new Vector3[] { new(0f, 0f, 0f), new(-x, 0f, -z), new(x, 0f, -z), new(-x, 0f, z), new(x, 0f, z) })
+        {
+            Vector3 from = at + turn * corner;
+            if (TownArea.Holds(from)) return "too close to town";
+            Vector3 local = from - World.GlobalPosition;
+            if (local.X is < 4f or > 252f || local.Z is < 4f or > 252f) return "too far out";
+            var ray = PhysicsRayQueryParameters3D.Create(from + Vector3.Up * 1.2f, from + Vector3.Down * 3f, 1);
+            ray.Exclude = [Player.GetRid()];
+            var hit = space.IntersectRay(ray);
+            if (hit.Count == 0 || !((Node)hit["collider"].AsGodotObject()).IsInGroup("ground")) { ground = false; continue; }
+            float y = hit["position"].AsVector3().Y;
+            (low, high) = (Mathf.Min(low, y), Mathf.Max(high, y));
+        }
+        if (low <= high && low - World.GlobalPosition.Y < OpenWorld.WaterAt + 0.05f) return "the ground is wet";
+        if (high - low > Uneven) return "the ground is not flat";
+        if (ground) at.Y = high;
+        // From above the unevenness up to the ridge, with room for the ropes
+        float tall = kind.Top - Uneven;
+        var box = new PhysicsShapeQueryParameters3D { Shape = new BoxShape3D { Size = new(kind.Floor.X + Room * 2f, tall, kind.Floor.Y + Room * 2f) }, Transform = new(turn, at + Vector3.Up * (Uneven + tall * 0.5f)),
+            CollisionMask = 1 | Combatant.FighterLayer, Exclude = [Player.GetRid()] };
+        if (!ground || space.IntersectShape(box, 1).Count > 0) return "something is in the way";
+        return null;
+    }
+
+    private bool InFight() => World.Fights().Any(at => at.DistanceTo(Player.GlobalPosition) < FightReach);
+
+    public void Pitch()
+    {
+        if (Pitching == null) return;
+        Aim();
+        if (Trouble != "") { Player.Flash($"Not here: {Trouble}"); return; }
+        var (kind, at) = (Pitching, _preview.Transform);
+        Cancel();
+        if (!kind.Pavilion) Player.Discard(kind.Id);
+        Stand(kind, at);
+        Player.HitSounds.Play("seize", _tent.GlobalPosition, 0f, 0.7f);
+        Keep();
+    }
+
+    // ---------- the tent ----------
+    private void Stand(TentKind kind, Transform3D at)
+    {
+        AddChild(_tent = new TentModel { Name = "Tent", Kind = kind, Transform = at });
+        _tent.HasBed = _furnished.Contains(kind.Id);
+        _inside = false;
+        _tent.AddChild(new Interactable { Name = "BedUse", Position = kind.BedAt, AnchorHeight = 0.9f, Range = 2f, Enabled = () => _inside && !Sleeping, Act = UseBed,
+            Prompt = () => !HasBed ? $"Lay out the {kind.BedName} to sleep here" : InFight() ? "Can't sleep: a fight is near" : "Sleep until morning" });
+        _tent.AddChild(new Interactable { Name = "PackUp", Position = new(kind.Floor.X * 0.5f, 0f, kind.Floor.Y * 0.5f), Range = 1.5f, Enabled = () => !_inside && Pitching == null, Act = () => PackUp(),
+            Prompt = () => $"Pack up the {Lower(kind)}" });
+    }
+
+    private void UseBed()
+    {
+        if (HasBed) { Sleep(); return; }
+        _tent.HasBed = true;
+        _furnished.Add(Standing.Id);
+        Player.HitSounds.Play("card_hand", _tent.GlobalPosition, -4f, 0.8f);
+        Keep();
+    }
+
+    public bool PackUp()
+    {
+        if (Standing is not { } kind) return false;
+        if (kind.Pavilion ? World.Wagon.GlobalPosition.DistanceTo(_tent.GlobalPosition) > WagonReach + kind.Floor.Y * 0.5f : !Player.Pocket(PackKind.Named(kind.Id)))
+        {
+            Player.Flash(kind.Pavilion ? "Bring the wagon closer" : "No room in the pack");
+            return false;
+        }
+        Unveil(false);
+        _tent.QueueFree();
+        _tent = null;
+        Player.Found($"{kind.Name} packed up");
+        Keep();
+        return true;
+    }
+
+    private bool Holds(Vector3 global)
+    {
+        Vector3 at = _tent.ToLocal(global);
+        return Mathf.Abs(at.X) < Standing.Floor.X * 0.5f && Mathf.Abs(at.Z) < Standing.Floor.Y * 0.5f && at.Y > -0.5f && at.Y < Standing.Wall;
+    }
+
+    private void Unveil(bool on)
+    {
+        if (_inside == on) return;
+        _inside = on;
+        _tent.SeeThrough(on);
+        if (on) Player.Camera.Arm.AddExcludedObject(_tent.Body.GetRid()); else Player.Camera.Arm.RemoveExcludedObject(_tent.Body.GetRid());
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        foreach (var (id, roll) in _rolls) roll.Visible = !Player.Has(id) && Standing?.Id != id;
+        if (_tent != null) Unveil(Holds(Player.GlobalPosition));
+        if (Pitching == null) return;
+        if (Player.Ride != null || !Player.Classes.Self.IsAlive || (!Pitching.Pavilion && !Player.Has(Pitching.Id))) Cancel(); else Aim();
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        if (Pitching == null || GetTree().Paused || !e.IsActionPressed("ui_cancel")) return;
+        Cancel();
+        GetViewport().SetInputAsHandled();
+    }
+
+    // ---------- sleeping ----------
+    // Health, stamina and wounds are made good, and it is morning. False when it can't be done here
+    public bool Sleep()
+    {
+        if (Sleeping || !HasBed) return false;
+        if (InFight()) { Player.Flash("Can't sleep: a fight is near"); return false; }
+        Sleeping = true;
+        GetTree().Paused = true;
+        var night = new CanvasLayer { Name = "Night", Layer = 70, ProcessMode = ProcessModeEnum.Always };
+        var black = new ColorRect { Color = Colors.Black, Modulate = Colors.Transparent };
+        AddChild(night);
+        night.AddChild(black);
+        black.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var tween = night.CreateTween();
+        tween.TweenProperty(black, "modulate", Colors.White, Dark);
+        tween.TweenCallback(Callable.From(() => { Player.Classes.Self.Restore(); World.WakeTo(Segment.Morning); }));
+        tween.TweenInterval(Asleep);
+        tween.TweenProperty(black, "modulate", Colors.Transparent, Dark);
+        tween.TweenCallback(Callable.From(() => { night.QueueFree(); GetTree().Paused = Sleeping = false; Player.Flash("Morning. Rested and healed"); }));
+        return true;
+    }
+
+    // ---------- kept ----------
+    private void Keep() => OptionsStore.WriteSection(Section, new()
+    {
+        ["tent"] = Standing?.Id ?? "", ["at"] = _tent?.Position ?? Vector3.Zero, ["yaw"] = _tent?.Rotation.Y ?? 0f, ["beds"] = string.Join(",", _furnished),
+    });
+
+    private void Restore()
+    {
+        var saved = OptionsStore.ReadSection(Section);
+        if (saved.TryGetValue("beds", out var beds)) _furnished.UnionWith(beds.AsString().Split(',').Where(id => TentKind.Named(id) != null));
+        if (!saved.TryGetValue("tent", out var tent) || TentKind.Named(tent.AsString()) is not { } kind || !saved.TryGetValue("at", out var at) || !saved.TryGetValue("yaw", out var yaw)) return;
+        Stand(kind, new(new Basis(Vector3.Up, yaw.AsSingle()), at.AsVector3()));
+        // Never both in the pack and standing
+        Callable.From(() => { if (IsInsideTree() && Standing == kind && Player.Has(kind.Id)) Player.Discard(kind.Id); }).CallDeferred();
+    }
+
+    public override void _ExitTree()
+    {
+        if (Sleeping) GetTree().Paused = false;
+        if (!IsInstanceValid(Player)) return;
+        if (_inside && _tent != null) Player.Camera.Arm.RemoveExcludedObject(_tent.Body.GetRid());
+        _place?.QueueFree();
+    }
+}

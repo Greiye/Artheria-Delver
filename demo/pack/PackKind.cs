@@ -11,6 +11,7 @@ public sealed record PackKind(string Id, string Name, Vector2I Size, Func<Node3D
     public PackBag Bag { get; init; }
     public Armor Armor { get; init; }       // null for what isn't worn
     public string Note { get; init; } = "";
+    public TentKind Tent { get; init; }     // null for what isn't pitched
 
     public static readonly PackKind[] Weapons = [.. SteeredWeapon.All.Select(k => new PackKind(k.Id, k.Name, SizeOf(k.Id), () => Upright(k)) { Note = "For any fighting class: hold the draw button to choose it" })];
 
@@ -22,6 +23,12 @@ public sealed record PackKind(string Id, string Name, Vector2I Size, Func<Node3D
         new("orb_lidar", "Lidar Orb", Vector2I.One, () => Orb(new(0.3f, 1f, 0.5f))) { Note = "Without a class: on the second page of the weapon wheel" },
     ];
 
+    public static readonly PackKind[] Tents =
+    [
+        new(TentKind.Small.Id, TentKind.Small.Name, new(2, 2), () => TentModel.Rolled(TentKind.Small)) { Tent = TentKind.Small, Note = "Sleeps one. For open ground outside a town" },
+        new(TentKind.Traveller.Id, TentKind.Traveller.Name, new(4, 3), () => TentModel.Rolled(TentKind.Traveller)) { Tent = TentKind.Traveller, Note = "Sleeps one, with room to stand. For open ground outside a town" },
+    ];
+
     public static readonly PackKind[] Bags =
     [
         new("belt", "Belt", new(2, 1), PackGear.Belt) { Bag = new("waist", [PackPlace.LeftHip, PackPlace.RightHip]), Note = "A loop on each hip" },
@@ -30,7 +37,7 @@ public sealed record PackKind(string Id, string Name, Vector2I Size, Func<Node3D
         new("backpack", "Backpack", new(4, 4), PackGear.Backpack) { Bag = new("back", [PackPlace.Inside, PackPlace.Back, PackPlace.LeftSide, PackPlace.RightSide]), Note = "Room for much, and three things outside" },
     ];
 
-    private static readonly Dictionary<string, PackKind> ById = Weapons.Concat(Armors).Concat(Orbs).Concat(Bags).ToDictionary(k => k.Id);
+    private static readonly Dictionary<string, PackKind> ById = Weapons.Concat(Armors).Concat(Orbs).Concat(Tents).Concat(Bags).ToDictionary(k => k.Id);
     public static PackKind Named(string id) => ById.GetValueOrDefault(id ?? "");
 
     private static Vector2I SizeOf(string weapon) => weapon switch

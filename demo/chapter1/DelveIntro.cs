@@ -73,6 +73,7 @@ public partial class DelveIntro : Node3D
     public CameraShot Shot { get; private set; }
     public bool Collapsed => _terrace == null;          // the ledge on the second wall
     private ClimbingWall _terrace;
+    private Material _rubble;
     private Route _route;
     private float _crack = -1f;
     private readonly List<(Vector3 At, Node3D Bag)> _purses = new();
@@ -150,6 +151,7 @@ public partial class DelveIntro : Node3D
     public override void _ExitTree()
     {
         Dismiss();
+        LeaveMist();
         Night(false);
         if (!IsInstanceValid(Player)) return;
         Player.Motor.LimbClimbing = _limbs;
@@ -166,7 +168,8 @@ public partial class DelveIntro : Node3D
         var body = new StaticBody3D { Position = middle };
         body.SetMeta("surface", surface);
         body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
-        body.AddChild(SceneTuner.Box(size, TavernCampaign.Paint(color)));
+        if (_ruin == null) body.AddChild(SceneTuner.Box(size, TavernCampaign.Paint(color)));
+        else _ruin.Block(middle, size, surface switch { "wood" => _ruin.Wood, "grass" => _ruin.Rock, _ => _ruin.Masonry }, surface == "grass" ? 1.4f : 1f, 0.02f, shade: surface == "grass" ? 0.7f : 0.8f);
         AddChild(body);
         return body;
     }
@@ -315,13 +318,22 @@ public partial class DelveIntro : Node3D
     // Limb by limb up the first wall, over the gap in the colonnade, up the second or the quick way beside it, over the broken bridge, and the stairs
     private void TempleRuins()
     {
-        Block(-40f, 40f, -1f, 0f, 195f, 300f, new(0.27f, 0.33f, 0.2f), "grass");
-        AddChild(new ClimbingWall { Name = "FirstWall", Position = new(0f, 0f, 214f), Rotation = new(0f, Mathf.Pi, 0f), Map = FirstWall });
+        var place = new Node3D { Name = "Ruins" };
+        AddChild(place);
+        _ruin = new CaveKit(place, -0.9f, 11).Overgrown();
+        Color grass = new(0.27f, 0.33f, 0.2f);
+        Block(-10f, 40f, -1f, 0f, 195f, 300f, grass, "grass");
+        Block(-40f, -10f, -1f, 0f, 211f, 300f, grass, "grass");             // round the pool
+        Block(-40f, -30f, -1f, 0f, 195f, 211f, grass, "grass");
+        Block(-30f, -10f, -1f, 0f, 195f, 197f, grass, "grass");
+        Block(-30f, -10f, -1.4f, -0.8f, 197f, 211f, grass, "grass");
+        Block(-11.2f, -10f, -0.8f, -0.4f, 197f, 211f, Old);                 // a step to wade out by
+        AddChild(new ClimbingWall { Name = "FirstWall", Position = new(0f, 0f, 214f), Rotation = new(0f, Mathf.Pi, 0f), Map = FirstWall, Worn = true });
         foreach (float side in new[] { -1f, 1f }) Box(new(side * 7f, 2.9f, 214.8f), new(4f, 5.8f, 1.6f), Old);
         Block(-9f, 9f, 0f, 5.5f, 215.6f, 223f, Old);
         Block(-9f, 9f, 0f, 5.5f, 226.5f, 234.6f, Old);
         Block(5.6f, 6.6f, 5.2f, 5.5f, 223f, 226.5f, Plank, "wood");       // round the gap
-        AddChild(new ClimbingWall { Name = "SecondWall", Position = new(-2f, 5.5f, TerraceBack), Rotation = new(0f, Mathf.Pi, 0f), Thickness = 0.5f, Map = SecondWall });
+        AddChild(new ClimbingWall { Name = "SecondWall", Position = new(-2f, 5.5f, TerraceBack), Rotation = new(0f, Mathf.Pi, 0f), Thickness = 0.5f, Map = SecondWall, Worn = true });
         Block(3f, 9f, 5.5f, 8.9f, 230f, 234.6f, Stone);                    // for whoever can run up it
         Block(-9f, 9f, 5.5f, 11f, 234.6f, 241f, Old);
         Block(-2f, 2f, 10.6f, 11f, 241f, 242.3f, Stone);
@@ -353,6 +365,9 @@ public partial class DelveIntro : Node3D
             _purses.Add((at, bag));
         }
         _route = ClimbRoute();
+        Overgrow(_ruin);
+        _ruin.Finish();
+        (_rubble, _ruin) = (_ruin.Masonry, null);
 
         Shortcut("rope", new(-7.8f, 5.5f, 231.6f), "Climb the rope", new(-7.8f, 11.05f, 236f), "Rope climb");
         Shortcut("grapple", new(4f, 11f, 240f), "Swing across on the grapple", new(4f, 11.05f, 248.5f), "Grapple swing");
@@ -404,7 +419,7 @@ public partial class DelveIntro : Node3D
     private static readonly (Vector3 Foot, Vector3 Top)[] Burrows = [(new(6.6f, 0f, 213.2f), new(6.6f, 5.5f, 216.8f)), (new(-8.4f, 5.5f, 233.7f), new(-8.4f, 11f, 235.8f))];
 
     private void Terrace() => AddChild(_terrace = new ClimbingWall
-        { Name = "Terrace", Position = new(-2f, 5.5f, TerraceFront), Rotation = new(0f, Mathf.Pi, 0f), Size = new(10f, TerraceTop - 5.5f), Thickness = TerraceBack - TerraceFront, Map = LowWall });
+        { Name = "Terrace", Position = new(-2f, 5.5f, TerraceFront), Rotation = new(0f, Mathf.Pi, 0f), Size = new(10f, TerraceTop - 5.5f), Thickness = TerraceBack - TerraceFront, Map = LowWall, Worn = true });
 
     private Route ClimbRoute()
     {
@@ -460,7 +475,7 @@ public partial class DelveIntro : Node3D
         for (int i = 0; i < 12; i++)
         {
             float x = -6.4f + i % 6 * 1.75f, y = i < 6 ? 7.6f : 6.3f, side = 0.8f + i % 3 * 0.25f;
-            var chunk = new MeshInstance3D { Position = new(x, y, TerraceFront + 0.5f), Mesh = new BoxMesh { Size = new(1.5f, side, 0.9f), Material = TavernCampaign.Paint(Stone) } };
+            var chunk = new MeshInstance3D { Position = new(x, y, TerraceFront + 0.5f), Mesh = new BoxMesh { Size = new(1.5f, side, 0.9f), Material = _rubble } };
             AddChild(chunk);
             var fall = CreateTween().SetParallel();
             fall.TweenProperty(chunk, "position", new Vector3(x, 5.1f, TerraceFront - 0.6f - i % 4 * 0.5f), 0.55f + i % 3 * 0.1f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
@@ -487,6 +502,7 @@ public partial class DelveIntro : Node3D
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
+        MistLook();
         if (Now == Beat.Done) return;
         if (Now != Beat.Leaving && Mathf.Abs(At.X) > 90f) { Leave(); return; }       // gone elsewhere from the pause menu
         Things.On = Player.PropSpots?.On ?? true;
@@ -885,7 +901,7 @@ public partial class DelveIntro : Node3D
 
     private void Hint() => Task(Rest switch
     {
-        0 => "Climb. {jump} at the wall, then push where you want to go. Hold {limb_left_hand} or {limb_right_hand} to place a hand yourself. Green holds are good, red ones tire you",
+        0 => "Climb. {jump} at the wall, then push where you want to go. Hold {limb_left_hand} or {limb_right_hand} to place a hand yourself. Broad mossy stones hold well, thin cracked edges tire you",
         1 => "Jump the gap at a run, or take the plank on the left",
         2 => "Climb the second wall, and don't rest on the ledge. If you can run up walls, the block on the left is quicker" + (_loan.Contains("rope") ? ". Your rope reaches on the right" : ""),
         3 => "Jump the broken bridge, or climb down on the right and up again" + (_loan.Contains("grapple") ? ". The grapple reaches from the left" : ""),

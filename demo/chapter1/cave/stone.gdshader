@@ -7,6 +7,7 @@ uniform sampler2D moss_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform float scale = 0.3;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float normal_depth = 1.2;
+uniform float overgrown = 0.0;      // moss on the upright faces too
 uniform float water_y = -1000.0;
 varying vec3 wp;
 varying vec3 wn;
@@ -33,7 +34,7 @@ void fragment() {
 	n = normalize(n + bump);
 	col *= tint * COLOR.r;
 	float patchy = texture(moss_tex, wp.xz * 0.06 + wp.y * 0.045).g + texture(moss_tex, wp.zx * 0.21 + wp.y * 0.13).g * 0.5;
-	float moss = COLOR.g * smoothstep(0.45, 0.8, wn.y * 0.45 + patchy * 0.75);
+	float moss = COLOR.g * smoothstep(0.45, 0.8, wn.y * 0.45 + patchy * 0.75 + overgrown);
 	vec3 green = (texture(moss_tex, ux * 1.7).rgb * w.x + texture(moss_tex, uy * 1.7).rgb * w.y + texture(moss_tex, uz * 1.7).rgb * w.z) * vec3(0.42, 0.62, 0.34);
 	col = mix(col, green, moss * 0.9);
 	float up = wp.y - water_y;

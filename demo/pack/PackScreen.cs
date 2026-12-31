@@ -51,7 +51,7 @@ public partial class PackScreen : CanvasLayer
         if (e.IsActionPressed("ui_cancel") || e.IsActionPressed("pause")) { if (!View.LetGo()) _leaving = true; }
         else if (e.IsActionPressed("ui_accept")) View.Use();
         else if (Key(Godot.Key.R) || Pad(JoyButton.X)) View.TurnOrReturn();
-        else if (Key(Godot.Key.F) || Pad(JoyButton.Y)) View.Wear();
+        else if (Key(Godot.Key.F) || Pad(JoyButton.Y)) { if (View.Pitch()) _leaving = true; else View.Wear(); }
         else return;
         GetViewport().SetInputAsHandled();
     }
@@ -102,7 +102,7 @@ public partial class PackView : Control
 
     public override void _Ready()
     {
-        foreach (var kinds in new[] { PackKind.Weapons, PackKind.Armors, PackKind.Orbs })
+        foreach (var kinds in new[] { PackKind.Weapons, PackKind.Armors, PackKind.Orbs, PackKind.Tents })
             foreach (var kind in kinds) if (Player.Has(kind.Id)) _pictures[kind.Id] = Picture(kind);
     }
 
@@ -157,6 +157,15 @@ public partial class PackView : Control
         if (Lifted != null || Under is not { Armor: not null } kind) return;
         bool on = Worn(kind), done = Changing(() => on ? Player.TakeOff(kind) : Player.PutOn(kind));
         Say(done ? "change" : "back", done ? $"{kind.Name} {(on ? "taken off" : "put on")}" : "No room in the pack to change");
+    }
+
+    // Out of the pack and in front of the player, to choose where it goes. True when the pack is to close for it
+    public bool Pitch()
+    {
+        if (Lifted != null || Under is not { Tent: { } tent }) return false;
+        string why = OpenWorld.Now is { } world ? world.Camp.Begin(tent) : "There is nowhere to pitch it here";
+        if (why != null) Say("back", why);
+        return why == null;
     }
 
     private bool Worn(PackKind kind) => Player.Suit == kind || Player.Helmet == kind;
@@ -336,6 +345,7 @@ public partial class PackView : Control
         {
             if (about != null) hints.AddRange([$"{Button("A", "Enter")}  Lift", $"{Button("X", "R")}  Return to its rack"]);
             if (about?.Armor != null) hints.Add($"{Button("Y", "F")}  {(Worn(about) ? "Take off" : "Put on")}");
+            if (about?.Tent != null) hints.Add($"{Button("Y", "F")}  Pitch");
             hints.Add($"{Button("B", "Esc")}  Close");
         }
         Write(new(left, below + Square * 1.05f), string.Join("        ", hints), small, new(0.7f, 0.74f, 0.8f));

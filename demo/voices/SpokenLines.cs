@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -13,6 +14,17 @@ public static class SpokenLines
     public static string Key(string text) =>
         Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(string.Join(' ', Numbers.Replace(text, " ").Split((char[])null, StringSplitOptions.RemoveEmptyEntries)))))[..12].ToLowerInvariant();
     private static readonly Regex Numbers = new(@"\{\{.*?\}\}|[0-9]+");
+
+    // A line in one of our languages the way somebody hears it: the words they know in spoken English, the others in the language. Null unless all of it is recorded
+    public static AudioStream Of(Tongue tongue, Heard heard)
+    {
+        var clips = heard.Runs.Select(run => Of(tongue.Name, NameOf(run))).ToArray();
+        if (clips.Length == 0 || clips.Contains(null)) return null;
+        var whole = new AudioStreamPlaylist { Loop = false, FadeTime = 0f, StreamCount = clips.Length };
+        for (int i = 0; i < clips.Length; i++) whole.SetListStream(i, clips[i]);
+        return whole;
+    }
+    public static string NameOf((string Text, bool Foreign) run) => run.Foreign ? $"~{run.Text}" : run.Text;
 
     // Null when it has not been recorded
     public static AudioStream Of(string who, string text)

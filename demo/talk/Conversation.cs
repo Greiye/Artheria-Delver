@@ -108,7 +108,7 @@ public partial class Conversation : Node
     {
         if (Heard == null && Voice.Say(SpokenLines.Of(line.Character, line.Text))) Balloon.LettersPerSecond = Balloon.BodyText.Length / Voice.LastSeconds;
         if (Heard == null || Heard.Count == 0) return;
-        Voice.Say(Heard.Words, Heard.Question, _tongue.Voice);
+        if (!Voice.Say(SpokenLines.Of(_tongue, Heard))) Voice.Say(Heard.Words, Heard.Question, _tongue.Voice);
         Balloon.LettersPerSecond = Balloon.BodyText.Length / Voice.LastSeconds;
         float side = 60f * DialogueBalloon.TextScale;
         var row = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore };

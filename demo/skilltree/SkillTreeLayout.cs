@@ -27,13 +27,17 @@ public sealed class SkillTreeLayout
 
         // Which skills share a cluster: one wedge of the wheel has one on each road, and a big discipline two wedges
         var plots = new List<(string Discipline, List<NodeDef> Skills)[]>();
-        foreach (var d in disciplines)
+        // A few skills with nothing to improve in them, like a language, stay together, and three of a kind share a wedge: one on each road
+        bool Small(DisciplineDef d) => d.Nodes.Length <= 8 && d.Nodes.All(n => !_gains[n.Id].Any());
+        foreach (var d in disciplines.Where(d => !Small(d)))
         {
             int all = d.Nodes.Sum(n => 1 + _gains[n.Id].Count()), wedges = Math.Max(1, (int)MathF.Round(all / (float)PerWedge));
-            // A few skills with nothing to improve in them, like a language, stay together on the nearest road
-            var parts = d.Nodes.Length <= 8 && all == d.Nodes.Length ? [[.. d.Nodes], .. Enumerable.Range(1, Roads - 1).Select(_ => new List<NodeDef>())] : Share(d.Nodes, wedges * Roads);
+            var parts = Share(d.Nodes, wedges * Roads);
             for (int w = 0; w < wedges; w++) plots.Add([.. Enumerable.Range(0, Roads).Select(r => (d.Name, parts[r * wedges + w]))]);
         }
+
+        foreach (var three in disciplines.Where(Small).GroupBy(d => d.Type).SelectMany(t => t.Chunk(Roads)))
+            plots.Add([.. Enumerable.Range(0, Roads).Select(r => r < three.Length ? (three[r].Name, three[r].Nodes.ToList()) : (three[0].Name, new List<NodeDef>()))]);
 
         // The three roads
         float turn = MathF.Tau / plots.Count, start = -MathF.PI / 2f + turn / 2f;

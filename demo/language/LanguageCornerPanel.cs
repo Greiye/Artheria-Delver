@@ -238,6 +238,17 @@ public partial class LanguageCornerPanel : CanvasLayer
         var all = Buttons();
         var first = int.TryParse(_was, out int at) && at < all.Count && !all[at].Disabled ? all[at] : start ?? all.Find(b => !b.Disabled);
         if (first != null) Callable.From(() => { if (IsInstanceValid(first) && first.IsInsideTree()) first.GrabFocus(); }).CallDeferred();
+        Settle(first);
+    }
+
+    // A new page is far too long until its text knows how wide it is, and following the focus then ends at the bottom. From the top again once it has settled
+    private async void Settle(Button first)
+    {
+        var scroll = (ScrollContainer)_page.GetParent();
+        for (int i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!IsInstanceValid(scroll) || !scroll.IsInsideTree()) return;
+        scroll.ScrollVertical = 0;
+        if (IsInstanceValid(first) && first.HasFocus()) scroll.EnsureControlVisible(first);
     }
 
     // A word on a button: how it is written, and under it a line or two
@@ -536,8 +547,9 @@ public partial class LanguageCornerPanel : CanvasLayer
                 {
                     bool real = _voice.SpeakJapanese(phrase.Japanese);
                     Mastery.PhrasesHeard.Add(phrase.Japanese);
-                    _note = real ? "" : "No Japanese voice on this machine, so that was only a tone. The words above are the lesson.";
                     Save();
+                    if (real && _note == "") return;            // nothing new to show, so the page stays where it is
+                    _note = real ? "" : "This phrase has not been recorded yet.";
                     ShowLesson();
                 }, size: 18);
                 page.AddChild(Row(japanese, romaji, meaning, hear));

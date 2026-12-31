@@ -4,7 +4,7 @@ using Godot;
 using ParkourClasses;
 
 // Who comes along to the temple: a companion who climbs, fights and talks, and a dog. The story hasn't said who the companion is yet, so
-// the name and the lines are stand-ins. Text only, nothing is voiced.
+// the name and the lines are stand-ins. Their voice is recorded (demo/voices).
 public partial class Company : Node
 {
     public const string Kind = "Ranger", CompanionName = "Your companion";
@@ -17,6 +17,7 @@ public partial class Company : Node
 
     private readonly Queue<string> _lines = new();
     private Label _text;
+    private AudioStreamPlayer _voice;
     private float _left, _quiet;
 
     public static Company Join(DemoPlayer player)
@@ -37,6 +38,7 @@ public partial class Company : Node
 
         var layer = new CanvasLayer { Layer = 25 };
         AddChild(layer);
+        AddChild(_voice = new AudioStreamPlayer());
         layer.AddChild(_text = new Label { HorizontalAlignment = HorizontalAlignment.Center, AnchorLeft = 0.2f, AnchorRight = 0.8f, AnchorTop = 0.17f, AnchorBottom = 0.17f, AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = Control.MouseFilterEnum.Ignore });
         _text.AddThemeFontSizeOverride("font_size", (int)(22 * Chapter1Rules.TextScale));
         _text.AddThemeConstantOverride("outline_size", 8);
@@ -75,6 +77,10 @@ public partial class Company : Node
         // Low in the picture during a camera shot, else clear of the character and the readouts
         _text.AnchorTop = _text.AnchorBottom = Player.ProcessMode == ProcessModeEnum.Disabled ? 0.79f : 0.17f;
         _left = 1.6f + line.Length * 0.055f;
+        _voice.Stream = SpokenLines.Of("companion", line);
+        if (_voice.Stream == null) return;
+        _voice.Play();
+        _left = Mathf.Max(_left, (float)_voice.Stream.GetLength() + 0.3f);
     }
 
     public override void _ExitTree()

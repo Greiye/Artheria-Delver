@@ -58,16 +58,18 @@ public sealed class CampaignSkills
     }
 
     // The island teacher shows how elven is read. True the first time
-    public bool ShowElven()
+    public bool ShowElven() => Meet(SkillTreeData.ElvenTongue);
+    // Whoever is spoken to in a language knows of it from then on, and how it is written
+    public bool Meet(string language)
     {
-        if (SkillTreeData.Discipline(SkillTreeData.ElvenTongue) is not { } tongue || !State.Taught.Add(tongue.Name)) return false;
+        if (SkillTreeData.Discipline(language) is not { } tongue || !State.Taught.Add(tongue.Name)) return false;
         Give([tongue.Root]);
         return true;
     }
     // Words worked out with her cost nothing
     public void GiveWords(string group) => Give([SkillTreeData.Node(SkillTreeData.IdOfWords(group))]);
     public bool ReadsElven => State.Taught.Contains(SkillTreeData.ElvenTongue);
-    public bool KnowsWords(string group) => State.Owned.Contains(SkillTreeData.IdOfWords(group));
+    public bool KnowsWords(string group, string language = SkillTreeData.ElvenTongue) => State.Owned.Contains(SkillTreeData.IdOfWords(group, language));
 
     private void Give(IEnumerable<NodeDef> nodes)
     {

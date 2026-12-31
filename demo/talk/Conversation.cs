@@ -9,11 +9,17 @@ using ParkourDialogue;
 // hands with the words, and everything around them goes on. Lines come from a .dialogue file. A line may carry tags:
 //   [#mood=angry]        how it is said: TalkMotion.Moods
 //   [#show=longsword]    the camera goes to a thing instead. Things tells where that is
+//   [#tongue=orcish]     said in that language (demo/language/Tongue.cs). It is written in plain English, and the player hears the language and
+//                        reads the words they know in English and the others as they are said. What may be answered to it can hang on
+//                        State.KnowsLore("Orcish: Warnings"), which is there for every group of words that is known
 // Speakers are matched by the name in front of the line; whoever has nobody standing there is heard off camera.
 public partial class Conversation : Node
 {
     public DemoPlayer Player { get; init; }
     public Func<string, (Vector3 At, float Size)?> Things { get; init; }
+    public Func<string, string, bool> Knows { get; set; }   // the language and the group of words. What the player has learned, unless it is set
+    public Heard Heard { get; private set; }                // the line that is on, when it is in another language
+    public LanguageVoice Voice { get; private set; }
 
     public bool IsActive => Service.IsActive;
     public DialogueBalloon Balloon => Service.Balloon;
@@ -33,6 +39,9 @@ public partial class Conversation : Node
         Name = "Conversation";
         ProcessMode = ProcessModeEnum.Always;
         AddChild(Service = new DialogueService { WorldRuns = true });
+        AddChild(Voice = new LanguageVoice());
+        Knows ??= (tongue, group) => Player?.Learning?.KnowsWords(group, tongue) ?? true;
+        Service.Marks = Translate;
         Service.LineShown += Film;
         Service.Spoke += letter => _speaker?.Beat(letter);
         Service.Hushed += () => _speaker?.Rest();
@@ -66,6 +75,9 @@ public partial class Conversation : Node
             _turn = Mathf.Atan2(-way.X, -way.Z);
             AddChild(Camera = new TalkCamera { Name = "TalkCamera", Ignore = ignore, Far = Player.Camera.Camera.Far, Environment = Player.Camera.Camera.Environment });
         }
+        foreach (var tongue in Tongues.All)
+            foreach (string group in Elven.Groups)
+                if (Knows(tongue.Name, group)) state?.LearnLore($"{tongue.Name}: {group}");
         await Service.StartTalk(GD.Load<Resource>(file), cue, state);
         GiveBack();
         if (IsInstanceValid(this) && IsInsideTree()) then?.Invoke();
@@ -76,8 +88,39 @@ public partial class Conversation : Node
         if (_still != null && _with != null) Player.Rotation = new(0f, Mathf.LerpAngle(Player.Rotation.Y, _turn, 1f - Mathf.Exp(-6f * (float)delta)), 0f);
     }
 
+    private Tongue _tongue;
+
+    private string Translate(DialogueLine line)
+    {
+        Voice.Hush();
+        string tag = line.Tags.FirstOrDefault(t => t.StartsWith("tongue="));
+        (_tongue, Heard) = (null, null);
+        if (tag == null || !SystemRegistry.IsOn("languages")) return null;
+        _tongue = Tongues.Of(tag[7..]);
+        if (_tongue == null) { GD.PushError($"No language called {tag[7..]}"); return null; }
+        Player?.Learning?.Meet(_tongue.Name);
+        Heard = _tongue.Hear(line.Text, group => Knows(_tongue.Name, group));
+        return Heard.Marked(_tongue.Tint);
+    }
+
+    // The voice goes with the words as they come up. Another language stands over them the way it is written
+    private void SayIt(DialogueLine line)
+    {
+        if (Heard == null && Voice.Say(SpokenLines.Of(line.Character, line.Text))) Balloon.LettersPerSecond = Balloon.BodyText.Length / Voice.LastSeconds;
+        if (Heard == null || Heard.Count == 0) return;
+        Voice.Say(Heard.Words, Heard.Question, _tongue.Voice);
+        Balloon.LettersPerSecond = Balloon.BodyText.Length / Voice.LastSeconds;
+        float side = 60f * DialogueBalloon.TextScale;
+        var row = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("h_separation", 6);
+        foreach (var word in Heard.Words)
+            row.AddChild(word == null ? new Control { CustomMinimumSize = new(side * 0.3f, side) } : new GlyphArt { Tongue = _tongue, Word = word, Ink = new Color(_tongue.Tint), CustomMinimumSize = new(side, side) });
+        Balloon.Above(row);
+    }
+
     private void Film(DialogueLine line, bool answered)
     {
+        SayIt(line);
         string mood = "neutral";
         Shows = null;
         foreach (string tag in line.Tags)
@@ -106,6 +149,7 @@ public partial class Conversation : Node
 
     private void GiveBack()
     {
+        if (IsInstanceValid(Voice)) Voice.Hush();
         foreach (var one in _people.Values.Append(Hero)) if (IsInstanceValid(one)) one.Stop();
         _people.Clear();
         (_speaker, _with, Shows) = (null, null, null);

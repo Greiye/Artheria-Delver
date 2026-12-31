@@ -9,6 +9,7 @@ using System.Linq;
 //   Sentences: who, (not), does, what, and a question mark last.
 public sealed record GlyphWord(string Id, string Gloss, string Group, string Spoken)
 {
+    // A word that ends in a sound has it alone at the end, with ' ' for a vowel (no elven word does)
     public (string Consonant, char Vowel)[] Syllables { get; } = Elven.Split(Spoken);
 }
 
@@ -30,7 +31,7 @@ public static class Elven
         .. Group(Warnings, ("danger", "karasha"), ("not", "yeku"), ("free", "livae"), ("dark", "noru"), ("death", "morashu"), ("below", "duhe"), ("guard", "shakori"), ("sleep", "umasi")),
     ];
 
-    private static IEnumerable<GlyphWord> Group(string name, params (string Gloss, string Spoken)[] words) => words.Select(w => new GlyphWord(w.Gloss, w.Gloss, name, w.Spoken));
+    public static IEnumerable<GlyphWord> Group(string name, params (string Gloss, string Spoken)[] words) => words.Select(w => new GlyphWord(w.Gloss, w.Gloss, name, w.Spoken));
     private static readonly Dictionary<string, GlyphWord> _words = Words.ToDictionary(w => w.Id);
     private static readonly ILookup<string, GlyphWord> _groups = Words.ToLookup(w => w.Group);
     public static GlyphWord Word(string id) => _words.GetValueOrDefault(id);
@@ -43,6 +44,7 @@ public static class Elven
         foreach (char c in spoken)
             if ("aeiou".Contains(c)) { all.Add((held, c)); held = ""; }
             else held += c;
+        if (held != "") all.Add((held, ' '));
         return [.. all];
     }
 

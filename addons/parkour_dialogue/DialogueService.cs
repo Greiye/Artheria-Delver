@@ -16,6 +16,8 @@ public partial class DialogueService : Node
     public bool IsActive { get; private set; }
     public DialogueBalloon Balloon { get; private set; }
 
+    public Func<DialogueLine, string> Marks { get; set; }    // a line as BBCode where it isn't shown the way it is written, or null
+
     public event Action<DialogueLine, bool> LineShown;       // and whether it answers something the player just picked
     public event Action<char> Spoke;                         // letter by letter
     public event Action Hushed;                              // all of the line is there
@@ -46,7 +48,7 @@ public partial class DialogueService : Node
             {
                 var line = await DialogueManager.GetNextDialogueLine(resource, key, states);
                 if (line == null) break;
-                Balloon.ShowLine(line);
+                Balloon.ShowLine(line, Marks?.Invoke(line));
                 LineShown?.Invoke(line, chosen != null);
                 _choice = new TaskCompletionSource<string>();
                 chosen = await _choice.Task;

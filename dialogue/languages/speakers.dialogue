@@ -1,0 +1,41 @@
+~ orcish
+orc: Hello, stranger. I guard this door. Who are you? [#tongue=Orcish] [#mood=suspicious]
+~ orcish_ask
+orc: Talk. [#tongue=Orcish] [#mood=neutral]
+- "What are you guarding?"
+	orc: The queen has gold. It is below the temple. Do not seek it, or it is death. [#tongue=Orcish] [#mood=worried]
+	=> orcish_ask
+- "What should I look out for?" (needs the Orcish warnings) [if KnowsLore("Orcish: Warnings") /]
+	orc: Danger! The dark door is death. Open the door with the star. [#tongue=Orcish] [#mood=worried]
+	=> orcish_ask
+- "I'll be on my way."
+	orc: Go in peace, friend. Remember the star. [#tongue=Orcish] [#mood=pleased]
+=> END
+
+~ infernling
+infernling: Welcome. I give you gold, and you give me a stone. Yes? [#tongue=Infernling] [#mood=pleased]
+- "What else is in it?" (needs the Infernling warnings) [if KnowsLore("Infernling: Warnings") /]
+	infernling: You see the dark in it. If you open the stone, you are not free. [#tongue=Infernling] [#mood=surprised]
+- "I'd rather not."
+	infernling: Then farewell, child. We remember you. [#tongue=Infernling] [#mood=suspicious]
+=> END
+
+~ halfling
+halfling: Hello, hello, friend! Welcome! Talk with us, and we give you water. [#tongue=Halfling] [#mood=pleased]
+halfling: There is a door below the tree. My children sleep there, so please, not a light! [#tongue=Halfling] [#mood=neutral]
+=> END
+
+~ beastmen
+beastman: Stranger. I see you. You go below the trees, and you do not see me. [#tongue=Beastmen] [#mood=suspicious]
+beastman: Give us water and we are friends. Seek our children and it is death. [#tongue=Beastmen] [#mood=angry]
+=> END
+
+~ giant
+giant: Who is there? I was asleep, below the stone. [#tongue=Giant] [#mood=surprised]
+giant: I remember the stars. I remember my friends. They are not here now. [#tongue=Giant] [#mood=thinking]
+=> END
+
+~ elven
+elf: Peace, stranger. The light of the stars is with you. [#tongue=Elven] [#mood=pleased]
+elf: Do you seek the temple? The guard sleeps in the dark. Go below, and do not open the stone. [#tongue=Elven] [#mood=worried]
+=> END

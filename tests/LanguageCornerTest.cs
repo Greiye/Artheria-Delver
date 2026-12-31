@@ -94,7 +94,7 @@ public partial class LanguageCornerTest : Node
         var first = SkillTreeData.Beside(tongue.Root).First(n => n.Discipline == tongue.Name);
         Check("Words beside it can be learned for a point", SkillTreeData.Buy(c.State, first.Id) && c.State.Points == 4 && c.KnowsWords(first.Id.Split('.')[1]), first.Id);
         while (tongue.Nodes.FirstOrDefault(n => SkillTreeData.CanBuy(c.State, n, out _)) is { } n) SkillTreeData.Buy(c.State, n.Id);
-        Check("All five for five points", Elven.Groups.All(c.KnowsWords) && c.State.Points == 0, $"{c.State.Points} left");
+        Check("All five for five points", Elven.Groups.All(g => c.KnowsWords(g)) && c.State.Points == 0, $"{c.State.Points} left");
         c = new();
         c.ShowElven(); c.GiveWords(Elven.Things);
         Check("Worked out with her they cost nothing", c.KnowsWords(Elven.Things) && !c.KnowsWords(Elven.People));
@@ -200,6 +200,18 @@ public partial class LanguageCornerTest : Node
         Check("A sentence is said whole", voice.LastSeconds > one * 2.5f, $"{one:0.00} s, then {voice.LastSeconds:0.00} s");
         panel.ShowLesson();
         Check("Lesson page shows and counts a session", panel.View == "lesson" && panel.Mastery.LessonSessions == 3);
+        GetWindow().Size = new(1152, 648);
+        panel.ShowLesson();
+        await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
+        var scroll = panel.FindChildren("*", "ScrollContainer", true, false).Cast<ScrollContainer>().Last();
+        Check("The lesson opens at its top", scroll.ScrollVertical == 0 && scroll.GetVScrollBar().MaxValue > scroll.Size.Y, $"{scroll.ScrollVertical} of {scroll.GetVScrollBar().MaxValue}");
+        var hear = scroll.FindChildren("*", "Button", true, false).Cast<Button>().Where(b => b.Text == "Hear it").ToArray();
+        hear[5].GrabFocus();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        int stood = scroll.ScrollVertical;
+        hear[5].EmitSignal(BaseButton.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
+        Check("A phrase is heard and the page stays where it is", voice.Speaking && IsInstanceValid(scroll) && scroll.ScrollVertical == stood && hear[5].HasFocus());
         panel.ShowKana();
         Check("Kana page shows", panel.View == "kana");
         panel.Close();

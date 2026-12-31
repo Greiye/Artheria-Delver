@@ -114,6 +114,7 @@ jobs:
           - hit_impact_test
           - idle_test
           - jiu_jitsu_test
+          - language_corner_test
           - level_test
           - lines_test
           - liquids_test

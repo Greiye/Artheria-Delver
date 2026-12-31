@@ -123,9 +123,9 @@ public static class SystemCards
                 () => BasketballKit.Rules.HoopCamera ? 1 : 0, v => BasketballKit.Rules.HoopCamera = v > 0.5)]),
         new("wip-professions", "WIP professions", "Sword-rider and Literal Trickster in the fenced WIP bay in the training range. Never in the dungeon. Off, the bay is not built.",
             ["classes"], [], Restart: true, Locked: false, DefaultOn: true, []),
-        new("languages", "Languages", "The island teacher at her corner table in the tavern: a glyph puzzle to chat in, and Japanese lessons. Just for fun, nothing hangs on it. Off, she is never made.",
+        new("languages", "Languages", "The island teacher at her corner table in the tavern: elven to work out and talk in, and Japanese lessons. Elven is in the skill tree too, and a stone before the temple is written in it. Off, neither she nor the stone is made.",
             ["dialogue", "chapter1"], [], Restart: true, Locked: false, DefaultOn: true,
-            [S("languages.mode", "Teacher speaks (1 glyphs, 2 Japanese, 3 both)", 1, 3, 1,
+            [S("languages.mode", "Teacher speaks (1 elven, 2 Japanese, 3 both)", 1, 3, 1,
                 () => LanguageCornerRules.ModeSetting, v => LanguageCornerRules.ModeSetting = v)]),
     ];
 

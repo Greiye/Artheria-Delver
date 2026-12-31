@@ -34,6 +34,9 @@ Lights: at most one shadowed daylight shaft per open area, everything else shado
 These caves use smooth, realistic textures, not the 32 texel Delta atlas, to match the reference pictures.
 Stills: `res://tests/cave_shots.tscn -- out=/tmp/shots` (add `walk=2` with `--write-movie` for a clip).
 
+The standing stone on the disc is written in elven (`ElvenStone`, words in `demo/language/Elven.cs`). It hints at the way on and nothing hangs on it.
+It is there with the Languages system on. Read with the interact button: as much as the character knows, from the island teacher or the skill tree.
+
 Limited sight (`Chapter1Sight.cs`): from Floor 2 down the world goes black past the torch, 18 m full and 6 m burnt
 out, counted from the character. Depth fog on a copy of the map's environment and on the caves' own air, no extra pass; the camera's far plane
 comes in to 80 m. Brazier embers and the flare ignore the fog. Floor 1 is sunlit and unlimited; the ascent widens

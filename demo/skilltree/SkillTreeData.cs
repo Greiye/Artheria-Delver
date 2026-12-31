@@ -52,7 +52,7 @@ public sealed class SkillTreeState
 public static class SkillTreeData
 {
     public const int RespecWindow = 5;
-    public const string Movement = "Movement", Climbing = "Climbing", Parkour = "Parkour", Freerunning = "Free-running";
+    public const string Movement = "Movement", Climbing = "Climbing", Parkour = "Parkour", Freerunning = "Free-running", Languages = "Languages", ElvenTongue = "Elven";
     public const float GainStep = 0.03f;                            // what one gain adds: 3%
     public const int AttributePoints = 12;                          // of each attribute, which takes a normal 8 to the most there is, 20
 
@@ -86,7 +86,7 @@ public static class SkillTreeData
         ["Grappler"] = "a wrestling coach", ["Jiu-Jitsu Fighter"] = "a jiu-jitsu professor", ["Luchador"] = "a masked luchador",
         ["Ranger"] = "a ranger", ["Gunslinger"] = "a gunslinger", ["Trapper"] = "a trapper", ["Tinkerer"] = "a tinkerer", ["Generalist"] = "a jack of all trades",
         ["Wizard"] = "a wizard", ["Sorcerer"] = "a sorcerer", ["Cartomancer"] = "a fortune teller", ["Bard"] = "a bard",
-        ["Sword-rider"] = "a sword-rider", ["Literal Trickster"] = "a trickster",
+        ["Sword-rider"] = "a sword-rider", ["Literal Trickster"] = "a trickster", [ElvenTongue] = "the island teacher in the tavern",
     };
 
     // What comes with a class from the start, where it isn't a first blow, a guard and a way out of the way
@@ -154,8 +154,20 @@ public static class SkillTreeData
         foreach (var type in SkillBook.ByType(skills).OrderBy(t => t.Key == SkillBook.NonCombat ? 0 : 1))
             foreach (var of in type.GroupBy(s => s.Class))
                 all.Add(Of(of.Key, type.Key == SkillBook.NonCombat ? Movement : type.Key, Skills([.. of])));
+        if (!LeftOut.Contains(ElvenTongue)) all.Add(Of(ElvenTongue, Languages, [.. Tongue().Where(n => !LeftOut.Contains(n.Id))]));
         // Where the first of them is left out, the next one is what the trainer shows
         return [.. all.Where(d => d.Nodes.Length > 0).Select(d => d.Root.Kind == NodeKind.Root ? d : d with { Nodes = [d.Root with { Kind = NodeKind.Root }, .. d.Nodes[1..]] })];
+    }
+
+    public static string IdOfWords(string group) => $"{ElvenTongue}.{group}";
+
+    // A language: how to read it aloud, then its words, a group at a time (language/Elven.cs)
+    private static IEnumerable<NodeDef> Tongue()
+    {
+        yield return new NodeDef($"{ElvenTongue}.Script", ElvenTongue, NodeKind.Root, "Elven script", "Read elven writing aloud, wherever it stands. What it means takes the words.", []);
+        foreach (string group in Elven.Groups)
+            yield return new NodeDef(IdOfWords(group), ElvenTongue, NodeKind.Skill, group,
+                $"Read and speak {string.Join(", ", Elven.Of(group).Select(w => w.Gloss))}.\nOr work them out with the island teacher, for no points.", [$"{ElvenTongue}.Script"]);
     }
 
     // One that MoveSet has and Roots doesn't yet hangs on its set's first

@@ -26,7 +26,7 @@ public partial class SkillTreeScreen : Control
     private static readonly Dictionary<string, Color> TypeColors = new()
     {
         [SkillTreeData.Movement] = new(0.35f, 0.78f, 0.88f), ["Strikers"] = new(0.92f, 0.48f, 0.36f), ["Grapplers"] = new(0.9f, 0.66f, 0.3f), ["Weapons"] = new(0.78f, 0.8f, 0.9f),
-        ["Ranged and gadgets"] = new(0.5f, 0.82f, 0.45f), ["Magic"] = new(0.7f, 0.55f, 0.95f), [SkillTreeData.Core.Type] = new(0.95f, 0.8f, 0.35f), [SkillTreeData.Attributes.Type] = new(0.92f, 0.66f, 0.28f),
+        ["Ranged and gadgets"] = new(0.5f, 0.82f, 0.45f), ["Magic"] = new(0.7f, 0.55f, 0.95f), [SkillTreeData.Languages] = new(0.55f, 0.9f, 0.78f), [SkillTreeData.Core.Type] = new(0.95f, 0.8f, 0.35f), [SkillTreeData.Attributes.Type] = new(0.92f, 0.66f, 0.28f),
     };
     private static readonly Color Gold = new(0.95f, 0.8f, 0.35f), Pale = new(0.75f, 0.78f, 0.85f), Dark = new(0.015f, 0.018f, 0.02f), Good = new(0.5f, 0.95f, 0.55f), Bad = new(0.98f, 0.6f, 0.5f);
     private static readonly Color Moss = new(0.3f, 0.52f, 0.3f), Green = new(0.42f, 0.98f, 0.45f), Cyan = new(0.35f, 0.88f, 1f), Amber = new(0.92f, 0.66f, 0.28f), Grey = new(0.42f, 0.45f, 0.44f);

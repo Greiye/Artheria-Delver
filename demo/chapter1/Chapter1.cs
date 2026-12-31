@@ -73,6 +73,7 @@ public partial class Chapter1 : Node3D
         Tier = Chapter1Rules.Tier.Great;
         Loan = Chapter1Rules.Loan(Tier);
         Player.Learning.ReachedAlready(Part switch { 2 => "dealbreaker", 3 => "artifact", _ => "guardian" });
+        if (SystemRegistry.IsOn("languages")) Player.Learning.ShowElven();
         if (Part == 2)
         {
             _intro = DelveIntro.Open(Player, this, climbOnly: true);

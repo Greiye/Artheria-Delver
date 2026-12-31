@@ -212,6 +212,7 @@ public partial class Chapter1
         kit.Glow(new(9f, 5f, -26f), new(0.35f, 0.55f, 0.62f), 1.8f, 18f, 0.2f);
         kit.Drift(new(0, 7f, -8), new(4.5f, 7f, 4.5f), 160, 9f, 0.05f, new(0.9f, 1f, 0.9f, 0.55f), 0.12f);
         CavernTrap(kit);
+        if (SystemRegistry.IsOn("languages")) ElvenStone(kit);
         kit.Finish();
 
         Prop("ruin-pedestal.glb", new(0, 0, -5));
@@ -219,6 +220,30 @@ public partial class Chapter1
         AddChild(new OmniLight3D { Position = new(0, 2.5f, -5), LightColor = new(0.2f, 0.9f, 0.85f), OmniRange = 8f, LightEnergy = 1.2f });
         Label("The treasure (it hums like a battery)", new(2.6f, 1.6f, -3.4f), new(0.6f, 1f, 0.95f));
     }
+
+    // A standing stone on the disc, on the left of the way to the artifact, with elven cut into its face (language/Elven.cs)
+    private void ElvenStone(CaveKit kit)
+    {
+        Vector3 at = new(-3.6f, 0f, -8.6f), turn = new(0f, 0.42f, 0f);
+        kit.Block(at + Vector3.Up * 0.12f, new(2.3f, 0.3f, 1f), solid: true, moss: 0.9f, turn: turn, wear: 0.05f);
+        kit.Block(at + Vector3.Up * 1.45f, new(1.9f, 2.5f, 0.36f), solid: true, moss: 0.35f, turn: turn, wear: 0.02f);
+        var page = new SubViewport { Name = "ElvenWriting", Size = new(640, 832), TransparentBg = true, Disable3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once };
+        var ink = new Control { Size = page.Size };
+        ink.Draw += () => ElvenScript.DrawLines(ink, new Rect2(24f, 16f, 592f, 800f), [.. Elven.TempleStone.Select(l => l.Line)], Colors.White);
+        page.AddChild(ink);
+        _upper.AddChild(page);
+        var basis = Basis.FromEuler(turn);
+        _upper.AddChild(new MeshInstance3D
+        {
+            Name = "ElvenStone", Transform = new(basis * new Basis(Vector3.Up, Mathf.Pi), at + Vector3.Up * 1.5f - basis.Z * 0.2f), Mesh = new QuadMesh { Size = new(1.6f, 2.08f) }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new(0.55f, 0.95f, 0.75f), AlbedoTexture = page.GetTexture(), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            },
+        });
+        Use("ElvenStoneRead", at - basis.Z * 0.5f, () => "Read the stone", 2.6f, () => Now == Phase.Floor1 && !IsInstanceValid(Reading), () => Reading = LanguageCornerPanel.Read(this, Player, Elven.TempleStone));
+    }
+    public LanguageCornerPanel Reading { get; private set; }
 
     private void BuildTempleFront(CaveKit kit)
     {

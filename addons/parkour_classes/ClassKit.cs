@@ -131,7 +131,7 @@ public abstract partial class ClassKit
     protected bool Ready(string key) => CooldownLeft(key) <= 0f;
     protected float CooldownLeft(string key) => _cooldowns.GetValueOrDefault(key);
     protected float InTempo(float dt) => Striker.InTempo(dt);      // for whatever counts the seconds between blows
-    protected void Cool(string key, float seconds) => _cooldowns[key] = seconds;
+    protected void Cool(string key, float seconds) => _cooldowns[key] = seconds / (1f + Self.Gained(Gain.Speed));
 
     // In a mix only some of its buttons are its own, and perhaps not where the class has them. Null when it stands alone
     internal MixKit Mix { get; set; }
@@ -189,6 +189,7 @@ public abstract partial class ClassKit
     {
         if (_presses.GetValueOrDefault(action) <= 0f) return false;
         Forget(SlotOf(action).GetValueOrDefault());
+        Self.Using = SlotOf(action) is { } home ? (Definition.Name, home) : null;
         Mix?.Acted(this);
         return true;
     }
@@ -233,6 +234,7 @@ public abstract partial class ClassKit
     internal bool TryDuck()
     {
         if (!Ready("dodge")) return false;
+        Self.Using = null;
         Host.Strain();
         Striker.Cancel();
         Host.Sword.Cancel();
@@ -252,7 +254,9 @@ public abstract partial class ClassKit
         foreach (var action in Actions)
         {
             float was = _presses.GetValueOrDefault(action.Name);
-            _presses[action.Name] = JustPressed(action.Name) ? Memory : was - dt;
+            bool now = JustPressed(action.Name);
+            if (now) Self.Using = (Definition.Name, action.Slot);       // also for what is held first and goes off later
+            _presses[action.Name] = now ? Memory : was - dt;
             // Nothing took it up
             if (was > 0f && _presses[action.Name] <= 0f && !Choosing && Why(action.Name) is { Length: > 0 } why) Host.Say(why);
         }
@@ -356,6 +360,7 @@ public abstract partial class ClassKit
     {
         Vector3 from = Host.Chest + Self.Facing * 0.45f, way = (Host.AimPoint(from, speed, gravity) - from).Normalized().Rotated(Vector3.Up, Mathf.DegToRad(aside));
         Host.StayInCombat();
+        hit = Self.Better(hit);
         return Projectile.Fire(new Projectile
         {
             Source = Self, Velocity = way * speed, Gravity = gravity, Hit = hit with { Ranged = true }, Thickness = Mathf.Max(0.12f, size), Pierces = pierces, Homing = homing, HomesOn = homing == Host.Target ? Host.Called : null, HomesSpot = homing == Host.Target ? Host.Spot : AimSpot.Middle, Trail = color,
@@ -375,6 +380,7 @@ public abstract partial class ClassKit
     protected List<Combatant> Blast(Vector3 at, float radius, HitInfo hit, Color color, float arc = 7f, Action<Combatant> each = null, float volume = -4f)
     {
         Host.StayInCombat();
+        hit = Self.Better(hit);
         var host = Self.Body.GetParent();
         if (arc > 6.2f) CombatFx.Ring(host, at, radius, color);
         else for (int i = -2; i <= 2; i++) CombatFx.Beam(host, at, at + Self.Facing.Rotated(Vector3.Up, arc * 0.25f * i) * radius, color, 0.35f, 0.07f);

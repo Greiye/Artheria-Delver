@@ -8,12 +8,17 @@ public partial class DemoPlayer
 {
     public CampaignSkills Learning { get => _learning; set { _learning = value; Relearn(); } }
     private CampaignSkills _learning;
+    private readonly System.Collections.Generic.Dictionary<(string, PadSlot), string> _ids = new();
 
     // Whoever has a class has at least its first steps, however they came by it
     public void Relearn()
     {
         if (Loadout != null) _learning?.Hand(Loadout.Class);
         (Classes.Learned, Motor.Learned) = (_learning?.Skills, _learning?.Moves);
+        Classes.Self.Gains = _learning == null ? null : (skill, gain) => _learning.Gained(skill.Class == Combatant.Steered ? SkillTree.SkillTreeData.Core.Root.Id : _ids.TryGetValue(skill, out var id) ? id : _ids[skill] = $"{skill.Class}.{skill.Home}", gain);
+        Motor.Practice = _learning == null ? null : move => _learning.Gained(SkillTree.SkillTreeData.IdOf(move), Gain.Stamina);
+        foreach (var stat in AllStats) Classes.Self.Stats.Learned[stat] = _learning?.Added(stat.ToString()) ?? 0;
+        Motor.Agility.Learned = _learning?.Added("Agility") ?? 0;
     }
 
     // What the class can do so far, for a task line. Null where nothing has to be learned

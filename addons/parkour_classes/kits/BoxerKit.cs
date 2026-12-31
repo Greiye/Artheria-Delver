@@ -30,6 +30,7 @@ public class BoxerKit : MonkKit
     public void Punch(Strike strike, float drawn = 0f, float pace = 1f)
     {
         if (!Host.LimbsOut || !strike.Boxing) { Striker.Begin(strike); return; }
+        strike = Self.Better(strike);
         var kind = strike.Clip == null || strike.Clip.Contains("hook") ? PunchKind.Hook : strike.Clip.Contains("uppercut") ? PunchKind.Uppercut : PunchKind.Cross;
         string fists = strike.Weapon ?? Fists;
         float wind = Host.Pad != null ? strike.WindUp * Shown + ShownMore : strike.WindUp, all = CombatTempo.Heavier(wind) * (Striker.Familiarity?.Time(fists) ?? 1f), swing = Mathf.Min(all * 0.6f, 0.24f);

@@ -297,7 +297,7 @@ public partial class ParkourMotor
         bool up = _handstandTurn >= Mathf.Pi - 0.01f && _handstandOut == 0f;
         if (up)
         {
-            Tire(HandstandTire * dt);
+            Tire(HandstandTire * dt * Eased(Maneuver.Handstand));
             if (FlipPressed || JumpPressed) _handstandOut = 1f;
             else if (Input.IsActionJustPressed(SlideAction) || UseStamina && Stamina <= 0f || !Fits(Body.GlobalPosition)) _handstandOut = -1f;
         }

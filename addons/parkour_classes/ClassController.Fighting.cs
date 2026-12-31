@@ -127,7 +127,7 @@ public partial class ClassController
         if (_shoveWaits > 0f)
         {
             _shoveWaits -= dt;
-            if (CanAct) { _shoveWaits = 0f; StayInCombat(); Self.Guarding = false; Striker.Begin(FighterKit.Shove); }
+            if (CanAct) { _shoveWaits = 0f; StayInCombat(); Self.Guarding = false; Self.Using = null; Striker.Begin(FighterKit.Shove); }
         }
         if (_stepHeld < 0f) return;
         if (!Down(PadSlot.RB) || !Motor.IsDashing || Self.Stunned > 0f) { _stepHeld = -1f; return; }

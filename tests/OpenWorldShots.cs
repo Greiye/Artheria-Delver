@@ -101,7 +101,11 @@ public partial class OpenWorldShots : OpenWorldProbe
             yard.Garage.TakeOff("tubes"); await Frames(100); await Shot("g_garage_6_bolts");
             await Until(() => !yard.Garage.IsWorking, 20f); await Frames(30); await Shot("g_garage_7_off");
             yard.Garage.TakeOff("brake_fl"); await Until(() => !yard.Garage.IsWorking, 20f); yard.Garage.Select("brake_fl"); await Frames(60); await Shot("g_garage_8_brake");
+            state.Make("chimney", 1); state.Make("boiler", 1); state.Make("smokebox", 2); state.Make("engine", 2); state.Make("wheel_fl", 2);
+            yard.Garage.Choose(2); await Frames(5); await Shot("g_garage_9_tiers");
+            foreach (string id in state.FittingPlan()) state.Fit(id);
             yard.Garage.Close(true);
+            await Shot("g_garage_tiers_on_it", WagonYard.Stand + new Vector3(-4.2f, 2.2f, -5f), WagonYard.Stand + new Vector3(0f, 1.2f, -0.6f));
         }
         if (Wants("w_wagon"))
         {

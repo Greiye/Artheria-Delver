@@ -12,10 +12,11 @@ public partial class GaragePanel : CanvasLayer
     public Garage Garage { get; init; }
 
     private readonly Dictionary<string, (Button Row, Label Mark)> _rows = new();
-    private readonly List<Button> _views = [];
+    private readonly List<Button> _views = [], _tiers = [];
     private ScrollContainer _scroll;
-    private Label _overall, _money, _title, _state, _about, _note, _hints;
+    private Label _overall, _money, _title, _state, _about, _note, _hints, _made, _gains;
     private Button _lift, _turn, _refit, _work, _mend, _new;
+    private Control _choice;
     private ProgressBar _bar;
     private PanelContainer _card;
     private float _noteLeft;
@@ -77,10 +78,26 @@ public partial class GaragePanel : CanvasLayer
         _title = Text(card, 20, Ink);
         _state = Text(card, 15, Lit);
         card.AddChild(_bar = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new(0f, 6f) });
+        _made = Text(card, 15, Ink);
         _about = Text(card, 15, Dim);
-        foreach (var label in new[] { _title, _state, _about }) (label.AutowrapMode, label.CustomMinimumSize) = (TextServer.AutowrapMode.WordSmart, new(270f, 0f));
+        foreach (var label in new[] { _title, _state, _made, _about }) (label.AutowrapMode, label.CustomMinimumSize) = (TextServer.AutowrapMode.WordSmart, new(270f, 0f));
         _work = Press(card, "", Work);
         _mend = Press(card, "", () => Garage.Mend(Garage.Selected));
+        var choice = Column(card, 6);
+        _choice = choice;
+        Text(choice, 13, Dim).Text = "A new part of";
+        var tiers = new HBoxContainer();
+        choice.AddChild(tiers);
+        for (int i = 0; i < PartTier.All.Count; i++)
+        {
+            int tier = i;
+            var button = Press(tiers, PartTier.All[i].Name, () => Garage.Choose(tier));
+            button.ToggleMode = true;
+            button.AddThemeColorOverride("font_color", PartTier.All[i].Ink);
+            _tiers.Add(button);
+        }
+        _gains = Text(choice, 14, Dim);
+        (_gains.AutowrapMode, _gains.CustomMinimumSize) = (TextServer.AutowrapMode.WordSmart, new(270f, 0f));
         _new = Press(card, "", () => Garage.MakeNew(Garage.Selected));
 
         var foot = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, GrowVertical = Control.GrowDirection.Begin };
@@ -126,6 +143,7 @@ public partial class GaragePanel : CanvasLayer
             mark.Text = on ? $"{parts.Now(id) * 100f:0}%" : "Off";
             mark.Modulate = chosen ? new(0.1f, 0.06f, 0.03f) : on ? WagonXray.ColorOf(parts.Now(id)) : new(0.45f, 0.75f, 1f);
             row.SetPressedNoSignal(chosen);
+            row.AddThemeColorOverride("font_color", PartTier.All[parts.Tier(id)].Ink);
         }
         int missing = parts.Missing.Count();
         (_refit.Visible, _refit.Text) = (missing > 0, missing == 1 ? "Refit the missing part" : $"Refit all {missing} parts");
@@ -135,10 +153,14 @@ public partial class GaragePanel : CanvasLayer
         bool fitted = parts.Fitted(id_), prices = parts.Charge != null;
         var info = WagonParts.All[id_];
         (_title.Text, _about.Text, _state.Text) = (info.Label, info.About, $"{parts.Now(id_) * 100f:0}%, {(fitted ? "on the wagon" : "on the bench")}");
-        _mend.Visible = _new.Visible = !fitted;
+        int tier = parts.Tier(id_);
+        (_made.Text, _made.Modulate) = ($"{PartTier.All[tier].Name}. {WagonParts.Says(id_, tier)}", PartTier.All[tier].Ink);
+        _mend.Visible = _new.Visible = _choice.Visible = !fitted;
+        for (int i = 0; i < _tiers.Count; i++) _tiers[i].SetPressedNoSignal(i == Garage.Choice);
+        _gains.Text = WagonParts.Says(id_, Garage.Choice);
         _mend.Disabled = !parts.CanRepair(id_);
         _mend.Text = !_mend.Disabled ? $"Mend to {parts.RepairLimit(id_) * 100f:0}%{(prices ? $"   {parts.RepairCost(id_)} gold" : "")}" : parts.Now(id_) > 0.9f ? "Needs no mending" : "Past mending";
-        _new.Text = $"New part{(prices ? $"   {info.Price} gold" : "")}";
+        _new.Text = $"New {PartTier.All[Garage.Choice].Name.ToLower()} part{(prices ? $"   {WagonCondition.Price(id_, Garage.Choice)} gold" : "")}";
         int others = fitted ? parts.RemovalPlan(id_).Count - 1 : 0;
         _work.Text = Garage.IsWorking ? "Stop" : !fitted ? "Fit" : others == 0 ? "Take off" : $"Take off, with {others} in the way";
         Progress();

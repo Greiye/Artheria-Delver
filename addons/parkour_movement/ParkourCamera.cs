@@ -21,7 +21,8 @@ public partial class ParkourCamera : Node3D
     [Export] public float MomentumFov { get; set; } = 6f;       // degrees added at full momentum
     [Export] public float SprintFov { get; set; } = 10f;        // degrees added while sprinting
     [Export] public float SprintLens { get; set; } = 0.14f;     // fisheye while sprinting
-    [Export] public float AimZoom { get; set; } = 14f;          // degrees taken off while aiming
+    [Export] public float AimZoom { get; set; } = 14f;          // degrees taken off a wide view while aiming, less off a narrow one
+    [Export] public float TightFov { get; set; } = 65f;         // the widest the lens opens when a wall or a small room pushes the camera in
     [Export] public bool SpeedEffects { get; set; } = true;     // off: the view keeps its width and shape, for anyone it makes sick
     [Export] public bool ShowBodyInFirstPerson { get; set; } = true;    // hides only the head, and carries the camera on the upper body
     [Export] public bool FirstPersonTilt { get; set; } = true;          // turn the view with the body in flips, rolls and ragdolls
@@ -41,9 +42,9 @@ public partial class ParkourCamera : Node3D
 
     private static Pose PoseFor(CameraView view) => view switch
     {
-        CameraView.OverShoulder => new Pose(1.6f, 0.5f, 1.6f, 65f, -Steepest, Steepest),
+        CameraView.OverShoulder => new Pose(1.6f, 0.5f, 1.65f, 45f, -Steepest, Steepest),
         CameraView.FirstPerson => new Pose(0f, 0f, 1.65f, 85f, -Steepest, Steepest),
-        _ => new Pose(4f, 0.5f, 1.6f, 75f, -Steepest, Steepest),
+        _ => new Pose(4.4f, 0.5f, 1.75f, 45f, -Steepest, Steepest),      // any closer and a level view cuts off the feet
     };
 
     private const float Steepest = 1.55f;       // all but straight up or down, so that the view always has a right way up
@@ -180,12 +181,14 @@ public partial class ParkourCamera : Node3D
         float side = ClearSide(Mathf.Lerp(_now.Side, Mathf.Min(_now.Side, IndoorSide), Enclosed));
         _side = side < _side ? side : Mathf.Lerp(_side, side, 1f - Mathf.Exp(-8f * dt));
         Arm.Position = Vector3.Right * _side;
-        Arm.SpringLength = Mathf.Max(0f, Mathf.Lerp(_now.Distance, Mathf.Min(_now.Distance, IndoorDistance), Enclosed) + _followDistanceOffset + RopeBack * _ropeFast);
+        float free = _followDistanceOffset + RopeBack * _ropeFast;
+        Arm.SpringLength = Mathf.Max(0f, Mathf.Lerp(_now.Distance, Mathf.Min(_now.Distance, IndoorDistance), Enclosed) + free);
+        Widen(_now.Distance + free, dt);
         // Momentum widens the view a little
         _rush = Mathf.Lerp(_rush, SpeedEffects ? Motor?.Momentum ?? 0f : 0f, 1f - Mathf.Exp(-3f * dt));
         _sprint = Mathf.Lerp(_sprint, Sprinting && SpeedEffects ? 1f - Enclosed : 0f, 1f - Mathf.Exp(-5f * dt));
         _aim = Mathf.Lerp(_aim, Aiming ? 1f : 0f, 1f - Mathf.Exp(-9f * dt));
-        Camera.Fov = _now.Fov + MomentumFov * _rush + SprintFov * _sprint - AimZoom * _aim + RopeFov * _ropeFast;
+        Camera.Fov = _now.Fov + _tight + MomentumFov * _rush + SprintFov * _sprint - AimZoom * Mathf.Min(1f, _now.Fov / 75f) * _aim + RopeFov * _ropeFast;
         _lens.Set(SprintLens * _sprint);
         _knock = Mathf.MoveToward(_knock, 0f, dt * 3.5f);
         _knockTime += dt;
@@ -196,6 +199,17 @@ public partial class ParkourCamera : Node3D
         bool inverted = inside > 0.5f && _tilt < 0.5f && (_inside.Turn * Vector3.Up).Y < 0.5f && Motor is { IsCrouching: false };  // bent over in a crouch, it stays
         Hide(inside > 0.5f && !inverted ? Hidden.Head : inverted || Arm.GetHitLength() < 0.7f ? Hidden.Everything : Hidden.Nothing);
         if (LevelHorizon && inside <= 0.5f) LevelCamera();
+    }
+
+    private float _tight;       // degrees added for being pushed in
+
+    // Pushed in by a wall, a narrow lens would show only the player's back: open it by as much as keeps them the same size
+    private void Widen(float wanted, float dt)
+    {
+        float at = Mathf.Min(Arm.GetHitLength(), Arm.SpringLength), more = 0f;
+        if (at > 0.1f && at < wanted)
+            more = Mathf.Clamp(Mathf.RadToDeg(2f * Mathf.Atan(Mathf.Tan(Mathf.DegToRad(_now.Fov) * 0.5f) * wanted / at)) - _now.Fov, 0f, Mathf.Max(0f, TightFov - _now.Fov));
+        _tight = Mathf.Lerp(_tight, more, 1f - Mathf.Exp(-5f * dt));
     }
 
     [Export] public float RopeSag { get; set; } = 0.4f;             // metres the view sinks as the line takes the weight

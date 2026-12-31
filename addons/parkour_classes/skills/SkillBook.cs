@@ -33,6 +33,7 @@ public static class SkillBook
     // Where the sheet's own words need the rest of the class beside them
     private static readonly Dictionary<string, string> Names = new()
     {
+        ["Boxer.X"] = "Left hand", ["Boxer.Y"] = "Right hand", ["Boxer.B"] = "Kick", ["Boxer.RB"] = "Head movement", ["Boxer.LB"] = "Clinch and stance", ["Boxer.LT"] = "Guard height", ["Fighter.RT"] = "Weapon skills (hold)",
         ["Taekwondo.LB"] = "Kick height", ["Trapper.Y"] = "Set a trap", ["Trapper.RT"] = "Throw a trap", ["Tinkerer.B"] = "Fit a part", ["Cartomancer.RT"] = "Play a card",
         ["Bard.LB"] = "Next song", ["Bard.LT"] = "Raise the instrument",
         ["Generalist.X"] = "Light attack with the tool", ["Generalist.Y"] = "Heavy attack with the tool", ["Generalist.RT"] = "Use the tool",

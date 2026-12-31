@@ -14,7 +14,7 @@ public partial class ClassController
     private float _leapLeft;
 
     // The bottom button has no move of the class's own
-    public bool Ducks => Kit != null && (Fighting ? !Kit.TakesOver(PadSlot.A) : Kit.ActionOn(PadSlot.A) == null || (Kit is MixKit && Kit.TextFor(PadSlot.A) == ""));
+    public bool Ducks => Kit != null && (Fighting ? !Kit.TakesOver(PadSlot.A) : Kit.ActionOn(PadSlot.A) == null || IsLocked(PadSlot.A) || (Kit is MixKit && Kit.TextFor(PadSlot.A) == ""));
     public bool CanLeap => Pad == null && Kit?.LeapSlot != null && KitHasButtons && Running && Self.Body.IsOnFloor() && CanAct;
 
     // The host asks once a frame, and takes off when it is so

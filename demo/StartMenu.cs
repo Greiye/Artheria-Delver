@@ -36,7 +36,7 @@ public partial class StartMenu : Control
         new("crafting", "Weapon crafting", "Whittle, knap and bind your own knife, club or hammer, then fight with it.", Bench),
         new("classes", "Class select screen", "Four starting classes on one screen, then the arena with the one you pick.", Map, map => { Crafted(map); GoTo(map, "Class arena"); map.GetNode<DemoPlayer>("Player").UseClass(ArenaClass); }),
         new("visual-novel", "Visual novel screen", "The old conversation screen, kept for scenes that want it.", Map, map => { Crafted(map); map.AddChild(new VisualNovelSample { Name = "VisualNovelSample" }); }),
-        new("skilltree", "Move selection / skill tree", "One shared clustered tree: trainers teach moves, preview them animated, assign them to inputs. No cards.", "res://demo/skilltree/skill_tree.tscn"),
+        new("skilltree", "Skill tree", "Every class's skills and every parkour move on one wheel to zoom in and out of. Try out what to learn first.", "res://demo/skilltree/skill_tree.tscn"),
     ];
 
     public static WeaponFamiliarity Practice { get; private set; }     // kept from one module to the next. Null when a scene is run by itself

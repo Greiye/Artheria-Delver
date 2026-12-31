@@ -25,6 +25,10 @@ public partial class ParkourMotor
     [Export] public Godot.Collections.Array<Maneuver> AlsoAllow { get; set; } = new();
     [Export] public Godot.Collections.Array<Maneuver> NeverAllow { get; set; } = new();
 
+    // For a game where moves are learned one by one: nothing outside this is possible, whatever the layers say. Null when all of them are known
+    public IReadOnlySet<Maneuver> Learned { get => _learned; set => (_learned, _allowed) = (value, -1); }
+    private IReadOnlySet<Maneuver> _learned;
+
     public static MoveSet SetOf(Maneuver m) => m switch
     {
         Maneuver.Mantle or Maneuver.LedgeGrab or Maneuver.LedgeJump or Maneuver.PoleClimb or Maneuver.BarSwing or Maneuver.ZipLine => MoveSet.Climbing,
@@ -54,7 +58,7 @@ public partial class ParkourMotor
     };
 
     public bool Allows(MoveSet set) => (Moves & set) == set && !(WeakArms && (set & MoveSet.Climbing) != 0);
-    public bool Allows(Maneuver m) => !NeverAllow.Contains(m) && Fit(m) && (Allows(SetOf(m)) || AlsoAllow.Contains(m));
+    public bool Allows(Maneuver m) => !NeverAllow.Contains(m) && _learned?.Contains(m) != false && Fit(m) && (Allows(SetOf(m)) || AlsoAllow.Contains(m));
 
     private MoveSet _moves = MoveSet.All;
     private AgilityRow _allowedRow, _allowedRowOf;

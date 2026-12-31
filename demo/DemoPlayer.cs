@@ -538,6 +538,7 @@ public partial class DemoPlayer : CharacterBody3D
     public void UseLoadout(Loadout loadout)
     {
         Loadout = loadout;
+        Relearn();
         Classes.Use(loadout?.Kit(KitNamed));
         RecallLayout();
         if (GameMode.Debug) ApplyMode();

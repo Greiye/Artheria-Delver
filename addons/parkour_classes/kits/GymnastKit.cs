@@ -223,7 +223,7 @@ public class GymnastKit : ClassKit
         Motor.StaysUp = Sticking || Motor.IsFlipping && Self.Body.Velocity.Y > -7.5f;
         Touchdown(dt);
         if (!Self.IsAlive || Self.Stunned > 0f || Self.HeldBy != null || Motor.IsLimbClimbing || Motor.IsRagdolling) return;
-        bool Tapped(string action, PadSlot slot) => !Host.Muted(slot) && Host.IsJustPressed(action);
+        bool Tapped(string action, PadSlot slot) => Knows(slot) && !Host.Muted(slot) && Host.IsJustPressed(action);
         Vector3 way = wishDir.LengthSquared() > 0.01f ? wishDir.Normalized() : Self.Facing;
         if (Tapped("gym_stand", PadSlot.LB))
         {

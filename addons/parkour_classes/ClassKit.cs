@@ -153,10 +153,21 @@ public abstract partial class ClassKit
     protected bool Held(string action) => Heard(action) is { } input && Host.IsHeld(input) && !(Mix?.IsStale(input) ?? false);
     protected bool JustPressed(string action) => Heard(action) is { } input && Host.IsJustPressed(input);
     // The input an action listens to, wherever its button is. For handing to the weapons module
-    protected string InputOf(string action) => Mix == null ? action : SlotOf(action) is { } home && Mix.ButtonOf(this, home) is { } slot ? Mix.ActionOn(slot) : ClassController.Unused;
+    protected string InputOf(string action) => SlotOf(action) is { } own && !Knows(own) ? ClassController.Unused : Mix == null ? action : SlotOf(action) is { } home && Mix.ButtonOf(this, home) is { } slot ? Mix.ActionOn(slot) : ClassController.Unused;
+    // Learned, or needed by what is going on just now: a hold's throws come with the hold
+    protected bool Knows(PadSlot home) => Host.HasLearned(Definition.Name, home);
+    // Whatever is in the middle of a move takes its own buttons. A move that asks the buttons while asking this one is no
+    private bool _asking;
+    private bool TakesOverNow(PadSlot home)
+    {
+        if (_asking) return false;
+        _asking = true;
+        try { return TakesOver(home); }
+        finally { _asking = false; }
+    }
     private string Heard(string action)
     {
-        if (SlotOf(action) is not { } home) return null;
+        if (SlotOf(action) is not { } home || (!Knows(home) && !TakesOverNow(home))) return null;
         if (Mix == null) return Live(home) ? action : null;
         return Mix.ButtonOf(this, home) is { } slot && Live(slot) && (Listens || home is PadSlot.LT or PadSlot.RT) ? Mix.ActionOn(slot) : null;
     }

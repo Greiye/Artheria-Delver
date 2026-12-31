@@ -19,6 +19,566 @@
 		"speed": 1.0,
 		"text": "Not so loud."
 	},
+	"beastmen/032a559d39b4.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Seek our children",
+		"said": "Seek our children"
+	},
+	"beastmen/06dd762aadcf.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "us water and we",
+		"said": "us water and we"
+	},
+	"beastmen/0b7c97e26e3a.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~below",
+		"said": "долу"
+	},
+	"beastmen/0cae82c2a5dd.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "do not see",
+		"said": "do not see"
+	},
+	"beastmen/1424430d8251.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~go below",
+		"said": "отивам долу"
+	},
+	"beastmen/180bc94141b0.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "our children",
+		"said": "our children"
+	},
+	"beastmen/1ad08a39c583.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Seek",
+		"said": "Seek"
+	},
+	"beastmen/1ec558a60b5d.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "go",
+		"said": "go"
+	},
+	"beastmen/26e5325f23b1.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "me.",
+		"said": "me."
+	},
+	"beastmen/2bc8b7ae083e.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~seek we child",
+		"said": "търся ние дете"
+	},
+	"beastmen/2d75e85656c4.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "below the trees, and you do not",
+		"said": "below the trees, and you do not"
+	},
+	"beastmen/31f49845e86e.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~see",
+		"said": "виждам"
+	},
+	"beastmen/36adff26d74e.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "and you do not",
+		"said": "and you do not"
+	},
+	"beastmen/3c09f335c45f.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "and you",
+		"said": "and you"
+	},
+	"beastmen/3cea99672989.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~go",
+		"said": "отивам"
+	},
+	"beastmen/3d637fc60499.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "see",
+		"said": "see"
+	},
+	"beastmen/3fffb4034f5c.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~below tree,",
+		"said": "долу дърво,"
+	},
+	"beastmen/421564d94787.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~me see you.",
+		"said": "аз виждам ти."
+	},
+	"beastmen/4249f3255dc6.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~death.",
+		"said": "смърт."
+	},
+	"beastmen/44fb4a0b4b83.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "You go",
+		"said": "You go"
+	},
+	"beastmen/489c7fc8339f.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "below",
+		"said": "below"
+	},
+	"beastmen/4a6281772e82.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Give us water and we are friends.",
+		"said": "Give us water and we are friends."
+	},
+	"beastmen/4b1129e95347.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~we child",
+		"said": "ние дете"
+	},
+	"beastmen/4bb0c0ed8d90.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~not see",
+		"said": "не виждам"
+	},
+	"beastmen/5a1a48820e37.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~you not",
+		"said": "ти не"
+	},
+	"beastmen/5b050165e5c0.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "see me.",
+		"said": "see me."
+	},
+	"beastmen/635813122e49.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~you",
+		"said": "ти"
+	},
+	"beastmen/64bd302f335a.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "do not",
+		"said": "do not"
+	},
+	"beastmen/6a7e5393e19b.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "You go below",
+		"said": "You go below"
+	},
+	"beastmen/6d5a45920a15.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "water",
+		"said": "water"
+	},
+	"beastmen/6f4640316d67.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "and you do not see me.",
+		"said": "and you do not see me."
+	},
+	"beastmen/71e3c656942b.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "You go below the trees, and you do not see me.",
+		"said": "You go below the trees, and you do not see me."
+	},
+	"beastmen/780a02a2ca21.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Stranger.",
+		"said": "Stranger."
+	},
+	"beastmen/7a0271462c29.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Give us water and we",
+		"said": "Give us water and we"
+	},
+	"beastmen/7a834bdc5447.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~give we",
+		"said": "давам ние"
+	},
+	"beastmen/7a8e355d6a6a.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "you.",
+		"said": "you."
+	},
+	"beastmen/7bf2d822c2de.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "us water and we are friends.",
+		"said": "us water and we are friends."
+	},
+	"beastmen/7cf990ea845d.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~you.",
+		"said": "ти."
+	},
+	"beastmen/81cd0f14b2fd.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~we friend.",
+		"said": "ние приятел."
+	},
+	"beastmen/88773b17d40f.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "go below",
+		"said": "go below"
+	},
+	"beastmen/897c064b05de.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~me",
+		"said": "аз"
+	},
+	"beastmen/8a59a2c0aa72.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~seek",
+		"said": "търся"
+	},
+	"beastmen/8e486e17a167.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~give we water we friend.",
+		"said": "давам ние вода ние приятел."
+	},
+	"beastmen/8f269a32717c.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~go below tree,",
+		"said": "отивам долу дърво,"
+	},
+	"beastmen/905cb326c779.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "You",
+		"said": "You"
+	},
+	"beastmen/943aecef6fc2.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~me.",
+		"said": "аз."
+	},
+	"beastmen/9a2f3b66eca7.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~we child death.",
+		"said": "ние дете смърт."
+	},
+	"beastmen/9da9f46bebc0.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "and we are friends.",
+		"said": "and we are friends."
+	},
+	"beastmen/9ddc49dc4f02.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~give",
+		"said": "давам"
+	},
+	"beastmen/9f9516a8df2a.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "our children and it is death.",
+		"said": "our children and it is death."
+	},
+	"beastmen/a05bc13dadc6.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~below tree, you not",
+		"said": "долу дърво, ти не"
+	},
+	"beastmen/a2572c61a9ae.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~you not see me.",
+		"said": "ти не виждам аз."
+	},
+	"beastmen/a3493922f9cb.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~you go below",
+		"said": "ти отивам долу"
+	},
+	"beastmen/a81bc6ac6428.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~water",
+		"said": "вода"
+	},
+	"beastmen/aa7b4848c8de.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~tree,",
+		"said": "дърво,"
+	},
+	"beastmen/ac29b89f60b0.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~give we water we",
+		"said": "давам ние вода ние"
+	},
+	"beastmen/affef605dcab.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "the trees,",
+		"said": "the trees,"
+	},
+	"beastmen/b0434666750d.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "are friends.",
+		"said": "are friends."
+	},
+	"beastmen/b0618e7c21f5.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~not",
+		"said": "не"
+	},
+	"beastmen/b3f1f241f596.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~we",
+		"said": "ние"
+	},
+	"beastmen/ba84acbca318.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~you go below tree, you not see me.",
+		"said": "ти отивам долу дърво, ти не виждам аз."
+	},
+	"beastmen/bb81ac7471c9.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "and we",
+		"said": "and we"
+	},
+	"beastmen/bd9a9bac5da2.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~friend.",
+		"said": "приятел."
+	},
+	"beastmen/bf10564b6a05.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "and it is death.",
+		"said": "and it is death."
+	},
+	"beastmen/c6ef46c3f4f8.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "I see you.",
+		"said": "I see you."
+	},
+	"beastmen/c7fbef4ac71a.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~see me.",
+		"said": "виждам аз."
+	},
+	"beastmen/ca73ab65568c.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "I",
+		"said": "I"
+	},
+	"beastmen/cf6c0e3250f1.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~tree, you",
+		"said": "дърво, ти"
+	},
+	"beastmen/d44bf703eb8e.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~seek we child death.",
+		"said": "търся ние дете смърт."
+	},
+	"beastmen/d6feae4936bb.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~we water we",
+		"said": "ние вода ние"
+	},
+	"beastmen/d8be7cb3ca26.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Seek our children and it is death.",
+		"said": "Seek our children and it is death."
+	},
+	"beastmen/da2b128800d4.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "us",
+		"said": "us"
+	},
+	"beastmen/e0114ba92e77.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~you go",
+		"said": "ти отивам"
+	},
+	"beastmen/e1c34f12dab5.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "below the trees,",
+		"said": "below the trees,"
+	},
+	"beastmen/e6f50dd22c9a.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~stranger.",
+		"said": "непознат."
+	},
+	"beastmen/eda3431ac833.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Give us",
+		"said": "Give us"
+	},
+	"beastmen/ef81af8bc65c.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "go below the trees,",
+		"said": "go below the trees,"
+	},
+	"beastmen/f3090586d7ff.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "bg",
+		"text": "~we water we friend.",
+		"said": "ние вода ние приятел."
+	},
+	"beastmen/fbefae1e9659.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Give",
+		"said": "Give"
+	},
+	"beastmen/fe971b0e3951.ogg": {
+		"voice": 7,
+		"speed": 0.9,
+		"language": "en",
+		"text": "the trees, and you",
+		"said": "the trees, and you"
+	},
 	"companion/190874e71603.ogg": {
 		"voice": "am_puck",
 		"speed": 1.05,
@@ -164,6 +724,531 @@
 		"speed": 0.95,
 		"text": "Get some sleep. That thing you woke up was the small one."
 	},
+	"elven/0980ecf15cc5.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~seek temple?",
+		"said": "أبحث معبد?"
+	},
+	"elven/0cbf6151e699.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~peace,",
+		"said": "سلام,"
+	},
+	"elven/1594b7a46362.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "seek",
+		"said": "seek"
+	},
+	"elven/1a7ae5fb2362.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "Go below, and do not open",
+		"said": "Go below, and do not open"
+	},
+	"elven/1fb4c478e717.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "Peace,",
+		"said": "Peace,"
+	},
+	"elven/21f201a15e47.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~you seek temple?",
+		"said": "أنت أبحث معبد?"
+	},
+	"elven/2e0b45f2a456.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "Go",
+		"said": "Go"
+	},
+	"elven/316b160580a5.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "the stone.",
+		"said": "the stone."
+	},
+	"elven/3cea99672989.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~go",
+		"said": "أذهب"
+	},
+	"elven/3e6c266feb0f.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~go below, not open",
+		"said": "أذهب تحت, لا أفتح"
+	},
+	"elven/405de7624d72.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~guard sleep dark.",
+		"said": "حارس ينام ظلام."
+	},
+	"elven/45fd4a130dc7.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~peace, stranger.",
+		"said": "سلام, غريب."
+	},
+	"elven/470587ff874c.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "stranger.",
+		"said": "stranger."
+	},
+	"elven/48c1d21da085.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "open the stone.",
+		"said": "open the stone."
+	},
+	"elven/5567ef563ea0.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "Peace, stranger.",
+		"said": "Peace, stranger."
+	},
+	"elven/5ef68028df69.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "The light of the stars",
+		"said": "The light of the stars"
+	},
+	"elven/5fc7e38bffe0.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "open",
+		"said": "open"
+	},
+	"elven/624180e9e38f.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "The light of the stars is with you.",
+		"said": "The light of the stars is with you."
+	},
+	"elven/632f58f5bbb5.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~light star you.",
+		"said": "نور نجمة أنت."
+	},
+	"elven/635813122e49.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~you",
+		"said": "أنت"
+	},
+	"elven/6d1adb78e2dc.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~stone.",
+		"said": "حجر."
+	},
+	"elven/777aaaa68e82.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "below, and do not",
+		"said": "below, and do not"
+	},
+	"elven/7b0b2034a369.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~open stone.",
+		"said": "أفتح حجر."
+	},
+	"elven/7cf990ea845d.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~you.",
+		"said": "أنت."
+	},
+	"elven/827cc66488e7.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~light star",
+		"said": "نور نجمة"
+	},
+	"elven/8a4d498351c9.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~temple?",
+		"said": "معبد?"
+	},
+	"elven/8a59a2c0aa72.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~seek",
+		"said": "أبحث"
+	},
+	"elven/8d639152c813.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "The guard sleeps in the dark.",
+		"said": "The guard sleeps in the dark."
+	},
+	"elven/9d6d0a6666d6.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "is with you.",
+		"said": "is with you."
+	},
+	"elven/a047996586e1.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~open",
+		"said": "أفتح"
+	},
+	"elven/a29f0cc32366.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "seek the temple?",
+		"said": "seek the temple?"
+	},
+	"elven/a479c92e62d2.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "Do you seek the temple?",
+		"said": "Do you seek the temple?"
+	},
+	"elven/ac3df567b859.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "Go below, and do not open the stone.",
+		"said": "Go below, and do not open the stone."
+	},
+	"elven/b0880b52794f.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~you seek",
+		"said": "أنت أبحث"
+	},
+	"elven/c46c993c53ae.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "the temple?",
+		"said": "the temple?"
+	},
+	"elven/cc6c5476a7de.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~go below, not open stone.",
+		"said": "أذهب تحت, لا أفتح حجر."
+	},
+	"elven/e6f50dd22c9a.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~stranger.",
+		"said": "غريب."
+	},
+	"elven/e6fd06821557.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "Do you seek",
+		"said": "Do you seek"
+	},
+	"elven/f7348c540914.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "ar",
+		"text": "~below, not",
+		"said": "تحت, لا"
+	},
+	"elven/f917cc744882.ogg": {
+		"voice": 2,
+		"speed": 0.95,
+		"language": "en",
+		"text": "Do you",
+		"said": "Do you"
+	},
+	"giant/06b9566b0c4c.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "Who is there?",
+		"said": "Who is there?"
+	},
+	"giant/0759f56c5c8c.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "remember",
+		"said": "remember"
+	},
+	"giant/0b11726b7cbc.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "They are not here now.",
+		"said": "They are not here now."
+	},
+	"giant/113a347c320b.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~sleep, below",
+		"said": "नींद, नीचे"
+	},
+	"giant/11a57c05b40f.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~me remember",
+		"said": "मैं याद"
+	},
+	"giant/123942a60655.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "was asleep, below the stone.",
+		"said": "was asleep, below the stone."
+	},
+	"giant/31312b1832cd.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "my friends.",
+		"said": "my friends."
+	},
+	"giant/316b160580a5.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "the stone.",
+		"said": "the stone."
+	},
+	"giant/3cccc26e2a15.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "I was asleep, below the stone.",
+		"said": "I was asleep, below the stone."
+	},
+	"giant/3ece1471f44f.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "my",
+		"said": "my"
+	},
+	"giant/413e5e04100b.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "remember the stars.",
+		"said": "remember the stars."
+	},
+	"giant/43d0763b07f8.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "I remember my",
+		"said": "I remember my"
+	},
+	"giant/6356255ad988.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~remember",
+		"said": "याद"
+	},
+	"giant/6d1adb78e2dc.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~stone.",
+		"said": "पत्थर."
+	},
+	"giant/73360e778d3e.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "I remember my friends.",
+		"said": "I remember my friends."
+	},
+	"giant/751e3ffeade9.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~me sleep, below",
+		"said": "मैं नींद, नीचे"
+	},
+	"giant/787861759eaa.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~star.",
+		"said": "तारा."
+	},
+	"giant/808461cc1ad7.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~sleep, below stone.",
+		"said": "नींद, नीचे पत्थर."
+	},
+	"giant/8587f367199e.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~not.",
+		"said": "नहीं."
+	},
+	"giant/897c064b05de.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~me",
+		"said": "मैं"
+	},
+	"giant/8a6dc03ff623.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "was asleep, below",
+		"said": "was asleep, below"
+	},
+	"giant/8c92647d57d7.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~me remember me friend.",
+		"said": "मैं याद मैं दोस्त."
+	},
+	"giant/8f15c286c858.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~me sleep, below stone.",
+		"said": "मैं नींद, नीचे पत्थर."
+	},
+	"giant/aac4c796e53a.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "I was asleep, below",
+		"said": "I was asleep, below"
+	},
+	"giant/b02216affbd6.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~me friend.",
+		"said": "मैं दोस्त."
+	},
+	"giant/b08013c22d2f.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "I remember the stars.",
+		"said": "I remember the stars."
+	},
+	"giant/b0c40a156792.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "friends.",
+		"said": "friends."
+	},
+	"giant/b9c3c1ba5548.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "the stars.",
+		"said": "the stars."
+	},
+	"giant/ba136ecda64b.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~who?",
+		"said": "कौन?"
+	},
+	"giant/bd9a9bac5da2.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~friend.",
+		"said": "दोस्त."
+	},
+	"giant/ca73ab65568c.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "I",
+		"said": "I"
+	},
+	"giant/d3936cde14bc.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "en",
+		"text": "I remember",
+		"said": "I remember"
+	},
+	"giant/dad1d8cfbe12.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~remember star.",
+		"said": "याद तारा."
+	},
+	"giant/f4abac421ca1.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~me remember me",
+		"said": "मैं याद मैं"
+	},
+	"giant/f7c7801c3db4.ogg": {
+		"voice": 9,
+		"speed": 0.8,
+		"language": "hi",
+		"text": "~me remember star.",
+		"said": "मैं याद तारा."
+	},
 	"guide/24758ecb3fe9.ogg": {
 		"voice": "af_heart",
 		"speed": 0.95,
@@ -198,6 +1283,860 @@
 		"voice": "af_heart",
 		"speed": 0.95,
 		"text": "My sisters, who won't harm you. And one shark, who will."
+	},
+	"halfling/02c27a123561.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "there, so please,",
+		"said": "there, so please,"
+	},
+	"halfling/02e7e2dc8dfc.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "the tree.",
+		"said": "the tree."
+	},
+	"halfling/0b7c97e26e3a.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~below",
+		"said": "κάτω"
+	},
+	"halfling/1a64bcb9951f.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~door",
+		"said": "πόρτα"
+	},
+	"halfling/1d1969c977e4.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~talk we, we give you",
+		"said": "μιλάω εμείς, εμείς δίνω εσύ"
+	},
+	"halfling/1fbb8246e26c.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~talk",
+		"said": "μιλάω"
+	},
+	"halfling/23c4db217778.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~me child sleep please, not",
+		"said": "εγώ παιδί κοιμάμαι παρακαλώ, δεν"
+	},
+	"halfling/255c653de0be.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "Talk with us, and we give you water.",
+		"said": "Talk with us, and we give you water."
+	},
+	"halfling/2b2a792f3ece.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~me child",
+		"said": "εγώ παιδί"
+	},
+	"halfling/2e332a48c127.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "sleep there, so please, not a light!",
+		"said": "sleep there, so please, not a light!"
+	},
+	"halfling/489c7fc8339f.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "below",
+		"said": "below"
+	},
+	"halfling/4b985866e38d.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~sleep",
+		"said": "κοιμάμαι"
+	},
+	"halfling/4e6a710d7f85.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "Talk",
+		"said": "Talk"
+	},
+	"halfling/557f25551671.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "not",
+		"said": "not"
+	},
+	"halfling/58ade1b0d793.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "There is a door",
+		"said": "There is a door"
+	},
+	"halfling/5931277aeafb.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~water.",
+		"said": "νερό."
+	},
+	"halfling/5d4526274ac0.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~light!",
+		"said": "φως!"
+	},
+	"halfling/60d04283fda0.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~me child sleep please, not light!",
+		"said": "εγώ παιδί κοιμάμαι παρακαλώ, δεν φως!"
+	},
+	"halfling/634f53e8790b.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~tree.",
+		"said": "δέντρο."
+	},
+	"halfling/635813122e49.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~you",
+		"said": "εσύ"
+	},
+	"halfling/69b80882d903.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "My children sleep there, so please, not",
+		"said": "My children sleep there, so please, not"
+	},
+	"halfling/6b340770e2dc.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "My children",
+		"said": "My children"
+	},
+	"halfling/71743bec7160.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~please,",
+		"said": "παρακαλώ,"
+	},
+	"halfling/76fb35795204.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "My children sleep",
+		"said": "My children sleep"
+	},
+	"halfling/807ba56d6efa.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~hello, hello, friend!",
+		"said": "γεια, γεια, φίλος!"
+	},
+	"halfling/82e4d4e6586a.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "There is a door below the tree.",
+		"said": "There is a door below the tree."
+	},
+	"halfling/830a7e14453d.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "water.",
+		"said": "water."
+	},
+	"halfling/871c51e94a66.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "not a light!",
+		"said": "not a light!"
+	},
+	"halfling/87345f67575a.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "Talk with us, and we give you",
+		"said": "Talk with us, and we give you"
+	},
+	"halfling/8af56de68279.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "you",
+		"said": "you"
+	},
+	"halfling/900ec3fd1132.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~door below tree.",
+		"said": "πόρτα κάτω δέντρο."
+	},
+	"halfling/99d9243802e5.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~you water.",
+		"said": "εσύ νερό."
+	},
+	"halfling/9ddc49dc4f02.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~give",
+		"said": "δίνω"
+	},
+	"halfling/a39711748f6d.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "with us, and we",
+		"said": "with us, and we"
+	},
+	"halfling/af725aea2438.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "a light!",
+		"said": "a light!"
+	},
+	"halfling/b0618e7c21f5.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~not",
+		"said": "δεν"
+	},
+	"halfling/bbaa4612cfd6.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "Hello, hello, friend!",
+		"said": "Hello, hello, friend!"
+	},
+	"halfling/c3ca5f787365.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "sleep",
+		"said": "sleep"
+	},
+	"halfling/c76b95ea31b1.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~we, we",
+		"said": "εμείς, εμείς"
+	},
+	"halfling/c796576a71d9.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~welcome!",
+		"said": "καλώς ήρθες!"
+	},
+	"halfling/ca3cb59d8b30.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~me child sleep",
+		"said": "εγώ παιδί κοιμάμαι"
+	},
+	"halfling/d3eae54ac688.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~talk we, we give you water.",
+		"said": "μιλάω εμείς, εμείς δίνω εσύ νερό."
+	},
+	"halfling/dbc3a80fc08e.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~sleep please, not",
+		"said": "κοιμάμαι παρακαλώ, δεν"
+	},
+	"halfling/dd03a41c6dba.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~sleep please, not light!",
+		"said": "κοιμάμαι παρακαλώ, δεν φως!"
+	},
+	"halfling/ddbea12c90ce.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "el",
+		"text": "~not light!",
+		"said": "δεν φως!"
+	},
+	"halfling/e1a6f0bd40b5.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "My children sleep there, so please, not a light!",
+		"said": "My children sleep there, so please, not a light!"
+	},
+	"halfling/e276c83f9e98.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "sleep there, so please, not",
+		"said": "sleep there, so please, not"
+	},
+	"halfling/e52e5e6cd50e.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "Welcome!",
+		"said": "Welcome!"
+	},
+	"halfling/e9277943a874.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "you water.",
+		"said": "you water."
+	},
+	"halfling/fa9f22e62229.ogg": {
+		"voice": 1,
+		"speed": 1.0,
+		"language": "en",
+		"text": "give",
+		"said": "give"
+	},
+	"infernling/047adf3280d4.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~me give you",
+		"said": "나 주다 너"
+	},
+	"infernling/06b540a38a74.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "and you give me",
+		"said": "and you give me"
+	},
+	"infernling/0759f56c5c8c.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "remember",
+		"said": "remember"
+	},
+	"infernling/07ca62bebd73.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "the stone, you are not free.",
+		"said": "the stone, you are not free."
+	},
+	"infernling/0ac523288e89.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "If you",
+		"said": "If you"
+	},
+	"infernling/0fc766a60dbc.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "are not free.",
+		"said": "are not free."
+	},
+	"infernling/0fcd7cea552c.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "the stone, you",
+		"said": "the stone, you"
+	},
+	"infernling/120bc8aeaf55.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~see dark.",
+		"said": "보다 어둠."
+	},
+	"infernling/1407c44597f8.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "see the dark in it.",
+		"said": "see the dark in it."
+	},
+	"infernling/15755f82571f.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~dark.",
+		"said": "어둠."
+	},
+	"infernling/16bbb276d3a9.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~you open stone, you",
+		"said": "너 열다 돌, 너"
+	},
+	"infernling/18de7822dff7.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "Then farewell, child.",
+		"said": "Then farewell, child."
+	},
+	"infernling/23cc6fe30756.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "child.",
+		"said": "child."
+	},
+	"infernling/24aed28b9dee.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "the dark in it.",
+		"said": "the dark in it."
+	},
+	"infernling/26706ee99b94.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "If you open the stone, you are not free.",
+		"said": "If you open the stone, you are not free."
+	},
+	"infernling/2b71798136b2.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~not free.",
+		"said": "아니 자유."
+	},
+	"infernling/2d46f46d11a2.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "Yes?",
+		"said": "Yes?"
+	},
+	"infernling/305621ae256e.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~stone, you",
+		"said": "돌, 너"
+	},
+	"infernling/31f49845e86e.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~see",
+		"said": "보다"
+	},
+	"infernling/321ca093f582.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "a stone.",
+		"said": "a stone."
+	},
+	"infernling/3c09f335c45f.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "and you",
+		"said": "and you"
+	},
+	"infernling/3d637fc60499.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "see",
+		"said": "see"
+	},
+	"infernling/42f97f69d1d3.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "the stone,",
+		"said": "the stone,"
+	},
+	"infernling/4d8312b1d410.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~child.",
+		"said": "아이."
+	},
+	"infernling/4f5a432c3ffe.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "you are not free.",
+		"said": "you are not free."
+	},
+	"infernling/552926d890b7.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~you see",
+		"said": "너 보다"
+	},
+	"infernling/57398ede80ef.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~you not free.",
+		"said": "너 아니 자유."
+	},
+	"infernling/57f0b6e99217.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "I give you",
+		"said": "I give you"
+	},
+	"infernling/5fc7e38bffe0.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "open",
+		"said": "open"
+	},
+	"infernling/6356255ad988.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~remember",
+		"said": "기억하다"
+	},
+	"infernling/635813122e49.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~you",
+		"said": "너"
+	},
+	"infernling/670db3b5672a.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "If you open the stone, you",
+		"said": "If you open the stone, you"
+	},
+	"infernling/6902c8f31e3d.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "We remember you.",
+		"said": "We remember you."
+	},
+	"infernling/6d1adb78e2dc.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~stone.",
+		"said": "돌."
+	},
+	"infernling/70719b155345.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~me give you gold, you give me stone.",
+		"said": "나 주다 너 황금, 너 주다 나 돌."
+	},
+	"infernling/7244864dfcdd.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "Welcome.",
+		"said": "Welcome."
+	},
+	"infernling/75f19b7a5c91.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "I give you gold, and you give me a stone.",
+		"said": "I give you gold, and you give me a stone."
+	},
+	"infernling/7a599333f20a.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~you give me",
+		"said": "너 주다 나"
+	},
+	"infernling/7a8e355d6a6a.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "you.",
+		"said": "you."
+	},
+	"infernling/7cf990ea845d.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~you.",
+		"said": "너."
+	},
+	"infernling/7d2602f30324.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~stone,",
+		"said": "돌,"
+	},
+	"infernling/7d3452f845be.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~you see dark.",
+		"said": "너 보다 어둠."
+	},
+	"infernling/818808b07073.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "Then farewell,",
+		"said": "Then farewell,"
+	},
+	"infernling/87fb26526de8.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~yes?",
+		"said": "네?"
+	},
+	"infernling/897c064b05de.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~me",
+		"said": "나"
+	},
+	"infernling/8af56de68279.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "you",
+		"said": "you"
+	},
+	"infernling/8b8c4ada39ca.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "open the stone,",
+		"said": "open the stone,"
+	},
+	"infernling/8f4c45121dd6.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~open stone,",
+		"said": "열다 돌,"
+	},
+	"infernling/905cb326c779.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "You",
+		"said": "You"
+	},
+	"infernling/96319c65fadf.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~farewell,",
+		"said": "잘 가,"
+	},
+	"infernling/9d31301469af.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "gold,",
+		"said": "gold,"
+	},
+	"infernling/9ddc49dc4f02.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~give",
+		"said": "주다"
+	},
+	"infernling/a047996586e1.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~open",
+		"said": "열다"
+	},
+	"infernling/a24ae9faf6a4.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "We",
+		"said": "We"
+	},
+	"infernling/ae0f880b916b.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~you gold, you",
+		"said": "너 황금, 너"
+	},
+	"infernling/b1c1d8736f20.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "me",
+		"said": "me"
+	},
+	"infernling/b3f1f241f596.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~we",
+		"said": "우리"
+	},
+	"infernling/b68b4d79f83a.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "you gold, and you",
+		"said": "you gold, and you"
+	},
+	"infernling/bb31bd5ee218.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "me a stone.",
+		"said": "me a stone."
+	},
+	"infernling/ca73ab65568c.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "I",
+		"said": "I"
+	},
+	"infernling/d2685a664eea.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~you open stone, you not free.",
+		"said": "너 열다 돌, 너 아니 자유."
+	},
+	"infernling/d6c3d223d33c.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "If you open",
+		"said": "If you open"
+	},
+	"infernling/d82cd75a063e.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~stone, you not free.",
+		"said": "돌, 너 아니 자유."
+	},
+	"infernling/dd11f90a0de5.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "You see",
+		"said": "You see"
+	},
+	"infernling/de63892a922c.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~we remember you.",
+		"said": "우리 기억하다 너."
+	},
+	"infernling/e0408637cb71.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "You see the dark in it.",
+		"said": "You see the dark in it."
+	},
+	"infernling/e1f9d3dd257f.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~farewell, child.",
+		"said": "잘 가, 아이."
+	},
+	"infernling/e9683ff0142d.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~welcome.",
+		"said": "환영해."
+	},
+	"infernling/f02d40ccc65d.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~you open",
+		"said": "너 열다"
+	},
+	"infernling/f111243d4ba3.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~gold,",
+		"said": "황금,"
+	},
+	"infernling/f93eda34c675.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "ko",
+		"text": "~me stone.",
+		"said": "나 돌."
+	},
+	"infernling/fa9f22e62229.ogg": {
+		"voice": 8,
+		"speed": 0.95,
+		"language": "en",
+		"text": "give",
+		"said": "give"
 	},
 	"japanese/20427a708c3f.ogg": {
 		"voice": "jf_alpha",
@@ -299,6 +2238,489 @@
 		"voice": "af_bella",
 		"speed": 1.0,
 		"text": "Ha. Fine. One-fifty, and I pick my own bunk."
+	},
+	"orcish/0653e8de22c3.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Hello, stranger.",
+		"said": "Hello, stranger."
+	},
+	"orcish/0a10cbb655b4.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "has gold.",
+		"said": "has gold."
+	},
+	"orcish/0b7c97e26e3a.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~below",
+		"said": "внизу"
+	},
+	"orcish/0bef04da6b00.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~gold.",
+		"said": "золото."
+	},
+	"orcish/0e6131798276.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "The dark",
+		"said": "The dark"
+	},
+	"orcish/1230a6df4243.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "I guard",
+		"said": "I guard"
+	},
+	"orcish/13eaf819115c.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Do not",
+		"said": "Do not"
+	},
+	"orcish/1594b7a46362.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "seek",
+		"said": "seek"
+	},
+	"orcish/18b308e7973e.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~temple.",
+		"said": "храм."
+	},
+	"orcish/1a64bcb9951f.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~door",
+		"said": "дверь"
+	},
+	"orcish/1f090eed0b79.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~me guard",
+		"said": "я страж"
+	},
+	"orcish/266d723a13df.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Open the door with the star.",
+		"said": "Open the door with the star."
+	},
+	"orcish/2680b6746cf8.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "door",
+		"said": "door"
+	},
+	"orcish/281f309710c8.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Remember",
+		"said": "Remember"
+	},
+	"orcish/2e0b45f2a456.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Go",
+		"said": "Go"
+	},
+	"orcish/3504e7869281.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~door star.",
+		"said": "дверь звезда."
+	},
+	"orcish/39adbb4aec4b.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~who you?",
+		"said": "кто ты?"
+	},
+	"orcish/3cea99672989.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~go",
+		"said": "идти"
+	},
+	"orcish/4249f3255dc6.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~death.",
+		"said": "смерть."
+	},
+	"orcish/44c1afd621ff.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~queen",
+		"said": "королева"
+	},
+	"orcish/470587ff874c.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "stranger.",
+		"said": "stranger."
+	},
+	"orcish/50e5a969de42.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "The queen",
+		"said": "The queen"
+	},
+	"orcish/5744e33da028.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "the door with the star.",
+		"said": "the door with the star."
+	},
+	"orcish/5ddcddd3d21a.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~go peace, friend.",
+		"said": "идти мир, друг."
+	},
+	"orcish/5f14e8e34f75.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "the temple.",
+		"said": "the temple."
+	},
+	"orcish/5f71c8f2855b.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "this door.",
+		"said": "this door."
+	},
+	"orcish/629461ff15c3.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "The queen has gold.",
+		"said": "The queen has gold."
+	},
+	"orcish/6356255ad988.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~remember",
+		"said": "помнить"
+	},
+	"orcish/65611e9520e7.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Hello,",
+		"said": "Hello,"
+	},
+	"orcish/6c5cd549df31.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~hello, stranger.",
+		"said": "привет, чужак."
+	},
+	"orcish/6f330143ef39.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Talk.",
+		"said": "Talk."
+	},
+	"orcish/77bc5107d0ba.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "it, or it is death.",
+		"said": "it, or it is death."
+	},
+	"orcish/787861759eaa.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~star.",
+		"said": "звезда."
+	},
+	"orcish/7c3e4b1804f6.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Danger!",
+		"said": "Danger!"
+	},
+	"orcish/7c78546eaa60.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~talk.",
+		"said": "говорить."
+	},
+	"orcish/834d40f7a1dc.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Do not seek it, or it is death.",
+		"said": "Do not seek it, or it is death."
+	},
+	"orcish/8491705994ed.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "is death.",
+		"said": "is death."
+	},
+	"orcish/88e0f1768b11.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~peace, friend.",
+		"said": "мир, друг."
+	},
+	"orcish/897c064b05de.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~me",
+		"said": "я"
+	},
+	"orcish/8a59a2c0aa72.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~seek",
+		"said": "искать"
+	},
+	"orcish/8c9cd3ce739b.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "I guard this door.",
+		"said": "I guard this door."
+	},
+	"orcish/933a8d6c1391.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "It is below the temple.",
+		"said": "It is below the temple."
+	},
+	"orcish/956a70cb1766.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~hello,",
+		"said": "привет,"
+	},
+	"orcish/9a9649092989.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~not seek death.",
+		"said": "не искать смерть."
+	},
+	"orcish/9bf27b06da53.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Go in peace, friend.",
+		"said": "Go in peace, friend."
+	},
+	"orcish/a047996586e1.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~open",
+		"said": "открыть"
+	},
+	"orcish/a585582f3769.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~guard door.",
+		"said": "страж дверь."
+	},
+	"orcish/b019eb2759a0.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~dark door death.",
+		"said": "тьма дверь смерть."
+	},
+	"orcish/b0618e7c21f5.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~not",
+		"said": "не"
+	},
+	"orcish/c1165c3a264f.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~below temple.",
+		"said": "внизу храм."
+	},
+	"orcish/c23dfe32cd37.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "It is below",
+		"said": "It is below"
+	},
+	"orcish/c6c126ae098b.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "guard this door.",
+		"said": "guard this door."
+	},
+	"orcish/c71f447d1e0a.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Who are you?",
+		"said": "Who are you?"
+	},
+	"orcish/c7e42d43b0a3.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "guard",
+		"said": "guard"
+	},
+	"orcish/c948e8fa636f.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~door.",
+		"said": "дверь."
+	},
+	"orcish/c971d908e568.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "the star.",
+		"said": "the star."
+	},
+	"orcish/ca73ab65568c.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "I",
+		"said": "I"
+	},
+	"orcish/cf9b77061f7b.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Open",
+		"said": "Open"
+	},
+	"orcish/cfb9e0f8db15.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "in peace, friend.",
+		"said": "in peace, friend."
+	},
+	"orcish/d1ff8e8b81ac.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~queen gold.",
+		"said": "королева золото."
+	},
+	"orcish/dad1d8cfbe12.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~remember star.",
+		"said": "помнить звезда."
+	},
+	"orcish/db37586b84f3.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "Remember the star.",
+		"said": "Remember the star."
+	},
+	"orcish/dc312bf38e1a.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~danger!",
+		"said": "опасность!"
+	},
+	"orcish/dc8c6114fef7.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~dark",
+		"said": "тьма"
+	},
+	"orcish/df488232342b.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~me guard door.",
+		"said": "я страж дверь."
+	},
+	"orcish/e193763fd1fd.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~guard",
+		"said": "страж"
+	},
+	"orcish/e6f50dd22c9a.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~stranger.",
+		"said": "чужак."
+	},
+	"orcish/ea2a5df160cd.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "en",
+		"text": "The dark door is death.",
+		"said": "The dark door is death."
+	},
+	"orcish/f1c56ed13476.ogg": {
+		"voice": 6,
+		"speed": 0.9,
+		"language": "ru",
+		"text": "~open door star.",
+		"said": "открыть дверь звезда."
 	},
 	"patron/46b9c724bc5b.ogg": {
 		"voice": "bm_george",

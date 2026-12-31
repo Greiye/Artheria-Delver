@@ -97,6 +97,7 @@ jobs:
           - delve_intro_test
           - dialogue_test
           - diegetic_test
+          - dodge_blade_test
           - dojo_interact_test
           - duelist_test
           - fighting_layout_test

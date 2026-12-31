@@ -357,7 +357,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             if (node is Combatant c && c.Team != Combatant.Team && c.IsAlive && c.GlobalPosition.DistanceTo(GlobalPosition) < (c.Hidden ? 1.5f : 6f)) foe = c;
         if (foe == null) return null;
         Vector3 to = foe.GlobalPosition - GlobalPosition;
-        Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-to.X, -to.Z), 2f * dt), 0f);
+        if (Sword is not { Committed: true }) Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-to.X, -to.Z), 2f * dt), 0f);
         return foe;
     }
 

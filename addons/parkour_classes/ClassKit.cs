@@ -270,6 +270,11 @@ public abstract partial class ClassKit
     public virtual bool Plants => true;                 // hardly any stick and it ducks, leans or lifts a leg on the spot
 
     // Hardly any stick: out of the way of one kind of blow, with the feet where they are
+    public virtual DodgeStyle BladeDodge => null;       // how it gets out of the way of a blade, or null for the same dodge as from anything
+    public virtual string DodgeClip(DodgeTry dodge) => null;    // what it does meanwhile. The head still goes where the dodge has it (SlipBody)
+
+    public virtual void BladePassed() { }              // the cut it got out of the way of has missed
+
     protected bool AvoidOnTheSpot(Vector3 wishDir)
     {
         if (!Plants || !Host.Plants(wishDir)) return false;

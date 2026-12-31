@@ -102,6 +102,7 @@ public class MonkKit : ClassKit
         Open();
     }
 
+    public override void BladePassed() => Open();
     protected virtual void Open() => _opening = OpeningTime;
     protected virtual void WasHurt() { }
     protected virtual bool CanDefend => true;
@@ -165,6 +166,7 @@ public class MonkKit : ClassKit
     private bool Slip(Vector3 wishDir)
     {
         if (!CanDefend || Iron || !Host.CanDodge || !Ready("slip") || !Pressed("monk_slip")) return false;
+        if (Host.Pad == null && (wishDir.LengthSquared() < 0.01f || !Host.Plants(wishDir)) && SlipBlade(wishDir)) { Cool("slip", DodgeRules.Cooldown); return true; }
         if (AvoidOnTheSpot(wishDir)) { Cool("slip", DodgeRules.AvoidWait); return true; }
         Host.Strain();
         var (distance, time, untouchable, wait) = SlipStep(wishDir);
@@ -179,6 +181,18 @@ public class MonkKit : ClassKit
         _slipping = untouchable + 0.02f;
         Cool("slip", wait);
         Slipping(wishDir);
+        Host.Sound("swing", Host.Chest, -14f, 1.5f);
+        return true;
+    }
+    // Out of the way of the very cut that is coming, the style's own way. False with none coming
+    public bool SlipBlade(Vector3 wishDir)
+    {
+        if (!Host.CanDodge || !Self.CanAfford(SlipCost) || !Host.DodgeBlade(BladeDodge, wishDir)) return false;
+        Host.Strain();
+        Self.Spend(SlipCost);
+        Striker.Cancel();
+        Self.Guarding = false;
+        Host.JustDodged();
         Host.Sound("swing", Host.Chest, -14f, 1.5f);
         return true;
     }

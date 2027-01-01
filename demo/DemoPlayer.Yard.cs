@@ -102,7 +102,7 @@ public partial class DemoPlayer
     }
 
     // Into the pack, with a light pack to hang it across when the belt is no place for it
-    public bool Shoulder(PackKind kind) => Pocket(kind) || (YardRules && !_bags.ContainsKey("back") && Pocket(PackKind.Named("light_pack")) && Pocket(kind));
+    public bool Shoulder(PackKind kind) => Pocket(kind) || (!_bags.ContainsKey("back") && Pocket(PackKind.Named("light_pack")) && Pocket(kind));
 
     // The buttons that call them: practice enemies, those that fight back, allies and the swordsman. Pressed again, they are sent away
     private void AddSummoners(Node map)

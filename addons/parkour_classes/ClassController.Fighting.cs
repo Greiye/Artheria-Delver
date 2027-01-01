@@ -202,7 +202,7 @@ public partial class ClassController
         }
         if (_stepHeld < 0f) return;
         if (!Down(PadSlot.RB) || !Motor.IsDashing || Self.Stunned > 0f) { _stepHeld = -1f; return; }
-        if ((_stepHeld += dt) < HoldToRoll) return;
+        if ((_stepHeld += dt) < Mathf.Min(HoldToRoll, Motor.StepDuration - 0.03f)) return;      // a shorter step goes on into it before it is over
         _stepHeld = -1f;
         if (!Motor.TryRollOutOfStep(_stepWay, OnFrom * (Self.Tired ? DodgeRules.TiredReach : 1f), OnFor)) return;
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, 0f) + RollSafe;

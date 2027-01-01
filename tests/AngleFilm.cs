@@ -27,7 +27,7 @@ public partial class AngleFilm : Node
         GetViewport().Disable3D = false;
         DemoPlayer.FightingFirst = true;
         _p.BodyParts = false;
-        _p.UseClass(who switch { "boxer" or "buttons" => "Boxer", "taekwondo" => "Taekwondo", "karate" => "Karate", _ => "Fighter" });
+        _p.UseClass(who switch { "boxer" or "buttons" or "quick" => "Boxer", "taekwondo" => "Taekwondo", "karate" => "Karate", _ => "Fighter" });
         if (who == "sword") _p.CarrySteered(ParkourWeapons.WeaponFamiliarity.Sword);
         // The newer weapons by name: a version without them shows its sword
         string[] kinds = who == "weapons" ? [.. new[] { "whip", "nunchaku", "tonfa", "kusarigama", "ring_blade" }.Select(id => SteeredWeapon.Named(id) != null ? id : "sword").Distinct()] : null;
@@ -53,6 +53,11 @@ public partial class AngleFilm : Node
                 Axis(JoyAxis.TriggerLeft, 0f); await Frames(40); await Shot();
                 foreach (var button in new[] { JoyButton.X, JoyButton.Y, JoyButton.B, JoyButton.LeftShoulder }) { Button(button, true); await Frames(8); Button(button, false); await Frames(45); }
                 Axis(JoyAxis.TriggerLeft, 1f); await Frames(25); await Aim(1f, 0f); await Strike(5);
+                return;
+            case "quick":       // LT let go: the right stick and RT alone. Then RB: tapped with the left stick at rest, held, and pressed a little long with a sidestep
+                Axis(JoyAxis.TriggerLeft, 0f); await Frames(30);
+                foreach (var (x, up) in new[] { (1f, 0f), (-1f, 0f), (0f, 0f), (1f, 0f) }) { await Aim(x, up); await Strike(5); }
+                await Aim(0f, 0f); await Feet(0f, 5); await Feet(0f, 50); await Feet(1f, 12); await Feet(-1f, 12);
                 return;
             case "karate":      // the lower half of the stick, then the upper
                 foreach (var (x, up) in new[] { (0.7f, -0.7f), (-0.7f, -0.7f), (0f, -1f), (1f, 0f), (0f, 1f) }) { await Aim(x, up); await Strike(5); await Aim(0f, 0f); }

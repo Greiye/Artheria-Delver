@@ -5,7 +5,7 @@
     "chapter1-part2": { "open": "chapter1-part2", "wait": 200, "from": [2.6, 1.6, 7], "to": [0, 6, -12], "fov": 65 },
     "chapter1-part3": { "open": "chapter1-part3", "wait": 120, "from": [1.4, 2.0, 4], "to": [-0.5, 1.2, -8], "fov": 65 },
     "chapter1-part4": { "open": "chapter1-part4", "wait": 120, "from": [1.4, 2.0, 4], "to": [-0.5, 1.2, -8], "fov": 65 },
-    "training": { "racks": true, "signs": true, "also": ["WorksInProgress"], "open": "training", "class": "Fighter", "at": [-9.6, 0.1, 0.6], "turn": 70, "wait": 30, "world": true, "from": [-7.4, 2.3, 5.4], "to": [-11.6, 1.0, -3.5], "fov": 62 },
+    "training": { "racks": true, "signs": true, "also": ["WorksInProgress"], "open": "training", "class": "Fighter", "at": [-10.9, 0.1, -0.6], "turn": 90, "wait": 30, "world": true, "from": [-8.4, 2.1, -5.6], "to": [-10.6, 1.0, 1.5], "fov": 62 },
     "random": { "racks": true, "open": "random", "wait": 30, "from": [1.8, 3.6, 4], "to": [-0.9, 0, -9], "fov": 65 },
     "open-world": { "open": "open-world", "wait": 200, "from": [2.2, 2.4, 6], "to": [-2, 1.6, -14], "fov": 65 },
     "sunken-temple": { "open": "sunken-temple", "at": [-1200, -4.6, 42], "turn": 180, "wait": 60, "steps": [["forward", 50]], "from": [1.8, 1.0, 3.4], "to": [-0.9, 0.2, -6], "fov": 65 },

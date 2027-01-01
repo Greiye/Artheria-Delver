@@ -14,6 +14,7 @@ public partial class GaragePanel : CanvasLayer
     private readonly Dictionary<string, (Button Row, Label Mark)> _rows = new();
     private readonly List<Button> _views = [], _tiers = [];
     private ScrollContainer _scroll;
+    private VBoxContainer _list;
     private Label _overall, _money, _title, _state, _about, _note, _hints, _made, _gains;
     private Button _lift, _turn, _refit, _work, _mend, _new;
     private Control _choice;
@@ -52,22 +53,8 @@ public partial class GaragePanel : CanvasLayer
         _lift = Press(tools, "Lift", () => Garage.Lift(!Garage.Lifted));
         _turn = Press(tools, "Turn over", () => Garage.TurnOver());
         box.AddChild(_scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled });
-        var list = Column(_scroll, 1);
-        list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        string group = "";
-        foreach (var part in WagonParts.All.Values)
-        {
-            if (part.Group != group) Text(list, 13, Dim).Text = group = part.Group;
-            var row = Press(list, part.Label, () => Garage.Select(part.Id));
-            (row.ToggleMode, row.Alignment) = (true, HorizontalAlignment.Left);
-            row.AddThemeStyleboxOverride("normal", Plate(Colors.Transparent, Colors.Transparent, 8, 3));
-            row.MouseEntered += () => { if (Garage.IsOpen) Garage.Hover(part.Id); };
-            row.MouseExited += () => { if (Garage.IsOpen) Garage.Hover(null); };
-            var mark = Text(row, 15, Colors.White);
-            mark.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            (mark.OffsetRight, mark.HorizontalAlignment, mark.VerticalAlignment) = (-12f, HorizontalAlignment.Right, VerticalAlignment.Center);
-            _rows[part.Id] = (row, mark);
-        }
+        _list = Column(_scroll, 1);
+        _list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _refit = Press(box, "", () => Garage.PutAllOn());
         Press(box, "Leave", () => Garage.Close());
 
@@ -114,6 +101,30 @@ public partial class GaragePanel : CanvasLayer
         }
     }
 
+    // The rows of one vehicle's parts. Made again only for another kind
+    private System.Type _listed;
+    public void List(WagonCondition parts)
+    {
+        if (_listed == parts.GetType()) return;
+        _listed = parts.GetType();
+        foreach (var child in _list.GetChildren()) child.Free();
+        _rows.Clear();
+        string group = "";
+        foreach (var part in parts.All.Values)
+        {
+            if (part.Group != group) Text(_list, 13, Dim).Text = group = part.Group;
+            var row = Press(_list, part.Label, () => Garage.Select(part.Id));
+            (row.ToggleMode, row.Alignment) = (true, HorizontalAlignment.Left);
+            row.AddThemeStyleboxOverride("normal", Plate(Colors.Transparent, Colors.Transparent, 8, 3));
+            row.MouseEntered += () => { if (Garage.IsOpen) Garage.Hover(part.Id); };
+            row.MouseExited += () => { if (Garage.IsOpen) Garage.Hover(null); };
+            var mark = Text(row, 15, Colors.White);
+            mark.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            (mark.OffsetRight, mark.HorizontalAlignment, mark.VerticalAlignment) = (-12f, HorizontalAlignment.Right, VerticalAlignment.Center);
+            _rows[part.Id] = (row, mark);
+        }
+    }
+
     public string Note => _note.Text;
     public void Say(string text) => (_note.Text, _noteLeft) = (text, 5f);
     public override void _Process(double delta) { if (_noteLeft > 0f && (_noteLeft -= (float)delta) <= 0f) _note.Text = ""; }
@@ -131,7 +142,7 @@ public partial class GaragePanel : CanvasLayer
     {
         if (!Garage.IsOpen) return;
         var parts = Garage.Parts;
-        _overall.Text = $"Steam wagon {parts.Overall * 100f:0}%";
+        _overall.Text = $"{parts.Called} {parts.Overall * 100f:0}%";
         _money.Text = Garage.Money?.Invoke() ?? "";
         for (int i = 0; i < _views.Count; i++) _views[i].SetPressedNoSignal((int)Garage.Xray.View == i);
         _lift.Text = Garage.Lifted ? "Lower" : "Lift";
@@ -151,8 +162,8 @@ public partial class GaragePanel : CanvasLayer
         _card.Visible = id_ != null;
         if (id_ == null) { if (Garage.IsWorking) Progress(); return; }
         bool fitted = parts.Fitted(id_), prices = parts.Charge != null;
-        var info = WagonParts.All[id_];
-        (_title.Text, _about.Text, _state.Text) = (info.Label, info.About, $"{parts.Now(id_) * 100f:0}%, {(fitted ? "on the wagon" : "on the bench")}");
+        var info = parts.All[id_];
+        (_title.Text, _about.Text, _state.Text) = (info.Label, info.About, $"{parts.Now(id_) * 100f:0}%, {(fitted ? "fitted" : "on the bench")}");
         int tier = parts.Tier(id_);
         (_made.Text, _made.Modulate) = ($"{PartTier.All[tier].Name}. {WagonParts.Says(id_, tier)}", PartTier.All[tier].Ink);
         _mend.Visible = _new.Visible = _choice.Visible = !fitted;
@@ -160,7 +171,7 @@ public partial class GaragePanel : CanvasLayer
         _gains.Text = WagonParts.Says(id_, Garage.Choice);
         _mend.Disabled = !parts.CanRepair(id_);
         _mend.Text = !_mend.Disabled ? $"Mend to {parts.RepairLimit(id_) * 100f:0}%{(prices ? $"   {parts.RepairCost(id_)} gold" : "")}" : parts.Now(id_) > 0.9f ? "Needs no mending" : "Past mending";
-        _new.Text = $"New {PartTier.All[Garage.Choice].Name.ToLower()} part{(prices ? $"   {WagonCondition.Price(id_, Garage.Choice)} gold" : "")}";
+        _new.Text = $"New {PartTier.All[Garage.Choice].Name.ToLower()} part{(prices ? $"   {parts.Price(id_, Garage.Choice)} gold" : "")}";
         int others = fitted ? parts.RemovalPlan(id_).Count - 1 : 0;
         _work.Text = Garage.IsWorking ? "Stop" : !fitted ? "Fit" : others == 0 ? "Take off" : $"Take off, with {others} in the way";
         Progress();
@@ -172,7 +183,7 @@ public partial class GaragePanel : CanvasLayer
         if (!Garage.IsWorking) return;
         var (id, fits, left, share) = Garage.Work;
         _bar.Value = share * 100f;
-        _state.Text = $"{(fits ? "Fitting" : "Taking off")} the {WagonParts.All[id].Label.ToLower()}{(left > 1 ? $", {left - 1} more after it" : "")}";
+        _state.Text = $"{(fits ? "Fitting" : "Taking off")} the {Garage.Parts.All[id].Label.ToLower()}{(left > 1 ? $", {left - 1} more after it" : "")}";
     }
 
     // ---------- the look ----------

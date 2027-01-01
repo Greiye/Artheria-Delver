@@ -26,7 +26,7 @@ public partial class Townsfolk
     {
         var library = _anim.GetAnimationLibrary("");
         string path = _anim.GetNode(_anim.RootNode).GetPathTo(skeleton);
-        foreach (string clip in new[] { "sit_bench", "chat", "browse" })
+        foreach (string clip in new[] { "sit_bench", "chat", "browse", "drive_wagon", "ride_motorcycle" })
             if (!library.HasAnimation(clip)) library.AddAnimation(clip, _clips.TryGetValue(clip, out var made) ? made : _clips[clip] = PoseClips.AboutTown(clip, skeleton, path));
         _anim.GetAnimation("jog").LoopMode = Animation.LoopModeEnum.Linear;
         _runPace = PoseClips.GaitSpeed(_anim, skeleton, "jog") * skeleton.GetParent<Node3D>().GlobalBasis.Scale.X;
@@ -57,10 +57,33 @@ public partial class Townsfolk
         GlobalPosition = Place = Place with { Y = Place.Y - 50f };
     }
 
+    // On a seat that goes somewhere, in the pose for it, or off it again with null. How far through the pose is up to whoever drives: at
+    public void Seated(Node3D seat, string pose = null, Func<float> at = null)
+    {
+        (_on, _pose, _poseAt) = (seat, pose, at);
+        _way.Clear();
+        // Nor may they look for the vehicle themselves: they sit inside it, and Jolt holds it back for that
+        if (_body != null) (_body.CollisionLayer, _body.CollisionMask) = seat == null ? (ParkourClasses.Combatant.FighterLayer, 1u) : (0u, 0u);
+        if (seat != null) { Visible = true; ProcessMode = ProcessModeEnum.Inherit; }
+        else { _anim.Play("idle", 0.2f); _anim.SpeedScale = 1f; }
+    }
+    private Node3D _on;
+    private string _pose;
+    private Func<float> _poseAt;
+
     private static float Heading(Vector3 way) => Mathf.Atan2(-way.X, -way.Z);
 
     private void LiveInTown(float dt)
     {
+        if (_on != null)
+        {
+            Basis turned = _on.GlobalBasis.Orthonormalized();
+            GlobalTransform = new(turned, _on.GlobalPosition - turned.Y * 0.87f * Size);
+            Place = GlobalPosition;
+            if (_anim.CurrentAnimation != _pose) _anim.Play(_pose, 0f, 0f);
+            _anim.Seek(Mathf.Clamp(_poseAt?.Invoke() ?? 0.5f, 0f, 0.999f) * _anim.CurrentAnimationLength, true);
+            return;
+        }
         Vector3 facing = _facing, lane = Vector3.Zero;
         bool moves = false;
         if (_way.TryPeek(out var next))

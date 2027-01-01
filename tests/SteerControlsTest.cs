@@ -66,6 +66,7 @@ public partial class SteerControlsTest : Node
         _foe?.QueueFree();
         _foe = null;
         if (Classes.InCombat) Classes.StandDown();
+        _player.Motor.CancelAll();      // on its feet, whatever the class before was in the middle of: the Capoeirista's last press is a handstand
         _player.UseClass(name);
         _player.CarrySteered(weapon);
         (_player.GlobalPosition, _player.Velocity, _player.Rotation) = (Open, Vector3.Zero, Vector3.Zero);

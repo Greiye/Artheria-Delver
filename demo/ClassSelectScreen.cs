@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using ParkourClasses;
 using Godot;
 
 // Starting-stage class selection: four archetypes over existing kits, laid out
@@ -19,9 +21,9 @@ public partial class ClassSelectScreen : Control
         new("Warrior", "Fighter", "res://demo/class_select/icons/warrior.svg", "res://demo/class_select/portraits/warrior.png",
             A("Dodge Roll", "dodge-roll", "Quickly roll in the direction you are moving."),
             [
-                A("Guard", "guard", "Hold to block incoming blows."),
+                A("Guard", "guard", "Hold the blade in the way of a blow."),
                 A("War Cry", "war-cry", "A shout that knocks foes back and steadies you."),
-                A("Skills", "skills", "Spin, Leap, and Bash."),
+                A("Skills", "skills", "Throw a knife. More from the skill tree."),
             ]),
         new("Hunter", "Ranger", "res://demo/class_select/icons/hunter.svg", "res://demo/class_select/portraits/hunter.png",
             A("Dodge Roll", "dodge-roll", "Quickly roll in the direction you are moving."),
@@ -45,6 +47,27 @@ public partial class ClassSelectScreen : Control
                 A("Quick Bolt", "quick-bolt", "Fire a fast bolt of magic."),
             ]),
     ];
+
+    // Every other combat class of the skill tree, on one more row: left and right change it. What it starts with is read from the class
+    public static readonly string[] Others = [.. SkillBook.Types.Take(5).SelectMany(t => t.Classes).Where(c => !Array.Exists(Archetypes, a => a.Kit == c))];
+    public int Other { get; private set; }
+    public static Archetype Made(string name)
+    {
+        var first = Archetypes[SkillBook.TypeOf(name) switch { "Magic" => 3, "Ranged and gadgets" => 1, _ => 0 }];
+        var kit = DemoPlayer.KitNamed(name);
+        string steers = kit.OwnTrigger ? "a drawn weapon" : kit.SteersBody?.Path is KickPath ? "your kicks" : kit.SteersBody != null || kit.SteersWith == null ? "your fists" : $"your {kit.SteersWith}";
+        kit.Discard();
+        var skills = ClassController.FirstBar(name).Values.Select(m => m.Text ?? Array.Find(DemoPlayer.Skills.Value, k => k.Class == name && k.Home == m.Home)?.Name).Where(t => t != null);
+        return new(ClassDefinition.LabelOf(name), name, first.Icon, first.Portrait, A(SkillBook.TypeOf(name), "skills", $"LT steers {steers}, RT strikes from there."),
+            [.. skills.Select(t => A(t, "skills", "On one of the four skill buttons."))]);
+    }
+    private Archetype Shown(int index) => index < Archetypes.Length ? Archetypes[index] : Made(Others[Other]);
+    private void Turn(int by)
+    {
+        Other = (Other + by + Others.Length) % Others.Length;
+        _rows[^1].Text = $"‹  {ClassDefinition.LabelOf(Others[Other])}  ›";
+        Highlight(_rows.Length - 1);
+    }
 
     public Action<string> Chosen;   // the existing kit name: Fighter, Ranger, Rogue, Sorcerer
     public Action WentBack;
@@ -133,22 +156,22 @@ public partial class ClassSelectScreen : Control
         _stage.AddChild(Text("These are starting skill bundles. Mix abilities and moves as you build your character.", 17, Dim, new Vector2(60, 82), new Vector2(900, 26)));
         _stage.AddChild(Flat(new Vector2(0, 116), new Vector2(1152, 2), new Color(Gold, 0.75f)));
 
-        _rows = new Button[Archetypes.Length];
-        for (int i = 0; i < Archetypes.Length; i++)
+        _rows = new Button[Archetypes.Length + 1];
+        for (int i = 0; i < _rows.Length; i++)
         {
             int at = i;
-            var a = Archetypes[i];
+            var a = i < Archetypes.Length ? Archetypes[i] : new Archetype("Others", null, null, null, null, null);
             var row = new Button
             {
-                Name = a.Name, Text = a.Name, Alignment = HorizontalAlignment.Left,
-                Position = new Vector2(58, 146 + i * 86), Size = new Vector2(318, 72),
+                Name = a.Name, Text = a.Kit == null ? $"‹  {ClassDefinition.LabelOf(Others[Other])}  ›" : a.Name, Alignment = a.Kit == null ? HorizontalAlignment.Center : HorizontalAlignment.Left,
+                Position = new Vector2(58, 146 + i * 86), Size = new Vector2(318, a.Kit == null ? 56 : 72),
             };
-            row.AddThemeFontSizeOverride("font_size", 27);
+            row.AddThemeFontSizeOverride("font_size", a.Kit == null ? 21 : 27);
             row.AddThemeColorOverride("font_color", Colors.White);
             row.AddThemeColorOverride("font_focus_color", Colors.White);
             row.AddThemeColorOverride("font_hover_color", Colors.White);
             row.AddThemeColorOverride("font_pressed_color", Colors.White);
-            row.Icon = SizedIcon(a.Icon, 48);
+            if (a.Kit != null) row.Icon = SizedIcon(a.Icon, 48);
             row.AddThemeConstantOverride("h_separation", 14);
             row.FocusEntered += () => Highlight(at);
             row.GuiInput += e => { if (e is InputEventMouseMotion && !row.HasFocus()) row.GrabFocus(); };
@@ -193,8 +216,8 @@ public partial class ClassSelectScreen : Control
 
     public void Highlight(int index)
     {
-        Highlighted = Mathf.Clamp(index, 0, Archetypes.Length - 1);
-        var a = Archetypes[Highlighted];
+        Highlighted = Mathf.Clamp(index, 0, _rows.Length - 1);
+        var a = Shown(Highlighted);
         for (int i = 0; i < _rows.Length; i++)
             foreach (var state in new[] { "normal", "hover", "pressed", "focus" })
                 _rows[i].AddThemeStyleboxOverride(state, RowBox(i == Highlighted));
@@ -245,6 +268,7 @@ public partial class ClassSelectScreen : Control
     public void Open(string kit = null)
     {
         int at = Array.FindIndex(Archetypes, a => a.Kit == kit);
+        if (at < 0 && Array.IndexOf(Others, kit) is >= 0 and var other) { at = Archetypes.Length; Turn(other - Other); }
         Highlight(at < 0 ? 0 : at);
         Visible = true;
         _rows[Highlighted].GrabFocus();
@@ -254,7 +278,7 @@ public partial class ClassSelectScreen : Control
     {
         Highlight(index);
         Visible = false;
-        Chosen?.Invoke(Archetypes[Highlighted].Kit);
+        Chosen?.Invoke(Shown(Highlighted).Kit);
     }
 
     public void Back()
@@ -271,9 +295,14 @@ public partial class ClassSelectScreen : Control
             Back();
             GetViewport().SetInputAsHandled();
         }
+        else if (Highlighted == _rows.Length - 1 && (e.IsActionPressed("ui_left") || e.IsActionPressed("ui_right")))
+        {
+            Turn(e.IsActionPressed("ui_left") ? -1 : 1);
+            GetViewport().SetInputAsHandled();
+        }
         else if (e is InputEventKey { Pressed: true, Echo: false } key && key.PhysicalKeycode is Key.W or Key.S)
         {
-            int next = (Highlighted + (key.PhysicalKeycode == Key.S ? 1 : Archetypes.Length - 1)) % Archetypes.Length;
+            int next = (Highlighted + (key.PhysicalKeycode == Key.S ? 1 : _rows.Length - 1)) % _rows.Length;
             _rows[next].GrabFocus();
             GetViewport().SetInputAsHandled();
         }

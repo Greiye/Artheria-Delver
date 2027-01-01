@@ -43,6 +43,21 @@ public partial class ButtonRulesTest : Node
                 await Each(name, true);
             }
             if (Only == null || Only.Contains("mixed")) await Mixed();
+            if (Only == null || Only.Contains("first"))
+            {
+                var got = new List<string>();
+                foreach (string name in new[] { "Fighter", "Rogue", "Staff Fighter", "Stick Fighter", "Trapper", "Boxer" })
+                {
+                    _player.UseClass(name);
+                    _player.TakeFirstWeapon();
+                    await Frames(10);
+                    string kind = Classes.Kit.SteersWith;
+                    string was = kind;
+                    got.Add($"{name} {(kind == null ? "" : Classes.Carried.Exists(i => i.Id == kind) ? kind : $"no {kind} ({_player.PlaceOf(kind)?.Id ?? "not in the pack"})")}");
+                    if (was != null) { _player.Discard(was); await Frames(3); }
+                }
+                Check("Each class that fights with a weapon starts with its own kind, from the pack", got.SequenceEqual(["Fighter sword", "Rogue daggers", "Staff Fighter staff", "Stick Fighter sticks", "Trapper axe", "Boxer "]), string.Join(", ", got) + $" pack {_player.HasPack}");
+            }
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");

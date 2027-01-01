@@ -22,7 +22,7 @@ public partial class StartMenu : Control
         Part(3, "Under the temple: broken causeways, something hunting you, and the guardian."),
         Part(4, "The gold is yours. The way up is coming down."),
         new("tutorial", "Tutorial", "Eight short lessons: moving, the three modes, climbing, fighting and weapons.", Map, map => { Crafted(map); map.AddChild(new Tutorial { Name = "Tutorial", Player = map.GetNode<DemoPlayer>("Player") }); }),
-        new("arena", "Class arena", "Pick one of the classes, then fight as it. The sword yard and the practice posts are beside it.", Map, map => { Crafted(map); GoTo(map, "Class arena"); map.GetNode<DemoPlayer>("Player").UseClass(ArenaClass); }),
+        new("arena", "Class arena", "Pick one of the classes, then fight as it. The sword yard and the practice posts are beside it.", Map, map => { Crafted(map); GoTo(map, "Class arena"); map.GetNode<DemoPlayer>("Player").UseClass(ArenaClass); map.GetNode<DemoPlayer>("Player").TakeFirstWeapon(); }),
         Place("parkour", "Parkour course", "Run, vault, wall-run and flip through the test course. The pause menu has every station.", "Walk, run, sprint"),
         Place("climbing", "Climbing wall", "Move one hand or foot at a time up the wall.", "Limb climbing", player => player.Motor.LimbClimbing = true),
         Place("climbs", "Landmark climbs", "Nine climbs, from an old tree to Stephansdom, with checkpoints and medal times.", "Limb climbing", player => ClimbPicker.Open(player)),

@@ -965,6 +965,15 @@ public partial class DemoPlayer : CharacterBody3D
         if (item != null) Weapons.Items.Add(item);
     }
 
+    // The class's first weapon, for whoever starts as it with none of the kind: in the pack where there is one, so nothing is in the hands that isn't from there
+    public void TakeFirstWeapon()
+    {
+        if (Classes.Kit?.SteersWith is not { } kind) return;
+        // A long one goes across a light pack
+        if (HasPack) { if (!Has(kind) && PackKind.Named(kind) is { } item && !Pocket(item) && Pocket(PackKind.Named("light_pack"))) Pocket(item); }
+        else if (!Classes.Carried.Exists(i => SteeredWeapon.Of(i).Id == kind)) Classes.Carry([SteeredWeapon.Named(kind).Item(), .. Classes.Carried]);
+    }
+
     // The steered weapons owned, as Carry is for the rest
     public void CarrySteered(params string[] kinds) => Classes.Carry([.. kinds.Select(id => SteeredWeapon.Named(id).Item())]);
 

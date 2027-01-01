@@ -20,6 +20,7 @@ public partial class FamiliarityTest : Node
             Weight();
             Parts();
             Exact();
+            Fade();
             Skills();
             Circle();
             Effects();
@@ -155,8 +156,33 @@ public partial class FamiliarityTest : Node
         known.Earn(taken, 10f, true);
         Check("And is learned with use", known.Level(taken) > 0f, $"{known.Level(taken):0.000}");
         known.TakenFromEnemy(Knife);
-        known.Drawn(Knife);
-        Check("Even one that was mastered before", known.Level(Knife) == 0f, "0");
+        Check("One learned before keeps what was learned", known.Level(Knife) == 1f && !known.Taken.Contains(Knife), $"{known.Level(Knife):0.000}");
+    }
+
+    private void Fade()
+    {
+        static void Pass(WeaponFamiliarity known, int days) { for (int i = 0; i < days * 4; i++) known.PassSegment(); }
+        var known = After(300);
+        known.PassSegment();
+        Check("No fading in a segment it was used in", known.Level(Knife) == 1f, $"{known.Level(Knife):0.0000}");
+        Pass(known, 1);
+        Check("A day unused costs a quarter of a point", Near(known.Level(Knife), 0.9975f, 0.0001f), $"{known.Level(Knife):0.0000}");
+        Pass(known, 364);
+        Check("After a year a mastered weapon is unfamiliar", Near(known.Level(Knife), 0.0875f, 0.002f) && known.LevelName(Knife) == "Unfamiliar", $"{known.Level(Knife):0.0000}");
+        Pass(known, 60);
+        Check("Never below nothing", known.Level(Knife) == 0f, $"{known.Level(Knife):0.0000}");
+
+        known = After(300);
+        known.SetLevel(Pistol, 0.5f);
+        known.PassSegment();
+        Check("Using one weapon doesn't keep up another", known.Level(Knife) == 1f && known.Level(Pistol) < 0.5f, $"{known.Level(Pistol):0.0000}");
+        foreach (var rate in new[] { GainRate.Off, GainRate.Max })
+        {
+            known = After(300);
+            known.Rate = rate;
+            Pass(known, 10);
+            Check($"Nothing fades at {rate}", known.Learned(Knife) == 1f, $"{known.Learned(Knife):0.0000}");
+        }
     }
 
     private void Skills()

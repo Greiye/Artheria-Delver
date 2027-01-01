@@ -155,6 +155,7 @@ public partial class Combatant : Node3D
     public bool Crawling => IsAlive && Wounds.Rules.Crawl && Maimed && (LegsGone >= Wounds.Rules.CrawlLegs || (HasOrgans && Organs.NoLegs));
     public int LimpArms => (Limp(BodyZone.LeftArm) ? 1 : 0) + (Limp(BodyZone.RightArm) ? 1 : 0);
 
+    public float Shows { get; set; } = 1f;          // how far off it is seen, against an enemy's usual sight: a torch in the dark shows it further off, the dark alone hides it
     public bool Hidden { get; set; }                // opponents shouldn't notice it from a distance
 
     public Combatant HeldBy { get; set; }

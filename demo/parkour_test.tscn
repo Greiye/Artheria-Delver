@@ -833,13 +833,13 @@ Player = NodePath("../Player")
 script = ExtResource("21_yard")
 Player = NodePath("../Player")
 
-[node name="Warehouse" type="Node3D" parent="." unique_id=1472703157 node_paths=PackedStringArray("Floors")]
+[node name="Warehouse" type="Node3D" parent="." unique_id=1472703157]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, -0.01, 2)
 script = ExtResource("22_hall")
 Size = Vector3(104, 9, 88)
 NorthDoor = Vector3(-44, 28, 9)
 Cloister = true
-Floors = [NodePath("../Course/Floor"), NodePath("../Course/FloorEast")]
+Floors = Array[NodePath]([NodePath("../Course/Floor"), NodePath("../Course/FloorEast")])
 
 [node name="PauseMenu" type="CanvasLayer" parent="." unique_id=712832042 node_paths=PackedStringArray("Player", "Stations", "Course", "Hud")]
 script = ExtResource("11_pause")

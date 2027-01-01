@@ -46,7 +46,10 @@ public partial class TownLifeTest : OpenWorldProbe
         _was.Clear();
         _watch = true;
         int market = InMarket;
+        Player.Familiarity.SetLevel(ParkourWeapons.WeaponFamiliarity.Knife, 1f);
         World.Segment = Segment.Night;
+        float faded = Player.Familiarity.Level(ParkourWeapons.WeaponFamiliarity.Knife);
+        Check("two segments on, unused weapons have faded by two", Mathf.Abs(faded - 0.99875f) < 0.0001f, $"{faded:0.00000}");
         await Until(() => InMarket <= 3, 60f);
         Check("at night the square empties", InMarket <= 3, $"{market} -> {InMarket}");
         Check("and nobody vanished in sight", _popped == 0, $"{_popped} {_who}");

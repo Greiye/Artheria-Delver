@@ -45,7 +45,8 @@ public partial class SceneTuningTest : Node
         Check("The camera stops where the fog is solid", player.Camera.Camera.Far >= map.GetNode<WorldEnvironment>("WorldEnvironment").Environment.FogDepthEnd, $"{player.Camera.Camera.Far}");
         var props = map.GetNode<YardProps>("YardProps");
         var course = map.GetNode<Node3D>("Course");
-        Check("The yard's fixed things throw one shadow together", new Node3D[] { props, course }.All(p => p.GetChildren().Any(c => c.Name.ToString().StartsWith("JoinedShadows"))) && props.GetNode<MeshInstance3D>("barrel").CastShadow == GeometryInstance3D.ShadowCastingSetting.Off);
+        Check("The yard's fixed things throw one shadow together", new Node3D[] { props, map.GetNode<Node3D>("CourseShadows") }.All(p => p.GetChildren().Any(c => c.Name.ToString().StartsWith("JoinedShadows"))) && props.GetNode<MeshInstance3D>("barrel").CastShadow == GeometryInstance3D.ShadowCastingSetting.Off);
+        Check("The course's children are still only the obstacles", !course.GetChildren().Any(c => c.Name.ToString().Contains("Shadow")));
         Check("What turns or slides keeps its own", course.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Any(m => course.GetPathTo(m).ToString().StartsWith("Spinner") && m.CastShadow == GeometryInstance3D.ShadowCastingSetting.On));
         intro.Free();
         Check("And off again once the place is gone", !GetViewport().UseOcclusionCulling);

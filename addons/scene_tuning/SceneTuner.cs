@@ -82,8 +82,8 @@ public static class SceneTuner
     private static void Throw(Node3D root, Mesh joined) => root.AddChild(new MeshInstance3D { Name = "JoinedShadows", Mesh = joined, MaterialOverride = Dark, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly }, true);
 
     // The same for a place put together in code: call it once everything stands. Left out: whatever has a script on it or above it below root,
-    // bodies that move, skins and anything see-through. In squares of so many metres, so that the near split draws only what is near
-    public static int JoinShadows(Node3D root, float square = 24f)
+    // bodies that move, skins and anything see-through. into: where the shadows go, for a root whose children are counted. In squares of so many metres, so that the near split draws only what is near
+    public static int JoinShadows(Node3D root, float square = 24f, Node3D into = null)
     {
         if (!Enabled) return 0;
         var squares = new Dictionary<Vector2I, List<Vector3>>();
@@ -111,7 +111,7 @@ public static class SceneTuner
             arrays[(int)Mesh.ArrayType.Vertex] = corners.ToArray();
             var joined = new ArrayMesh();
             joined.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            Throw(root, joined);
+            Throw(into ?? root, joined);
         }
         return off;
     }

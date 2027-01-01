@@ -267,7 +267,7 @@ public static class SystemRegistry
             bool on = IsOn("sound");
             MenuSounds.Enabled = on;
             if (player.Music != null) player.Music.Enabled = on;
-            if (player.Ambience != null) player.Ambience.VolumeDb = on ? -4f : -80f;
+            if (player.Ambience != null) player.Ambience.Enabled = on;
             if (player.HitSounds != null) player.HitSounds.Enabled = on;
         });
         Run("capture", () =>

@@ -147,6 +147,8 @@ public partial class OpenWorld : Node3D
     {
         _occluded += SceneTuner.Occlude(cell);
         SceneTuner.HideSmall(cell);
+        for (int part = 0; part < 4; part++)
+            if ($"{Folder}/shadows/shadow_{at.X}_{at.Y}_{part}.res" is var shadows && ResourceLoader.Exists(shadows)) SceneTuner.JoinShadows(cell, GD.Load<Mesh>(shadows));
     }
 
     // Each cell's occluders switch it off as they go

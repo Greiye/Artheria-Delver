@@ -22,12 +22,16 @@ public partial class Camp : Node3D
     public bool Busy => _work != null;                      // the player is setting it up, packing it or laying the bed
     public CampWork Work => _work;
     public TentModel Tent => _tent;
+    public TentDecor Decor { get; private set; }            // what stands in it besides the bed
+    public DecorScreen Decorating { get; private set; }
 
     private TentModel _tent, _preview;
     private CampWork _work;
     private bool _inside;
     private readonly HashSet<string> _furnished = new();    // tents whose bed goes up with them
+    private readonly Dictionary<string, string> _decor = new();     // what each tent was furnished with last, TentDecor.Text
     private DemoPlayer Player => World.Player;
+    private CharacterStats.Extra Rested => Player.Classes.Self.Stats.Rested;
 
     public override void _Ready()
     {
@@ -133,7 +137,7 @@ public partial class Camp : Node3D
         return null;
     }
 
-    private bool InFight() => World.Fights().Any(at => at.DistanceTo(Player.GlobalPosition) < FightReach);
+    public bool InFight() => World.Fights().Any(at => at.DistanceTo(Player.GlobalPosition) < FightReach);
 
     public void Pitch()
     {
@@ -153,7 +157,7 @@ public partial class Camp : Node3D
     private void Do(CampWork.Job job, Action then = null)
     {
         void Over() { _work = null; then?.Invoke(); }
-        AddChild(_work = new CampWork { Name = "Work", Player = Player, Tent = _tent, Doing = job, Then = Over, Hurry = InFight, Wagon = World.Wagon });
+        AddChild(_work = new CampWork { Name = "Work", Player = Player, Tent = _tent, Decor = Decor, Doing = job, Then = Over, Hurry = InFight, Wagon = World.Wagon });
         if (InFight()) _work.Skip();
     }
 
@@ -163,11 +167,42 @@ public partial class Camp : Node3D
         AddChild(_tent = new TentModel { Name = "Tent", Kind = kind, Transform = at });
         _tent.HasBed = _furnished.Contains(kind.Id);
         _inside = false;
+        _tent.AddChild(Decor = new TentDecor { Name = "Decor", Tent = kind });
+        Decor.Read(_decor.GetValueOrDefault(kind.Id, ""));
+        _tent.AddChild(new Interactable { Name = "Furnish", Position = new(kind.Floor.X * 0.5f - 0.25f, 0f, kind.Floor.Y * 0.5f - 0.3f), AnchorHeight = 1.3f, Range = 1f, Prompt = () => "Furnish the tent", Act = Furnish,
+            Enabled = () => _inside && !Busy && !Sleeping && Decorating == null });
         _tent.AddChild(new Interactable { Name = "BedUse", Position = kind.BedAt, AnchorHeight = 0.9f, Range = 2f, Enabled = () => _inside && !Sleeping && !Busy, Act = UseBed,
             Prompt = () => !HasBed ? $"Lay out the {kind.BedName} to sleep here" : InFight() ? "Can't sleep: a fight is near" : "Sleep until morning" });
         _tent.AddChild(new Interactable { Name = "PackUp", Position = new(kind.Floor.X * 0.5f, 0f, kind.Floor.Y * 0.5f), Range = 1.5f, Enabled = () => !_inside && Pitching == null && !Busy, Act = () => PackUp(),
             Prompt = () => $"Pack up the {Lower(kind)}" });
     }
+
+    // ---------- furnishing it ----------
+    public void Furnish()
+    {
+        if (_tent == null || Busy || Sleeping || Decorating != null) return;
+        if (InFight()) { Player.Flash("Not now: a fight is near"); return; }
+        AddChild(Decorating = new DecorScreen { Name = "DecorScreen", Camp = this, Player = Player });
+    }
+
+    public void AddGhost(Node3D ghost) => _tent.AddChild(ghost);
+    public void Furnished() => Keep();
+    public void DecorClosed()
+    {
+        Decorating = null;
+        if (_tent == null || !IsInstanceValid(Player)) return;
+        // Something may have been put where the player stood
+        Vector3 at = _tent.ToLocal(Player.GlobalPosition);
+        if (Holds(Player.GlobalPosition) && !Decor.Free(new(at.X, at.Z))) Player.GlobalPosition = _tent.ToGlobal(new(Decor.ByTheDoor.X, at.Y, Decor.ByTheDoor.Y));
+    }
+
+    public static string Told(Dictionary<Stat, int> worth) => string.Join(", ", worth.OrderBy(w => w.Key).Select(w => $"{w.Key} +{w.Value}"));
+
+    // ---------- the day after ----------
+    private void Rest(Dictionary<Stat, int> worth) { foreach (var stat in Enum.GetValues<Stat>()) Rested[stat] = worth.GetValueOrDefault(stat); }
+
+    // A morning comes, slept or not: what the last night gave is over
+    public void NewDay() { Rest(new()); Keep(); }
 
     private void UseBed()
     {
@@ -190,7 +225,7 @@ public partial class Camp : Node3D
         }
         Unveil(false);
         Player.HitSounds.Play("card_hand", _tent.GlobalPosition, 0f, 0.6f);
-        Do(CampWork.Job.Pack, () => { _tent.QueueFree(); _tent = null; Player.Found($"{kind.Name} packed up"); Keep(); });
+        Do(CampWork.Job.Pack, () => { _decor[_tent.Kind.Id] = Decor.Text; _tent.QueueFree(); _tent = null; Decor = null; Player.Found($"{kind.Name} packed up"); Keep(); });
         return true;
     }
 
@@ -211,7 +246,7 @@ public partial class Camp : Node3D
     public override void _PhysicsProcess(double delta)
     {
         foreach (var (id, roll) in _rolls) roll.Visible = !Player.Has(id) && Standing?.Id != id;
-        if (_tent != null && !Busy) Unveil(Holds(Player.GlobalPosition));
+        if (_tent != null && !Busy && Decorating == null) Unveil(Holds(Player.GlobalPosition));
         if (Pitching == null) return;
         if (Player.Ride != null || !Player.Classes.Self.IsAlive || (!Pitching.Pavilion && !Player.Has(Pitching.Id))) Cancel(); else Aim();
     }
@@ -238,23 +273,67 @@ public partial class Camp : Node3D
         black.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var tween = night.CreateTween();
         tween.TweenProperty(black, "modulate", Colors.White, Dark);
-        tween.TweenCallback(Callable.From(() => { Player.Classes.Self.Restore(); World.WakeTo(Segment.Morning); }));
+        tween.TweenCallback(Callable.From(() => { Player.Classes.Self.Restore(); World.WakeTo(Segment.Morning); Rest(Decor.Worth); Keep(); }));
         tween.TweenInterval(Asleep);
         tween.TweenProperty(black, "modulate", Colors.Transparent, Dark);
-        tween.TweenCallback(Callable.From(() => { night.QueueFree(); GetTree().Paused = Sleeping = false; Player.Flash("Morning. Rested and healed"); }));
+        tween.TweenCallback(Callable.From(() => { night.QueueFree(); GetTree().Paused = Sleeping = false; if (Decor.Worth is { Count: > 0 } worth) Card(worth); else Player.Flash("Morning. Rested and healed"); }));
         return true;
     }
 
-    // ---------- kept ----------
-    private void Keep() => OptionsStore.WriteSection(Section, new()
+    // What the night gave, for long enough to read
+    private void Card(Dictionary<Stat, int> worth)
     {
-        ["tent"] = Standing?.Id ?? "", ["at"] = _tent?.Position ?? Vector3.Zero, ["yaw"] = _tent?.Rotation.Y ?? 0f, ["beds"] = string.Join(",", _furnished),
-    });
+        GetNodeOrNull("MorningCard")?.Free();
+        var layer = new CanvasLayer { Name = "MorningCard", Layer = 40 };
+        var panel = new PanelContainer { Modulate = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore };
+        var margin = new MarginContainer();
+        foreach (string side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride("margin_" + side, 18);
+        var lines = new VBoxContainer();
+        AddChild(layer);
+        layer.AddChild(panel);
+        panel.AddChild(margin);
+        margin.AddChild(lines);
+        void Line(string text, int size, Color color)
+        {
+            var label = new Label { Text = text, HorizontalAlignment = HorizontalAlignment.Center };
+            label.AddThemeFontSizeOverride("font_size", size);
+            label.AddThemeColorOverride("font_color", color);
+            lines.AddChild(label);
+        }
+        Line("Morning. Rested and healed", 24, Colors.White);
+        foreach (var (stat, by) in worth.OrderBy(w => w.Key))
+            Line($"{stat} +{by}   {string.Join(", ", Decor.All.Where(p => p.Kind.Stat == stat).Select(p => p.Kind.Name.ToLower()).Distinct())}", 20, new(1f, 0.85f, 0.45f));
+        Line("Until tomorrow morning", 15, new(0.75f, 0.78f, 0.82f));
+        panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop, Control.LayoutPresetMode.Minsize, 90);
+        panel.GrowHorizontal = Control.GrowDirection.Both;
+        var tween = layer.CreateTween();
+        tween.TweenProperty(panel, "modulate", Colors.White, 0.3f);
+        tween.TweenInterval(6f);
+        tween.TweenProperty(panel, "modulate", Colors.Transparent, 0.6f);
+        tween.TweenCallback(Callable.From(layer.QueueFree));
+    }
+
+    // ---------- kept ----------
+    private void Keep()
+    {
+        if (Decor != null && _tent != null) _decor[Standing.Id] = Decor.Text;
+        OptionsStore.WriteSection(Section, new()
+        {
+            ["decor"] = string.Join("|", _decor.Select(d => $"{d.Key}={d.Value}")),
+            ["rested"] = string.Join(",", Enum.GetValues<Stat>().Where(s => Rested[s] != 0).Select(s => $"{s}:{Rested[s]}")),
+            ["tent"] = Standing?.Id ?? "", ["at"] = _tent?.Position ?? Vector3.Zero, ["yaw"] = _tent?.Rotation.Y ?? 0f, ["beds"] = string.Join(",", _furnished),
+        });
+    }
 
     private void Restore()
     {
         var saved = OptionsStore.ReadSection(Section);
         if (saved.TryGetValue("beds", out var beds)) _furnished.UnionWith(beds.AsString().Split(',').Where(id => TentKind.Named(id) != null));
+        if (saved.TryGetValue("decor", out var decor))
+            foreach (string one in decor.AsString().Split('|'))
+                if (one.Split('=') is [var id, var text] && TentKind.Named(id) != null) _decor[id] = text;
+        if (saved.TryGetValue("rested", out var rested))
+            Rest(rested.AsString().Split(',').Select(one => one.Split(':')).Where(b => b.Length == 2 && Enum.TryParse<Stat>(b[0], out _)).ToDictionary(b => Enum.Parse<Stat>(b[0]), b => Mathf.Clamp(b[1].ToInt(), 0, DecorKind.Most)));
         if (!saved.TryGetValue("tent", out var tent) || TentKind.Named(tent.AsString()) is not { } kind || !saved.TryGetValue("at", out var at) || !saved.TryGetValue("yaw", out var yaw)) return;
         Stand(kind, new(new Basis(Vector3.Up, yaw.AsSingle()), at.AsVector3()));
         // Never both in the pack and standing
@@ -265,6 +344,7 @@ public partial class Camp : Node3D
     {
         if (Sleeping) GetTree().Paused = false;
         if (!IsInstanceValid(Player)) return;
+        Rest(new());        // it counts only here, and is kept for the next visit
         if (_inside && _tent != null) Player.Camera.Arm.RemoveExcludedObject(_tent.Body.GetRid());
         _place?.QueueFree();
     }

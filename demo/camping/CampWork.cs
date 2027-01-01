@@ -13,6 +13,7 @@ public partial class CampWork : Node3D
 
     public DemoPlayer Player { get; init; }
     public TentModel Tent { get; init; }
+    public TentDecor Decor { get; init; }
     public Job Doing { get; init; }
     public Action Then { get; init; }
     public Func<bool> Hurry { get; init; }          // a fight came near: no more time for this
@@ -96,7 +97,7 @@ public partial class CampWork : Node3D
     {
         float x = Kind.Floor.X * 0.5f, z = Deep;
         var bed = BedAct();
-        if (Doing == Job.Bed) { _acts.Add(bed); _end = bed.To; return; }
+        if (Doing == Job.Bed) { _acts.Add(bed); _end = new(bed.To.X, 0f, Kind.BedAt.Z); return; }
         _end = new(0f, 0f, z + (Back ? 0.9f : 1.6f));
 
         Vector3 RollHand(float side) => new(side * 0.26f, Tent.RollSize * 1.7f + 0.05f, Tent.RollAt + 0.04f);
@@ -146,6 +147,7 @@ public partial class CampWork : Node3D
             });
         }
         if (Tent.HasBed) _acts.Add(bed);
+        if (Decor.All.Count > 0) _acts.Add(Furniture(!Tent.HasBed));
     }
 
     private static float Lifted(float t) => t < 0.72f ? Mathf.SmoothStep(0f, 1f, t / 0.72f) : 1f - Mathf.Pow((t - 0.72f) / 0.28f, 2f);
@@ -164,6 +166,18 @@ public partial class CampWork : Node3D
         };
     }
 
+    // All that stands in it goes in from just behind the door, one after another
+    private Act Furniture(bool first)
+    {
+        Vector3 at = new(Decor.ByTheDoor.X, 0f, Decor.ByTheDoor.Y);
+        float aside = Kind.Pavilion ? -0.5f : 0f;
+        Vector3[] way = first ? [new(-Kind.Floor.X * 0.5f - 0.6f, 0f, Deep + 1f), new(aside, 0f, Deep + 0.9f)] : [new(aside, 0f, Deep - 0.5f)];
+        int n = Decor.All.Count;
+        // Each from the chest down to the floor
+        Vector3 Hand(float t, float side) => at + new Vector3(side * 0.2f, Mathf.Lerp(1.05f, 0.78f, Mathf.SmoothStep(0f, 1f, Mathf.Min(t, 0.999f) * n % 1f)), -0.36f);
+        return new("things", 1.2f * Mathf.Clamp(n, 1, 8), at, at, Decor.Show) { Via = way, Look = _ => at + Vector3.Forward, Hands = t => (Hand(t, -1f), Hand(t, 1f)), Pose = _ => ("idle", 30f), Sound = "bench_put" };
+    }
+
     // ---------- going through them ----------
     private Act Now => _at >= 0 && _at < _acts.Count ? _acts[Back ? _acts.Count - 1 - _at : _at] : null;
 
@@ -179,14 +193,14 @@ public partial class CampWork : Node3D
             else
             {
                 _way.Enqueue(new(Kind.Pavilion ? -0.5f : 0f, 0f, Deep + 1.3f));
-                if (act.Name == "bed") _way.Enqueue(new(Kind.Pavilion ? -0.5f : 0f, 0f, Deep - 0.4f));
+                if (act.Name is "bed" or "things") _way.Enqueue(new(Kind.Pavilion ? -0.5f : 0f, 0f, Deep - 0.4f));
                 else _way.Enqueue(act.From with { Z = Deep + 1.3f });
             }
             _way.Enqueue(Back ? act.To : act.From);
             return;
         }
-        if (was?.Name == "bed" && Doing == Job.Pitch) foreach (var p in was.Via.Reverse().Take(2)) _way.Enqueue(p);
-        if (Doing != Job.Bed) _way.Enqueue(_end);
+        if (was?.Name is "bed" or "things" && Doing == Job.Pitch) foreach (float z in new[] { Deep - 0.4f, Deep + 0.9f }) _way.Enqueue(new(Kind.Pavilion ? -0.5f : 0f, 0f, z));
+        _way.Enqueue(_end);
     }
 
     public override void _PhysicsProcess(double delta)
@@ -351,7 +365,7 @@ public partial class CampWork : Node3D
         if (Over) return;
         foreach (var act in Back ? Enumerable.Reverse(_acts) : _acts) act.Set(Back ? 0f : 1f);
         Stand(_end);
-        if (Doing != Job.Bed) Player.Rotation = new(0f, Facing(Tent.GlobalBasis * (Vector3.Zero - _end)), 0f);
+        Player.Rotation = new(0f, Facing(Tent.GlobalBasis * ((Doing == Job.Bed ? Kind.BedAt : Vector3.Zero) - _end)), 0f);
         GiveBack();
         QueueFree();
         Then?.Invoke();

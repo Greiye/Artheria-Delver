@@ -71,6 +71,7 @@ public partial class OpenWorld : Node3D
             _segment = value;
             Town.Set(value);
             Light(false);
+            if (value == Segment.Morning) Camp?.NewDay();
         }
     }
 

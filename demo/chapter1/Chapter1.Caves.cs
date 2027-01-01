@@ -378,6 +378,7 @@ public partial class Chapter1
             Prop("monster-sentinel.glb", new(-5, -12, 34)); Prop("monster-mushnub.glb", new(4, -12, 28)); Prop("monster-bat.glb", new(0, -9.5f, 38), 0f, BatSize);
         }
         Prop("floor2-torch-lit.glb", new(-7, -11, 12)); Prop("floor2-torch-lit.glb", new(7, -11, 44));
+        foreach (Vector3 torch in new Vector3[] { new(-7f, -9.5f, 12f), new(7f, -9.5f, 44f), new(16.6f, 1.2f, -9.5f) }) AddChild(SoundPlaces.Burning(torch, -7f, 12f));
         kit.Glow(new(0, -8, 38), new(0.9f, 0.66f, 0.42f), 1.1f, 15f, 0.2f);
 
         // Guardian's hall: daylight falls on it.

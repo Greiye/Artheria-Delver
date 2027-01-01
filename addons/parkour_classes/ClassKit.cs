@@ -72,6 +72,7 @@ public abstract partial class ClassKit
     public virtual bool KeepsButtons => false;          // still the class's in the parkour move it is in, rather than the motor's
     protected virtual float Memory => PressMemory;      // seconds a press waits for its chance
     public virtual bool UsesProps => false;             // fights with what it picks up, and gives PropHands its orders in combat
+    public virtual SteeredWeapon OwnBlade => null;     // a steered weapon only this class has. It is carried besides whatever else is
     public virtual bool Fences => false;                // the sword is this class's own weapon, so it is out whenever the class is ready to fight
     public virtual PadSlot? Counter => null;            // the button that answers a blow just stopped, for an enemy of this class
 

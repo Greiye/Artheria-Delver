@@ -103,9 +103,27 @@ public partial class ClassController
         if (!(SwordOut && InCombat)) ToggleSword();
     }
 
-    // Only these, the first of them in the hand
+    // The class's own (ClassKit.OwnBlade), carried for as long as it is that class
+    public WeaponItem OwnBlade { get; private set; }
+
+    private void TakeOwnBlade(SteeredWeapon kind)
+    {
+        if (OwnBlade?.Id == kind?.Id) return;
+        if (OwnBlade != null)
+        {
+            Carried.RemoveAll(i => i.Id == OwnBlade.Id);
+            if (Sword.Kind.Id == OwnBlade.Id) Sword.Item = Carried.Count > 0 ? Carried[0] : SteeredWeapon.Sword.Item();
+        }
+        OwnBlade = kind?.Item();
+        if (OwnBlade == null) return;
+        Carried.Insert(0, OwnBlade);
+        Sword.Item = OwnBlade;
+    }
+
+    // Only these and the class's own, the first of them in the hand
     public void Carry(params WeaponItem[] items)
     {
+        if (OwnBlade != null && !System.Array.Exists(items, i => i.Id == OwnBlade.Id)) items = [OwnBlade, .. items];
         if (SwordOut) { Sword.Cancel(); SwordOut = false; }
         Carried.Clear();
         Carried.AddRange(items);

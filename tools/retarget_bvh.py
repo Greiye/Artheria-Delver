@@ -35,7 +35,7 @@ STANCES = {
     "grapple_stance": ("77_03", 4.75, 5.8, -85, False),
     "bjj_stance": ("77_18", 5.3, 5.95, 183.5, False),
     "lucha_stance": ("77_03", 1.95, 3.2, -85, False),
-    "duel_stance": ("02_08", 0.75, 1.35, -135, False),
+    "duel_stance": ("77_03", 4.75, 5.8, -155, False),
 }
 # name: file, from, to, degrees, mirrored. Played once, and the body stays over its own spot and on the ground: the game does the running and the jump
 MOVES = {
@@ -48,7 +48,8 @@ MOVES = {
     "box_under_right": ("17_10", 11.74, 12.50, 57, False),
     "box_pull_back": ("17_10", 8.64, 9.44, 48, False),
 }
-# clip: how much further round to the left and down a part of the body is turned, degrees: eyes on whoever is in front, hands up
+# clip: how much further round to the left and down a part of the body is turned, degrees: eyes on whoever is in front, hands up.
+# A third number is how far to the left that part faces, for one that stands side-on: down is down from there
 LOOKS = {
     "taekwondo_bounce": {"Neck": (18, -6), "Head": (32, -16)},
     "grapple_stance": {"Neck": (0, -20), "Head": (-2, -38)},
@@ -56,7 +57,7 @@ LOOKS = {
     "lucha_stance": {"Neck": (0, -20), "Head": (-2, -38), "Spine2": (0, -8), "LeftArm": (15, -20), "RightArm": (-15, -20),
         **{side + part: (14 if side == "Left" else -14, -75) for side in ("Left", "Right") for part in ("ForeArm", "Hand")}},
     "brawl_stance": {"Head": (12, 0)},
-    "duel_stance": {"Neck": (-36, 4), "Head": (-62, 8)},
+    "duel_stance": {"Spine": (0, -10, 60), "Spine1": (-4, -24, 60), "Spine2": (-8, -30, 60), "Neck": (-34, -34, 64), "Head": (-64, -46, 70)},
 }
 # name: file, start of a stride, how long the stride takes, degrees, mirrored. Loops over that one stride: the seam is faded over what came before it
 GAITS = {
@@ -154,7 +155,9 @@ def bake(model, clips):
                 q = mul(between(tp[id[bone]][0] - tp[id[bone[:-4] + "ForeArm"]][0], (cap.rest[cap.id[bone]] - cap.rest[cap.id[bone[:-4] + "ForeArm"]])), q)
             turn = mul(np.tile(face, (F, 1)), R[cap.id[sb]])
             if mirror: turn = turn * flip
-            if bone in LOOKS.get(name, {}): turn = mul(np.tile(mul(axis(1, LOOKS[name][bone][0]), axis(0, LOOKS[name][bone][1])), (F, 1)), turn)
+            if bone in LOOKS.get(name, {}):
+                left, down, side = (*LOOKS[name][bone], 0)[:3]
+                turn = mul(np.tile(mul(mul(axis(1, left + side), axis(0, down)), axis(1, -side)), (F, 1)), turn)
             world[id[bone]] = mul(turn, np.tile(q, (F, 1)))
         # The hips over the body, with a little of their travel, and as high as the lower foot asks for
         scale = tp[id["Hips"]][0][1] / height

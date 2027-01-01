@@ -36,7 +36,7 @@ public partial class ClassController
     public static string KnockLoose(Combatant foe)
     {
         if (!HasWeapon(foe)) return null;
-        string what = foe.Holding?.Name.ToLower() ?? (foe.Armed ? "knife" : "sword");
+        string what = foe.Holding?.Name.ToLower() ?? (foe.Armed ? "knife" : Of(foe).Sword.Kind.Name.ToLower());
         if (!Sword.Strip(foe)) return Of(foe).LoseWeapon();
         Of(foe)?.Say($"Lost the {what}");
         return what;
@@ -47,9 +47,10 @@ public partial class ClassController
 
     private string LoseWeapon()
     {
-        string what = "sword";
+        string what = Sword.Kind.Name.ToLower();
+        bool blade = Sword.Drawn;
         bool real = LooseWeapon.Drops.Real;
-        if (Sword.Drawn)
+        if (blade)
         {
             (SwordOut, SwordGone, Sword.Drawn) = (false, SwordBack, false);
             if (real && !Sword.Kind.Tied)
@@ -67,7 +68,7 @@ public partial class ClassController
             Weapons?.Draw(Weapon.None);
             Disarmed = real ? LooseWeapon.Drops.Spare : PickUpTime;
         }
-        if (Sword.Kind.Tied && what == "sword") Sword.Yank();
+        if (Sword.Kind.Tied && blade) Sword.Yank();
         Striker.Cancel();
         Self.Guarding = false;
         Say($"Lost the {what}");
@@ -79,7 +80,11 @@ public partial class ClassController
     public bool IsUnarmed => Kit != null && (Disarmed > 0f || (Kit.Fences && SwordGone > 0f));
 
     // Enemies' own are like any other of theirs. The player's keeps what it has been practised with
-    internal static WeaponItem Lost(Combatant who, WeaponItem item) => item.IsOwn && item.Made == null && Of(who) is not { Pad: null } ? item.Another(false) : item;
+    internal static WeaponItem Lost(Combatant who, WeaponItem item)
+    {
+        if (Of(who) is { Pad: null }) item.Players = true;
+        return item.IsOwn && item.Made == null && !item.Players ? item.Another(false) : item;
+    }
 
     // For a class that fights with one of the usual weapons
     internal WeaponItem HeldItem(ClassKit kit)

@@ -20,7 +20,7 @@ const TILES = 4;           // a metre, 64 texels each
 // Group: the parts in it. A part in no group goes to the first.
 const GROUPS = {
   longsword: { grip: /grip|band/, blade: /blade/, guard: /guard/, pommel: /pommel/ },
-  dagger: { all: /./ }, spear: { all: /./ }, axe: { all: /./ }, staff: { all: /./ }, bow: { all: /./ }, warhammer: { all: /./ },
+  foil: { all: /./ }, dagger: { all: /./ }, spear: { all: /./ }, axe: { all: /./ }, staff: { all: /./ }, bow: { all: /./ }, warhammer: { all: /./ },
   mace: { all: /./ }, halberd: { all: /./ }, crossbow: { all: /./ }, pistol: { all: /./ }, hammer: { all: /./ }, 'round-shield': { all: /./ }, 'kite-shield': { all: /./ },
   // A group a bone. Those of the left side are used for the right one too, mirrored by the game.
   'plate-armor': {

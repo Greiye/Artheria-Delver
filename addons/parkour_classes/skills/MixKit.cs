@@ -169,6 +169,7 @@ public sealed class MixKit : ClassKit
 
     // The sword is out for as long as a class that fights with it acted last. Then it has the buttons that class's skills are on, and with the blades locked those it always has
     public override bool Fences => Front.Fences;
+    public override SteeredWeapon OwnBlade => Kits.Select(k => k.OwnBlade).FirstOrDefault(b => b != null);
     internal protected override PadSlot? SwordOn(PadSlot verb)
     {
         if (_parts.Find(p => p.Kit.Fences) is not { } part) return verb;

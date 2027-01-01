@@ -40,6 +40,7 @@ public partial class DuelistTest : Node
         Mine.Met += (kind, _, _) => _met.Add(kind);
         try
         {
+            await Foil();
             await Alone();
             await Lunges();
             await Beats();
@@ -53,6 +54,31 @@ public partial class DuelistTest : Node
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    // Its own weapon, and nobody else's
+    private async Task Foil()
+    {
+        _player.UseClass("Fighter");
+        await Frames(3);
+        var before = string.Join(' ', Classes.Carried.ConvertAll(i => i.Id));
+        await Ready(null);
+        await Frames(40);
+        Check("A foil in the hand, besides what was carried", Mine.Kind == SteeredWeapon.Foil && string.Join(' ', Classes.Carried.ConvertAll(i => i.Id)) == $"foil {before}", string.Join(' ', Classes.Carried.ConvertAll(i => i.Id)));
+        Check("As long as the sword", Mine.Kind.Guard == SteeredWeapon.Sword.Guard && Mine.Kind.Tip == SteeredWeapon.Sword.Tip, "");
+        var hands = _player.Weapons.Ik;
+        Vector3 left = _player.ToLocal(hands.Left.Target), right = _player.ToLocal(hands.Right.Target);
+        Check("In one hand, the other up behind", right.Z < -0.2f && hands.Right.Weight > 0.9f && left.Y > 1.4f && left.Z > 0.1f && hands.Left.Weight > 0.9f, $"{right:0.00} {left:0.00}");
+        if (Classes.Carried.Find(i => i.Id == "sword") is { } sword)
+        {
+            Classes.Hold(sword);
+            await Frames(10);
+            Check("The sword from the pack instead", Mine.Drawn && Mine.Kind == SteeredWeapon.Sword, "");
+            Classes.Hold(Classes.OwnBlade);
+        }
+        _player.UseClass("Fighter");
+        await Frames(3);
+        Check("Gone with the class", Mine.Kind != SteeredWeapon.Foil && string.Join(' ', Classes.Carried.ConvertAll(i => i.Id)) == before, Mine.Kind.Name);
     }
 
     private async Task Alone()
@@ -297,6 +323,7 @@ public partial class DuelistTest : Node
         await Frames(5);
         foreach (string a in new[] { Steer, Swing, "look_right" }) Mixed.Press(a);
         await Frames(4);
+        Check("It has a foil too", its.Kind == SteeredWeapon.Foil, its.Kind.Name);
         Check("An enemy's sword doesn't hear the player's pad", its.Drawn && !its.Steering && !its.IsBusy, $"drawn {its.Drawn}, {its.State}");
         Free();
         var states = new HashSet<SwordState>();

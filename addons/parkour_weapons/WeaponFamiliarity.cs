@@ -16,7 +16,7 @@ public enum GainRate { Off, Normal, X10, X100, Max }
 public sealed class WeaponFamiliarity
 {
     public const string Pistol = "pistol", Knife = "knife", Daggers = "daggers", Unarmed = "unarmed", Hammer = "hammer", Sword = "sword", Sticks = "sticks", Staff = "staff";
-    public const string Axe = "axe", Mace = "mace", Spear = "spear", Warhammer = "warhammer", Halberd = "halberd", Roped = "roped";
+    public const string Axe = "axe", Mace = "mace", Spear = "spear", Warhammer = "warhammer", Halberd = "halberd", Roped = "roped", Foil = "foil";
 
     public const float MaxXp = 3000f, Curve = 0.6f;
     public const float CarryOver = 0.5f;                                // of the best weapon in the same family
@@ -32,7 +32,7 @@ public sealed class WeaponFamiliarity
     {
         [Pistol] = WeaponFamily.Handguns, [Knife] = WeaponFamily.Blades, [Daggers] = WeaponFamily.Blades, [Unarmed] = WeaponFamily.Unarmed,
         [Hammer] = WeaponFamily.Bludgeons, [Sword] = WeaponFamily.Blades, [Sticks] = WeaponFamily.Bludgeons, [Staff] = WeaponFamily.Staffs,
-        [Axe] = WeaponFamily.Blades, [Mace] = WeaponFamily.Bludgeons, [Warhammer] = WeaponFamily.Bludgeons, [Spear] = WeaponFamily.Staffs, [Halberd] = WeaponFamily.Staffs, [Roped] = WeaponFamily.Blades,
+        [Axe] = WeaponFamily.Blades, [Mace] = WeaponFamily.Bludgeons, [Warhammer] = WeaponFamily.Bludgeons, [Spear] = WeaponFamily.Staffs, [Halberd] = WeaponFamily.Staffs, [Roped] = WeaponFamily.Blades, [Foil] = WeaponFamily.Blades,
     };
     public static readonly HashSet<string> Heavy = [Hammer, Sword, Axe, Mace, Warhammer, Halberd, Roped];
 

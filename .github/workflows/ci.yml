@@ -93,6 +93,7 @@ jobs:
           - context_test
           - crafting_bench_test
           - crafting_core_test
+          - dark_torch_test
           - delta_textures_test
           - delve_intro_test
           - dialogue_test

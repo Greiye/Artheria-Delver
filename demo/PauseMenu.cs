@@ -173,7 +173,7 @@ public partial class PauseMenu : CanvasLayer
 
     private void AddOptions(Container left)
     {
-        foreach (var category in new[] { "Movement", "Combat", "Classes", "World", "Practice", "System" }) Category(left, category);
+        foreach (var category in new[] { "Movement", "Combat", "Classes", "World", "Practice", "System", "Developer" }) Category(left, category);
         var motor = Player.Motor;
         var animator = Player.Animator;
 
@@ -206,7 +206,6 @@ public partial class PauseMenu : CanvasLayer
         AddSkills(left);
 
         var combat = Group(left, "Combat");
-        Toggle(combat, "Infinite knives", () => Player.Weapons.InfiniteKnives, on => Player.Weapons.InfiniteKnives = on);
         Toggle(combat, "Taekwondo: steer the kicks with the right stick", () => TaekwondoKit.SteeredKicks, on => TaekwondoKit.SteeredKicks = on);
         Toggle(combat, "Aim at body parts with small stick movements", () => Player.Classes.CalledShots, on => Player.Classes.CalledShots = on);
         Toggle(combat, "Lean over a ledge to aim down", () => Player.Classes.LeansOut, on => Player.Classes.LeansOut = on);
@@ -368,16 +367,12 @@ public partial class PauseMenu : CanvasLayer
         Toggle(screen, "Pad labels: B at the bottom", () => PadButtons.NintendoStyle, on => PadButtons.NintendoStyle = on);
         Toggle(screen, "Meters on screen", () => Player.MetersOnScreen, on => Player.MetersOnScreen = on);
         Choice(screen, () => "UI mode (clips always minimal)", ["Full", "Minimal transparent", "Hidden"], () => (int)Player.UiModeSetting, i => Player.UiModeSetting = (UiMode)i);
-        Slide(screen, () => $"Render resolution: {GetTree().Root.Scaling3DScale * 100f:0}%", 50, 100, 5, () => GetTree().Root.Scaling3DScale * 100f, v =>
-        {
-            var root = GetTree().Root;      // lower is faster on a weak graphics card; the menus stay sharp
-            (root.Scaling3DScale, root.Scaling3DMode) = ((float)v / 100f, v < 100 ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear);
-        });
-        Toggle(screen, "Cave light effects (fog beams, reflections)", () => Chapter1.LightEffects, on => Chapter1.LightEffects = on);
         Slide(screen, () => $"Minimal UI opacity: {Player.UiOpacity * 100f:0}%", 5, 100, 5, () => Player.UiOpacity * 100f, v => Player.UiOpacity = (float)v / 100f);
         Slide(screen, () => $"Chapter trap damage: {Chapter1Rules.TrapDamageScale * 100f:0}%", 25, 150, 5, () => Chapter1Rules.TrapDamageScale * 100f, v => Chapter1Rules.TrapDamageScale = (float)v / 100f);
         Slide(screen, () => $"Slow-time assist: {Chapter1Rules.SlowTimeAssist * 100f:0}%", 50, 250, 10, () => Chapter1Rules.SlowTimeAssist * 100f, v => Chapter1Rules.SlowTimeAssist = (float)v / 100f);
         Slide(screen, () => $"Subtitle text size: {Chapter1Rules.TextScale * 100f:0}%", 80, 160, 10, () => Chapter1Rules.TextScale * 100f, v => Chapter1Rules.TextScale = (float)v / 100f);
+
+        AddGraphics(left);
 
         var sound = Group(left, "Sound");
         Toggle(sound, "Movement sounds", () => animator.Sounds.Enabled, on => animator.Sounds.Enabled = on);
@@ -391,7 +386,6 @@ public partial class PauseMenu : CanvasLayer
         Choice(sound, () => "Bard's band", ["Off", "In fights", "Always"], () => (int)BardKit.Band, i => BardKit.Band = (BardBand)i);
         Toggle(sound, "Bard's staff", () => BardKit.ShowStaff, on => BardKit.ShowStaff = on);
         Slide(sound, () => $"Bard's sound delay: {BardKit.Delay * 1000f:0} ms", 0, 300, 10, () => Mathf.Round(BardKit.Delay * 1000f), v => BardKit.Delay = (float)v / 1000f);
-        Press(sound, "Stick speed test", () => StickTest.Begin(this).TreeExited += Refresh);
         Toggle(sound, "Hall ambience", () => Player.Ambience.VolumeDb > -60f, on => Player.Ambience.VolumeDb = on ? -4f : -80f);
         foreach (var bus in AudioBuses.All)
         {
@@ -415,9 +409,6 @@ public partial class PauseMenu : CanvasLayer
         Press(practice, "New random course", () => { Close(); Course.Go(GD.Randi() % 10000); });
         Toggle(practice, "Slow motion button", () => Player.SlowMotion.Allowed, on => Player.SlowMotion.Allowed = on);
         Slide(practice, () => $"Slow motion speed: {Player.SlowMotion.Scale * 100f:0}%", 10, 90, 5, () => Mathf.Round(Player.SlowMotion.Scale * 100f), v => Player.SlowMotion.Scale = (float)v / 100f);
-        Toggle(practice, "Debug mode: top stats, nothing runs out", () => GameMode.Debug, on => { GameMode.Debug = on; Refresh(); });
-        Toggle(practice, "Infinite health kits", () => Player.Kits.Infinite, on => Player.Kits.Infinite = on);
-        Toggle(practice, "Infinite nets and smoke grenades", () => Player.Classes.Items.Infinite, on => Player.Classes.Items.Infinite = on);
         Toggle(practice, "Health kits only stop bleeding and splint", () => Player.Kits.Delve, on => Player.Kits.Delve = on);
         Press(practice, "Take a photo", () => { Close(); Player.CreateTween().TweenCallback(Callable.From(Player.Capture.TakePhoto)).SetDelay(0.2); });
         var duelist = Group(left, "Duelist");
@@ -444,6 +435,7 @@ public partial class PauseMenu : CanvasLayer
         var buttons = Group(left, "Buttons");
         buttons.AddChild(Buttons = new ButtonsPage { Kit = () => Player.Classes.Kit, Changed = () => { OptionsStore.SaveBindings(); Refresh(); } });
         _sync.Add(() => { Buttons.Sync(); ChainButtons(); });
+        AddDeveloper(left);
         FinishOptions();
     }
 
@@ -555,7 +547,7 @@ public partial class PauseMenu : CanvasLayer
         Metres("Allies see as far as", 2, 40, () => tuning.Sight, v => tuning.Sight = v);
     }
 
-    // Six categories on the left; the old groups nest inside them, one level down.
+    // Seven categories on the left; the old groups nest inside them, one level down.
     private static readonly Dictionary<string, string> CategoryOf = new()
     {
         ["Movement"] = "Movement",
@@ -564,7 +556,8 @@ public partial class PauseMenu : CanvasLayer
         ["Flying moves"] = "Classes", ["Gunslinger"] = "Classes", ["Boxing and clinch"] = "Classes", ["Duelist"] = "Classes",
         ["Enemies"] = "World", ["Allies"] = "World", ["Props"] = "World", ["Buildings"] = "World", ["Languages"] = "World",
         ["Training map"] = "Practice", ["Practice"] = "Practice", ["Campaign"] = "Practice", ["Timed trials"] = "Practice",
-        ["Camera and screen"] = "System", ["Sound"] = "System", ["Buttons"] = "System",
+        ["Camera and screen"] = "System", ["Graphics"] = "System", ["Sound"] = "System", ["Buttons"] = "System",
+        ["Debugging"] = "Developer", ["Optimization"] = "Developer",
     };
 
     // Class tuning shown only while that class (or a skill of it) is in use
@@ -613,7 +606,7 @@ public partial class PauseMenu : CanvasLayer
     [
         "Station", "Slow motion speed", "Fight music", "Master volume", "Movement volume", "Fight volume",
         "Music volume", "Menu volume", "Ambience volume", "Agility", "Strength", "Endurance", "Wisdom",
-        "Charisma", "How many", "Number of allies", "How eager", "Look speed while aiming", "Aim assist strength",
+        "Charisma", "Brightness", "Frame rate goal", "Draw call limit", "How many", "Number of allies", "How eager", "Look speed while aiming", "Aim assist strength",
     ];
 
     private Container SlideTarget(Container group, System.Func<string> text)
@@ -656,7 +649,8 @@ public partial class PauseMenu : CanvasLayer
         Order("Combat", "Combat", "Body parts", "Fear", "Organs", "Small targets", "Dropped weapons", "Hit impact");
         Order("World", "Enemies", "Allies", "Props", "Buildings", "Languages");
         Order("Practice", "Practice", "Training map", "Campaign", "Timed trials");
-        Order("System", "Camera and screen", "Sound", "Buttons");
+        Order("System", "Camera and screen", "Graphics", "Sound", "Buttons");
+        Order("Developer", "Debugging", "Optimization");
         _otherClasses = new Button { Text = "Other classes \u25b8", Alignment = HorizontalAlignment.Left };
         _otherClasses.Pressed += () =>
         {
@@ -905,6 +899,7 @@ public partial class PauseMenu : CanvasLayer
 
     public override void _Process(double delta)
     {
+        if (Visible) ReadRender((float)delta);
         if (!Visible || _group >= 0) return;
         float scroll = Input.GetAxis("look_up", "look_down") * 900f * (float)delta;
         if (Mathf.Abs(scroll) > 0.5f) (Sheet.Visible ? Sheet.GetVScrollBar() : _moves.GetVScrollBar()).Value += scroll;

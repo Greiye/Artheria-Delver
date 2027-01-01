@@ -1,0 +1,21 @@
+~ start
+dealer: Steam jeep, steam wagon, steam motorcycle. All mine, all running, all yours to borrow. [#mood=pleased]
+=> pick
+
+~ again
+dealer: Back already? Which one shall I have brought round? [#mood=pleased]
+=> pick
+
+~ pick
+- The steam jeep.
+	$> SetFlag("jeep")
+	dealer: Light, and it pulls with all four wheels. There's a winch on the nose for when that isn't enough. [#mood=pleased]
+- The steam wagon.
+	$> SetFlag("wagon")
+	dealer: She's slow to turn and slower to stop. Nothing carries more. [#mood=neutral]
+- The steam motorcycle.
+	$> SetFlag("motorcycle")
+	dealer: Lean early, brake earlier. And hold on to your hat. [#mood=suspicious]
+- Just looking.
+	dealer: Look all you like. The door opens when you've made up your mind. [#mood=neutral]
+=> END

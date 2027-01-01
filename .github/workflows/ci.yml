@@ -151,6 +151,8 @@ jobs:
           - status_test
           - steam_wagon_test
           - steam_garage_test
+          - steam_jeep_test
+          - vehicle_dealer_test
           - stick_fighter_test
           - strategy_test
           - stretch_bench_test

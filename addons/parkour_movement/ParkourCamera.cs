@@ -70,6 +70,8 @@ public partial class ParkourCamera : Node3D
     private SpeedLens _lens;
 
     public Vector3 Leaned { get; set; }     // how far the host has moved the head from where it stands
+    public Vector2 Over { get; set; }       // metres further back and up, to see over what one rides in. Not in first person
+    private Vector2 _over;
     public bool Aiming { get; set; }        // likewise
     public bool Steady { get; set; }        // likewise: no bobbing at all, e.g. while a weapon is up
     public float Inside { get; private set; }   // 1 = fully in first person
@@ -170,7 +172,8 @@ public partial class ParkourCamera : Node3D
         float low = Motor is { IsSliding: true } or { IsRolling: true } or { IsFallen: true } or { IsRagdolling: true } ? 0.9f
             : Motor is { IsCrawling: true } ? 1.1f : Motor is { IsCrouching: true } ? 0.7f : 0f;
         _drop = Mathf.Lerp(_drop, low, 1f - Mathf.Exp(-12f * dt));
-        Position = Vector3.Up * (_now.Height - _drop - RopeSag * _ropeSag) + Body.GlobalBasis.Inverse() * ((Smoother?.Offset ?? Vector3.Zero) + Leaned);
+        _over = _over.Lerp(Over * Mathf.Clamp(_now.Distance / 1.6f, 0f, 1f), 1f - Mathf.Exp(-4f * dt));
+        Position = Vector3.Up * (_now.Height + _over.Y - _drop - RopeSag * _ropeSag) + Body.GlobalBasis.Inverse() * ((Smoother?.Offset ?? Vector3.Zero) + Leaned);
 
         float inside = _inside == null || !ShowBodyInFirstPerson ? 0f : 1f - Mathf.Clamp(_now.Distance / 1.6f, 0f, 1f);
         Inside = 1f - Mathf.Clamp(_now.Distance / 1.6f, 0f, 1f);
@@ -181,7 +184,7 @@ public partial class ParkourCamera : Node3D
         float side = ClearSide(Mathf.Lerp(_now.Side, Mathf.Min(_now.Side, IndoorSide), Enclosed));
         _side = side < _side ? side : Mathf.Lerp(_side, side, 1f - Mathf.Exp(-8f * dt));
         Arm.Position = Vector3.Right * _side;
-        float free = _followDistanceOffset + RopeBack * _ropeFast;
+        float free = _followDistanceOffset + _over.X + RopeBack * _ropeFast;
         Arm.SpringLength = Mathf.Max(0f, Mathf.Lerp(_now.Distance, Mathf.Min(_now.Distance, IndoorDistance), Enclosed) + free);
         Widen(_now.Distance + free, dt);
         // Momentum widens the view a little

@@ -19,6 +19,7 @@ public sealed class WagonWheel
     // 1 is sound. Damage and wear lower them
     public float Grips { get; set; } = 1f;
     public float Brakes { get; set; } = 1f;
+    public float Damps { get; set; } = 1f;
 
     public float Angle { get; set; }
     public float Spin { get; set; }             // rad/s
@@ -85,7 +86,7 @@ public sealed class WagonWheel
             Vector3 patch = going + turning.Cross(Arm) - _carried;
             float closing = -patch.Dot(_normal) / _upright;
             Compression += closing * dt;
-            float push = Compression * Spring + closing * t.Damping + (Compression - other) * t.AntiRoll, over = Compression - Droop - t.BumpTravel;
+            float push = Compression * Spring + closing * t.Damping * Damps + (Compression - other) * t.AntiRoll, over = Compression - Droop - t.BumpTravel;
             if (over > 0f) push += over * Spring * 6f;
             Load = Compression > 0f ? Mathf.Max(push, 0f) : 0f;
             Vector2 tyre = Tyre(dt, patch, t);

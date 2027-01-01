@@ -11,6 +11,9 @@ public partial class WagonModel : Node3D
     private static readonly Vector3 CrankAt = new(0f, 1.92f, -0.62f), SteeringAt = new(0.3f, 1.7f, -0.02f), RegulatorAt = new(0.02f, 1.32f, -0.13f), ReverserAt = new(0.66f, 0.89f, 0.1f), NeedleAt = new(0.14f, 1.62f, -0.105f), CoalAt = new(0f, 0.95f, 0f);
     private const float Throw = 0.11f, Rod = 0.5f, Beside = 0.15f;
 
+    public readonly record struct Openings(Vector3 Chimney, Vector3 Safety, Vector3 Whistle, Vector3 Seams);
+    public virtual Openings Vents => new(ChimneyAt, SafetyAt, WhistleAt, SeamsAt);
+
     public Dictionary<string, MeshInstance3D> Parts { get; } = new();       // by name, for whoever takes it apart
     private readonly (Node3D Node, Node3D Spins)[] _wheels = new (Node3D, Node3D)[4];
     private readonly (Node3D Rod, Node3D Piston, float Side, float Behind)[] _motion = new (Node3D, Node3D, float, float)[2];
@@ -20,7 +23,7 @@ public partial class WagonModel : Node3D
     private OmniLight3D _fire;
     private float _flicker;
 
-    public float Lamps { get => _glass.EmissionEnergyMultiplier; set => _glass.EmissionEnergyMultiplier = value; }
+    public virtual float Lamps { get => _glass.EmissionEnergyMultiplier; set => _glass.EmissionEnergyMultiplier = value; }
 
     public override void _EnterTree()
     {
@@ -55,9 +58,9 @@ public partial class WagonModel : Node3D
         AddChild(_fire = new OmniLight3D { Position = new(0f, 1.05f, 0.15f), LightColor = new(1f, 0.5f, 0.2f), OmniRange = 1.1f, LightEnergy = 0f, ShadowEnabled = false, DistanceFadeEnabled = true, DistanceFadeBegin = 20f });
     }
 
-    public (Node3D Node, Node3D Spins) Wheel(int i) => _wheels[i];
+    public virtual (Node3D Node, Node3D Spins) Wheel(int i) => _wheels[i];
 
-    public void Show(Wagon wagon, float steer, float dt)
+    public virtual void Show(Wagon wagon, float steer, float dt)
     {
         // The left pin starts on top; the crank turns as the wheels do, over the top and forward
         float turned = -wagon.Engine.Turned;

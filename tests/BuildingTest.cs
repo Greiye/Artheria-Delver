@@ -127,7 +127,7 @@ public partial class BuildingTest : Node
         }
 
         var bare = BuildingProps.Defs.Where(def => BuildingProps.Parts(def.Value, "", "").Count == 0).Select(def => def.Key).ToArray();
-        Check("Every furnishing of Architect has its model", BuildingProps.Defs.Count > 230 && bare.Length == 0, $"{BuildingProps.Defs.Count}, without one: {string.Join(", ", bare)}");
+        Check("Every furnishing of Architect has its model", BuildingProps.Defs.Count >= 220 && bare.Length == 0, $"{BuildingProps.Defs.Count}, without one: {string.Join(", ", bare)}");
         var off = BuildingProps.Defs.Where(def => !Fits(def.Value)).Select(def => def.Key).ToArray();
         Check("And it is as large as in Architect, in the same place", off.Length == 0, string.Join(", ", off));
         var red = BuildingProps.Parts(BuildingProps.Defs["barrel"], "", "#ff0000");

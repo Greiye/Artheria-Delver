@@ -16,7 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 PROPS = HERE / "addons/building_module/props"
-KITS = {"dungeon": "kaykit-dungeon.png", "town": None}      # have a texture of their own
+KITS = {"dungeon": "kaykit-dungeon.png"}      # have a texture of their own
 # Architect's copy of a model of ours, centred on its footprint and with Architect's texture tiles: ours is drawn
 TOWN = {"house-a": "home_a", "house-b": "home_b", "ruined-house": "ruin", "town-wall": "wall", "stone-fence": "stone_fence", "long-crate": "crate_long",
         "rock-a": "rock_a", "rock-b": "rock_b", "rock-c": "rock_c", "lily-pad": "lily"}
@@ -26,12 +26,9 @@ OURS = {"ruin/sentinel": "demo/chapter1/props/monster-sentinel.glb", "ruin/senti
 
 
 def ours(model):
-    kit, name = model.split("/")
-    if kit == "town":
-        return f"demo/open_world/meshes/{TOWN.get(name, name)}.res"
-    if kit == "ruin" and name.startswith("ruin-") and name != "ruin-teal-pool":      # that one is the same file in both
-        return f"demo/chapter1/props/{name}.glb"
-    return OURS.get(model) or (f"demo/chapter1/props/floor2-{name}.glb" if kit == "ruin" and name != "ruin-teal-pool" else None)
+    """Architect rebuilt its ruin, town and training pieces from boxes and cylinders (its piece rule),
+    so they are no longer copies of ours: its own models are drawn."""
+    return None
 
 
 def same(path):

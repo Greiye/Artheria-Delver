@@ -40,8 +40,8 @@ public partial class Reader : Node3D
     private readonly List<Leaf> _leaves = [];
     private TabNames _names;
     private Camera3D _was;
-    private bool _closing, _wasPaused, _backDown, _forward, _lowPower, _lowWas;
-    private int _still, _wait;
+    private bool _closing, _wasPaused, _backDown, _forward, _lowPower, _lowWas, _quitWas;
+    private int _still, _wait, _quitIn;
     private Action _change, _then;
     private float _turn = 1f;
     private Vector3 _eyeWas;
@@ -140,7 +140,17 @@ public partial class Reader : Node3D
     private void Wake()
     {
         _still = 0;
-        if (_lowPower) (_lowPower, OS.LowProcessorUsageMode) = (false, _lowWas);
+        if (!_lowPower) return;
+        (_lowPower, OS.LowProcessorUsageMode) = (false, _lowWas);
+        GetTree().AutoAcceptQuit = _quitWas;
+    }
+
+    // Closing the window while nothing is drawn leaves Godot waiting for its pictures and never ends (seen with Vulkan on Linux): draw a few first
+    public override void _Notification(int what)
+    {
+        if (what != NotificationWMCloseRequest || !_lowPower || !_quitWas) return;
+        Wake();
+        _quitIn = 6;
     }
 
     public override void _ExitTree()
@@ -152,6 +162,7 @@ public partial class Reader : Node3D
     public override void _Process(double delta)
     {
         if (!IsOpen) return;
+        if (_quitIn > 0 && --_quitIn == 0) { GetTree().Quit(); return; }
         float dt = (float)delta;
         Leaf.Tick(dt);
         bool moving = false;
@@ -173,7 +184,9 @@ public partial class Reader : Node3D
         if (_closing && Lifted <= 0f) { Shut(); return; }
         _still = moving ? 0 : _still + 1;
         // Still: only what changes is drawn from now on, and the world is not
-        if (_still == 4) (_lowWas, OS.LowProcessorUsageMode, _lowPower) = (OS.LowProcessorUsageMode, true, true);
+        if (_still != 4 || _quitIn > 0) return;
+        (_lowWas, OS.LowProcessorUsageMode, _lowPower) = (OS.LowProcessorUsageMode, true, true);
+        (_quitWas, GetTree().AutoAcceptQuit) = (GetTree().AutoAcceptQuit, false);
     }
 
     private void Shut()

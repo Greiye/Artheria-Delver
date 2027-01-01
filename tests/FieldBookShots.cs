@@ -54,6 +54,14 @@ public partial class FieldBookShots : Node
             await Shot(page.ToLower());
         }
         GD.Print("shot ", page, " draws ", Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame));
+        // Idle: how many pictures are drawn in a second of nothing
+        int drawn = Engine.GetFramesDrawn();
+        RenderingServer.RenderLoopEnabled = true;
+        await Frames(12);
+        GD.Print("idle 12 steps: ", Engine.GetFramesDrawn() - drawn, " frames drawn, low ", OS.LowProcessorUsageMode);
+        // As the window's own cross does it: quitting while the book lies still has hung before
+        GetTree().Root.PropagateNotification((int)NotificationWMCloseRequest);
+        if (!GetTree().AutoAcceptQuit) await Frames(30);
         GetTree().Quit();
     }
 

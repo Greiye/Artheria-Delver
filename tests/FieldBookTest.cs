@@ -84,6 +84,11 @@ public partial class FieldBookTest : Node
         for (; frames < 240 && !Reader.Settled; frames++) await Frames(1);
         Check("And is still within a second", Reader.Settled && frames < 60, $"{frames} frames");
         Check("In first person", _player.Camera.View == CameraView.FirstPerson && GetViewport().GetCamera3D() == Reader.Camera && Reader.Camera.GlobalPosition.DistanceTo(_player.Camera.Camera.GlobalPosition) < 0.02f);
+        // KORI's clothes are put on after the camera has cut the head off the first ones
+        var body = (MeshInstance3D)_player.FindChild("KORI", true, false);
+        var head = body.GetParent().GetChildren().OfType<MeshInstance3D>().Where(m => m != body && m.Name.ToString().StartsWith("KORIHead") && !m.IsQueuedForDeletion()).ToArray();
+        int Highest(Mesh mesh) { var a = mesh.SurfaceGetArrays(0); var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array(); return a[(int)Mesh.ArrayType.Index].AsInt32Array().Count(i => v[i].Y > 2.5f); }
+        Check("The player's own head is not in the way", head is [{ CastShadow: GeometryInstance3D.ShadowCastingSetting.ShadowsOnly }] && Highest(body.Mesh) < Highest(head[0].Mesh) / 5, $"{head.Length} heads, {Highest(body.Mesh)} of it left on the body");
         Check("With the overlays out of the way", !hud.Visible);
         float high = Reader.Camera.GetViewport().GetVisibleRect().Size.Y;
         float top = Reader.Camera.UnprojectPosition(Reader.Book.ToGlobal(new(0f, Reader.Book.FullHigh - Book.High * 0.5f, 0f))).Y, low = Reader.Camera.UnprojectPosition(Reader.Book.ToGlobal(new(0f, -Book.High * 0.5f, 0f))).Y;

@@ -50,13 +50,16 @@ public static class PlateArmor
     public static Node3D Boot(bool right) => Single(Boots, "boot", right);
     private static Node3D Single((string Piece, string Bone, string From, string To, Vector3 At, Vector3 End, float Wide)[] pieces, string model, bool right)
     {
-        var holder = new Node3D { Name = model };
+        var left = new Node3D();
         foreach (var piece in pieces)
         {
-            var part = WeaponModels.Part(model, Basis.FromScale(new(right ? -1f : 1f, 1f, 1f)), piece.Piece);
+            var part = WeaponModels.Part(model, Basis.Identity, piece.Piece);
             if (piece.Piece.StartsWith("thumb")) part.Position = new(0f, 0f, 0.052f);      // it is modelled in the middle of the hand
-            holder.AddChild(part);
+            left.AddChild(part);
         }
+        var mesh = LooseWeapon.OneMesh(left);       // a draw a material, not one a piece. It frees what it is given
+        var holder = new Node3D { Name = model };
+        holder.AddChild(new MeshInstance3D { Mesh = mesh, Basis = Basis.FromScale(new(right ? -1f : 1f, 1f, 1f)) });
         return holder;
     }
 

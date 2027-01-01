@@ -13,6 +13,7 @@ public partial class TentModel : Node3D
     public TentKind Kind { get; init; }
     public bool Preview { get; init; }
     public StaticBody3D Body { get; private set; }
+    private MeshInstance3D _cloth;
     public bool Open { get; private set; }      // the cutaway is on, or on its way
     public float Cut { get; private set; }      // how far, 0 to 1
 
@@ -69,6 +70,8 @@ public partial class TentModel : Node3D
             if (new Vector2(way.X, way.Z) is var flat && flat.LengthSquared() > 0.0001f) _canvas.SetShaderParameter("toward", flat.Normalized());
         }
         _canvas.SetShaderParameter("cut", Mathf.SmoothStep(0f, 1f, Cut));
+        // The cut-away canvas casts no shadow either, or the roof's shadow would stay on the ground
+        if (_cloth is { } canvas) canvas.CastShadow = Cut > 0.01f ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On;
         foreach (var peg in _pegs) foreach (var line in peg.Rope.GetChildren()) ((Node3D)line).Visible = Cut < 0.5f;      // they would hang on nothing
     }
 
@@ -169,7 +172,7 @@ public partial class TentModel : Node3D
         _sheets.Begin(Mesh.PrimitiveType.Triangles);
         if (Kind.Look == TentLook.Worn) AFrame(); else Round();
         _sheets.GenerateNormals();
-        AddChild(new MeshInstance3D { Name = "Canvas", Mesh = _sheets.Commit(), MaterialOverride = _canvas });
+        AddChild(_cloth = new MeshInstance3D { Name = "Canvas", Mesh = _sheets.Commit(), MaterialOverride = _canvas });
         _sheets = null;
     }
 

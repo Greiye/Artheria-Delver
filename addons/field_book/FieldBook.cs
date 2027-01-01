@@ -134,7 +134,7 @@ public partial class Book : Node3D
         render_mode cull_disabled;
         void fragment() {
             float leaf = 0.5 + 0.5 * sin(UV.y * 70.0);
-            vec3 c = mix(vec3(0.42, 0.42, 0.33), vec3(0.74, 0.74, 0.62), leaf);
+            vec3 c = mix(vec3(0.42, 0.31, 0.17), vec3(0.80, 0.67, 0.44), leaf);
             ALBEDO = c * 0.5; EMISSION = c * 0.25; ROUGHNESS = 0.95;
         }
         """;

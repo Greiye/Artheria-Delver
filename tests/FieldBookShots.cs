@@ -40,7 +40,7 @@ public partial class FieldBookShots : Node
         map.AddChild(_camera = new Camera3D { Fov = 48f, Near = 0.02f, Far = 400f });
         map.AddChild(_book = new Book { Tabs = tabs.Length, Open = Array.FindIndex(tabs, t => t.Equals(page, StringComparison.OrdinalIgnoreCase)) });
         var paper = new ShaderMaterial { Shader = new Shader { Code = Ink.PaperShader } };
-        foreach (var (name, color) in new[] { ("paper", Ink.Paper), ("blue", Ink.Blue), ("margin", Ink.Margin) }) paper.SetShaderParameter(name, color);
+        foreach (var (name, color) in new[] { ("paper", Ink.Paper), ("stain", Ink.Stain) }) paper.SetShaderParameter(name, color);
         _book.Sheet.AddChild(new ColorRect { Position = new(0, Book.TabHigh), Size = new(Book.Across, Book.Down), Material = paper });
         _book.Sheet.AddChild(_spread = new Spread { Page = page, Tabs = tabs, Open = _book.Open, Player = _player, Course = map.GetNode("Course"), Size = new(Book.Across, Book.Down + Book.TabHigh) });
         await Frames(30);
@@ -88,7 +88,7 @@ public partial class FieldBookShots : Node
         private void Text(FontFile font, float x, float y, string text, int size, Color color, float wide = -1f, HorizontalAlignment how = HorizontalAlignment.Left) => DrawString(font, new(x, Top + y), text, how, wide, size, color);
         private void Wash(float x, float y, float wide)      // a stroke of lamp amber behind the chosen row
         {
-            DrawColoredPolygon([new(x - 20f, Top + y - 40f), new(x + wide * 0.5f, Top + y - 44f), new(x + wide + 8f, Top + y - 38f), new(x + wide, Top + y + 13f), new(x + wide * 0.4f, Top + y + 16f), new(x - 14f, Top + y + 12f)], Ink.Amber with { A = 0.5f });
+            DrawColoredPolygon([new(x - 20f, Top + y - 40f), new(x + wide * 0.5f, Top + y - 44f), new(x + wide + 8f, Top + y - 38f), new(x + wide, Top + y + 13f), new(x + wide * 0.4f, Top + y + 16f), new(x - 14f, Top + y + 12f)], Ink.Amber with { A = 0.62f });
         }
         private void Tally(float right, float y, int count, Color color)
         {

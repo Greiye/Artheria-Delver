@@ -19,6 +19,8 @@ Things that stay as they were left are nodes with `ICellState`: `KeptDoor`, `Kep
 Camping (`demo/camping/`): two tents lie on the bench by the road at the start and go into the pack, where F or Y pitches one. The pavilion is
 unloaded from the steam wagon. `Camp` says where a tent fits (outside the `TownArea`, flat, dry, clear, no fight within 40 m), keeps one standing,
 and lets the player sleep in it once it has a bed. It is saved in the options file, section `camp`. Sizes are in `TentKind`, looks and walls in `TentModel`.
+`CampWork` is the cutscene of the player pitching it, packing it or laying the bed: a list of steps, each a function of 0 to 1, run backward for packing. A button, or a fight
+coming near, skips to the end.
 Test: `tests/camping_test.tscn`. Pictures: `tests/camp_shots.tscn`.
 
 `TownLife`: 24 people at most within 50 m, let go past 60 m, swapped only out of sight. They step 1.3 m aside, foresee 1.3 s, run from a fight within 15 m and come back 5 s after it.

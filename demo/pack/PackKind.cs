@@ -12,8 +12,43 @@ public sealed record PackKind(string Id, string Name, Vector2I Size, Func<Node3D
     public Armor Armor { get; init; }       // null for what isn't worn
     public string Note { get; init; } = "";
     public TentKind Tent { get; init; }     // null for what isn't pitched
+    public bool IsWeapon { get; init; }
 
-    public static readonly PackKind[] Weapons = [.. SteeredWeapon.All.Select(k => new PackKind(k.Id, k.Name, SizeOf(k.Id), () => Upright(k)) { Note = "For any fighting class: hold the draw button to choose it" })];
+    public static readonly PackKind[] Weapons = [.. SteeredWeapon.All.Select(k => new PackKind(k.Id, k.Name, SizeOf(k.Id), () => Upright(k)) { IsWeapon = true, Note = "For any fighting class: hold the draw button to choose it" })];
+
+    // What only one class, or a class without a steered weapon, fights with
+    public static readonly PackKind[] Tools =
+    [
+        new("bow", "Bow", new(2, 5), () => Tool(KitProp.Bow)) { IsWeapon = true, Note = "The Ranger's and the Generalist's" },
+        new("wizard_staff", "Wizard's staff", new(1, 5), () => Tool(KitProp.Staff, true)) { IsWeapon = true, Note = "The Wizard's, and for the Generalist's bolt" },
+        new("pistol", "Pistol", new(2, 1), () => Tool(KitProp.Pistol)) { IsWeapon = true, Note = "The Gunslinger's. The Parkour class can draw it too" },
+        new("throwing_knives", "Throwing knives", new(1, 1), () => Knives()) { IsWeapon = true, Note = "For the Fighter, the Rogue and the Parkour class" },
+        new("shield", "Shield", new(2, 4), ShieldOnArm.Make) { IsWeapon = true, Note = "The Shieldbearer's" },
+        new(WeaponFamiliarity.Foil, "Foil", new(1, 3), () => Upright(SteeredWeapon.Foil)) { IsWeapon = true, Note = "The Duelist's" },
+        new("cards", "Cards", new(1, 1), () => Tool(KitProp.Cards)) { IsWeapon = true, Note = "The Cartomancer's" },
+        new("instrument", "Instruments", new(2, 4), () => Tool(KitProp.Lute, true)) { IsWeapon = true, Note = "The Bard's: lute, flute, violin, harp and drum" },
+    ];
+
+    private static Node3D Tool(KitProp prop, bool upright = false)
+    {
+        var holder = new Node3D();
+        var one = KitProps.Make(prop);
+        if (upright) one.RotationDegrees = new(90f, 0f, 0f);
+        holder.AddChild(one);
+        return holder;
+    }
+
+    private static Node3D Knives()
+    {
+        var holder = new Node3D();
+        for (int i = -1; i <= 1; i++)
+        {
+            var one = WeaponModels.Knife();
+            one.Transform = new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), Vector3.Right * 0.06f * i) * one.Transform;
+            holder.AddChild(one);
+        }
+        return holder;
+    }
 
     public static readonly PackKind[] Armors = [.. Armor.All.Select(a => new PackKind(a.Id, a.Name, a.OnHead ? new(2, 2) : new(2, 4), () => PlateArmor.Display(a)) { Armor = a, Note = Says(a) })];
 
@@ -37,7 +72,7 @@ public sealed record PackKind(string Id, string Name, Vector2I Size, Func<Node3D
         new("backpack", "Backpack", new(4, 4), PackGear.Backpack) { Bag = new("back", [PackPlace.Inside, PackPlace.Back, PackPlace.LeftSide, PackPlace.RightSide]), Note = "Room for much, and three things outside" },
     ];
 
-    private static readonly Dictionary<string, PackKind> ById = Weapons.Concat(Armors).Concat(Orbs).Concat(Tents).Concat(Bags).ToDictionary(k => k.Id);
+    private static readonly Dictionary<string, PackKind> ById = Weapons.Concat(Tools).Concat(Armors).Concat(Orbs).Concat(Tents).Concat(Bags).ToDictionary(k => k.Id);
     public static PackKind Named(string id) => ById.GetValueOrDefault(id ?? "");
 
     private static Vector2I SizeOf(string weapon) => weapon switch

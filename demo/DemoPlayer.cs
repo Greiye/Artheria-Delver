@@ -135,6 +135,7 @@ public partial class DemoPlayer : CharacterBody3D
         SetUpUiInteract();
         SetUpOverlays();
         SetUpTown();
+        SetUpYard();
         AddChild(Carried = new CarrySlots { Weapons = Weapons });
         Input.MouseMode = Input.MouseModeEnum.Captured;
         // Skinned mesh AABBs ignore the skeleton's scale, so size from the known model height
@@ -546,6 +547,7 @@ public partial class DemoPlayer : CharacterBody3D
         Relearn();
         Classes.Use(loadout?.Kit(KitNamed));
         RecallLayout();
+        if (InYard) UsePack();
         if (GameMode.Debug) ApplyMode();
         Motor.Mode = Classes.Kit is ParkourKit || Classes.Kit?.Definition.Agility >= 12 ? LocomotionMode.Parkour : LocomotionMode.Default;
         Dress();
@@ -597,12 +599,9 @@ public partial class DemoPlayer : CharacterBody3D
     {
         if (_yardOpen) return;
         _yardOpen = true;
-        var foe = new CombatDummy { Mode = DummyMode.Sword, Position = SwordYard + new Vector3(2.5f, -0.05f, -4f), Rotation = new Vector3(0f, Mathf.Pi, 0f) };
         var rig = new SwordRig { Position = SwordYard + new Vector3(-2.5f, -0.1f, -4f), Rotation = new Vector3(0f, Mathf.Pi, 0f) };
-        GetParent().AddChild(foe);
         GetParent().AddChild(rig);
-        Hear(foe.Striker, foe.Combatant);
-        HearFoe(foe);
+        if (!YardRules) CallSwordsman(true);
         HearSword(rig.Sword);
     }
 
@@ -699,6 +698,7 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.ItemTapTaken = DungeonTools;
         Classes.OfferMore = OrbsToHand.Any();
         if (Classes.HandTaken) foreach (var slot in Enum.GetValues<PadSlot>()) if (slot is not (PadSlot.RB or PadSlot.A or PadSlot.L3)) Classes.Mute(slot);
+        TickYard(dt);
         Classes.Tick(dt, wishDir);
         ReadItems();
         FinishInteract();
@@ -978,7 +978,7 @@ public partial class DemoPlayer : CharacterBody3D
     {
         if (Classes.Kit?.SteersWith is not { } kind) return;
         // A long one goes across a light pack
-        if (HasPack) { if (!Has(kind) && PackKind.Named(kind) is { } item && !Pocket(item) && Pocket(PackKind.Named("light_pack"))) Pocket(item); }
+        if (HasPack) { if (!Has(kind) && PackKind.Named(kind) is { } item) Shoulder(item); }
         else if (!Classes.Carried.Exists(i => SteeredWeapon.Of(i).Id == kind)) Classes.Carry([SteeredWeapon.Named(kind).Item(), .. Classes.Carried]);
     }
 

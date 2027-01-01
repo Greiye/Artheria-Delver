@@ -144,7 +144,7 @@ public partial class ClassController
     private static readonly FightMove[] Same = Array.ConvertAll(Slots, s => new FightMove(s));
 
     // What a button is just now. Its own self in the middle of a parkour move, in a hold or a list to pick from, with the blades bound, and for a drawn sword
-    private FightMove On(PadSlot slot, bool skills) => Meant(slot, skills) is { } move && !(Shares && !Kit.TakesOver(slot) && (move.Own == OwnMove.Shove || (move.Own == OwnMove.Guard && !Kit.OwnTrigger) || ((!ReferenceEquals(move, Same[(int)slot]) || !KitHasButtons) && move.Home is { } home && Shut(Kit, home)))) ? move : null;
+    private FightMove On(PadSlot slot, bool skills) => Meant(slot, skills) is { } move && !(Shares && !Kit.TakesOver(slot) && (move.Own == OwnMove.Shove || (move.Own == OwnMove.Guard && !AimsOwn) || ((!ReferenceEquals(move, Same[(int)slot]) || !KitHasButtons) && move.Home is { } home && Shut(Kit, home)))) ? move : null;
     private FightMove Meant(PadSlot slot, bool skills)
     {
         var same = Same[(int)slot];
@@ -166,7 +166,7 @@ public partial class ClassController
     {
         if (FeetTake && slot == PadSlot.RB) return SwordLabel(slot);
         // LT steers for everyone whose own trigger it isn't, whatever the class had there
-        if (Shares && slot == PadSlot.LT && !Kit.OwnTrigger && !Kit.TakesOver(slot) && KitHasButtons) return SwordLabel(slot) ?? "";
+        if (Shares && slot == PadSlot.LT && !AimsOwn && !Kit.TakesOver(slot) && KitHasButtons) return SwordLabel(slot) ?? "";
         if (On(slot, SkillsHeld) is { } move)
         {
             if (IsLocked(slot, move)) return Unlearned;

@@ -231,7 +231,7 @@ public partial class ClassController : Node
     {
         Self.Tick(dt);
         Motor.Effort = Self.MoveCost;
-        (_recover, _noticeLeft, Disarmed) = (Mathf.Max(0f, _recover - dt), _noticeLeft - dt, Self.MissesWeapon ? Disarmed : Mathf.Max(0f, Disarmed - dt));
+        (_recover, _noticeLeft, Disarmed) = (Mathf.Max(0f, _recover - dt), _noticeLeft - dt, Self.MissesWeapon ? _disarmed : Mathf.Max(0f, _disarmed - dt));
         TickMarks(dt);
         TickFists();
         TickLean(dt);
@@ -410,7 +410,7 @@ public partial class ClassController : Node
     {
         InCombat = true;
         _grown = 0f;
-        if (Kit.Fences && SwordGone <= 0f) SwordOut = true;
+        if (Kit.Fences && SwordGone <= 0f && Lacks == null) SwordOut = true;
         Sword.Drawn = SwordOut;      // or the press that draws goes to the class
         _quiet = 0f;
         Kit.ForgetPresses();

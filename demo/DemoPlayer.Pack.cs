@@ -51,6 +51,7 @@ public partial class DemoPlayer
     {
         HasPack = true;
         Unpack();
+        if (YardRules) { EmptyHands(); AddSummoners(GetParent()); }
         UsePack();
     }).CallDeferred();
 
@@ -187,7 +188,9 @@ public partial class DemoPlayer
     private void UsePack()
     {
         if (!HasPack || Weapons?.Skeleton == null || _orbItems == null) return;
-        WeaponItem[] own = Classes.OwnBlade is { } blade ? [blade] : [];
+        CheckTool();
+        HoldOwn();
+        WeaponItem[] own = Classes.OwnBlade is { } blade && Classes.Lacks == null ? [blade] : [];
         WeaponItem[] steered = [.. own, .. SteeredWeapon.All.Where(k => PlaceOf(k.Id) is { Quick: true }).Select(k => _steered.TryGetValue(k.Id, out var item) ? item : _steered[k.Id] = k.Item())];
         if (!steered.SequenceEqual(Classes.Carried))
         {
@@ -195,7 +198,7 @@ public partial class DemoPlayer
             else Classes.Carry(steered);
         }
         CarryOrbs([.. AllOrbs.Where(o => PlaceOf(o.Id) is { Quick: true })]);
-        if (_gear == null) AddChild(_gear = new PackGear { InHand = () => Classes.SwordOut || Classes.Sword.Drawn ? SteeredWeapon.Of(Classes.Sword.Item).Id : "" });
+        if (_gear == null) AddChild(_gear = new PackGear { InHand = () => Classes.SwordOut || Classes.Sword.Drawn ? SteeredWeapon.Of(Classes.Sword.Item).Id : Classes.InCombat ? ToolOf(Classes.Kit?.InHand)?.Id : Weapons.Current switch { Weapon.Pistol => "pistol", Weapon.Hammer => WeaponFamiliarity.Hammer, _ => "" } });
         _gear.Wear(Weapons.Skeleton, Bags, Outside);
         Armor[] worn = [.. new[] { Suit?.Armor, Helmet?.Armor }.Where(a => a != null)];
         if (worn.SequenceEqual(Classes.Self.Worn)) return;

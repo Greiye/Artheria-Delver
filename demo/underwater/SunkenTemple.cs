@@ -46,6 +46,7 @@ public partial class SunkenTemple : Node3D
 
     public static SunkenTemple Open(DemoPlayer player)
     {
+        player.LeaveYard();
         var temple = new SunkenTemple { Name = "SunkenTemple", Player = player, Position = Site };
         player.GetParent().AddChild(temple);
         return temple;

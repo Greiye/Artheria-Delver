@@ -640,6 +640,7 @@ public partial class DelveIntro : Node3D
     // What the shop's weapon makes of whoever has it, and nothing else to carry
     public static void Equip(DemoPlayer player, Ware ware)
     {
+        player.LeaveYard();
         player.Bare = false;
         player.UseClass(ware.Class);
         // The longsword goes by the same name as the usual blade, so the hand knows it. A sword is all it looks like so far

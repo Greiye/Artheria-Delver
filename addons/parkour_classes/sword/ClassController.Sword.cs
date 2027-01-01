@@ -135,7 +135,7 @@ public partial class ClassController
     // Only these and the class's own, the first of them in the hand
     public void Carry(params WeaponItem[] items)
     {
-        if (OwnBlade != null && !System.Array.Exists(items, i => i.Id == OwnBlade.Id)) items = [OwnBlade, .. items];
+        if (OwnBlade != null && Lacks == null && !System.Array.Exists(items, i => i.Id == OwnBlade.Id)) items = [OwnBlade, .. items];
         if (SwordOut) { Sword.Cancel(); SwordOut = false; }
         Carried.Clear();
         Carried.AddRange(items);
@@ -151,7 +151,7 @@ public partial class ClassController
         if (_drawHeld < 0f) return;
         if (Input.IsActionPressed(action))
         {
-            Choosing = (_drawHeld += dt) >= HoldToChoose && (Carried.Count > 1 || OfferMore) && Able && SwordGone <= 0f;
+            Choosing = (_drawHeld += dt) >= HoldToChoose && (Carried.Count > 0 || OfferMore) && Able && SwordGone <= 0f;
             return;
         }
         if (!Choosing && !AtPeace) ToggleSword();
@@ -168,7 +168,7 @@ public partial class ClassController
     private void TickSword(float dt)
     {
         if (Kit.Fences && Pad != null) Wear();
-        if (SwordGone > 0f && !Self.MissesWeapon && (SwordGone = Mathf.Max(0f, SwordGone - dt)) <= 0f && (Kit.Fences || Sword.Kind.Tied) && InCombat) SwordOut = true;
+        if (SwordGone > 0f && !Self.MissesWeapon && (SwordGone = Mathf.Max(0f, SwordGone - dt)) <= 0f && (Kit.Fences || Sword.Kind.Tied) && InCombat && Lacks == null) SwordOut = true;
         ReadDraw(dt);
         // A broken sword arm, or crawling, puts it away
         if (SwordOut && (Self.Limp(BodyZone.RightArm) || Self.Crawling || (Self.HasSmall && Self.Parts.Gone(Small.RightHand))))

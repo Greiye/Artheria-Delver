@@ -165,8 +165,8 @@ public partial class TestStations : Node3D
     {
         Current = index;
         Player.Task = $"{All[index].Title}: {All[index].Hint}";
-        if (All[index].Position == DemoPlayer.FoeArena) Player.FoesOn = true;
-        if (All[index].Position == DemoPlayer.AllyArena) Player.FoesOn = Player.AlliesOn = true;
+        if (All[index].Position == DemoPlayer.FoeArena && !DemoPlayer.YardRules) Player.FoesOn = true;
+        if (All[index].Position == DemoPlayer.AllyArena && !DemoPlayer.YardRules) Player.FoesOn = Player.AlliesOn = true;
         if (All[index].Position == TavernCampaign.Start) TavernCampaign.Open(Player);
         // The rope course lends its gear, and takes it back on the way to another station
         if (RopeCourse.Has(All[index].Position)) (_lent, Player.WearsLine, Player.WearsGloves) = (_lent || !Player.WearsLine || !Player.WearsGloves, true, true);

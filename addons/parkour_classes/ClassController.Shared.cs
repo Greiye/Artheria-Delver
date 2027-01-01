@@ -20,7 +20,7 @@ public partial class ClassController
     public const float PowerJumpMost = 1.25f;                        // times a plain jump's speed
     private const float StrikeMemory = 0.25f;
 
-    private bool FistsReady => Shares && KitHasButtons && !Sword.Drawn && !Kit.HandsFull && !Kit.OwnTrigger && !Self.Crawling;
+    private bool FistsReady => Shares && KitHasButtons && !Sword.Drawn && !Kit.HandsFull && !AimsOwn && !Self.Crawling;
     private SteeredWeapon Bare => _kicksLow && Kit.KicksLow ? TaekwondoKit.Legs : Kit.SteersBody ?? GlovePath.Kind;
     private bool _kicksLow;                                         // the stick is in the lower half, where a class with both has its kicks
     private static bool IsLow(Vector2 spot) => spot.Y < -0.3f && spot.Length() > 0.35f;
@@ -66,7 +66,7 @@ public partial class ClassController
     private void LendSword()
     {
         if (_lent && SwordOut && !SteerHeld && !Sword.IsBusy && !Off.IsBusy && Kit.Prop != KitProp.None) SwordOut = _lent = Sword.Drawn = false;
-        if (SwordOut || Carried.Count == 0 || SwordGone > 0f || !FistsReady || Kit.SteersBody != null || !SteerHeld || !Able || Self.Limp(BodyZone.RightArm) || Disarmed > 0f) return;
+        if (SwordOut || Carried.Count == 0 || SwordGone > 0f || !FistsReady || Kit.SteersBody != null || !SteerHeld || !Able || Self.Limp(BodyZone.RightArm) || _disarmed > 0f) return;
         if (Kit.SteersWith is { } own && Carried.Find(i => SteeredWeapon.Of(i).Id == own) is { } fits) Sword.Item = fits;
         else if (!Carried.Contains(Sword.Item)) Sword.Item = Carried[0];
         Striker.Cancel();

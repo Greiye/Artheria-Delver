@@ -236,7 +236,7 @@ public partial class ClassController
         return PadLayout.Name(home, pad);
     }
     public static bool AlwaysStrikes(string name, PadSlot home) => Strikes.TryGetValue(name, out var own) && Array.IndexOf(own, home) >= 0;
-    public bool Shut(ClassKit kit, PadSlot home) => Shares && !Kit.HandsFull && ((home == PadSlot.LT && !Fighting && !kit.OwnTrigger) || AlwaysStrikes(kit.Definition.Name, home) || kit.Strikes(home));
+    public bool Shut(ClassKit kit, PadSlot home) => kit is MixKit mix ? mix.OwnerOf(home) is { } owner && Shut(owner.Kit, owner.Home) : Shares && !Kit.HandsFull && ((home == PadSlot.LT && !Fighting && !kit.OwnTrigger) || AlwaysStrikes(kit.Definition.Name, home) || kit.Strikes(home));
 
     // For the pages of the gamepad sheet: what every class has, and what this one keeps besides
     public const string FeetText = "With the left stick: sidestep, held: dodge roll. Standing still: jump, held: power jump";

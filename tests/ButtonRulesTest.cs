@@ -42,10 +42,32 @@ public partial class ButtonRulesTest : Node
                 await Each(name, false);
                 await Each(name, true);
             }
+            if (Only == null || Only.Contains("mixed")) await Mixed();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    // Another class's skill on one of the four: the same rules, and LT still steers the body's own fists
+    private (PadSlot Slot, string Skill)? _lent;
+    private async Task Mixed()
+    {
+        _lent = (PadSlot.X, "Grappler.B");
+        await Each("Boxer", false);
+        await Ready("Boxer", false);
+        string says = _player.Pad.TextFor(PadSlot.X);
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerLeft, AxisValue = 1f });
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.RightX, AxisValue = 1f });
+        await Frames(40);
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = 1f });
+        await Frames(5);
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = 0f });
+        await Frames(50);
+        Check("A Boxer with the Grappler's grab on X: it is named there, and LT with RT still punches", says.StartsWith("Grab") && _blows.Count == 1 && _blows[0] == "steered gloves", $"'{says}', {string.Join('/', _blows)}");
+        foreach (var axis in new[] { JoyAxis.TriggerLeft, JoyAxis.RightX }) Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = 0f });
+        _lent = null;
+        await Frames(10);
     }
 
     private async Task Each(string who, bool drawn)
@@ -57,7 +79,7 @@ public partial class ButtonRulesTest : Node
             await Ready(who, drawn);
             var slot = Enum.Parse<PadSlot>(name);
             // What the class's own sheet calls the buttons that strike: none of them may be on the screen
-            var strikes = Enum.GetValues<PadSlot>().Where(s => ClassController.AlwaysStrikes(who, s)).Select(s => Classes.Kit.TextFor(s)).Where(t => t != "").ToHashSet();
+            var strikes = Enum.GetValues<PadSlot>().Where(s => ClassController.AlwaysStrikes(who, s)).Select(s => ((Classes.Kit as MixKit)?.Kits.First(k => k.Definition.Name == who) ?? Classes.Kit).TextFor(s)).Where(t => t != "").ToHashSet();
             string says = _player.Pad.TextFor(slot);
             if (strikes.Contains(says)) wrong.Add($"{name} says '{says}'");
             // A tap, and if that is nothing, held: some skills are the one and some the other
@@ -89,6 +111,7 @@ public partial class ButtonRulesTest : Node
         _foe?.QueueFree();
         if (Classes.InCombat) Classes.StandDown();
         _player.UseClass(who);
+        if (_lent is { } lent) { _player.Loadout.Put(lent.Slot, DemoPlayer.Skills.Value.First(k => k.Id == lent.Skill)); _player.UseLoadout(_player.Loadout); }
         _player.CarrySteered(WeaponFamiliarity.Sword);
         (_player.GlobalPosition, _player.Velocity, _player.Rotation) = (Open, Vector3.Zero, Vector3.Zero);
         Classes.Self.Restore();

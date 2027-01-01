@@ -71,6 +71,7 @@ public partial class OpenWorld : Node3D
         set
         {
             if (_segment == value) return;
+            for (var at = _segment; at != value; at = Next(at)) Player.Familiarity.PassSegment();
             _segment = value;
             Town.Set(value);
             Coffee.Set(value, false);

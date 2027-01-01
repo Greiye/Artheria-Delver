@@ -91,6 +91,11 @@ public partial class ParkourCamera : Node3D
         if (ShowBodyInFirstPerson) _inside = FirstPersonBody.Find(Visual);
     }
 
+    // Which shoulder it looks over
+    public bool OverLeft { get; private set; }
+    public void SwapShoulder() => OverLeft = !OverLeft;
+    private float _shoulder = 1f;       // 1 the right one, -1 the left
+
     public void Cycle() => View = (CameraView)(((int)View + 1) % Enum.GetValues<CameraView>().Length);
 
     // A short jolt, 0..1, that dies away. None while a weapon is held steady.
@@ -181,8 +186,9 @@ public partial class ParkourCamera : Node3D
 
         // Pull the shoulder offset in when a wall is beside the body
         Shut(dt);
-        float side = ClearSide(Mathf.Lerp(_now.Side, Mathf.Min(_now.Side, IndoorSide), Enclosed));
-        _side = side < _side ? side : Mathf.Lerp(_side, side, 1f - Mathf.Exp(-8f * dt));
+        _shoulder = Mathf.MoveToward(_shoulder, OverLeft ? -1f : 1f, dt * 6f);
+        float side = ClearSide(Mathf.Lerp(_now.Side, Mathf.Min(_now.Side, IndoorSide), Enclosed) * _shoulder);
+        _side = Mathf.Abs(side) < Mathf.Abs(_side) && side * _side >= 0f ? side : Mathf.Lerp(_side, side, 1f - Mathf.Exp(-8f * dt));
         Arm.Position = Vector3.Right * _side;
         float free = _followDistanceOffset + _over.X + RopeBack * _ropeFast;
         Arm.SpringLength = Mathf.Max(0f, Mathf.Lerp(_now.Distance, Mathf.Min(_now.Distance, IndoorDistance), Enclosed) + free);
@@ -289,9 +295,14 @@ public partial class ParkourCamera : Node3D
 
     private float ClearSide(float wanted)
     {
+        if (wanted < 0f) return -ClearSide(-wanted, -1f);
+        return ClearSide(wanted, 1f);
+    }
+    private float ClearSide(float wanted, float way)
+    {
         if (wanted <= 0.01f) return wanted;
         Vector3 from = GlobalPosition;
-        using var hit = Cast(from, from + GlobalBasis.X.Normalized() * (wanted + 0.25f));
+        using var hit = Cast(from, from + GlobalBasis.X.Normalized() * way * (wanted + 0.25f));
         return hit.Count == 0 ? wanted : Mathf.Clamp(from.DistanceTo(hit[RayHit.Position].AsVector3()) - 0.25f, 0f, wanted);
     }
 

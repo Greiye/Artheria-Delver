@@ -20,8 +20,8 @@ public partial class DemoPlayer
 
     private void SetUpRope()
     {
-        PadLayout.Register(RopeSwingAction, axis: JoyAxis.TriggerRight, mouse: MouseButton.Left);
-        PadLayout.Register(RopePullAction, axis: JoyAxis.TriggerLeft, mouse: MouseButton.Right);
+        PadLayout.Register(RopeSwingAction, axis: JoyAxis.TriggerRight, mouse: MouseButton.Left, use: ParkourMovement.ButtonUse.Rope);
+        PadLayout.Register(RopePullAction, axis: JoyAxis.TriggerLeft, mouse: MouseButton.Right, use: ParkourMovement.ButtonUse.Rope);
         NameGear();
         AddChild(Line = new RopeLine { Player = this });
         var taken = Classes.Taken;

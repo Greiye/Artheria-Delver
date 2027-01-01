@@ -7,14 +7,14 @@ using ParkourMovement;
 namespace ParkourClasses;
 
 // The player's fighting layout: the same buttons for every class, turned into the class's own before its kit hears them. Enemies and allies, who have
-// a Pad, never use it, nor does a mix of classes
+// a Pad, never use it. A mix of classes has it on the shared controls only, for its skills wheel
 public partial class ClassController
 {
     public bool Fighting { get; private set; }                      // off: the class's own buttons, the specialized layout
-    public bool HasFightingLayout => Pad == null && Kit is not (null or MixKit) && FightingLayout.Of(Kit.Definition.Name) != null;
+    public bool HasFightingLayout => Pad == null && (Kit is MixKit ? Shares : Kit != null && FightingLayout.Of(Kit.Definition.Name) != null);
     public event Action LayoutChanged;
 
-    public const float HoldToRoll = 0.15f;                          // RB held this long goes on from the step into a roll
+    public const float HoldToRoll = 0.28f;                          // RB held this long goes on from the step into a roll
     private const float OnFrom = 1.6f, OnFor = 0.63f, RollSafe = 0.12f;       // that roll: metres, seconds, seconds untouchable on top of the step's
 
     private static readonly PadSlot[] Slots = Enum.GetValues<PadSlot>();
@@ -23,8 +23,8 @@ public partial class ClassController
     private readonly FightMove[] _sent = new FightMove[Slots.Length];       // what each button went down as. It stays that until it is let go
     private FightingLayout _layout;
 
-    // The four buttons of a player on the shared controls. They hold skills, which is whatever of the class's is no blow: a blow is steered (ClassController.Shared.cs).
-    // Each is where the class had it if that was one of the four, and the ones it had behind RT held fill what is left
+    // The first four on the skills wheel of a player on the shared controls, each in the place its button had (ClassController.Skills.cs). A skill is whatever of the class's
+    // is no blow: a blow is steered (ClassController.Shared.cs). The ones it had behind RT held fill what is left
     private readonly Dictionary<PadSlot, FightMove> _bar = new();
     private static readonly Dictionary<string, Dictionary<PadSlot, FightMove>> Bars = new();     // as the player left them, by class
     public IReadOnlyDictionary<PadSlot, FightMove> Bar => _bar;
@@ -63,7 +63,9 @@ public partial class ClassController
     private void FillBar()
     {
         _bar.Clear();
+        _lastSkill = null;
         if (_layout == null) return;
+        if (Kit is MixKit mix) { foreach (var slot in FightingLayout.SkillSlots) if (mix.OwnerOf(slot) != null) _bar[slot] = _layout.Plain[slot]; return; }
         foreach (var (slot, move) in Bars.GetValueOrDefault(Kit.Definition.Name) ?? FirstBar(Kit.Definition.Name)) _bar[slot] = move;
     }
     private bool _powered;                                          // the class's RT is down for its skills, for as long as the player's is
@@ -80,7 +82,7 @@ public partial class ClassController
         if (Fighting == on) return;
         LetGo();
         Fighting = on;
-        _layout = on ? FightingLayout.Of(Kit.Definition.Name) : null;
+        _layout = !on ? null : Kit is MixKit ? FightingLayout.Straight : FightingLayout.Of(Kit.Definition.Name);
         FillBar();
         Kit?.ForgetPresses();
         if (Pad == null) Self.Guarding = false;
@@ -92,7 +94,7 @@ public partial class ClassController
         _turned.UpAll();
         _turned.EndFrame();
         Array.Clear(_sent);
-        (_powered, _shoveWaits, _stepHeld) = (false, 0f, -1f);
+        (_powered, _shoveWaits, _stepHeld, _skillHeld, _skillFor) = (false, 0f, -1f, -1f, 0f);
     }
 
     private static StringName IdOf(PadSlot slot) => (_slotIds ??= Array.ConvertAll(Slots, s => new StringName(PadLayout.ActionOf(s))))[(int)slot];
@@ -101,7 +103,7 @@ public partial class ClassController
     private bool Triggered => _layout.Shoots && Down(PadSlot.LT);
     private bool SkillsHeld => Fighting && !Shares && KitHasButtons && Down(PadSlot.RT) && !BladeOut && !Triggered && Sword.Other == null && !Kit.TakesOver(PadSlot.RT);
 
-    private void ReadFighting()
+    private void ReadFighting(float dt)
     {
         if (!Fighting) return;
         if (!InCombat) { LetGo(); return; }
@@ -110,8 +112,10 @@ public partial class ClassController
         bool power = _layout.Powers && SkillsHeld;
         if (power && !_powered) _turned.Down(PadSlot.RT); else if (_powered && !power) _turned.Up(PadSlot.RT);
         _powered = power;
+        ReadSkills(dt);
         foreach (var slot in Slots)
         {
+            if (slot == PadSlot.LB && (SkillsOnLB || _skillFor > 0f)) continue;
             bool pressed = Input.IsActionJustPressed(IdOf(slot)), closed = Muted(slot) || BladeHeld || (slot == PadSlot.RB && FeetTake) || (slot == ContextSlot && ContextTakes);
             if (_sent[(int)slot] is { } was && (pressed || closed || !Down(slot))) { _sent[(int)slot] = null; LetGoOf(was); }
             if (pressed && !closed) Send(slot);
@@ -128,10 +132,18 @@ public partial class ClassController
 
     private void Send(PadSlot slot)
     {
-        if (On(slot, SkillsHeld) is not { } move) return;
-        if (IsLocked(slot, move)) { Say($"Not learned: {move.Text ?? Kit.QuickText(move.Pick) ?? Kit.TextFor(HomeOf(move).Value)}"); return; }
+        if (On(slot, SkillsHeld) is { } move) Send(slot, move);
+    }
+
+    private void Send(PadSlot slot, FightMove move)
+    {
+        if (Kit is not MixKit && IsLocked(slot, move)) { Say($"Not learned: {move.Text ?? Kit.QuickText(move.Pick) ?? Kit.TextFor(HomeOf(move).Value)}"); return; }
         // One thing in the hands: a skill of a class that has its own tool there puts a steered weapon away first
-        if (Shares && SwordOut && !ReferenceEquals(move, Same[(int)slot]) && (Kit.Prop != KitProp.None || Kit.OwnTrigger || move.Home == PadSlot.LT)) ToggleSword();
+        if (Shares && SwordOut && !ReferenceEquals(move, Same[(int)slot]) && (move.Power || Kit.Prop != KitProp.None || Kit.OwnTrigger || move.Home is PadSlot.LT or PadSlot.RT))
+        {
+            ToggleSword();
+            if (slot == PadSlot.LB) { (_skillNext, _skillWaits) = (move, 0.8f); return; }        // once the hands are free
+        }
         if (move.Pick >= 0 && !Kit.QuickPick(move.Pick)) return;
         _sent[(int)slot] = move;
         if (move.Own == OwnMove.Shove) _shoveWaits = ClassKit.PressMemory;
@@ -154,7 +166,7 @@ public partial class ClassController
         if (slot == PadSlot.RB && FeetTake) return null;
         if (slot == PadSlot.RB || SwordTakes(slot)) return same;
         if (slot == PadSlot.RT) return Triggered ? same : null;
-        if (Shares && Array.IndexOf(FightingLayout.SkillSlots, slot) >= 0) return _bar.GetValueOrDefault(slot);
+        if (Shares && Array.IndexOf(FightingLayout.SkillSlots, slot) >= 0) return null;       // the skills are on the wheel
         return _layout.Plain.TryGetValue(slot, out var plain) ? plain : null;
     }
 
@@ -169,12 +181,13 @@ public partial class ClassController
         if (Shares && slot == PadSlot.LT && !AimsOwn && !Kit.TakesOver(slot) && KitHasButtons) return SwordLabel(slot) ?? "";
         if (On(slot, SkillsHeld) is { } move)
         {
-            if (IsLocked(slot, move)) return Unlearned;
+            if (Kit is not MixKit && IsLocked(slot, move)) return Unlearned;
             if (ReferenceEquals(move, Same[(int)slot]) && SwordLabel(slot) is { } blade) return blade;
             if (slot == PadSlot.RB && !Kit.TakesOver(slot) && Kit is not BoxerKit) return FightingLayout.StepText;
             return SkillText(move);
         }
-        return slot switch { PadSlot.A => "Duck", PadSlot.RT when !Shares && Array.Exists(FightingLayout.SkillSlots, s => On(s, true) != null) => "Skills (hold)", _ => "" };
+        if (slot == PadSlot.LB && SkillsOnLB) return WheelText;
+        return slot switch { PadSlot.A => Shares ? "" : "Duck", PadSlot.RT when !Shares && Array.Exists(FightingLayout.SkillSlots, s => On(s, true) != null) => "Skills (hold)", _ => "" };
     }
 
     // The moves some classes have none of their own for, after the class has had its turn

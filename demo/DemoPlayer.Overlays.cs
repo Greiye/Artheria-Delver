@@ -62,8 +62,8 @@ public partial class DemoPlayer
     // What the sticks, the D-pad and the rest do as things stand. The class's own slots are the panel's to tell
     private IEnumerable<(string, string)> OtherButtonsNow()
     {
-        yield return ("pause", "Menu");
-        yield return ("camera_view", HasPack ? "View, pack (hold)" : "View, restart (hold)");
+        yield return ("pause", "Menu. Hold: view, longer: shoulder");
+        if (HasPack) yield return (PackAction, "Pack");
         yield return (CaptureTool.CaptureTool.RecordAction, CaptureWheel.IsOpen ? "Let go to choose" : DungeonTools ? "Camera menu (hold)" : "Record. Hold: camera menu");
         if (!Classes.Self.IsAlive) yield break;
         if (Bare) { yield return ("forward", "Move"); yield return ("look_up", "Look"); yield break; }
@@ -71,7 +71,7 @@ public partial class DemoPlayer
         bool music = Classes.Kit is BardKit { Playing: true }, boxes = Classes.InCombat && Classes.Kit is BoxerKit { FullSpectrumHost: true };
         bool zooms = (Classes.Kit == null || Classes.Kit is ParkourKit) && !music;
         yield return ("forward", Motor.IsRagdolling || Motor.IsLimbClimbing ? "Reach, steer" : Motor.IsOnLedge || Motor.IsHolding ? "Shimmy, climb, swing" : Classes.InCombat ? Classes.Shares ? "Move, aim steps" : "Move, aim dodges" : "Move");
-        yield return ("look_up", Wheel.IsOpen ? "Pick a weapon" : ItemWheel.IsOpen || CaptureWheel.IsOpen ? "Pick one" : Classes.Throwing ? "Aim the throw" : Classes.Steering ? Classes.SteersFists ? "Aim the fists" : Classes.SteersFeet ? "Aim the kick" : "Steer the blade" : Classes.Kit is TaekwondoKit { Steers: true } ? "Raise a knee" : boxes ? "Punches, head" : zooms && Input.IsActionPressed(ButtonMap.Id("camera_mod")) ? "Zoom" : !IsOnFloor() && Motor.SpinModifierHeld ? "Turn in the air" : Classes.FacesTarget ? "Body part, flick: target" : "Look");
+        yield return ("look_up", Wheel.IsOpen ? "Pick a weapon" : ItemWheel.IsOpen || SkillWheel.IsOpen || CaptureWheel.IsOpen ? "Pick one" : Classes.Throwing ? "Aim the throw" : Classes.Steering ? Classes.SteersFists ? "Aim the fists" : Classes.SteersFeet ? "Aim the kick" : "Steer the blade" : Classes.Kit is TaekwondoKit { Steers: true } ? "Raise a knee" : boxes ? "Punches, head" : zooms && Input.IsActionPressed(ButtonMap.Id("camera_mod")) ? "Zoom" : !IsOnFloor() && Motor.SpinModifierHeld ? "Turn in the air" : Classes.FacesTarget ? "Body part, flick: target" : "Look");
         bool fights = Classes.Kit is { NonCombat: false };
         if (InTown) { if (Classes.Kit is not { NonCombat: true }) yield return (ClassController.LockAction, "Draw (hold)"); }
         else if (fights) yield return (ClassController.LockAction, Classes.LockPutsAway ? "Weapons away" : "Lock on");
@@ -80,7 +80,7 @@ public partial class DemoPlayer
             if (Motor.FreerunAction != ClassController.Unused) yield return ("freerun", "Mode");
             if (Classes.InCombat && Classes.HasFightingLayout && !Classes.Shares) yield return ("freerun", Classes.Fighting ? "Specialized buttons" : "Fighting buttons");
             if (boxes) yield return ("boxing_stance", "Stance");
-            yield return (HealAction, Kits.Infinite || Kits.Count > 0 ? "Heal (hold)" : "");
+            yield return (HealAction, Kits.Infinite || Kits.Count > 0 ? "Heal" : "");
             if (Motor.IsRagdolling) yield return ("ragdoll", "Let go: get up");
             else if (NoLimpOnPad) { yield return (Chapter1.PitonAction, "Piton"); yield return (Chapter1.FlareAction, "Flare"); }
             else if (Motor.RagdollAction != ClassController.Unused) yield return ("ragdoll", "Go limp (hold)");

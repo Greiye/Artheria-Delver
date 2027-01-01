@@ -47,6 +47,8 @@ public partial class DemoPlayer
     public bool Has(string id) => Pack.Find(id) != null || Suit?.Id == id || Helmet?.Id == id || _bags.Values.Any(b => b.Id == id);
 
     // From the scene, once. What was carried last time is still there; the first time it is a belt with a sword on it
+    public static void BindPack() => PadLayout.Register(PackAction, JoyButton.Back, key: Key.I, use: ParkourMovement.ButtonUse.Always);
+
     public void OpenPack() => Callable.From(() =>
     {
         HasPack = true;

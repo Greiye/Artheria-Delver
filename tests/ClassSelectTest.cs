@@ -37,7 +37,7 @@ public partial class ClassSelectTest : Node
         Check("And a row for the other twenty of the skill tree's combat classes, each with what it steers and its skills", ClassSelectScreen.Others.Length == 20
             && ClassSelectScreen.Others.All(o => ClassSelectScreen.Made(o) is { } made && made.Kit == o && made.Starting.Text.Contains("LT steers") && made.Loadout.Length <= 4),
             string.Join(", ", ClassSelectScreen.Others.Select(o => $"{o} {ClassSelectScreen.Made(o).Loadout.Length}")));
-        Check("Spec content", a[0].Starting.Name == "Dodge Roll" && a[0].Loadout.Select(x => x.Name).SequenceEqual(["Guard", "War Cry", "Skills"])
+        Check("Spec content", a[0].Starting.Name == "Dodge Roll" && a[0].Loadout.Select(x => x.Name).SequenceEqual(["Guard", "Focus", "Skills"])
             && a[1].Loadout.Select(x => x.Name).SequenceEqual(["Snap Shot", "Read the Ground", "Piton & Line Arrows"])
             && a[2].Starting.Name == "Sidestep" && a[2].Loadout.Select(x => x.Name).SequenceEqual(["Flow", "Takedown", "Wall Knives"])
             && a[3].Starting.Name == "Blink" && a[3].Loadout.Select(x => x.Name).SequenceEqual(["Spell Ring", "Set Alight", "Quick Bolt"]));

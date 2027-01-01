@@ -61,7 +61,7 @@ public static class PadPages
             string lt = PadLayout.Name(PadSlot.LT, true);
             return new("Fighting", $"The same for every fighting class, once weapons are out. Every blow is aimed: no button strikes by itself. Guns, bows, spells, grabs and throws are on the class's own page.",
             [
-                PadLayer.Of("", "Weapons out", (PadSlot.LT, "Hold: steer the weapon, fists or kicks. Aim, draw or cast, for whoever does"), (PadSlot.RB, ClassController.FeetText), (PadSlot.A, "Duck. At a sprint: slide"), (PadSlot.LB, "The class's own tool, grab or stance"))
+                PadLayer.Of("", "Weapons out", (PadSlot.LT, "Hold: steer the weapon, fists or kicks. Aim, draw or cast, for whoever does"), (PadSlot.RB, ClassController.FeetText), (PadSlot.A, "At a sprint: slide"), (PadSlot.LB, "Hold: skills wheel, the right stick picks and letting go does it. Tap: the last one again"))
                     .With(PadPart.Left, "Tap: the other throwable, net or smoke grenade. Hold: choose")
                     .With(PadPart.LeftStick, "Move, aim steps and throws").With(PadPart.RightStick, "Look. Nudge: body part, flick: target"),
                 PadLayer.Of($"+{lt}", $"while {lt} is held. Nothing else but the feet and a throw", (PadSlot.RT, "Strike from there: a swing, hook or roundhouse. In the middle: thrust, jab or front kick. Held: slower and harder"), (PadSlot.RB, ClassController.FeetText), (PadSlot.LB, "Hold: ready a net or smoke grenade, the right stick aims it. Let go: throw. Let go of " + lt + " first: keep it"))

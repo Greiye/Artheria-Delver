@@ -27,6 +27,10 @@ public partial class YardTest : Node
         {
             if (Wants("weapons")) await Weapons_();
             if (Wants("foes")) await Foes();
+            if (Wants("buttons")) Buttons_();
+            if (Wants("start")) await Start();
+            if (Wants("moves")) await Moves();
+            if (Wants("landing")) await Landing();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         foreach (string action in new[] { "a" }) Release();
@@ -35,6 +39,112 @@ public partial class YardTest : Node
     }
 
     private static bool Wants(string part) => Only == null || Only.Contains(part);
+
+    private void Buttons_()
+    {
+        foreach (bool pad in new[] { true, false })
+        {
+            var doubles = ButtonMap.Doubles(pad).ToArray();
+            Check($"{(pad ? "Pad" : "Keys and mouse")}: no button does two things at once", doubles.Length == 0, string.Join(", ", doubles.Select(d => $"{d.Button}: {d.A} + {d.B}")));
+        }
+    }
+
+    private async Task Press(JoyButton button, int frames, int after = 4)
+    {
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = true }); await Frames(frames);
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = false }); await Frames(after);
+    }
+
+    private async Task Start()
+    {
+        var menu = _player.GetParent().GetNode<PauseMenu>("PauseMenu");
+        var view = _player.Camera.View;
+        ProcessMode = ProcessModeEnum.Always;
+        await Press(JoyButton.Start, 8);
+        bool opened = menu.Visible;
+        await Press(JoyButton.Start, 8);
+        Check("Start tapped opens the menu, and again closes it", opened && !menu.Visible && _player.Camera.View == view);
+        await Press(JoyButton.Start, 32);
+        Check("Held it is the next view", !menu.Visible && _player.Camera.View != view && !_player.Camera.OverLeft, $"{view} to {_player.Camera.View}");
+        view = _player.Camera.View;
+        await Press(JoyButton.Start, 62, 40);
+        Check("Held longer, the other shoulder, and no view or menu besides", !menu.Visible && _player.Camera.View == view && _player.Camera.OverLeft && _player.Camera.Arm.Position.X < -0.2f, $"{_player.Camera.View}, {_player.Camera.Arm.Position.X:0.00} m");
+        await Press(JoyButton.Start, 62);
+        await Press(JoyButton.Back, 4);
+        var pack = GetTree().Root.FindChild("PackScreen", true, false) ?? _player.GetTree().GetNodesInGroup("none").FirstOrDefault();
+        Check("Back opens the pack", GetTree().Paused, $"{pack?.Name}");
+        await Press(JoyButton.B, 4, 8);
+        Check("And B leaves it", !GetTree().Paused);
+    }
+
+    // Only Parkour and the Gymnast have parkour. Everybody still dodges in a fight
+    private async Task Moves()
+    {
+        var wrong = new List<string>();
+        foreach (string name in DemoPlayer.PickNames)
+        {
+            _player.UseClass(name);
+            await Frames(3);
+            bool has = new[] { Maneuver.Vault, Maneuver.WallRun, Maneuver.Slide, Maneuver.Dash, Maneuver.Mantle, Maneuver.Backflip }.Any(_player.Motor.Allows);
+            if (has != name is "Parkour" or "Gymnast") wrong.Add($"{name} {(has ? "has" : "lacks")} parkour");
+            if (Classes.Kit.NonCombat) continue;
+            Classes.Engage(null);
+            (_player.GlobalPosition, _player.Velocity, _player.Rotation) = (new(20f, 0.05f, 28f), Vector3.Zero, Vector3.Zero);
+            await Frames(40);
+            foreach (bool held in new[] { false, true })
+            {
+                Vector3 from = _player.GlobalPosition;
+                Axis(JoyAxis.LeftX, held ? 1f : -1f);
+                await Frames(2);
+                bool rolled = false;
+                Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.RightShoulder, Pressed = true });
+                for (int i = 0; i < 40; i++)
+                {
+                    if (i == (held ? 30 : 13)) Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.RightShoulder, Pressed = false });
+                    if (i == 4) Axis(JoyAxis.LeftX, 0f);
+                    await Frames(1);
+                    rolled |= _player.Motor.IsRolling;
+                }
+                if (rolled != held || _player.GlobalPosition.DistanceTo(from) < 0.4f) wrong.Add($"{name}: RB for {(held ? 0.5f : 0.22f)} s {(rolled ? "rolled" : "stepped")} {_player.GlobalPosition.DistanceTo(from):0.00} m");
+                await Frames(40);
+            }
+            Classes.StandDown();
+        }
+        Check("Parkour is for Parkour and the Gymnast, and everybody steps on 0.22 s of RB and rolls on 0.5 s", wrong.Count == 0, string.Join("; ", wrong));
+    }
+
+    private async Task Landing()
+    {
+        foreach (string name in new[] { "Parkour", "Gymnast", "Fighter" })
+            foreach (float early in new[] { 0.05f, 0.18f, 0.4f, -1f })
+            {
+                _player.UseClass(name);
+                Classes.Self.Restore();
+                (_player.GlobalPosition, _player.Velocity, _player.Rotation) = (new(20f, 6f, 28f), new(0f, 0f, -4f), Vector3.Zero);
+                _player.Motor.CancelAll();
+                float health = Classes.Self.Health, seen = 0f, speed = 0f;
+                bool rolled = false, pressed = false;
+                int after = 0;
+                for (int i = 0; i < 120 && after < 25; i++)
+                {
+                    float vy = -_player.Velocity.Y, left = (-vy + Mathf.Sqrt(vy * vy + 19.6f * Mathf.Max(_player.GlobalPosition.Y - 0.02f, 0f))) / 9.8f;
+                    if (early > 0f && !pressed && left <= early && vy > 1f) { pressed = true; Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.B, Pressed = true }); }
+                    Axis(JoyAxis.LeftY, -1f);
+                    await Frames(1);
+                    seen = Mathf.Max(seen, _player.Motor.LandingCue);
+                    rolled |= _player.Motor.IsRolling;
+                    if (_player.IsOnFloor() && i > 5) { after++; if (after == 12) speed = (_player.Velocity with { Y = 0f }).Length(); }
+                }
+                Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.B, Pressed = false });
+                Axis(JoyAxis.LeftY, 0f);
+                await Frames(30);
+                float lost = health - Classes.Self.Health;
+                string what = $"{lost:0} lost, {(rolled ? "rolled" : "no roll")}, {speed:0.0} m/s after, cue {seen:0.00}";
+                bool trained = name != "Fighter";
+                if (!trained) { Check($"{name}, {(early < 0f ? "no press" : $"B {early} s before")}: no roll and no ring", !rolled && seen == 0f && lost > 3f, what); continue; }
+                Check($"{name}, {(early < 0f ? "no press" : $"B {early} s before landing")}", early switch { 0.05f => rolled && lost == 0f && speed > 3.9f, 0.18f => rolled && lost is > 0f and < 8f, _ => !rolled && lost > 8f } && seen > 0f, what);
+            }
+    }
 
     private async Task Weapons_()
     {

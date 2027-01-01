@@ -14,7 +14,7 @@ public partial class ButtonRulesTest : Node
     private static readonly Vector3 Open = new(20f, 0.05f, 28f);    // empty floor, facing -Z
     private static readonly (string Name, JoyButton? Button, JoyAxis Axis)[] Pressed =
     [
-        ("X", JoyButton.X, 0), ("Y", JoyButton.Y, 0), ("B", JoyButton.B, 0), ("A", JoyButton.A, 0), ("LB", JoyButton.LeftShoulder, 0), ("L3", JoyButton.LeftStick, 0), ("RT", null, JoyAxis.TriggerRight),
+        ("X", JoyButton.X, 0), ("Y", JoyButton.Y, 0), ("B", JoyButton.B, 0), ("A", JoyButton.A, 0), ("L3", JoyButton.LeftStick, 0), ("RT", null, JoyAxis.TriggerRight),
     ];
     private static readonly string[] Holds = ["grab", "arm bar", "double leg"];
     private static readonly string[] Only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..].Split(',');
@@ -71,7 +71,7 @@ public partial class ButtonRulesTest : Node
         _lent = (PadSlot.X, "Grappler.B");
         await Each("Boxer", false);
         await Ready("Boxer", false);
-        string says = _player.Pad.TextFor(PadSlot.X);
+        string says = string.Join(", ", Classes.Skills.Select(Classes.SkillText));
         Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerLeft, AxisValue = 1f });
         Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.RightX, AxisValue = 1f });
         await Frames(40);
@@ -79,10 +79,20 @@ public partial class ButtonRulesTest : Node
         await Frames(5);
         Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = 0f });
         await Frames(50);
-        Check("A Boxer with the Grappler's grab on X: it is named there, and LT with RT still punches", says.StartsWith("Grab") && _blows.Count == 1 && _blows[0] == "steered gloves", $"'{says}', {string.Join('/', _blows)}");
+        Check("A Boxer with the Grappler's grab: it is on the wheel, and LT with RT still punches", says.Contains("Grab") && _blows.Count == 1 && _blows[0] == "steered gloves", $"'{says}', {string.Join('/', _blows)}");
         foreach (var axis in new[] { JoyAxis.TriggerLeft, JoyAxis.RightX }) Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = 0f });
         _lent = null;
         await Frames(10);
+    }
+
+    private async Task Wheel(int at, int count)
+    {
+        void LB(bool down) => Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.LeftShoulder, Pressed = down });
+        void Stick(Vector2 to) { Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.RightX, AxisValue = to.X }); Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.RightY, AxisValue = to.Y }); }
+        LB(true); await Frames(16);
+        Stick(Vector2.Up.Rotated(Mathf.Tau * at / count)); await Frames(4);
+        LB(false); await Frames(2);
+        Stick(Vector2.Zero);
     }
 
     private async Task Each(string who, bool drawn)
@@ -109,12 +119,31 @@ public partial class ButtonRulesTest : Node
                 if (acted || says == "") break;
             }
             void Push(bool down) { if (button is { } b) Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = down }); else Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = down ? 1f : 0f }); }
-            if (says != "" && !acted && slot is PadSlot.X or PadSlot.Y or PadSlot.B or PadSlot.LB) wrong.Add($"{name} says '{says}' and nothing happens");
+            if (slot is PadSlot.X or PadSlot.Y or PadSlot.B && says != "") wrong.Add($"{name} says '{says}': skills are on the wheel");
             if (!drawn) named.Add($"{name} {says}");
             if (Holds.Any(h => says.Contains(h, StringComparison.OrdinalIgnoreCase))) _blows.Clear();      // a grab or a takedown is a skill
             if (_blows.Count > 0) wrong.Add($"{name} ('{says}') strikes: {string.Join('/', _blows.Distinct())}");
             int inHand = (Classes.Sword.Drawn ? 1 : 0) + (Classes.HandTaken ? 1 : 0) + (_player.Weapons.IsRaised ? 1 : 0);
             if (inHand > 1) wrong.Add($"{name}: {inHand} things in the hands");
+        }
+        // LB: every skill of the wheel, picked with the right stick, and the last one again with a tap
+        await Ready(who, drawn);
+        int count = Classes.Skills.Count;
+        for (int i = 0; i < count; i++)
+        {
+            await Ready(who, drawn);
+            string says = Classes.SkillText(Classes.Skills[i]), before = Seen();
+            bool acted = false;
+            await Wheel(i, count);
+            string picked = Classes.SkillText(Classes.LastSkill);
+            for (int f = 0; f < 90; f++) { await Frames(1); acted |= Seen() != before; }
+            if (!acted) wrong.Add($"skill '{says}' does nothing");
+            if (picked != says && Classes.LastSkill != Classes.Skills[i]) wrong.Add($"the wheel gave '{picked}' for '{says}' ({i} of {count}, at {Classes.SkillPicked}, {Classes.SkillsOnLB}, {Classes.InCombat})");
+            if (Holds.Any(h => says.Contains(h, StringComparison.OrdinalIgnoreCase))) _blows.Clear();      // a grab or a takedown is a skill
+            if (_blows.Count > 0) wrong.Add($"skill '{says}' strikes: {string.Join('/', _blows.Distinct())}");
+            int inHand = (Classes.Sword.Drawn ? 1 : 0) + (Classes.HandTaken ? 1 : 0) + (_player.Weapons.IsRaised ? 1 : 0);
+            if (inHand > 1) wrong.Add($"skill '{says}': {inHand} things in the hands");
+            if (!drawn) named.Add($"LB {says}");
         }
         if (!drawn) GD.Print($"      {who}: {string.Join(", ", named)}");
         Check($"{who}, {(drawn ? "weapon drawn" : "weapons away")}: no button strikes or says it does", wrong.Count == 0, string.Join("; ", wrong));

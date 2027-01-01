@@ -32,6 +32,10 @@ public partial class DemoPlayer
         TakeFirstWeapon();
     }
 
+    // Parkour is for those who train it, everywhere but in the campaign, where it is learned a move at a time and the temple can't be climbed without
+    public bool Gated => YardRules && !Story && Learning == null && !Bare;
+    public bool Story { get; set; }
+
     private void SetUpYard()
     {
         if (!YardRules) return;

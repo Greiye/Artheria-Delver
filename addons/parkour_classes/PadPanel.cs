@@ -36,7 +36,7 @@ public partial class PadPanel : Control
 
     // L3 stays the host's sprint unless the class takes it
     public string TextFor(PadSlot slot) => slot == ClassController.ContextSlot && Classes.Context is { } move ? move.Name : Classes is { Fighting: true, KitListens: true } && slot != PadSlot.L3 ? Classes.FightText(slot) : Classes.SwordLabel(slot) ?? (Classes.KitListens ? (slot != PadSlot.L3 || Classes.ClaimsSprint ? Kit(slot) : Parkour(slot)) : TriggerActs(slot) ? Kit(slot) : Parkour(slot));
-    private string Kit(PadSlot slot) => Classes.Shut(Classes.Kit, slot) ? "" : Classes.IsLocked(slot) ? ClassController.Unlearned : Classes.Kit.TextFor(slot);
+    private string Kit(PadSlot slot) => slot == PadSlot.LT && Classes is { Shares: true, Kit.OwnTrigger: false } ? "Hold: draw and steer" : Classes.Shut(Classes.Kit, slot) ? "" : Classes.IsLocked(slot) ? ClassController.Unlearned : Classes.Kit.TextFor(slot);
     private string Parkour(PadSlot slot) => TextNow?.Invoke(slot) ?? ParkourText.GetValueOrDefault(slot, "");
     // The class's triggers, also from traversal and in the middle of a move. On a keyboard RT's key is parkour's until weapons are out
     private bool TriggerActs(PadSlot slot) => (slot == PadSlot.LT || (slot == PadSlot.RT && (UsingPad || Classes.InCombat))) && (Classes.DrawsAndActs(slot) || Classes is { TriggersLive: true, Kit.TriggersInMotion: true });

@@ -51,8 +51,8 @@ public class FighterKit : ClassKit
         (PadSlot.Y, _) => "Heavy attack",
         (PadSlot.B, _) => "Shove",
         (PadSlot.RB, _) => "Dodge roll",
-        (PadSlot.LB, _) => "War cry",
-        (PadSlot.LT, _) => "Guard (hold)",
+        (PadSlot.LB, _) => Focuses ? "Focus" : "War cry",
+        (PadSlot.LT, _) => Host?.Shares == true ? "Hold: steer the weapon" : "Guard (hold)",
         (PadSlot.RT, _) => "Skills (hold)",
         _ => "",
     };
@@ -60,7 +60,7 @@ public class FighterKit : ClassKit
     public override PadLayer[] Sheet { get; } =
     [
         PadLayer.Of("", "In combat", (PadSlot.X, "Light attack, 3-hit chain"), (PadSlot.Y, "Heavy attack"), (PadSlot.B, "Shove, both hands"), (PadSlot.RB, "Dodge roll"),
-            (PadSlot.LB, "War cry"), (PadSlot.LT, "Guard (hold)"), (PadSlot.RT, "Skills (hold)")),
+            (PadSlot.LB, "Focus: 3 s of slow motion, and the next hit staggers"), (PadSlot.LT, "Guard (hold)"), (PadSlot.RT, "Skills (hold)")),
         PadLayer.Of("+RT", "while RT is held", (PadSlot.X, "Spin"), (PadSlot.Y, "Leap"), (PadSlot.B, "Bash"), (PadSlot.LB, "Throw knife")),
         PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "Just stopped a blow: riposte. Someone down: stomp")),
     ];
@@ -74,7 +74,7 @@ public class FighterKit : ClassKit
         _ => null,
     };
 
-    public override string Status => $"Chain {_chain + 1}/3   {Cooling("spin", "leap", "bash", "cry")}{(Weapons == null ? "" : $"   Knives {Weapons.Knives}")}";
+    public override string Status => $"{(Focuses ? "" : $"Chain {_chain + 1}/3   ")}{(Focuses ? Cooling("focus") : Cooling("spin", "leap", "bash", "cry"))}{(Weapons == null ? "" : $"   Knives {Weapons.Knives}")}";
 
     private ParkourWeapons.ParkourWeapons Weapons => Host.Weapons;
     private (int Carried, float Damage) _was;
@@ -95,7 +95,7 @@ public class FighterKit : ClassKit
     }
 
     // Both knives may be thrown away
-    internal protected override bool TakesOver(PadSlot slot) => (Palette && (slot == PadSlot.LB || (!Host.Shares && slot is PadSlot.X or PadSlot.Y or PadSlot.B))) || base.TakesOver(slot);
+    internal protected override bool TakesOver(PadSlot slot) => (Palette && !Host.Shares && slot is PadSlot.X or PadSlot.Y or PadSlot.B or PadSlot.LB) || base.TakesOver(slot);
     public override string WeaponInHand => Weapons is { Knives: 0 } ? Fists : Weapons?.IdOf(ParkourWeapons.Weapon.Knife) ?? Knife;
 
     public override void Enter() { _chain = 0; Weapons?.Draw(ParkourWeapons.Weapon.Knife); }
@@ -138,7 +138,20 @@ public class FighterKit : ClassKit
             else if (Pressed("fighter_heavy")) { if (Self.Spend(15f)) Striker.Begin(Heavy); }
             else if (Pressed("fighter_grab")) Striker.Begin(Shove);
         }
-        if (!Palette && Host.CanAct && Pressed("fighter_shout") && Skill("cry", 8f, 0f, WarCry)) Self.Buffed = 3f;
+        if (Focuses) { if (!Palette && Host.CanAct && Pressed("fighter_shout")) Focus(); }
+        else if (!Palette && Host.CanAct && Pressed("fighter_shout") && Skill("cry", 8f, 0f, WarCry)) Self.Buffed = 3f;
+    }
+
+    // The player's, in place of the war cry the others of this class have: time is not theirs to slow
+    public const float FocusFor = 3f, FocusWait = 15f;              // real seconds of slow motion, and seconds until the next one
+    private bool Focuses => Host is { Shares: true };
+    private void Focus()
+    {
+        if (!Ready("focus")) { Host.Say(Wait("Focus", "focus")); return; }
+        Cool("focus", FocusWait);
+        Self.Staggers = true;
+        Host.SlowTime?.Invoke(FocusFor);
+        Host.Say("Focus: the next hit staggers");
     }
 
     private bool Skill(string key, float cooldown, float stamina, Strike strike)

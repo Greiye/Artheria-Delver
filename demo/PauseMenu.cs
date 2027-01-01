@@ -893,12 +893,35 @@ public partial class PauseMenu : CanvasLayer
             if (InPage) { _groups[_group].Entry.GrabFocus(); GetViewport().SetInputAsHandled(); return; }
         }
         if (!back && !e.IsActionPressed("pause")) return;
+        // On the pad it is the camera's too when it is held, so the menu waits for it to be let go
+        if (!Visible && HoldsForView && e is InputEventJoypadButton) { _startHeld = 0f; GetViewport().SetInputAsHandled(); return; }
         if (Visible) Close(); else Open();
         GetViewport().SetInputAsHandled();
     }
 
+    // The pad's menu button: a tap opens the menu, held it is the next view, and kept down longer the other shoulder
+    public const float HoldForView = 0.35f, HoldForShoulder = 0.9f;
+    public static bool HoldsForView { get; set; } = true;
+    private float _startHeld = -1f;
+    private void ReadStart(float dt)
+    {
+        if (_startHeld < 0f) return;
+        if (Visible || GetTree().Paused) { _startHeld = -1f; return; }
+        if (Input.IsActionPressed("pause"))
+        {
+            if ((_startHeld += dt) < HoldForShoulder) return;
+            _startHeld = -1f;
+            Player.SwapShoulder();
+            return;
+        }
+        bool tap = _startHeld < HoldForView;
+        _startHeld = -1f;
+        if (tap) Open(); else Player.NextView();
+    }
+
     public override void _Process(double delta)
     {
+        ReadStart((float)(delta / Mathf.Max(Engine.TimeScale, 0.01)));
         if (Visible) ReadRender((float)delta);
         if (!Visible || _group >= 0) return;
         float scroll = Input.GetAxis("look_up", "look_down") * 900f * (float)delta;

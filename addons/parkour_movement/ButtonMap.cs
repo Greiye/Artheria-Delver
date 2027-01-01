@@ -7,7 +7,17 @@ namespace ParkourMovement;
 
 // When an action is listened for. Two that never are at the same time may share a button.
 [Flags]
-public enum ButtonUse { Plain = 1, ClassMoving = 2, ClassFighting = 4, Limbs = 8, Always = Plain | ClassMoving | ClassFighting | Limbs }
+public enum ButtonUse
+{
+    Never = 0,              // nothing asks for it in this game, so it has no line to change it either
+    Plain = 1,              // on foot without a class
+    ClassMoving = 2,        // on foot as a class that fights, weapons away
+    ClassFighting = 4, Limbs = 8,
+    Trained = 16,           // on the ground as a class that is there for its moves
+    Air = 32,               // the same, off the ground
+    Rope = 64, Orb = 128, Wheel = 256, Dungeon = 512, Town = 1024,      // with a line to swing on, an orb in the hand, a wheel open, in the campaign's dungeon, in a town
+    Always = Plain | ClassMoving | ClassFighting | Limbs | Trained | Air,
+}
 
 // Changes the buttons of Godot's input actions while the game runs, for the pad and for keys and mouse apart. Knows any action by itself,
 // from the project or added later. The changes last until the game is closed; Changes and Set are enough for a game that wants to keep them.
@@ -26,7 +36,7 @@ public static class ButtonMap
     // Every action a player could rebind. One that follows another, or came without any button, isn't
     public static IEnumerable<string> Actions
     {
-        get { Notice(); return _defaults.Where(d => d.Value.Length > 0 && !_leaders.ContainsKey(d.Key) && InputMap.HasAction(d.Key)).Select(d => d.Key); }
+        get { Notice(); return _defaults.Where(d => d.Value.Length > 0 && _uses.GetValueOrDefault(d.Key, ButtonUse.Always) != ButtonUse.Never && !_leaders.ContainsKey(d.Key) && InputMap.HasAction(d.Key)).Select(d => d.Key); }
     }
 
     // Always, unless told otherwise
@@ -106,6 +116,15 @@ public static class ButtonMap
             foreach (var e in saved.TryGetValue(action, out var events) && events.Length > 0 ? events : _defaults[action])
                 InputMap.ActionAddEvent(action, Fresh(e));
         }
+        // Kept from when two things could be on one button: what was changed goes back to what it came with
+        for (int pass = 0; pass < 4; pass++)
+            foreach (bool pad in new[] { true, false })
+                foreach (var (a, b, _) in Doubles(pad).ToArray())
+                    if ((IsChanged(b, pad) ? b : IsChanged(a, pad) ? a : null) is { } odd)
+                    {
+                        foreach (var e in Of(odd, pad)) InputMap.ActionEraseEvent(odd, e);
+                        foreach (var e in _defaults[odd].Where(e => IsPad(e) == pad)) InputMap.ActionAddEvent(odd, Fresh(e));
+                    }
         Changed(Actions.ToArray());
     }
 
@@ -132,11 +151,20 @@ public static class ButtonMap
         };
     }
 
-    // Would one button do both at once? Those that share one from the start are meant to
+    // Would one button do both at once?
     public static bool Clash(string a, string b, bool pad)
     {
-        if (a == b || (_uses.GetValueOrDefault(a, ButtonUse.Always) & _uses.GetValueOrDefault(b, ButtonUse.Always)) == 0) return false;
-        return !_defaults[a].Where(e => IsPad(e) == pad).Select(Code).Intersect(_defaults[b].Select(Code)).Any();
+        return a != b && (_uses.GetValueOrDefault(a, ButtonUse.Always) & _uses.GetValueOrDefault(b, ButtonUse.Always)) != 0;
+    }
+
+    // Every two that are on one button and listened for at the same time, as bound now. There should be none
+    public static IEnumerable<(string A, string B, string Button)> Doubles(bool pad)
+    {
+        string[] all = [.. Actions];
+        for (int i = 0; i < all.Length; i++)
+            for (int j = i + 1; j < all.Length; j++)
+                if (Clash(all[i], all[j], pad))
+                    foreach (var e in Of(all[i], pad)) if (Of(all[j], pad).Any(o => Code(o) == Code(e))) yield return (all[i], all[j], Name(e));
     }
 
     // True once per press. An event of a trigger or stick says it is pressed again and again

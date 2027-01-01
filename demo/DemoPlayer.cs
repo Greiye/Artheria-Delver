@@ -88,10 +88,7 @@ public partial class DemoPlayer : CharacterBody3D
     private SoldierAnimator _animator;
 
     private bool _sprintToggled;
-    private const float HoldToReset = 0.6f;
-    public const float HoldForPack = 0.35f;
-    private float _packHeld = -1f;
-    private float _backHeld = -1f;      // seconds, below zero when it isn't
+    public const string PackAction = "pack";
     private bool _usingPad;
     public bool UsingPad => _usingPad;
     public CarrySlots Carried { get; private set; }
@@ -131,6 +128,7 @@ public partial class DemoPlayer : CharacterBody3D
         Hud.GetParent().AddChild(Wheel = new WeaponWheel());
         SetUpCombatControls();
         SetUpOrbs();
+        BindPack();
         SetUpRope();
         SetUpUiInteract();
         SetUpOverlays();
@@ -369,7 +367,7 @@ public partial class DemoPlayer : CharacterBody3D
         PadSlot.LT when LineHasLeft && !MovesLimbs => RopePullAction,
         PadSlot.LT => MovesLimbs ? "limb_left_hand" : "aim",
         PadSlot.RT => MovesLimbs ? "limb_right_hand" : Motor.PrimeStanceEnabled && Weapons.Current == Weapon.None ? "prime_stance" : "attack",
-        PadSlot.X => MovesLimbs ? "limb_left_leg" : "dash", PadSlot.Y => "jump",
+        PadSlot.X => MovesLimbs ? "limb_left_leg" : InteractAction, PadSlot.LB => "dash", PadSlot.Y => "jump",
         PadSlot.A => "slide", PadSlot.B => MovesLimbs ? "limb_right_leg" : GunOut ? ReloadAction : "roll", PadSlot.RB => "flip", _ => "sprint",
     };
 
@@ -391,12 +389,13 @@ public partial class DemoPlayer : CharacterBody3D
         _ when RopeText(slot) is { } says => says,
         _ when Classes.Kit is { NonCombat: true } moves && moves.Label(slot) is { Length: > 0 } says => says,
         PadSlot.LT when Classes.Kit is { NonCombat: true } => "",
-        PadSlot.X => Motor.IsProne ? (Motor.IsSupine ? "Roll onto front" : "Roll onto back") : Motor.IsCrouching ? "" : "Dash, lunge (hold)",
+        PadSlot.X => InteractPrompt == "" ? "" : "Interact",
+        PadSlot.LB => Motor.IsProne ? (Motor.IsSupine ? "Roll onto front" : "Roll onto back") : Motor.IsCrouching || !Motor.Allows(Maneuver.Dash) ? "" : "Dash, lunge (hold)",
         PadSlot.Y => Classes.BlocksJump || Weapons.IsAiming ? "" : JumpNow(),
         PadSlot.B => GunOut ? "Reload, look (hold)" : Motor.RollAction == "" ? "" : "Recovery roll",
         PadSlot.A when Motor.IsFlipping && Motor.Flip is FlipKind.SideLeft or FlipKind.SideRight => Animator.TuckedAerials ? "Straighten (hold)" : "Tuck (hold)",
         PadSlot.A when Motor.IsOnZip && !Motor.IsZipping => "Slide down",
-        PadSlot.A => Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing ? "Let go" : Motor.IsProne ? "Rise to a crouch" : Motor.IsCrouching ? "Stand, prone (hold)" : IsSprinting || Velocity.Length() > 3.5f ? "Slide" : "Crouch, prone",
+        PadSlot.A => Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing ? "Let go" : Motor.IsProne ? "Rise to a crouch" : Motor.IsCrouching ? "Stand, prone (hold)" : (IsSprinting || Velocity.Length() > 3.5f) && Motor.Allows(Maneuver.Slide) ? "Slide" : "Crouch, prone",
         PadSlot.RB => !IsOnFloor() && Motor.SpinModifierEnabled ? "Turn in the air (hold)" : FlipNow(),
         PadSlot.L3 => Motor.UseStamina ? $"Sprint ({Motor.SprintLasts:0} s)" : "Sprint",
         PadSlot.LT when PropHands.AimText != "" => PropHands.AimText,
@@ -625,33 +624,26 @@ public partial class DemoPlayer : CharacterBody3D
 
         if (ButtonMap.Hit(e, "agility_up")) Motor.Agility.Rating = Mathf.Min(Motor.Agility.Rating + 1, AgilityTable.Max);
         if (ButtonMap.Hit(e, "agility_down")) Motor.Agility.Rating = Mathf.Max(Motor.Agility.Rating - 1, AgilityTable.Min);
-        // On one button, as the pad's Back comes, a tap changes the view and holding it starts over
-        if (ButtonMap.Share("camera_view", "reset", e))
-        {
-            if (ButtonMap.Hit(e, "camera_view")) _backHeld = 0f;
-            else if (_backHeld >= 0f && e.IsActionReleased("camera_view")) { _backHeld = -1f; NextView(); }
-        }
-        else if (ButtonMap.Hit(e, "camera_view")) NextView();
-        // With a pack, the pad's button for starting over opens it when held, and starts over when let go sooner. On keys it is I
-        else if (ButtonMap.Hit(e, "reset")) { if (HasPack && e is InputEventJoypadButton) _packHeld = 0f; else Respawn(); }
-        else if (_packHeld >= 0f && e.IsActionReleased(ButtonMap.Id("reset"))) { _packHeld = -1f; Respawn(); }
-        else if (HasPack && e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.I }) PackScreen.Open(this);
+        if (ButtonMap.Hit(e, "camera_view")) NextView();        // on the pad it is the menu's button, held: PauseMenu
+        else if (ButtonMap.Hit(e, "reset")) Respawn();
+        else if (HasPack && ButtonMap.Hit(e, PackAction)) PackScreen.Open(this);
         if (ButtonMap.Hit(e, "sprint_toggle") && !Classes.ClaimsSprint && !Classes.BladeHeld) _sprintToggled = !_sprintToggled;
     }
 
-    private void NextView()
+    public void NextView()
     {
         Camera.Cycle();
         Flash(ViewName());
     }
 
+    public void SwapShoulder()
+    {
+        Camera.SwapShoulder();
+        Flash(Camera.OverLeft ? "Over the left shoulder" : "Over the right shoulder");
+    }
+
     public override void _PhysicsProcess(double delta)
     {
-        // Let go in the pause menu counts as neither
-        if (_packHeld >= 0f && (_packHeld += (float)delta) >= HoldForPack) { _packHeld = -1f; PackScreen.Open(this); }
-        if (_backHeld >= 0f && !Input.IsActionPressed(ButtonMap.Id("camera_view"))) _backHeld = -1f;
-        // Held, the view's button opens the pack where there is one. Starting over is in the pause menu then
-        if (_backHeld >= 0f && (_backHeld += (float)delta) >= (HasPack ? HoldForPack : HoldToReset)) { _backHeld = -1f; if (HasPack) PackScreen.Open(this); else Respawn(); }
         float dt = (float)delta;
         ReadHeal(dt);
         ReadLayout();
@@ -667,7 +659,10 @@ public partial class DemoPlayer : CharacterBody3D
         if (TickAside(dt)) return;
         // Without a class movement stays simple: vaults and rolls come by themselves. With one it is by hand while weapons are away
         bool ownClass = Classes.Kit is ParkourKit;
-        bool parkourControls = ownClass || (Classes.Kit is not (null or ParkourSports.BasketballKit or BardKit { Playing: true }) && !Classes.InCombat);
+        bool gated = Gated;
+        if (Classes.OnlyTrained != gated) Classes.OnlyTrained = gated;
+        Motor.RollByHand = gated && Classes.Trained;
+        bool parkourControls = ownClass || ((!gated || Classes.Trained) && Classes.Kit is not (null or ParkourSports.BasketballKit or BardKit { Playing: true }) && !Classes.InCombat);
         Motor.PrimeStanceEnabled = parkourControls && Weapons.Current == Weapon.None && !Classes.InCombat && PropHands.AttackText == "";
         ReadRope();
         Motor.SpinModifierEnabled = parkourControls && !Classes.InCombat;
@@ -814,7 +809,7 @@ public partial class DemoPlayer : CharacterBody3D
         // framed on the enemy; RS up/down must not pitch it away.
         bool boxerCombat = Classes.InCombat && Classes.Kit is ParkourClasses.BoxerKit && !Classes.Shares;
         Camera.LevelHorizon = Classes.FacesTarget;
-        bool stickAvailable = !Classes.TakesLook && !Classes.Steering && !Wheel.IsOpen && !ItemWheel.IsOpen && !CaptureWheel.IsOpen && !boxerCombat && !WipSuppressLook;
+        bool stickAvailable = !Classes.TakesLook && !Classes.Steering && !Wheel.IsOpen && !ItemWheel.IsOpen && !SkillWheel.IsOpen && !CaptureWheel.IsOpen && !boxerCombat && !WipSuppressLook;
         bool dpadClaimed = Classes.Kit is ParkourClasses.BardKit { Playing: true };
         bool cameraMod = (Classes.Kit == null || Classes.Kit is ParkourKit) && !dpadClaimed
             && !CaptureWheel.IsOpen && InputMap.HasAction(ButtonMap.Id("camera_mod")) && Input.IsActionPressed(ButtonMap.Id("camera_mod"));
@@ -1160,7 +1155,7 @@ public partial class DemoPlayer : CharacterBody3D
     {
         if (Bare) return _usingPad ? "Left stick moves, right stick looks" : $"{string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)))} move, mouse looks";
         string walk = string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)));
-        string camera = !ButtonMap.Of("reset", _usingPad).Any(e => e.IsAction("camera_view")) ? (HasPack ? "{camera_view} camera, {reset} start over, hold it for the pack" : "{camera_view} camera, {reset} start over") : HasPack ? "{camera_view} camera, hold it for the pack" : "{camera_view} camera, hold it to start over";
+        string camera = (_usingPad ? "{pause} held: camera, longer: shoulder" : "{camera_view} camera, {reset} start over") + (HasPack ? ", {pack} pack" : "");
         return MoveList.Fill(_usingPad
             ? $"{{weapon_next}} weapon or sword, hold for the wheel, {{slowmo}} slow motion\n{{heal}} health kit, {{capture_record}} record, hold for the camera menu\n{camera}, {{pause}} pause, moves and test stations"
             : (Classes.Kit == null ? $"{(walk.Length == 10 ? walk.Replace(", ", "") : walk)} move, {{walk}} walk, {{prone}} prone, {{pistol}} pistol, {{knife}} knife, {{hammer}} hammer, {{heal}} health kit, {{slowmo}} slow motion, {{agility_down}} / {{agility_up}} agility\n" : "{shared_sword} sword or the class's own weapons\n")

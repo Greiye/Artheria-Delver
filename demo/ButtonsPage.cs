@@ -11,27 +11,28 @@ public partial class ButtonsPage : VBoxContainer
 {
     private sealed record Line(string Heading, string Text, string Key, string Pad, ButtonUse Use = ButtonUse.Always);
 
-    private const ButtonUse Parkour = ButtonUse.Plain | ButtonUse.ClassMoving, Climb = Parkour | ButtonUse.Limbs;
+    private const ButtonUse Foot = ButtonUse.Plain | ButtonUse.ClassMoving | ButtonUse.Trained, Moving = Foot | ButtonUse.Air, Climb = Moving | ButtonUse.Limbs, Trained = ButtonUse.Trained | ButtonUse.Air;
+    private static ButtonUse Old => ClassController.SharedControls ? ButtonUse.Never : ButtonUse.ClassFighting;       // what the shared controls have no use for
 
     private static readonly Line[] Lines =
     [
         One("Moving", "Forward", "forward"), One("Moving", "Backward", "backward"), One("Moving", "Left", "left"), One("Moving", "Right", "right"),
         One("Moving", "Jump, vault, climb", "jump", Climb), new("Moving", "Sprint", "sprint", "sprint_toggle"), One("Moving", "Walk", "walk"),
-        One("Moving", "Dash (no interact target)", "dash", Parkour), One("Moving", "Interact: pick up, lever, button", DemoPlayer.InteractAction, Parkour), One("Moving", "Crouch, slide, let go", "slide", Climb), One("Moving", "Recovery roll (with a class)", "roll", ButtonUse.ClassMoving),
-        One("Moving", "Vault, jump power (with a class)", "prime_stance", ButtonUse.ClassMoving), One("Moving", "Turn in the air (with a class)", "spin_modifier", ButtonUse.ClassMoving),
-        One("Moving", "Precision movement (with a class)", "precision_mode", ButtonUse.ClassMoving), One("Moving", "Flip", "flip", Parkour), One("Moving", "Mode: default, parkour, free-running", "freerun", Parkour), One("Moving", "Reload", DemoPlayer.ReloadAction, ButtonUse.Plain),
-        One("Moving", "Go limp", "ragdoll", Climb), One("Moving", "Prone", "prone", Parkour), One("Moving", "Use a health kit (hold, when shared)", DemoPlayer.HealAction),
+        One("Moving", "Dash (Parkour, Gymnast)", "dash", Trained), One("Moving", "Interact: pick up, lever, button", DemoPlayer.InteractAction, Foot | ButtonUse.Town), One("Moving", "Crouch, slide, let go", "slide", Climb), One("Moving", "Roll, landing roll (Parkour, Gymnast)", "roll", Trained),
+        One("Moving", "Vault, jump power (Parkour, Gymnast)", "prime_stance", ButtonUse.Trained), One("Moving", "Turn in the air (Parkour, Gymnast)", "spin_modifier", ButtonUse.Air),
+        One("Moving", "Precision movement (Parkour, Gymnast)", "precision_mode", Trained), One("Moving", "Flip (Parkour, Gymnast)", "flip", ButtonUse.Trained), One("Moving", "Mode: default, parkour, free-running", "freerun", Trained), One("Moving", "Reload", DemoPlayer.ReloadAction, ButtonUse.Plain),
+        One("Moving", "Go limp", "ragdoll", Climb), One("Moving", "Prone", "prone", Foot), One("Moving", "Use a health kit", DemoPlayer.HealAction),
         One("Camera and screen", "Look up", "look_up"), One("Camera and screen", "Look down", "look_down"), One("Camera and screen", "Look left", "look_left"), One("Camera and screen", "Look right", "look_right"),
-        One("Camera and screen", "Change the view", "camera_view"), One("Camera and screen", "Camera follow distance", "camera_mod", Parkour),
+        One("Camera and screen", "Change the view (gamepad: menu button held)", "camera_view"), One("Camera and screen", "Camera follow distance", "camera_mod", Foot),
         One("Camera and screen", "Gamepad overlay", "hud_controller"), One("Camera and screen", "Injury overlay", DemoPlayer.InjuryHudAction), One("Camera and screen", "Show or hide HUD", "hud_all"),
-        One("Camera and screen", "Start over", "reset"), One("Camera and screen", "Slow motion", "slowmo"),
+        One("Camera and screen", "Open the pack", DemoPlayer.PackAction), One("Camera and screen", "Start over", "reset"), One("Camera and screen", "Slow motion", "slowmo"),
         One("Camera and screen", "Photo", CaptureTool.CaptureTool.PhotoAction), One("Camera and screen", "Record (held on the pad: camera menu)", CaptureTool.CaptureTool.RecordAction), One("Camera and screen", "Hide the text", CaptureTool.CaptureTool.HideAction),
         One("Camera and screen", "Agility up", "agility_up"), One("Camera and screen", "Agility down", "agility_down"),
         One("Weapons, without a class", "Attack", "attack", ButtonUse.Plain), One("Weapons, without a class", "Aim", "aim", ButtonUse.Plain), One("Weapons, without a class", "Next weapon", "weapon_next", ButtonUse.Plain),
         One("Weapons, without a class", "Pistol", "pistol", ButtonUse.Plain), One("Weapons, without a class", "Knife", "knife", ButtonUse.Plain), One("Weapons, without a class", "Hammer", "hammer", ButtonUse.Plain),
         One("Classes", "Lock on, draw weapons", ClassController.LockAction, ButtonUse.ClassMoving | ButtonUse.ClassFighting), One("Classes", "Sword", ClassController.SwordAction, ButtonUse.ClassMoving | ButtonUse.ClassFighting), One("Classes", "Throwables: next, choose", ClassController.ItemAction, ButtonUse.ClassFighting),
-        .. Enum.GetValues<PadSlot>().Select((slot, i) => One("Classes", $"Class move {i + 1}", PadLayout.ActionOf(slot), slot is PadSlot.LT or PadSlot.RT ? ButtonUse.ClassMoving | ButtonUse.ClassFighting : ButtonUse.ClassFighting)),
-        One("Classes", "Lean dodge", "lean_dodge", ButtonUse.ClassFighting), One("Classes", "Grapple throw", "grapple_throw", ButtonUse.ClassFighting),
+        .. Enum.GetValues<PadSlot>().Select((slot, i) => One("Classes", $"Class move {i + 1}", PadLayout.ActionOf(slot), slot == PadSlot.L3 && ClassController.SharedControls ? ButtonUse.Never : slot is PadSlot.LT or PadSlot.RT ? ButtonUse.ClassMoving | ButtonUse.ClassFighting : ButtonUse.ClassFighting)),
+        One("Classes", "Lean dodge", "lean_dodge", Old), One("Classes", "In a town: journal, senses", "grapple_throw", ButtonUse.Town), One("Classes", "Boxing: block", "boxing_block", Old), One("Classes", "Boxing: stance", "boxing_stance", Old), One("Classes", "Boxing: power", "boxing_power", Old), One("Classes", "Boxing: guard", "boxing_guard", Old),
         One("Classes", "Grappler: jerk with the mouse", "grap_jerk", ButtonUse.ClassFighting),
         One("Climbing by limb, and limp", "Left hand", "limb_left_hand", ButtonUse.Limbs), One("Climbing by limb, and limp", "Right hand", "limb_right_hand", ButtonUse.Limbs),
         One("Climbing by limb, and limp", "Left leg", "limb_left_leg", ButtonUse.Limbs), One("Climbing by limb, and limp", "Right leg", "limb_right_leg", ButtonUse.Limbs),

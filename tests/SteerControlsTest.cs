@@ -171,6 +171,7 @@ public partial class SteerControlsTest : Node
             Button(PadLayout.For(PadSlot.RB).Button, true);
             float up = 0f;
             bool rolled = false;
+            _ducked = false;
             for (int i = 0; i < held + 50; i++)
             {
                 if (i == held) Button(PadLayout.For(PadSlot.RB).Button, false);
@@ -178,18 +179,22 @@ public partial class SteerControlsTest : Node
                 await Frames(1);
                 up = Mathf.Max(up, _player.GlobalPosition.Y - from.Y);
                 rolled |= _player.Motor.IsRolling;
+                _ducked |= Classes.Avoiding != Avoid.None;
             }
             return (_player.GlobalPosition - from, up, rolled);
         }
         Forget();
         var step = await Press(-1f, 4);
         var roll = await Press(-1f, 40);
-        var jump = await Press(0f, 4);
+        var duck = await Press(0f, 4);
+        bool low = _ducked;
+        var jump = await Press(0f, 14);
         bool stillSteers = !steering || Classes.BladeHeld;
         var power = await Press(0f, 50);
         Check($"{who}: RB steps, kept down it rolls", step.Went.X is < -0.5f and > -1.9f && !step.Rolled && step.Up < 0.1f && roll.Rolled && roll.Went.X < step.Went.X - 0.5f, $"{step.Went.X:0.00} m, rolled {step.Rolled}; {roll.Went.X:0.00} m, rolled {roll.Rolled}");
-        Check($"{who}: RB standing still jumps, kept down higher", jump.Up is > 0.3f and < 2f && power.Up > jump.Up * 1.5f && stillSteers, $"{jump.Up:0.00} m, {power.Up:0.00} m");
+        Check($"{who}: RB standing still ducks, kept down it jumps, and longer higher", low && duck.Up < 0.1f && jump.Up is > 0.3f and < 2f && power.Up > jump.Up * 1.5f && stillSteers, $"ducks {low}, {duck.Up:0.00} m; {jump.Up:0.00} m, {power.Up:0.00} m");
     }
+    private bool _ducked;
 
     // Hit with the same swing, short and long
     private async Task Power(SteeredWeapon kind)

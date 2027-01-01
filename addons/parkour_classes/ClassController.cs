@@ -193,9 +193,16 @@ public partial class ClassController : Node
     // The class's own moves, for a kit that has taken some away for a while
     public void ApplyMoves()
     {
-        Motor.Moves = Kit.Definition.Moves;
-        Motor.AlsoAllow = new Godot.Collections.Array<Maneuver>(Kit.Definition.AlsoAllow);
+        bool may = !OnlyTrained || Pad != null || Trained;
+        Motor.Moves = may ? Kit.Definition.Moves : MoveSet.Movement;
+        Motor.AlsoAllow = may ? new Godot.Collections.Array<Maneuver>(Kit.Definition.AlsoAllow) : [];
     }
+
+    // The classes that are there for their moves: Parkour, and the Gymnast as long as it doesn't fight
+    public bool Trained => Kit is ParkourKit or GymnastKit { NonCombat: true };
+    // Set by the host: every other class of the player walks, runs, sprints, jumps, crouches and dodges in a fight, and that is all
+    public bool OnlyTrained { get => _onlyTrained; set { _onlyTrained = value; if (Kit != null) ApplyMoves(); } }
+    private bool _onlyTrained;
 
     private void GiveBack()
     {
@@ -222,6 +229,8 @@ public partial class ClassController : Node
     }
 
     // How fast this character learns a weapon, for WeaponFamiliarity.SkillSpeed: strength for the heavy ones, agility for the light, 1 at 8
+    public Action<float> SlowTime { get; set; }        // the host's: the whole game slow for this many real seconds
+
     public float SkillSpeed(string weapon)
         => ParkourWeapons.WeaponFamiliarity.FamilyOf(weapon) == ParkourWeapons.WeaponFamily.Unarmed ? 1f
             : CharacterStats.Scale(ParkourWeapons.WeaponFamiliarity.IsHeavy(weapon) ? Self.Stats.Strength : Motor.Agility.Rating, 0.6f, 1.8f);
@@ -264,7 +273,7 @@ public partial class ClassController : Node
         TickBlade(dt);
         TickContext(dt);
         TickShared(dt, wishDir);
-        ReadFighting();
+        ReadFighting(dt);
         Kit.Advance(dt);
         string slide = SlideButton();
         if (slide != null) { ForgetButton(PadSlot.RB); Striker.Cancel(); Self.Guarding = false; }
@@ -280,6 +289,7 @@ public partial class ClassController : Node
         // Last, so the motor's step this frame sees the right buttons
         ParkourButtons();
         if (Kit is { NonCombat: true, ClaimsDash: true }) Motor.DashAction = ButtonMap.Id(Unused);
+        if (SharedControls && Pad == null && !Trained) Motor.FreerunAction = ButtonMap.Id(Unused);
         if (KitListens) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = ButtonMap.Id(Unused);
         if (ContextTakes) Motor.RagdollAction = ButtonMap.Id(Unused);
         if (BlocksJump) Motor.JumpAction = ButtonMap.Id(Unused);

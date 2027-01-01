@@ -7,7 +7,8 @@ using ParkourMovement;
 namespace ParkourClasses;
 
 // What every combat class of the player has in common. LT held steers the weapon, the fists or the feet with the right stick, and RT strikes from there,
-// harder when it is kept down. No button strikes by itself. RB is the feet: a step or a roll toward the left stick, and with that at rest a jump.
+// harder when it is kept down. No button strikes by itself. RB is the feet: a step or a roll toward the left stick, and with that at rest a duck,
+// or kept down a jump. LB is the skills (ClassController.Skills.cs).
 // Guns, bows, spells, grabs and throws keep the class's own buttons. Whoever has a Pad keeps all of theirs.
 public partial class ClassController
 {
@@ -15,8 +16,8 @@ public partial class ClassController
     public static bool SharedControls { get; set; } = !OS.GetCmdlineArgs().Any(a => a.Contains("res://tests/"));
     public bool Shares => SharedControls && Pad == null && Kit is { NonCombat: false };
 
-    public const float StillBelow = 0.15f;                          // of the left stick: RB jumps rather than steps
-    public const float TapFor = 0.2f, FullAfter = 0.7f;             // seconds RB is down: up to the first it is a plain jump, by the second the highest
+    public const float StillBelow = 0.15f;                          // of the left stick: RB ducks or jumps rather than steps
+    public const float TapFor = 0.2f, FullAfter = 0.7f;             // seconds RB is down: up to the first it is a duck, from there a jump, by the second the highest
     public const float PowerJumpMost = 1.25f;                        // times a plain jump's speed
     private const float StrikeMemory = 0.25f;
 
@@ -78,7 +79,7 @@ public partial class ClassController
 
     public bool FeetTake => Shares && KitHasButtons && !Kit.TakesOver(PadSlot.RB);
     public float HopCharge => _hopHeld <= TapFor ? 0f : Mathf.Clamp((_hopHeld - TapFor) / (FullAfter - TapFor), 0f, 1f);
-    public const string HopText = "Jump. Hold: power jump";
+    public const string HopText = "Duck. Hold: charge a jump";
 
     private void TickFeet(float dt, Vector3 wishDir)
     {
@@ -92,8 +93,10 @@ public partial class ClassController
         }
         if (_hopHeld < 0f) return;
         if (Input.IsActionPressed(button)) { _hopHeld += dt; StayInCombat(); return; }
-        _hopPower = HopCharge;
+        bool tap = _hopHeld < TapFor;
+        _hopPower = tap ? -1f : HopCharge;
         _hopHeld = -1f;
+        if (tap) { if (CanDodge && Avoiding == Avoid.None) Kit.TryDuck(); return; }
         if (Self.Wounds.LegsHurt == 2 || LimbsBusy || Sword.IsBusy || Off.IsBusy) _hopPower = -1f;
     }
 
@@ -232,14 +235,14 @@ public partial class ClassController
     // Where the player has what the class keeps on this button of its own
     public static string SharedButton(string name, PadSlot home, bool pad)
     {
-        if (SharedControls) foreach (var (slot, move) in FirstBar(name)) if (move.Home == home && move.Pick < 0) return PadLayout.Name(slot, pad);
+        if (SharedControls && SkillsOf(name).Exists(m => m.Home == home && m.Pick < 0)) return $"{PadLayout.Name(PadSlot.LB, pad)} held, from the wheel";
         return PadLayout.Name(home, pad);
     }
     public static bool AlwaysStrikes(string name, PadSlot home) => Strikes.TryGetValue(name, out var own) && Array.IndexOf(own, home) >= 0;
     public bool Shut(ClassKit kit, PadSlot home) => kit is MixKit mix ? mix.OwnerOf(home) is { } owner && Shut(owner.Kit, owner.Home) : Shares && !Kit.HandsFull && ((home == PadSlot.LT && !Fighting && !kit.OwnTrigger) || AlwaysStrikes(kit.Definition.Name, home) || kit.Strikes(home));
 
     // For the pages of the gamepad sheet: what every class has, and what this one keeps besides
-    public const string FeetText = "With the left stick: sidestep, held: dodge roll. Standing still: jump, held: power jump";
+    public const string FeetText = "With the left stick: sidestep, held: dodge roll. Standing still: duck, held: charge a jump";
     internal static PadLayer[] Sheet(ClassKit kit)
     {
         string name = kit.Definition.Name, what = kit.SteersBody?.Path switch { KickPath => "kicks", GlovePath => "fists", _ => "weapon" };
@@ -253,10 +256,10 @@ public partial class ClassController
         string strike = what switch { "kicks" => "Kick from there. In the middle: front kick", "fists" => "Punch from there. In the middle: jab, then cross", _ => "Swing from there. In the middle: thrust" } + ". Held: slower and harder";
         var layout = FightingLayout.Of(name);
         var own = kit.Sheet.Length > 0 ? kit.Sheet[0] : null;
-        var bar = FirstBar(name);
-        string Plain(PadSlot slot) => slot == PadSlot.A ? "Duck. At a sprint: slide" : layout == null ? AlwaysStrikes(name, slot) ? "" : own?.TextOf(slot) ?? ""
+        var skills = SkillsOf(name);
+        string Plain(PadSlot slot) => slot == PadSlot.A ? "At a sprint: slide" : layout == null ? AlwaysStrikes(name, slot) ? "" : own?.TextOf(slot) ?? ""
             : slot == PadSlot.RT ? layout.Shoots ? own?.TextOf(slot) ?? "" : ""
-            : bar.GetValueOrDefault(slot) is { } move ? move.Text ?? (move.Pick >= 0 ? kit.QuickText(move.Pick) : null) ?? own?.TextOf(move.Home.Value) ?? ""
+            : slot == PadSlot.LB ? skills.Count == 0 ? "" : "Hold: skills wheel. Tap: the last one again. " + string.Join(", ", skills.Select(m => m.Text ?? (m.Pick >= 0 ? kit.QuickText(m.Pick) : null) ?? own?.TextOf(m.Home.Value) ?? "").Where(t => t != ""))
             : slot == PadSlot.LT && kit.OwnTrigger && layout.Plain.GetValueOrDefault(slot) is { } trigger ? trigger.Text ?? own?.TextOf(trigger.Home.Value) ?? "" : "";
         string steer = PadLayout.Name(PadSlot.LT, true), rt = PadLayout.Name(PadSlot.RT, true);
         var lines = new[] { PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.A, PadSlot.LB, PadSlot.RT }.Select(s => (s, Plain(s))).Where(l => l.Item2 != "").ToList();

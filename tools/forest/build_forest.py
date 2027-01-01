@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Light trees, bushes, ferns and rocks with pixel textures, made from Quaternius' Stylized Nature MegaKit (CC0):
 #   python3 tools/forest/build_forest.py <folder of the kit's glTF> /tmp/forest
-#   godot --headless --path . -s tools/forest/pack_forest.gd -- /tmp/forest
+#   godot --path . -s tools/forest/pack_forest.gd -- /tmp/forest      (on a screen or under xvfb: headless leaves the grass empty)
 # Trunks and rocks are simplified. Leaves are made again as few crossed cards where the kit has hundreds of small ones.
 # Needs numpy, scipy, pillow, fast_simplification.
 import json, sys, os

@@ -11,7 +11,7 @@ var paints := {}
 
 func _init() -> void:
 	var from: String = OS.get_cmdline_user_args()[0]
-	paint("leaves", "leaves.gdshader", { sheet = load(OUT + "/leaves.png") })
+	paint("leaves", "leaves.gdshader", { sheet = load(OUT + "/leaves.png"), skin = load(OUT + "/bark.png"), mossy = 0.55 })
 	paint("bark", "solid.gdshader", { skin = load(OUT + "/bark.png"), mossy = 0.55 })
 	paint("stone", "solid.gdshader", { skin = load(OUT + "/stone.png"), mossy = 0.9 })
 	var where := { ground = load(OUT + "/ground.png"), corner = Vector3(1400, 0, 0) }
@@ -39,6 +39,15 @@ func keep(what: Resource, name: String) -> void:
 
 func model(name: String, surfaces: Dictionary) -> void:
 	var mesh := ArrayMesh.new()
+	# The bark goes in with the leaves, told apart by alpha: one surface to a tree
+	var joined := surfaces.has("leaves") and surfaces.has("bark")
+	if joined:
+		var leaves: Dictionary = surfaces.leaves; var bark: Dictionary = surfaces.bark
+		var first: int = leaves.v.size() / 3
+		leaves.wood = first
+		for key in ["v", "n", "uv", "c"]: leaves[key] = leaves[key] + bark[key]
+		for i in leaves.lods.size(): leaves.lods[i] = leaves.lods[i] + bark.lods[mini(i, bark.lods.size() - 1)].map(func(at): return at + first)
+		surfaces.erase("bark")
 	for key in surfaces:
 		var s: Dictionary = surfaces[key]
 		var arrays := []
@@ -46,7 +55,7 @@ func model(name: String, surfaces: Dictionary) -> void:
 		var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var c := PackedColorArray()
 		for i in s.v.size() / 3:
 			v.append(Vector3(s.v[i * 3], s.v[i * 3 + 1], s.v[i * 3 + 2])); n.append(Vector3(s.n[i * 3], s.n[i * 3 + 1], s.n[i * 3 + 2]).normalized())
-			uv.append(Vector2(s.uv[i * 2], s.uv[i * 2 + 1])); c.append(Color(minf(s.c[i * 3], 1.0), s.c[i * 3 + 1], s.c[i * 3 + 2]))
+			uv.append(Vector2(s.uv[i * 2], s.uv[i * 2 + 1])); c.append(Color(minf(s.c[i * 3], 1.0), s.c[i * 3 + 1], s.c[i * 3 + 2], 0.0 if joined and i >= s.wood else 1.0))
 		arrays[Mesh.ARRAY_VERTEX] = v; arrays[Mesh.ARRAY_NORMAL] = n; arrays[Mesh.ARRAY_TEX_UV] = uv; arrays[Mesh.ARRAY_COLOR] = c
 		arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(s.lods[0])
 		var lods := {}
@@ -93,9 +102,12 @@ func cell(layout: Dictionary) -> void:
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = load(OUT.path_join(kind + ".res"))
 		mesh.scale = Vector3.ONE * thing.scale
-		if kind in ["fern", "flowers"]: mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if kind in ["fern", "flowers"] or kind.begins_with("bush"):
+			mesh.visibility_range_end = 75.0 if kind.begins_with("bush") else 40.0
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if not (kind in TRUNK or kind.begins_with("boulder") or kind == "lookout"):
 			mesh.transform = at * mesh.transform
+			mesh.set_meta("near", true)		# not in the stand-in for the cell
 			put(root, root, mesh, name)
 			continue
 		var body := StaticBody3D.new()

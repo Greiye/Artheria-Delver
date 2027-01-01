@@ -85,12 +85,12 @@ cast_shadow = 0
 mesh = ExtResource("2_po8bs")
 
 [node name="MountainA_1" type="MeshInstance3D" parent="." unique_id=321646885]
-transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, -30, -2, 20)
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, -64, -2, 14)
 material_override = ExtResource("99_hill")
 mesh = ExtResource("5_ibrgn")
 
 [node name="MountainB_1" type="MeshInstance3D" parent="." unique_id=2118769875]
-transform = Transform3D(0.51423013, 0, 0.6128356, 0, 0.8, 0, -0.6128356, 0, 0.51423013, -34, -2, 72)
+transform = Transform3D(0.51423013, 0, 0.6128356, 0, 0.8, 0, -0.6128356, 0, 0.51423013, -62, -2, 74)
 material_override = ExtResource("99_hill")
 mesh = ExtResource("6_wqw6q")
 
@@ -110,12 +110,12 @@ material_override = ExtResource("99_hill")
 mesh = ExtResource("6_wqw6q")
 
 [node name="MountainC_2" type="MeshInstance3D" parent="." unique_id=681970231]
-transform = Transform3D(0.7517541, 0, 0.2736161, 0, 0.8, 0, -0.2736161, 0, 0.7517541, 18, -2, -32)
+transform = Transform3D(0.7517541, 0, 0.2736161, 0, 0.8, 0, -0.2736161, 0, 0.7517541, 12, -2, -66)
 material_override = ExtResource("99_hill")
 mesh = ExtResource("7_xr1m5")
 
 [node name="MountainA_3" type="MeshInstance3D" parent="." unique_id=1543186405]
-transform = Transform3D(0.13891858, 0, 0.7878462, 0, 0.8, 0, -0.7878462, 0, 0.13891858, 66, -2, -30)
+transform = Transform3D(0.13891858, 0, 0.7878462, 0, 0.8, 0, -0.7878462, 0, 0.13891858, 68, -2, -62)
 material_override = ExtResource("99_hill")
 mesh = ExtResource("5_ibrgn")
 

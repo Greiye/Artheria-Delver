@@ -43,14 +43,12 @@ func add(to: SurfaceTool, mesh: Mesh, surface: int, at: Transform3D) -> int:
 	var lods := made.get_surface_lod_count(surface)
 	var use: PackedInt32Array = made.get_surface_lod_indices(surface, lods - 1) if lods > 0 else (arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] else PackedInt32Array(range(arrays[Mesh.ARRAY_VERTEX].size())))
 	var uvs = arrays[Mesh.ARRAY_TEX_UV]
-	var colours = arrays[Mesh.ARRAY_COLOR]
 	var turned := at.basis.inverse().transposed()
 	var colors = arrays[Mesh.ARRAY_COLOR] if at_paint(mesh, surface) else null
 	for i in use:
 		if colors: to.set_color(colors[i])
 		to.set_normal((turned * arrays[Mesh.ARRAY_NORMAL][i]).normalized())
 		to.set_uv(uvs[i] if uvs else Vector2.ZERO)
-		if colours: to.set_color(colours[i])
 		to.add_vertex(at * arrays[Mesh.ARRAY_VERTEX][i])
 	return use.size() / 3
 

@@ -7,10 +7,15 @@ Start menu, Works In Progress. 256 x 256 m in 16 cells, nothing generated: every
 | The cells | `cells/cell_<x>_<z>.tscn`, 64 m each, x east, z south. Edit them in Godot |
 | Their stand-ins | `far/`, made from the cells: `godot --headless --path . -s tools/open_world/far_meshes.gd` after changing one |
 | People's paths and spots | `town.tscn`: `TownWay` corners with the names they lead to, `TownSpot` places with what is done there and in which segments |
+| The dusk woods | cell 0,0 and `forest/`, with `Forest.cs` for its sky, beams and lookouts |
 | Beyond the edge | `surround.tscn` |
 | What brings it together | `OpenWorld.cs`: rides (the steam wagon's coal, water, workbench and post are `WagonYard.cs`), light by segment, water, journal |
 
 `OpenWorld.Now.Segment` is the part of the day the story has reached: Morning, Market, Dusk or Night. Nothing counts time. The bell in the market sets it here until the story does, and sleeping in a tent makes it Morning (`WakeTo`).
+
+The woods (cell 0,0) are made by `tools/forest`: `build_forest.py` and, with a screen and not headless, `pack_forest.gd`, which writes the meshes and, given `cell`, the scene again (edits made by
+hand in the scene are lost). Every tree is one node with three levels (about 900, 250 and 55 triangles). Bushes, ferns and flowers carry `near`, so they are not in the stand-in. The grass is one 16 m MultiMesh used 16 times and cleared by `ground.png`. Three
+lookout trees (group `climb_tree`) have knobs to climb by, and limb climbing is on beside them. "Whole-screen pixels" in the pause menu draws the 3D at 270 lines.
 
 The motorcycle stands by the road at the start, on the left. Roads and squares hold it better than grass: `OpenWorld.GripAt`.
 

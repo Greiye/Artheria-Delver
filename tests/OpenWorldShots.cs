@@ -5,7 +5,7 @@ using Godot;
 using ParkourMovement;
 
 // Stills of the open-world area, and with --write-movie a clip of it. Needs a window (xvfb-run and Vulkan).
-//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|motorcycle|wagon|boat|ferry|lift|town|journal|garage|coffee]
+//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|motorcycle|wagon|boat|ferry|lift|town|journal|garage|coffee|wood]
 public partial class OpenWorldShots : OpenWorldProbe
 {
     private string _dir, _only;
@@ -42,7 +42,7 @@ public partial class OpenWorldShots : OpenWorldProbe
         GetViewport().Disable3D = false;
         for (int i = 0; i < 6; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         GetViewport().GetTexture().GetImage().SavePng($"{_dir}/{name}.png");
-        if (name.StartsWith("c_")) GD.Print($"{name}: {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draw calls, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} triangles");
+        if (name[..2] is "c_" or "f_") GD.Print($"{name}: {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draw calls, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} triangles");
         GetViewport().Disable3D = true;
         if (camera != null) { was.MakeCurrent(); camera.QueueFree(); }
     }
@@ -222,6 +222,16 @@ public partial class OpenWorldShots : OpenWorldProbe
                 garage.Select(null); await Roll(1f); garage.Close();
                 await Roll(1f);
                 break;
+            case "wood":
+                await Put(53f, 15f, 1.2f, 0.1f, 5);
+                World.Segment = Segment.Dusk; await Roll(3.5f, () => See(new(50f, 1.7f, 14f), new(26f, 4.6f, 34f)));
+                See(null, default);
+                int step = 0;
+                Vector3[] way = [new(42f, 0f, 24f), new(33f, 0f, 30f)];
+                await Roll(6f, () => { if (step < 1 && Me.DistanceTo(way[0]) < 2f) step++; Steer(way[step], false); });
+                Loose();
+                await Roll(1f);
+                break;
             case "wagon":
                 var wagon = World.Wagon;
                 await Put(97.8f, 160f, -0.6f, 0.1f, 20);
@@ -309,8 +319,8 @@ public partial class OpenWorldShots : OpenWorldProbe
                 foreach (var to in new[] { In(0.3f, 7f), In(0.1f, 3f), In(0.1f, 0.5f) })
                     for (int i = 0; i < 500 && ((Me - to) with { Y = 0f }).Length() > 0.45f; i++)
                     {
-                        Vector3 way = to - Me;
-                        Player.Rotation = new(0f, Mathf.LerpAngle(Player.Rotation.Y, Mathf.Atan2(-way.X, -way.Z), 0.06f), 0f);
+                        Vector3 path = to - Me;
+                        Player.Rotation = new(0f, Mathf.LerpAngle(Player.Rotation.Y, Mathf.Atan2(-path.X, -path.Z), 0.06f), 0f);
                         Steer(to, false, 0.6f);
                         await Frames(1);
                     }

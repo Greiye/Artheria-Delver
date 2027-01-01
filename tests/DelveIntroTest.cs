@@ -160,7 +160,7 @@ public partial class DelveIntroTest : Node
         await Open();
         Check($"{ware.Name}: starts with no class", _player.Classes.Kit == null && _player.Bare && _intro.Now == DelveIntro.Beat.Street);
         int i = Array.IndexOf(DelveIntro.Wares, ware);
-        var spot = new Vector3(-3.6f, 0.1f, 34f + (i - 2) * 0.75f);
+        var spot = new Vector3(-3.6f, 0.1f, 34f + DelveIntro.Along(i));
         await Use(spot, Vector3.Left);
         Check($"{ware.Name}: the button opens the talk", _intro.Dialogue.IsActive, _player.Task);
         var talk = _intro.Dialogue;
@@ -188,6 +188,9 @@ public partial class DelveIntroTest : Node
         Check($"{ware.Name}: makes a {ware.Class}", _intro.Bought == ware && _player.Classes.Kit?.Definition.Name == ware.Class && _intro.Talk.Gold == DelveIntro.Purse - 50, _player.Classes.Kit?.Definition.Name);
         Check($"{ware.Name}: the task names its buttons", !ParkourMovement.MoveList.Fill(_player.Task, true).Contains("not bound"), ParkourMovement.MoveList.Fill(_player.Task, true));
         if (ware.Cue == "axe") Check("The axe is in the hand", _player.PropHands.Held?.Kind.Name == "hatchet");
+        string[] worn = [.. _player.Weapons.Skeleton.GetChildren().Select(c => c.Name.ToString())];
+        Check($"{ware.Name}: worn if it is to be worn", worn.Count(n => n.StartsWith("Gauntlet_")) == (ware.Cue == "gauntlets" ? 12 : 0) && worn.Count(n => n.StartsWith("Boot_")) == (ware.Cue == "boots" ? 4 : 0) && _player.Classes.Self.Bracers == (ware.Cue == "gauntlets"), string.Join(" ", worn));
+        if (ware.Cue is "gauntlets" or "boots") Check($"{ware.Name}: no blade besides", _player.Classes.Carried.Count == 0);
         if (ware.Cue == "longsword") Check("The longsword is what it draws", _player.Weapons.Pick(ParkourWeapons.Weapon.Knife)?.Name == "Longsword");
         _intro.ToTemple(["torch"]);
         await Up(ware.Class);

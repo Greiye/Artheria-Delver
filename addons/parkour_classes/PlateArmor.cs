@@ -23,6 +23,43 @@ public static class PlateArmor
         ("foot", "LeftFoot", "LeftLeg", "LeftFoot", new(0.108f, 0.52f, 0f), new(0.11f, 0.09f, 0f), 1.2f),
     ];
 
+    // A boxer's steel to the elbow, with fingers that close, and boots to the knee. Each is a model by itself, its first joint at the origin
+    private static readonly Vector3 Elbow = Vector3.Zero, Wrist = new(0f, -0.26f, 0f), Knuckles = new(0f, -0.356f, 0f), Middle = new(0f, -0.388f, 0f), ThumbAt = new(0f, -0.3f, 0f), ThumbBends = new(0f, -0.326f, 0f), Ankle = new(0f, -0.43f, 0f);
+    private static readonly (string Piece, string Bone, string From, string To, Vector3 At, Vector3 End, float Wide)[]
+        Gauntlets =
+        [
+            ("forearm", "LeftForeArm", "LeftForeArm", "LeftHand", Elbow, Wrist, 1f),
+            ("hand", "LeftHand", "LeftHand", "LeftHandMiddle1", Wrist, Knuckles, 1f),
+            ("fingers", "LeftHandMiddle1", "LeftHandMiddle1", "LeftHandMiddle2", Knuckles, Middle, 1f),
+            ("tips", "LeftHandMiddle2", "LeftHandMiddle1", "LeftHandMiddle2", Knuckles, Middle, 1f),
+            ("thumb", "LeftHandThumb1", "LeftHandThumb1", "LeftHandThumb2", ThumbAt, ThumbBends, 1f),
+            ("thumbtip", "LeftHandThumb2", "LeftHandThumb1", "LeftHandThumb2", ThumbAt, ThumbBends, 1f),
+        ],
+        Boots = [("shin", "LeftLeg", "LeftLeg", "LeftFoot", Elbow, Ankle, 1f), ("foot", "LeftFoot", "LeftLeg", "LeftFoot", Elbow, Ankle, 1f)];
+
+    public static void WearGauntlets(Skeleton3D skeleton) => WearPair(skeleton, Gauntlets, "gauntlet", "Gauntlet_");
+    public static void WearBoots(Skeleton3D skeleton) => WearPair(skeleton, Boots, "boot", "Boot_");
+    private static void WearPair(Skeleton3D skeleton, (string Piece, string Bone, string From, string To, Vector3 At, Vector3 End, float Wide)[] pieces, string model, string named)
+    {
+        TakeOff(skeleton, named);
+        foreach (var piece in pieces) { Fit(skeleton, piece, false, model, named, null); Fit(skeleton, piece, true, model, named, null); }
+    }
+
+    // One of the pair by itself, as it hangs from the joint at its top
+    public static Node3D Gauntlet(bool right) => Single(Gauntlets, "gauntlet", right);
+    public static Node3D Boot(bool right) => Single(Boots, "boot", right);
+    private static Node3D Single((string Piece, string Bone, string From, string To, Vector3 At, Vector3 End, float Wide)[] pieces, string model, bool right)
+    {
+        var holder = new Node3D { Name = model };
+        foreach (var piece in pieces)
+        {
+            var part = WeaponModels.Part(model, Basis.FromScale(new(right ? -1f : 1f, 1f, 1f)), piece.Piece);
+            if (piece.Piece.StartsWith("thumb")) part.Position = new(0f, 0f, 0.052f);      // it is modelled in the middle of the hand
+            holder.AddChild(part);
+        }
+        return holder;
+    }
+
     public static void Wear(Skeleton3D skeleton) => Wear(skeleton, "plate-armor", "plate-armor");
 
     // Leather over the body and an open helmet: lighter, and no gauntlets

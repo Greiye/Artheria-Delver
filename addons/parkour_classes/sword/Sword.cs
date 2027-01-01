@@ -111,6 +111,10 @@ public partial class Sword : Node
     private bool _slipped;
     public bool Slipped => _slipped && State == SwordState.Recover;       // a fist or foot that someone got their head out of the way of: until it is back it stops nothing
     private bool InTheWay => Usable && !Slipped && (Steering || IsBusy) && (Kind.Body == null || State is SwordState.Ready or SwordState.Recover);        // held loosely it stops nothing, and nor does a fist on its way
+    public bool InSteel => Fighter.Bracers && Kind.Body is { Leg: false };      // a forearm in a steel gauntlet, which goes on to the elbow and stands off the skin
+    private const float ToElbow = -0.35f, SteelStandsOff = 0.07f;                // the first a share of the line, as On has them
+    private float Stops => InSteel ? ToElbow : 0f;
+    private float Girth => InSteel ? SteelStandsOff : 0f;
     private SteerPath Path => _work.Path ?? Kind.Path;
     public Vector3 On(float along) => Body * Along(Pose, along);
     // A chain let fly in a thrust or a power swing reaches further than what it hangs on (SteeredWeapon.Far)
@@ -343,8 +347,9 @@ public partial class Sword : Node
             }
             foreach (var other in All)
             {
-                if (other == this || !other.InTheWay || !other.Kind.Stops(Kind) || other.Fighter.Team == Fighter.Team || other.Fighter.Body.GlobalPosition.DistanceTo(body.Origin) > 3.5f) continue;
-                if (BladePose.Gap(hilt, tip, other.On(0f), other.On(1f), out float mine, out float theirs) > (Kind.Body is { } skin && other.Kind.Body is { } theirSkin ? skin.At(mine) + theirSkin.At(theirs) : Thickness * (other.State is SwordState.WindUp or SwordState.Swing || _from == Vector2.Zero ? 2.5f : 1f))) continue;
+                if (other == this || !other.InTheWay || !(other.Kind.Stops(Kind) || other.InSteel) || other.Fighter.Team == Fighter.Team || other.Fighter.Body.GlobalPosition.DistanceTo(body.Origin) > 3.5f) continue;
+                if (BladePose.Gap(hilt, tip, other.On(other.Stops), other.On(1f), out float mine, out float theirs) - other.Girth > (Kind.Body is { } skin && other.Kind.Body is { } theirSkin ? skin.At(mine) + theirSkin.At(theirs) : Thickness * (other.State is SwordState.WindUp or SwordState.Swing || _from == Vector2.Zero ? 2.5f : 1f))) continue;
+                theirs = Mathf.Lerp(other.Stops, 1f, theirs);
                 _bounced = t;
                 Meet(other, mine, theirs, dt);
                 return;
@@ -555,7 +560,8 @@ public partial class Sword : Node
             return (hit.Kick && ahead && Spot.Length() > 0.3f && high > Mathf.Min(a, b) - 0.25f && high < Mathf.Max(a, b) + 0.25f, Parries && _swept > 0f);
         }
         Vector3 chest = Fighter.Body.GlobalPosition + Vector3.Up * 1.25f, from = hit.Source != null ? hit.Source.Body.GlobalPosition + Vector3.Up * 1.25f : chest - hit.Direction * 1.5f;
-        if ((from - chest).Dot(Fighter.Facing) <= 0f || BladePose.Gap(from, chest, On(0f), On(1f), out _, out float along) > 0.28f) return default;
+        if ((from - chest).Dot(Fighter.Facing) <= 0f || BladePose.Gap(from, chest, On(Stops), On(1f), out _, out float along) > 0.28f + Girth) return default;
+        along = Mathf.Lerp(Stops, 1f, along);
         return (true, Parries && Steering && (_swept > 0f || SpeedAt(along, 1f / Engine.PhysicsTicksPerSecond).Length() > ParrySpeed * 1.5f));
     }
 }

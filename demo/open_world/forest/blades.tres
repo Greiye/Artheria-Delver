@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://demo/open_world/forest/grass.gdshader" id="1_rtyco"]
+[ext_resource type="Texture2D" path="res://demo/open_world/forest/ground.png" id="2_733oe"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_rtyco")
+shader_parameter/wind = 1.0
+shader_parameter/ground = ExtResource("2_733oe")
+shader_parameter/corner = Vector3(1400, 0, 0)
+shader_parameter/side = 64.0
+shader_parameter/fades = 24.0
+shader_parameter/ends = 34.0
+shader_parameter/walker = Vector3(0, -1000, 0)
+shader_parameter/low = Color(0.07, 0.1, 0.045, 1)
+shader_parameter/high = Color(0.34, 0.42, 0.17, 1)
+shader_parameter/dry = Color(0.5, 0.45, 0.24, 1)

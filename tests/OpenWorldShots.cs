@@ -133,6 +133,17 @@ public partial class OpenWorldShots : OpenWorldProbe
         if (Wants("7_view")) { await Put(211.5f, 110f, 1.4f, 14.2f); await Shot("7_view"); }
         if (Wants("8_camp")) { await Put(214f, 226f, -1.6f); await Shot("8_camp", new(210f, 3f, 220f), new(232f, 1f, 232f)); }
         if (Wants("9_far")) { await Put(200f, 34f, 1.6f); await Shot("9_farm", new(24f, 5f, 98f), new(44f, 2f, 84f)); }
+        foreach (var segment in new[] { Segment.Dusk, Segment.Market, Segment.Morning, Segment.Night })
+        {
+            string name = $"f_{segment.ToString().ToLower()}";
+            if (!Wants(name)) continue;
+            await Put(53f, 15f, 1.2f, 0.1f, 5);
+            World.Segment = segment; await Frames(200);
+            await Shot(name, new(50f, 1.7f, 14f), new(26f, 4.6f, 34f));
+            await Shot(name + "_play");
+            if (segment == Segment.Dusk) { PixelLook.On = true; GetViewport().Disable3D = false; await Shot(name + "_pixels", new(50f, 1.7f, 14f), new(26f, 4.6f, 34f)); await Shot(name + "_pixels_play"); PixelLook.On = false; }
+            await Shot(name + "_lookout", new(33f, 1.9f, 31f), new(27.5f, 3f, 34f));
+        }
         foreach (var segment in new[] { Segment.Dusk, Segment.Night, Segment.Morning })
         {
             if (!Wants("s_" + segment.ToString().ToLower())) continue;

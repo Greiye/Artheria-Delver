@@ -373,6 +373,7 @@ public partial class PauseMenu : CanvasLayer
             var root = GetTree().Root;      // lower is faster on a weak graphics card; the menus stay sharp
             (root.Scaling3DScale, root.Scaling3DMode) = ((float)v / 100f, v < 100 ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear);
         });
+        Toggle(screen, "Whole-screen pixels (270 lines)", () => PixelLook.On, on => PixelLook.On = on);
         Toggle(screen, "Cave light effects (fog beams, reflections)", () => Chapter1.LightEffects, on => Chapter1.LightEffects = on);
         Slide(screen, () => $"Minimal UI opacity: {Player.UiOpacity * 100f:0}%", 5, 100, 5, () => Player.UiOpacity * 100f, v => Player.UiOpacity = (float)v / 100f);
         Slide(screen, () => $"Chapter trap damage: {Chapter1Rules.TrapDamageScale * 100f:0}%", 25, 150, 5, () => Chapter1Rules.TrapDamageScale * 100f, v => Chapter1Rules.TrapDamageScale = (float)v / 100f);

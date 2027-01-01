@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://demo/open_world/forest/leaves.gdshader" id="1_uvw6r"]
+[ext_resource type="Texture2D" path="res://demo/open_world/forest/leaves.png" id="2_qpd3t"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_uvw6r")
+shader_parameter/wind = 1.0
+shader_parameter/sheet = ExtResource("2_qpd3t")
+shader_parameter/cool = Color(0.62, 0.78, 0.72, 1)
+shader_parameter/warm = Color(1, 0.9, 0.62, 1)
+shader_parameter/through = 0.55

@@ -432,7 +432,7 @@ ragdoll={
 "meta_pressed": false,
 "pressed": false,
 "keycode": 0,
-"physical_keycode": 71,
+"physical_keycode": 76,
 "key_label": 0,
 "unicode": 0,
 "location": 0,

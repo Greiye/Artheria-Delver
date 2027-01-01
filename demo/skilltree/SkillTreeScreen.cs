@@ -254,6 +254,7 @@ public partial class SkillTreeScreen : Control
             }
         }
         else return;
+        if (!IsInsideTree()) return;       // it was left
         GetViewport().SetInputAsHandled();
         QueueRedraw();
     }

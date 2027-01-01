@@ -57,10 +57,10 @@ public class FighterKit : ClassKit
         _ => "",
     };
 
-    public override PadLayer[] Sheet { get; } =
+    public override PadLayer[] Sheet =>
     [
         PadLayer.Of("", "In combat", (PadSlot.X, "Light attack, 3-hit chain"), (PadSlot.Y, "Heavy attack"), (PadSlot.B, "Shove, both hands"), (PadSlot.RB, "Dodge roll"),
-            (PadSlot.LB, "Focus: 3 s of slow motion, and the next hit staggers"), (PadSlot.LT, "Guard (hold)"), (PadSlot.RT, "Skills (hold)")),
+            (PadSlot.LB, Focuses || (Host == null && ClassController.SharedControls) ? "Focus: 3 s of slow motion, and the next hit staggers" : "War cry"), (PadSlot.LT, "Guard (hold)"), (PadSlot.RT, "Skills (hold)")),
         PadLayer.Of("+RT", "while RT is held", (PadSlot.X, "Spin"), (PadSlot.Y, "Leap"), (PadSlot.B, "Bash"), (PadSlot.LB, "Throw knife")),
         PadLayer.Of("Now", "when it comes up", (PadSlot.LB, "Just stopped a blow: riposte. Someone down: stomp")),
     ];

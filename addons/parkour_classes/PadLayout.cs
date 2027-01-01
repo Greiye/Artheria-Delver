@@ -34,7 +34,7 @@ public static class PadLayout
         if (InputMap.HasAction(action)) return action;
         var (button, axis, key, mouse) = For(slot);
         // The triggers are the class's in the middle of a parkour move too
-        Register(action, button, axis, key, mouse, slot == PadSlot.L3 && ClassController.SharedControls ? ButtonUse.Never : slot is PadSlot.LT or PadSlot.RT ? ButtonUse.ClassMoving | ButtonUse.ClassFighting : ButtonUse.ClassFighting);
+        Register(action, button, axis, key, mouse, slot == PadSlot.L3 && ClassController.SharedControls ? ButtonUse.Never : slot is PadSlot.LT or PadSlot.RT || (slot == PadSlot.LB && ClassController.SharedControls) ? ButtonUse.ClassMoving | ButtonUse.ClassFighting : ButtonUse.ClassFighting);
         return action;
     }
 

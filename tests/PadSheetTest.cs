@@ -82,8 +82,8 @@ public partial class PadSheetTest : Node
     {
         string On(PadPage page, PadPart part) => string.Join("; ", page.For(part).Select(l => l.Text));
         var foot = PadPages.All()[0];
-        Check("On foot, by the real bindings", On(foot, PadPart.FaceTop).StartsWith("Jump") && On(foot, PadPart.FaceBottom).StartsWith("Crouch") && On(foot, PadPart.FaceRight).StartsWith("Pistol out: reload") && On(foot, PadPart.Up).StartsWith("Tap: next mode") && On(foot, PadPart.FaceLeft).StartsWith("Dash")
-            && On(foot, PadPart.Right).StartsWith("Pistol") && System.Enum.GetValues<PadPart>().All(p => foot.For(p).Any()), "every part of the pad has a use");
+        Check("On foot, by the real bindings", On(foot, PadPart.FaceTop).StartsWith("Jump") && On(foot, PadPart.FaceBottom).StartsWith("Crouch") && On(foot, PadPart.FaceRight).StartsWith("Pistol out: reload") && On(foot, PadPart.Up).StartsWith("Use a health") && On(foot, PadPart.Right).Contains("next mode") && On(foot, PadPart.LB).Contains("dash") && On(foot, PadPart.FaceLeft).StartsWith("Context")
+            && On(foot, PadPart.Right).Contains("Pistol") && System.Enum.GetValues<PadPart>().All(p => foot.For(p).Any()), "every part of the pad has a use");
         Check("Letters are the Xbox pad's", PadSheet.Name(PadPart.FaceBottom) == "A" && PadSheet.Name(PadPart.FaceRight) == "B" && PadSheet.Name(PadPart.FaceTop) == "Y" && PadSheet.Name(PadPart.FaceLeft) == "X", "A at the bottom, Y on top");
     }
 

@@ -79,7 +79,7 @@ public static class PadPages
     private static PadPage Swordplay()
     {
         ClassController.BindSword();
-        return new("Sword", $"For any class, and for every weapon held like it: dagger, twin daggers, axe, mace, hammer, stick, staff, spear, warhammer, halberd. Hold {PadLayout.Name(PadSlot.LT, true)} to steer it: until you let go, {PadLayout.Name(PadSlot.RT, true)} and the two sticks are the only other controls, in every class and layout. With {PadLayout.Name(PadSlot.LT, true)} up the class has its moves back, except on {PadLayout.Name(PadSlot.RT, true)}.",
+        return new("Sword", $"For any class, and for every weapon held like it: dagger, twin daggers, axe, mace, hammer, stick, staff, spear, warhammer, halberd. Hold {PadLayout.Name(PadSlot.LT, true)} to steer it: until you let go, {PadLayout.Name(PadSlot.RT, true)}, {PadLayout.Name(PadSlot.RB, true)} for the feet and the two sticks are the only other controls, in every class. With {PadLayout.Name(PadSlot.LT, true)} up the class has its moves back, except on {PadLayout.Name(PadSlot.RT, true)}.",
         [
             PadLayer.Bound("", "Sword drawn", ("forward", "Move"), ("look_up", "Look"), (ClassController.SwordAction, "Tap: draw the sword, or go back to the class's own weapons. Hold: pick another weapon, steered the same way"),
                 (ClassController.SteerAction, "Hold: steer the blade")),

@@ -12,7 +12,20 @@ Weapons stay out until R3 puts them away: one press with nobody near, two with s
 A press that can't do anything says why on the pad panel: a cooldown, no arrows, too little mana. A kit of your own does it with `WhyNot` and `Host.Say`.
 While hanging, vaulting, wall-running or climbing, the buttons are always parkour's, so B still drops from a ledge.
 
+## What every combat class shares
+
+`ClassController.Shared.cs`, for the player only (`SharedControls`, `Shares`). Enemies, allies and the suites under `tests/` press each class's own buttons.
+
+- **LT held** steers what the class fights with: the weapon it carries, or its fists or feet (`ClassKit.SteersBody`). Only RT, RB and the sticks do anything meanwhile. A class whose LT aims, draws or casts (`ClassKit.OwnTrigger`) has to draw a weapon first.
+- **RT** strikes from where the stick is, straight ahead from the middle. Kept down past `Sword.PowerAfter` it is the slower, harder one (`Sword.Power`).
+- **RB** steps toward the left stick and rolls when held. With the stick at rest it jumps, higher when held (`PowerJumpMost`).
+- **No other button strikes.** A class's blows are listed in `Strikes`, and `Shut` keeps them from the kit. A new class needs a row there, or `ClassKit.Strikes` when it depends on what is in hand.
+
+`SteerGuide` draws the stick with the punch or kick of each place on it. `tests/steer_controls_test` goes through all of it on a pad's own events.
+
 ## The fighting layout
+
+With `SharedControls` the player's other buttons are always the fighting layout's, without the blows, and nothing changes it over. Without, it is as follows.
 
 Every fighting class has two sets of buttons for combat. **D-pad up** (keyboard: the free-running key), tapped with weapons out, changes between them; held it is still the health kit. Each class remembers its own.
 

@@ -6,23 +6,26 @@ using Godot;
 public partial class TalkCamera : Camera3D
 {
     public enum Shot { None, OverShoulder, CloseUp, Thing }
-    public const float ReactionTime = 0.9f, LeftOfFace = -0.22f;
+    public const float ReactionTime = 0.9f, QuickReaction = 0.5f, LeftOfFace = -0.22f;
 
     public Shot Now { get; private set; }
     public Godot.Collections.Array<Rid> Ignore { get; init; } = [];     // the bodies of those talking
 
     private Func<Vector3> _hero, _with;
     private float _side = 1f, _back;
+    private bool _hands;
     private int _lines;
 
     public override void _Ready() => (Near, TopLevel) = (0.04f, true);
 
-    // Called for every line: the faces of the player and of who speaks. answered: the player has just picked something
-    public void Film(Func<Vector3> hero, Func<Vector3> speaker, bool choices, bool answered)
+    // Called for every line: the faces of the player and of who speaks. answered: the player has just picked something.
+    // hands: the speaker has gestures to show, so the shots of them go down to the waist
+    public void Film(Func<Vector3> hero, Func<Vector3> speaker, bool choices, bool answered, bool hands = false)
     {
+        _hands = hands;
         (_hero, _with, _back) = (hero, speaker, 0f);
         if (choices) Over(_hero(), _with(), 0.62f, LeftOfFace);        // the face leaves room for the answers beside it
-        else if (answered) { Over(_with(), _hero(), -0.62f, 0f); _back = ReactionTime; }
+        else if (answered) { Over(_with(), _hero(), -0.62f, 0f); _back = hands ? QuickReaction : ReactionTime; }
         else if (_lines == 0) Over(_hero(), _with(), 0.62f, 0f);
         else Close();
         _lines++;
@@ -48,7 +51,8 @@ public partial class TalkCamera : Camera3D
         Now = Shot.CloseUp;
         _side = -_side;
         Vector3 face = _with(), toward = Flat(_hero() - face), across = toward.Cross(Vector3.Up) * _side;
-        if (_lines % 2 == 0) Point(face + toward * 1.25f + across * 0.4f + Vector3.Up * 0.02f, face - Vector3.Up * 0.24f, 48f, 0f);
+        if (_hands) Point(face + toward * 1.85f + across * 0.5f + Vector3.Up * 0.02f, face - Vector3.Up * 0.36f, 48f, 0f);
+        else if (_lines % 2 == 0) Point(face + toward * 1.25f + across * 0.4f + Vector3.Up * 0.02f, face - Vector3.Up * 0.24f, 48f, 0f);
         else Point(face + toward * 0.95f + across * 0.32f + Vector3.Up * 0.02f, face - Vector3.Up * 0.035f, 36f, 0f);
     }
 

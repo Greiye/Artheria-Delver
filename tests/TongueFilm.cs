@@ -4,7 +4,7 @@ using Godot;
 
 // One whole talk in the Speakers' ring on film, with its sound: walk up, talk, listen, answer, until it is over.
 // Run: godot --write-movie talk.avi --fixed-fps 30 --path . res://tests/tongue_film.tscn -- [language] [groups known] [answers, like 0,2]
-// Prints FILM and the frame it begins at. With a folder last it saves a picture of every line there instead of waiting it out. "sheet 0 0 folder" pictures every word.
+// "Spanish" is Catfolk with real-world languages on. Prints FILM and the frame it begins at. With a folder last it saves a picture of every line there instead of waiting it out. "sheet 0 0 folder" pictures every word.
 public partial class TongueFilm : Node
 {
     public override async void _Ready()
@@ -14,6 +14,7 @@ public partial class TongueFilm : Node
         int level = int.Parse(args.ElementAtOrDefault(1) ?? "3"), answered = 0, shot = 0;
         int[] answers = [.. (args.ElementAtOrDefault(2) ?? "0,2").Split(',').Select(int.Parse)];
         if (tongue == "sheet") { await Sheet(stills); return; }
+        if (tongue == "Spanish") (tongue, Tongues.RealWorld) = ("Catfolk", true);
         var map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate();
         AddChild(map);
         await Frames(20);

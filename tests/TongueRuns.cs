@@ -20,6 +20,7 @@ public partial class TongueRuns : Node
             foreach (Match m in Regex.Matches(System.IO.File.ReadAllText(file), @"^\s*[a-z_]+: ([^\r\n\[]+)[^\r\n]*#tongue=(\w+)", RegexOptions.Multiline))
             {
                 var tongue = Tongues.Of(m.Groups[2].Value);
+                if (!tongue.Recorded) continue;
                 for (int known = 0; known < 1 << Elven.Groups.Length; known++)
                     foreach (var run in tongue.Hear(m.Groups[1].Value.Trim(), g => (known >> System.Array.IndexOf(Elven.Groups, g) & 1) == 1).Runs)
                         yield return (tongue, SpokenLines.NameOf(run));

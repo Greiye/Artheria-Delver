@@ -18,13 +18,16 @@ public static class SpokenLines
     // A line in one of our languages the way somebody hears it: the words they know in spoken English, the others in the language. Null unless all of it is recorded
     public static AudioStream Of(Tongue tongue, Heard heard)
     {
-        var clips = heard.Runs.Select(run => Of(tongue.Name, NameOf(run))).ToArray();
+        var clips = heard.Runs.Select(run => Of(tongue.Shown, NameOf(run))).ToArray();
         if (clips.Length == 0 || clips.Contains(null)) return null;
         var whole = new AudioStreamPlaylist { Loop = false, FadeTime = 0f, StreamCount = clips.Length };
         for (int i = 0; i < clips.Length; i++) whole.SetListStream(i, clips[i]);
         return whole;
     }
     public static string NameOf((string Text, bool Foreign) run) => run.Foreign ? $"~{run.Text}" : run.Text;
+
+    // The silence the script leaves at the end of a clip in one of our languages
+    public static float PauseAfter(string run) => run[^1] is '.' or '!' or '?' ? 0.4f : run[^1] == ',' ? 0.12f : 0.03f;
 
     // Null when it has not been recorded
     public static AudioStream Of(string who, string text)

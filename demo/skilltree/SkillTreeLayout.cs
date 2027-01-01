@@ -32,7 +32,8 @@ public sealed class SkillTreeLayout
         foreach (var d in disciplines.Where(d => !Small(d)))
         {
             int all = d.Nodes.Sum(n => 1 + _gains[n.Id].Count()), wedges = Math.Max(1, (int)MathF.Round(all / (float)PerWedge));
-            var parts = Share(d.Nodes, wedges * Roads);
+            // What is learned in turn stands in that order, a level or two on each road
+            var parts = d.Nodes.Any(n => n.InTurn) ? [d.Nodes[..7].ToList(), d.Nodes[7..13].ToList(), d.Nodes[13..].ToList()] : Share(d.Nodes, wedges * Roads);
             for (int w = 0; w < wedges; w++) plots.Add([.. Enumerable.Range(0, Roads).Select(r => (d.Name, parts[r * wedges + w]))]);
         }
 

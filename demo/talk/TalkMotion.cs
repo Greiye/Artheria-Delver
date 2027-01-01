@@ -5,7 +5,7 @@ using Godot;
 // talk_motion.gd, for Mixamo skeletons. Lives on the skeleton; person is the node that faces the way they face.
 public partial class TalkMotion : SkeletonModifier3D
 {
-    private const float TurnLimit = 55f, NodTime = 0.9f;
+    private const float TurnLimit = 55f, NodTime = 0.9f, Early = 0.18f, Shortest = 0.45f, Longest = 1.1f;     // a hand sets off a little before its word
 
     // Degrees per mood: how the head is held (nod down, tilt) and how the arms are, 0 to 1, and how far apart
     private readonly record struct Hold(float Nod, float Tilt, float Left, float Right, float Open);
@@ -32,6 +32,12 @@ public partial class TalkMotion : SkeletonModifier3D
     private readonly float[] _arms = new float[2];
     private readonly int[] _upper = new int[2], _fore = new int[2];
     private int _neck, _head;
+    // With the words of this line: what comes, and what the arms and the head are at. Arms and head go their own way, so "do not go" is both
+    private readonly Queue<(float At, TalkGesture Gesture)> _coming = new();
+    private float _said, _armsAt, _headAt, _lift, _out, _bend, _in, _gestureNod, _shake;
+    private readonly float[] _acting = new float[2];
+    public TalkGesture Hands { get; private set; }
+    public TalkGesture HeadSays { get; private set; }
 
     public static TalkMotion On(Node3D person, Skeleton3D skeleton)
     {
@@ -61,13 +67,45 @@ public partial class TalkMotion : SkeletonModifier3D
     }
 
     // A new line. The arms take turns, so the same gesture doesn't come twice in a row
-    public void Speak(string mood, Vector3 toward)
+    public void Speak(string mood, Vector3 toward, IEnumerable<(float At, TalkGesture Gesture)> gestures = null)
     {
+        Quiet();
+        foreach (var one in gestures ?? []) _coming.Enqueue(one);
         (_look, Mood, Speaking, _flip) = (toward, Holds.ContainsKey(mood) ? mood : "neutral", true, !_flip);
         _hold = Holds[Mood];
     }
 
-    public void Listen(Vector3 toward) => (_look, Speaking) = (toward, false);
+    public void Listen(Vector3 toward) { (_look, Speaking) = (toward, false); Quiet(); }
+
+    private void Quiet()
+    {
+        _coming.Clear();
+        (_said, Hands, HeadSays) = (0f, null, null);
+    }
+
+    // The next word with a gesture. One that comes too soon after another is let go, so the hands don't flap
+    private void Act(float dt)
+    {
+        _said += dt;
+        while (_coming.TryPeek(out var next) && next.At - Early <= _said)
+        {
+            _coming.Dequeue();
+            var g = next.Gesture;
+            if (g.Arms && (Hands == null || _said - _armsAt >= Shortest)) (Hands, _armsAt) = (g, _said);
+            if ((g.Nod != 0f || g.Shake != 0f) && (HeadSays == null || _said - _headAt >= Shortest)) (HeadSays, _headAt) = (g, _said);
+        }
+        if (_said - _armsAt > Longest) Hands = null;
+        if (_said - _headAt > Longest) HeadSays = null;
+        float quick = 1f - Mathf.Exp(-dt * 11f), slow = 1f - Mathf.Exp(-dt * 5f);
+        for (int side = 0; side < 2; side++)
+        {
+            bool acts = Hands != null && (Hands.Both || (side == 1) != _flip);
+            _acting[side] = Mathf.Lerp(_acting[side], acts ? 1f : 0f, acts ? quick : slow);
+        }
+        if (Hands is { } h) (_lift, _out, _bend, _in) = (Mathf.Lerp(_lift, h.Lift, quick), Mathf.Lerp(_out, h.Out, quick), Mathf.Lerp(_bend, h.Bend, quick), Mathf.Lerp(_in, h.In, quick));
+        _gestureNod = Mathf.Lerp(_gestureNod, HeadSays?.Nod ?? 0f, HeadSays == null ? slow : quick);
+        _shake = Mathf.Lerp(_shake, HeadSays?.Shake ?? 0f, HeadSays == null ? slow : quick);
+    }
 
     // Every spoken letter. Vowels carry the beat
     public void Beat(char letter) { if ("aeiouAEIOU".Contains(letter)) _beat = Mathf.Min(_beat + 0.35f, 1f); }
@@ -78,9 +116,9 @@ public partial class TalkMotion : SkeletonModifier3D
     // A small yes from whoever listens
     public void Agree() => _nodding = NodTime;
 
-    public void Stop() => (_look, Speaking, Mood, _hold) = (null, false, "neutral", Holds["neutral"]);
+    public void Stop() { (_look, Speaking, Mood, _hold) = (null, false, "neutral", Holds["neutral"]); Quiet(); }
 
-    private bool Still => _look == null && _nodding <= 0f && Mathf.Abs(_yaw) + Mathf.Abs(_nod) + Mathf.Abs(_tilt) + _arms[0] + _arms[1] < 0.02f;
+    private bool Still => _look == null && _coming.Count == 0 && _nodding <= 0f && Mathf.Abs(_yaw) + Mathf.Abs(_nod) + Mathf.Abs(_tilt) + _arms[0] + _arms[1] + _acting[0] + _acting[1] < 0.02f;
 
     // The person's own left, up and forward, as the original has them along its axes. People here face -Z
     private Basis Frame => Person.GlobalBasis.Orthonormalized() * new Basis(Vector3.Up, Mathf.Pi);
@@ -91,6 +129,7 @@ public partial class TalkMotion : SkeletonModifier3D
         if (!Active) return;
         float dt = (float)delta;
         _clock += dt;
+        Act(dt);
         _beat = Mathf.MoveToward(_beat, 0f, dt * 3f);
         _nodding = Mathf.Max(_nodding - dt, 0f);
         float turn = 0f;
@@ -111,18 +150,20 @@ public partial class TalkMotion : SkeletonModifier3D
     public override void _ProcessModificationWithDelta(double delta)
     {
         if (GetSkeleton() is not { } skeleton || _head < 0) return;
-        float nod = _nod + Mathf.Sin(_nodding / NodTime * Mathf.Tau * 1.5f) * 6f * Mathf.Min(_nodding * 3f, 1f), yaw = Mathf.DegToRad(_yaw);
+        float nod = _nod + _gestureNod + Mathf.Sin(_nodding / NodTime * Mathf.Tau * 1.5f) * 6f * Mathf.Min(_nodding * 3f, 1f), yaw = Mathf.DegToRad(_yaw);
         Turn(skeleton, _neck, Vector3.Up, _yaw * 0.45f);
-        Turn(skeleton, _head, Vector3.Up, _yaw * 0.55f);
+        Turn(skeleton, _head, Vector3.Up, _yaw * 0.55f + _shake * Mathf.Sin((_said - _headAt) * 13f));
         Turn(skeleton, _head, Vector3.Right.Rotated(Vector3.Up, yaw), nod);
         Turn(skeleton, _head, Vector3.Back.Rotated(Vector3.Up, yaw), _tilt);
         for (int side = 0; side < 2; side++)
         {
-            float lift = _arms[side];
-            if (lift < 0.01f) continue;
-            Turn(skeleton, _upper[side], Vector3.Right, -34f * lift);
-            Turn(skeleton, _fore[side], Vector3.Right, -(30f + 8f * _beat + 4f * Mathf.Sin(_clock * 2.3f + side)) * lift);
-            Turn(skeleton, _fore[side], Vector3.Up, _open * (side == 0 ? 1f : -1f) * lift);
+            // A gesture takes over from how the mood holds the arm. Out and in are the other way round on the other side
+            float acts = _acting[side], lift = _arms[side] * (1f - acts), own = side == 0 ? 1f : -1f;
+            if (lift + acts < 0.01f) continue;
+            Turn(skeleton, _upper[side], Vector3.Right, -34f * lift - _lift * acts);
+            Turn(skeleton, _upper[side], Vector3.Up, own * _out * acts);
+            Turn(skeleton, _fore[side], Vector3.Right, -(30f + 8f * _beat + 4f * Mathf.Sin(_clock * 2.3f + side)) * lift - (_bend + 6f * _beat) * acts);
+            Turn(skeleton, _fore[side], Vector3.Up, own * (_open * lift - _in * acts));
         }
     }
 

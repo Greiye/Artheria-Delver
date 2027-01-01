@@ -14,9 +14,9 @@ namespace SkillTree;
 public enum NodeKind { Root, Skill, Major, Gain, Attribute }
 
 // Slot for a class's skill, Move for a parkour move, and Agility is what the body must have for it. Needs is what it grows out of, which decides what stands
-// beside what. A gain is For a skill, by its id
+// beside what. InTurn: all of that must be known first, wherever it stands. A gain is For a skill, by its id
 public sealed record NodeDef(string Id, string Discipline, NodeKind Kind, string Name, string Text, string[] Needs,
-    PadSlot? Slot = null, Maneuver? Move = null, int Agility = 0, string For = null, Gain? Gain = null)
+    PadSlot? Slot = null, Maneuver? Move = null, int Agility = 0, string For = null, Gain? Gain = null, bool InTurn = false)
 {
     public int Cost => Kind == NodeKind.Major ? 2 : 1;
     public bool IsSkill => Kind <= NodeKind.Major;
@@ -136,7 +136,7 @@ public static class SkillTreeData
     public static DisciplineDef Discipline(string name) => _disciplines.GetValueOrDefault(name);
     public static DisciplineDef Of(NodeDef n) => _disciplines[n.Discipline];
     public static string IdOf(Maneuver move) => $"Move.{move}";
-    public static string Label(DisciplineDef d) => ClassDefinition.LabelOf(d.Name);
+    public static string Label(DisciplineDef d) => Tongues.Of(d.Name)?.Real is { } real ? $"{d.Name} ({real.Name})" : ClassDefinition.LabelOf(d.Name);
 
     // The first steps that come with being handed a class: enough to fight with
     public static IEnumerable<NodeDef> StartOf(string className) => Discipline(className) is not { } d ? []
@@ -162,10 +162,29 @@ public static class SkillTreeData
 
     public static string IdOfWords(string group, string language = ElvenTongue) => $"{language}.{group}";
 
+    public static string IdOf(string group, string language, Section section) => section == Section.Words ? IdOfWords(group, language) : $"{IdOfWords(group, language)}.{section}";
+
     // A language: how to read it aloud, then its words, a group at a time (language/Tongue.cs)
     private static IEnumerable<NodeDef> WordsOf(Tongue tongue)
     {
-        yield return new NodeDef($"{tongue.Name}.Script", tongue.Name, NodeKind.Root, $"{tongue.Name} script", $"{tongue.Look}. Read it aloud, wherever it stands. What it means takes the words.", []);
+        yield return new NodeDef($"{tongue.Name}.Script", tongue.Name, NodeKind.Root, $"{tongue.Name} script", $"{tongue.Look}. Read it aloud, wherever it stands. What it means takes the words.{(tongue.World is { } world ? $"\nWith real-world languages on, this is {world.Name}." : "")}", []);
+        if (tongue.Levels)
+        {
+            string before = $"{tongue.Name}.Script";
+            for (int i = 0; i < Elven.Groups.Length; i++)
+                foreach (var section in Enum.GetValues<Section>())
+                {
+                    string group = Elven.Groups[i], level = $"Level {Elven.Groups.Length - i}", id = IdOf(group, tongue.Name, section);
+                    yield return new NodeDef(id, tongue.Name, NodeKind.Skill, $"{level}: {(section == Section.Words ? group : $"{section} {group.ToLower()}")}", section switch
+                    {
+                        Section.Words => $"{level} of 5, where 1 is the highest. First its words: {string.Join(", ", tongue.Of(group).Select(w => w.Gloss))}.\nIn subtitles they are in English from now on.",
+                        Section.Reading => $"Read the words of {level.ToLower()}: what they mean stands under them, over a talk.",
+                        _ => $"Follow the words of {level.ToLower()} by ear: they are heard in English. That passes the level, and opens what only those who understand can ask.",
+                    }, [before], InTurn: true);
+                    before = id;
+                }
+            yield break;
+        }
         foreach (string group in Elven.Groups)
             yield return new NodeDef(IdOfWords(group, tongue.Name), tongue.Name, NodeKind.Skill, group,
                 $"Read and understand {string.Join(", ", tongue.Of(group).Select(w => w.Gloss))}.{(tongue == Tongues.Elven ? "\nOr work them out with the island teacher, for no points." : "")}", [$"{tongue.Name}.Script"]);
@@ -210,7 +229,8 @@ public static class SkillTreeData
     {
         why = s.Has(n) ? "Already known."
             : n.IsSkill && !s.Knows(Of(n)) ? $"Not taught yet. Look for {Of(n).Trainer}."
-            : n.Kind != NodeKind.Root && !Beside(n).Any(s.Has) ? "Learn one beside it first."      // a trainer shows the first one, wherever it is
+            : n.InTurn && !n.Needs.All(id => s.Has(Node(id))) ? $"Learn {Node(n.Needs.First(id => !s.Has(Node(id)))).Name} first."
+            : !n.InTurn && n.Kind != NodeKind.Root && !Beside(n).Any(s.Has) ? "Learn one beside it first."      // a trainer shows the first one, wherever it is
             : n.Agility > s.Agility ? $"Needs agility {n.Agility}. Yours is {s.Agility}."
             : s.Points < n.Cost ? $"Costs {n.Cost}, and you have {s.Points}." : "";
         return why == "";

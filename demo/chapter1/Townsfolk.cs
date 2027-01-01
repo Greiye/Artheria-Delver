@@ -12,6 +12,8 @@ public partial class Townsfolk : Node3D
     public float Size { get; init; } = 1f;
     public Vector3? To { get; set; }                    // walks there from where it was put and back, from the parent. Null stands
     public bool Stays { get; set; }                     // once there it stays
+    public const string Cat = "res://demo/models/cat-head.glb";
+    public string Head { get; init; }                   // one to wear over their own
     public string Called { get; init; } = "Townsperson";
     public Interactable Talk { get; set; }              // what X does with them, once there is something
     public static readonly List<Townsfolk> All = new();
@@ -35,6 +37,7 @@ public partial class Townsfolk : Node3D
         model.Rotation = new(0f, Mathf.Pi, 0f);     // it faces +Z
         model.Scale = Vector3.One * (1.8f / 2.79f * Size);
         CombatDummy.DressSoldier(model, Shirt, Pants);
+        if (Head != null) Wear((Skeleton3D)model.FindChildren("*", "Skeleton3D", true, false)[0]);
         _anim = (AnimationPlayer)model.FindChildren("*", "AnimationPlayer", true, false)[0];
         foreach (var name in new[] { "idle", "walk" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
         _pace = PoseClips.GaitSpeed(_anim, (Skeleton3D)model.FindChildren("*", "Skeleton3D", true, false)[0], "walk") * model.Scale.X;
@@ -48,6 +51,18 @@ public partial class Townsfolk : Node3D
         var body = new StaticBody3D { CollisionLayer = Town ? ParkourClasses.Combatant.FighterLayer : 1u };
         body.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = 1.8f * Size }, Position = Vector3.Up * 0.9f * Size });
         AddChild(body);
+    }
+
+    private void Wear(Skeleton3D skeleton)
+    {
+        int bone = TalkMotion.Bone(skeleton, "Head");
+        skeleton.AddChild(new Shrunk { Bone = bone });
+        var neck = new BoneAttachment3D { BoneName = skeleton.GetBoneName(bone) };
+        skeleton.AddChild(neck);
+        var head = GD.Load<PackedScene>(Head).Instantiate<Node3D>();
+        neck.AddChild(head);
+        // Made in metres, upright and with the neck at its foot, looking the way the body does
+        head.Transform = new Transform3D(skeleton.GetBoneGlobalRest(bone).Basis.Orthonormalized().Inverse().Scaled(Vector3.One * 2.79f / 1.8f / Shrunk.To), Vector3.Zero).TranslatedLocal(new(0f, -0.035f, 0.0f));
     }
 
     public override void _Process(double delta)
@@ -72,4 +87,12 @@ public partial class Townsfolk : Node3D
     }
 
     public void Face(Vector3 at) => Rotation = new(0f, Mathf.Atan2(GlobalPosition.X - at.X, GlobalPosition.Z - at.Z), 0f);
+}
+
+// Their own head, small enough to be out of sight in the one they wear
+public partial class Shrunk : SkeletonModifier3D
+{
+    public const float To = 0.35f;
+    public int Bone { get; init; }
+    public override void _ProcessModificationWithDelta(double delta) => GetSkeleton().SetBonePoseScale(Bone, Vector3.One * To);
 }

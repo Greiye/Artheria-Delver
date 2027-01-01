@@ -217,6 +217,39 @@ public static class RaceScripts
         return on.Done;
     }
 
+    // Catfolk: an eye for every syllable. How it is open is the vowel, and which whiskers stand by it the consonant
+    public static (Vector2[], bool)[] Catfolk(Tongue tongue, GlyphWord word)
+    {
+        var on = new Sheet();
+        int n = word.Syllables.Length;
+        float wide = 96f / n, r = Mathf.Min(wide * 0.36f, 24f);
+        for (int i = 0; i < n; i++)
+        {
+            var (consonant, vowel) = word.Syllables[i];
+            Vector2 at = new(2f + wide * (i + 0.5f), 50f);
+            int whiskers = tongue.Sound(consonant) + 1;
+            Vector2[] Lid(float side) => [.. Enumerable.Range(0, 13).Select(k => at + new Vector2(-r + r * k / 6f, side * r * 0.78f * Mathf.Sin(k * Mathf.Pi / 12f)))];
+            if (vowel != ' ') { on.Line(Lid(-1f)); on.Line(Lid(1f)); }
+            // Two above and two below, leaning out
+            for (int k = 0; k < 4; k++)
+                if ((whiskers >> k & 1) != 0)
+                {
+                    float x = k % 2 == 0 ? -1f : 1f, y = k < 2 ? -1f : 1f;
+                    Vector2 a = at + new Vector2(x * r * 0.3f, y * r * 0.98f), b = at + new Vector2(x * r * 1.02f, y * (r * 0.98f + 22f)), bend = new(x * r * 0.35f, y * 14f);
+                    on.Line([.. Enumerable.Range(0, 7).Select(s => a.BezierInterpolate(a + new Vector2(0f, y * 6f), a + bend, b, s / 6f))]);
+                }
+            switch (vowel)
+            {
+                case 'a': on.Dot(at, r * 0.42f); break;
+                case 'e': on.Line(at - new Vector2(r * 0.55f, 0f), at + new Vector2(r * 0.55f, 0f)); break;
+                case 'i': on.Fill(at - new Vector2(0f, r * 0.62f), at + new Vector2(r * 0.17f, 0f), at + new Vector2(0f, r * 0.62f), at - new Vector2(r * 0.17f, 0f)); break;
+                case 'o': on.Ring(at, r * 0.4f); break;
+                case 'u': on.Dot(at - new Vector2(r * 0.36f, 0f), r * 0.17f); on.Dot(at + new Vector2(r * 0.36f, 0f), r * 0.17f); break;
+            }
+        }
+        return on.Done;
+    }
+
     // Cords going round over and under each other. Where one goes under it stops short
     private static void Knot(Sheet on, Vector2 middle, int cords, float deep)
     {

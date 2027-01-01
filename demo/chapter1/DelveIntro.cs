@@ -190,7 +190,7 @@ public partial class DelveIntro : Node3D
     {
         Block(-45f, 45f, -1f, 0f, -20f, 145f, Cobble);
         Block(-15f, 15f, 0f, 6f, -5f, -4f, Stone);
-        AddChild(new TownArea { Name = "TownArea", Position = new(0f, 0f, 47f), Size = new(30f, 20f, 106f), Peaceful = () => Now is Beat.Street or Beat.Tavern });
+        AddChild(new TownArea { Name = "TownArea", Position = new(0f, 0f, 47f), Size = new(30f, 20f, 106f), Peaceful = () => Now == Beat.Street });       // the tavern is for fighting
         Color[] walls = [Plaster, new(0.42f, 0.33f, 0.27f), new(0.36f, 0.38f, 0.4f)];
         for (int i = 0; i < 6; i++)
             foreach (float side in new[] { -1f, 1f })
@@ -205,6 +205,7 @@ public partial class DelveIntro : Node3D
         Color[] cloth = [new(0.2f, 0.35f, 0.5f), new(0.55f, 0.45f, 0.15f), new(0.25f, 0.42f, 0.25f)];
         foreach (var (x, z, i) in new[] { (5.2f, 9f, 0), (-5.2f, 15f, 1), (5.2f, 24f, 2), (5.2f, 45f, 1) }) Booth(new(x, 0f, z), cloth[i]);
         Color[] shirts = [new(0.35f, 0.4f, 0.3f), new(0.55f, 0.5f, 0.42f), new(0.3f, 0.33f, 0.42f), new(0.45f, 0.25f, 0.2f)];
+        AddChild(new BlobShadows { Name = "Blobs" });
         for (int i = 0; i < 12; i++)
         {
             float x = -3.6f + i * 7 % 12 * 0.62f, z = 6f + i * 4f, far = i % 2 == 0 ? 13f : -13f;

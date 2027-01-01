@@ -79,7 +79,7 @@ public partial class DemoPlayer
         Ride.Leave();
         Off(up);
         Velocity = velocity;
-        if (velocity.Length() > 3f) Motor.StartRagdoll(Vector3.Up.Cross(velocity.Normalized()) * 5f);
+        if (velocity.Length() > 3f) Motor.Tumble(Vector3.Up.Cross(velocity.Normalized()) * 5f);
     }
 
     private void Off(Vector3 spot)

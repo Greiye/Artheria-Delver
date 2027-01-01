@@ -38,7 +38,7 @@ A new class without a row has only its own layout. `tests/fighting_layout_test` 
 
 ## The town layout
 
-The host sets `ClassController.AtPeace` among townspeople: no press draws or strikes, and `TakeUp()` is what gets the weapons out. The demo does it in `demo/DemoPlayer.Town.cs`, inside a `TownArea` (a box put there by hand, with an optional `Peaceful` for when it holds), with weapons away, nobody after the player and no blow taken for 5 s. There X only uses things, LT held looks closely, LB taps the journal and holds the senses, R3 held for 0.4 s draws, and the wheel on D-pad right only chooses what it draws. `TownView` draws the names and marks. Give an `Interactable` or a `Townsfolk` a `Called` for its name.
+There is no fighting in a town. The host sets `ClassController.AtPeace`: no press draws or strikes. `Combatant.Peace` says where nobody can hurt anybody: blows from or to there do nothing, so no organ is hit either; falls, fire and water still hurt. `ParkourMotor.NoRagdoll` turns what would go limp into an ordinary fall, except for being knocked out. The demo does all three in `demo/DemoPlayer.Town.cs`, inside a `TownArea` (a box put there by hand, with an optional `Peaceful` for when it holds): weapons go away at its edge, enemies lose interest (`DemoPlayer.OffLimits`), and everything is back outside. X only uses things, LT held looks closely, LB taps the journal and holds the senses, and the wheel on D-pad right only chooses what comes out first outside. `TownView` draws the names and marks. Give an `Interactable` or a `Townsfolk` a `Called` for its name.
 
 ## Gamepad layout
 

@@ -282,6 +282,7 @@ public partial class DemoPlayer : CharacterBody3D
             _outCold = OutColdTime;
             Classes.StandDown();
             Motor.StayDown = true;
+            Motor.NoRagdoll = false;       // out cold, also in town
             Motor.StartRagdoll(-GlobalBasis.X * 2f);
         };
         Weapons.Items.Add(WeaponItem.Own(Weapon.Hammer));

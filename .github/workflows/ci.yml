@@ -147,6 +147,7 @@ jobs:
           - smoke_test
           - sound_test
           - spell_orb_test
+          - coffee_shop_test
           - status_test
           - steam_wagon_test
           - steam_garage_test

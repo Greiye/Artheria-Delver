@@ -15,6 +15,7 @@ public partial class CampSeat : Node3D
     public float High { get; init; }
     public Func<bool> Hurry { get; init; }
     public Action Then { get; init; }
+    public bool Backed { get; init; }               // it has a back, so there is one way to sit on it
 
     private Stillness _still;
     private Camera3D _camera;
@@ -32,7 +33,7 @@ public partial class CampSeat : Node3D
         if (!library.HasAnimation("sit_bench")) library.AddAnimation("sit_bench", PoseClips.AboutTown("sit_bench", skeleton, body.GetNode(body.RootNode).GetPathTo(skeleton)));
         // To the side of it they came from
         Vector3 way = (_stood - Seat.GlobalPosition) with { Y = 0f }, face = -Seat.GlobalBasis.Z;
-        if (way.Dot(face) < 0f) face = -face;
+        if (!Backed && way.Dot(face) < 0f) face = -face;
         Player.Rotation = new(0f, Mathf.Atan2(-face.X, -face.Z), 0f);
         Player.GlobalPosition = Seat.GlobalPosition + Vector3.Down * (Hips - High) + face * 0.04f;
         body.SpeedScale = 1f;

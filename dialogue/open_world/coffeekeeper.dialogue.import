@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://brp71btvjlnhh"
+path="res://.godot/imported/coffeekeeper.dialogue-c780ef928773c2551738ffb10d12ce9b.tres"
+
+[deps]
+
+source_file="res://dialogue/open_world/coffeekeeper.dialogue"
+dest_files=["res://.godot/imported/coffeekeeper.dialogue-c780ef928773c2551738ffb10d12ce9b.tres"]
+
+[params]
+
+defaults=true

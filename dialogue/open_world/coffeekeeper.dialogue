@@ -1,0 +1,26 @@
+~ start
+coffeekeeper: Welcome to the Long Way Up. You look like you took it. [#mood=pleased]
+=> pick
+
+~ again
+coffeekeeper: Back again. What will it be? [#mood=pleased]
+=> pick
+
+~ holding
+coffeekeeper: You have one in your hand. Sit down with it, any chair that's free. [#mood=pleased]
+=> END
+
+~ pick
+- A coffee, please.
+	$> SetFlag("coffee")
+	coffeekeeper: Sit anywhere you like. It does more for you sitting down. [#mood=pleased]
+	=> END
+- Why the long way up?
+	coffeekeeper: I went down into the dark for a living, thirty years of it. Coming back up was the only part I liked. [#mood=sad]
+	=> pick
+- What is that machine?
+	coffeekeeper: The boiler is out of a wrecked steam wagon. It makes better coffee than it ever made speed. [#mood=pleased]
+	=> pick
+- Nothing, thank you.
+	coffeekeeper: Then mind the step. [#mood=neutral]
+	=> END

@@ -23,6 +23,24 @@
 [ext_resource type="ArrayMesh" path="res://demo/open_world/meshes/crate.res" id="21_wcr1d"]
 [ext_resource type="ArrayMesh" path="res://demo/open_world/meshes/barrel.res" id="22_nrcxb"]
 [ext_resource type="ArrayMesh" path="res://demo/open_world/meshes/crate_long.res" id="23_3cqv6"]
+[ext_resource type="Shape3D" path="res://demo/town/meshes/coffee_shop_shape.res" id="t1_town"]
+[ext_resource type="ArrayMesh" path="res://demo/town/meshes/coffee_shop.res" id="t2_town"]
+[ext_resource type="Shape3D" path="res://demo/town/meshes/coffee_inside_shape.res" id="t3_town"]
+[ext_resource type="ArrayMesh" path="res://demo/town/meshes/coffee_inside.res" id="t4_town"]
+[ext_resource type="Shape3D" path="res://demo/town/meshes/coffee_terrace_shape.res" id="t5_town"]
+[ext_resource type="ArrayMesh" path="res://demo/town/meshes/coffee_terrace.res" id="t6_town"]
+[ext_resource type="Shape3D" path="res://demo/town/meshes/house_stone_shape.res" id="t7_town"]
+[ext_resource type="ArrayMesh" path="res://demo/town/meshes/house_stone.res" id="t8_town"]
+[ext_resource type="Shape3D" path="res://demo/town/meshes/house_timber_shape.res" id="t9_town"]
+[ext_resource type="ArrayMesh" path="res://demo/town/meshes/house_timber.res" id="t10_town"]
+[ext_resource type="Shape3D" path="res://demo/town/meshes/house_tall_shape.res" id="t11_town"]
+[ext_resource type="ArrayMesh" path="res://demo/town/meshes/house_tall.res" id="t12_town"]
+[ext_resource type="ArrayMesh" path="res://demo/town/meshes/coffee_shop_shadow.res" id="s_coffee_shop"]
+[ext_resource type="ArrayMesh" path="res://demo/town/meshes/coffee_terrace_shadow.res" id="s_coffee_terrace"]
+[ext_resource type="ArrayMesh" path="res://demo/town/meshes/house_stone_shadow.res" id="s_house_stone"]
+[ext_resource type="ArrayMesh" path="res://demo/town/meshes/house_timber_shadow.res" id="s_house_timber"]
+[ext_resource type="ArrayMesh" path="res://demo/town/meshes/house_tall_shadow.res" id="s_house_tall"]
+
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_p1f80"]
 size = Vector3(64, 4, 64)
@@ -241,25 +259,111 @@ material_override = ExtResource("3_cxd01")
 cast_shadow = 0
 mesh = ExtResource("2_vwhwk")
 
-[node name="HomeB_3" type="StaticBody3D" parent="." unique_id=1665728453]
-transform = Transform3D(0.49999997, 0, 0.86602545, 0, 1, 0, -0.86602545, 0, 0.49999997, 9, 0, 9)
+[node name="CoffeeHouse" type="StaticBody3D" parent="." unique_id=1437671202]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 0.05, 25.5)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="HomeB_3" unique_id=721798832]
-shape = ExtResource("4_nny6t")
+[node name="coffee_shop_shape" type="CollisionShape3D" parent="CoffeeHouse" unique_id=648563996]
+shape = ExtResource("t1_town")
 
-[node name="Mesh" type="MeshInstance3D" parent="HomeB_3" unique_id=651369324]
-mesh = ExtResource("5_pywn4")
+[node name="coffee_shop" type="MeshInstance3D" parent="CoffeeHouse" unique_id=1692975436]
+cast_shadow = 0
+mesh = ExtResource("t2_town")
 
-[node name="HomeA_5" type="StaticBody3D" parent="." unique_id=2101151084]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 0, 7)
+[node name="coffee_shop_shadow" type="MeshInstance3D" parent="CoffeeHouse" unique_id=1816087198]
+cast_shadow = 3
+metadata/near = true
+mesh = ExtResource("s_coffee_shop")
+
+[node name="coffee_inside_shape" type="CollisionShape3D" parent="CoffeeHouse" unique_id=869949150]
+shape = ExtResource("t3_town")
+
+[node name="coffee_inside" type="MeshInstance3D" parent="CoffeeHouse" unique_id=1807665179]
+cast_shadow = 0
+visibility_range_end = 32.0
+metadata/near = true
+mesh = ExtResource("t4_town")
+
+[node name="coffee_terrace_shape" type="CollisionShape3D" parent="CoffeeHouse" unique_id=1582723311]
+shape = ExtResource("t5_town")
+
+[node name="coffee_terrace" type="MeshInstance3D" parent="CoffeeHouse" unique_id=1907131032]
+cast_shadow = 0
+visibility_range_end = 70.0
+metadata/near = true
+mesh = ExtResource("t6_town")
+
+[node name="coffee_terrace_shadow" type="MeshInstance3D" parent="CoffeeHouse" unique_id=642730241]
+cast_shadow = 3
+visibility_range_end = 45.0
+metadata/near = true
+mesh = ExtResource("s_coffee_terrace")
+
+[node name="StoneHouse" type="StaticBody3D" parent="." unique_id=1688920084]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 8, 0.05, 17.2)
+metadata/surface = "stone"
+
+[node name="house_stone_shape" type="CollisionShape3D" parent="StoneHouse" unique_id=1500227407]
+shape = ExtResource("t7_town")
+
+[node name="house_stone" type="MeshInstance3D" parent="StoneHouse" unique_id=1238251922]
+cast_shadow = 0
+mesh = ExtResource("t8_town")
+
+[node name="house_stone_shadow" type="MeshInstance3D" parent="StoneHouse" unique_id=799878127]
+cast_shadow = 3
+metadata/near = true
+mesh = ExtResource("s_house_stone")
+
+[node name="TimberHouse" type="StaticBody3D" parent="." unique_id=162288247]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 7, 0.05, 40.5)
 metadata/surface = "wood"
 
-[node name="Shape" type="CollisionShape3D" parent="HomeA_5" unique_id=1479097842]
-shape = ExtResource("6_upr1l")
+[node name="house_timber_shape" type="CollisionShape3D" parent="TimberHouse" unique_id=1904633855]
+shape = ExtResource("t9_town")
 
-[node name="Mesh" type="MeshInstance3D" parent="HomeA_5" unique_id=1417784653]
-mesh = ExtResource("7_7as6m")
+[node name="house_timber" type="MeshInstance3D" parent="TimberHouse" unique_id=1099917037]
+cast_shadow = 0
+mesh = ExtResource("t10_town")
+
+[node name="house_timber_shadow" type="MeshInstance3D" parent="TimberHouse" unique_id=523729283]
+cast_shadow = 3
+metadata/near = true
+mesh = ExtResource("s_house_timber")
+
+[node name="TallHouse" type="StaticBody3D" parent="." unique_id=1766358331]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, 0.05, 7)
+metadata/surface = "wood"
+
+[node name="house_tall_shape" type="CollisionShape3D" parent="TallHouse" unique_id=634836507]
+shape = ExtResource("t11_town")
+
+[node name="house_tall" type="MeshInstance3D" parent="TallHouse" unique_id=1493662250]
+cast_shadow = 0
+mesh = ExtResource("t12_town")
+
+[node name="house_tall_shadow" type="MeshInstance3D" parent="TallHouse" unique_id=616455894]
+cast_shadow = 3
+metadata/near = true
+mesh = ExtResource("s_house_tall")
+
+[node name="Square_4" type="MeshInstance3D" parent="." unique_id=211354012]
+transform = Transform3D(14.75, 0, 0, 0, 0.07, 0, 0, 0, 18.1, 7.625, 0.015, 20.55)
+material_override = ExtResource("9_7eb0n")
+cast_shadow = 0
+mesh = ExtResource("2_vwhwk")
+
+[node name="Square_5" type="MeshInstance3D" parent="." unique_id=436835654]
+transform = Transform3D(14.75, 0, 0, 0, 0.07, 0, 0, 0, 2.8, 7.625, 0.015, 35.8)
+material_override = ExtResource("9_7eb0n")
+cast_shadow = 0
+mesh = ExtResource("2_vwhwk")
+
+[node name="Square_6" type="MeshInstance3D" parent="." unique_id=343107963]
+transform = Transform3D(14.75, 0, 0, 0, 0.07, 0, 0, 0, 4.8, 7.625, 0.02, 32)
+material_override = ExtResource("9_7eb0n")
+cast_shadow = 0
+mesh = ExtResource("2_vwhwk")
 
 [node name="HomeA_6" type="StaticBody3D" parent="." unique_id=1843564532]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 0, 6)
@@ -279,26 +383,6 @@ metadata/surface = "wood"
 shape = ExtResource("4_nny6t")
 
 [node name="Mesh" type="MeshInstance3D" parent="HomeB_4" unique_id=737588434]
-mesh = ExtResource("5_pywn4")
-
-[node name="HomeA_7" type="StaticBody3D" parent="." unique_id=1290324386]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6, 0, 23)
-metadata/surface = "wood"
-
-[node name="Shape" type="CollisionShape3D" parent="HomeA_7" unique_id=1485775390]
-shape = ExtResource("6_upr1l")
-
-[node name="Mesh" type="MeshInstance3D" parent="HomeA_7" unique_id=1015523971]
-mesh = ExtResource("7_7as6m")
-
-[node name="HomeB_5" type="StaticBody3D" parent="." unique_id=2019140480]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6, 0, 43)
-metadata/surface = "wood"
-
-[node name="Shape" type="CollisionShape3D" parent="HomeB_5" unique_id=1132665895]
-shape = ExtResource("4_nny6t")
-
-[node name="Mesh" type="MeshInstance3D" parent="HomeB_5" unique_id=1144893178]
 mesh = ExtResource("5_pywn4")
 
 [node name="HomeA_8" type="StaticBody3D" parent="." unique_id=2142764376]
@@ -908,7 +992,7 @@ shape = SubResource("BoxShape3D_0lm7p")
 mesh = ExtResource("21_wcr1d")
 
 [node name="Barrel_6" type="StaticBody3D" parent="." unique_id=1452614235]
-transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, 16.400002, 0, 26)
+transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, 10.5, 0, 12.3)
 metadata/surface = "wood"
 
 [node name="Shape" type="CollisionShape3D" parent="Barrel_6" unique_id=829628366]
@@ -919,7 +1003,7 @@ shape = SubResource("BoxShape3D_0vt4s")
 mesh = ExtResource("22_nrcxb")
 
 [node name="Barrel_7" type="StaticBody3D" parent="." unique_id=1715575555]
-transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, 16.400002, 0, 27.199997)
+transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, 9.4, 0, 12.2)
 metadata/surface = "wood"
 
 [node name="Shape" type="CollisionShape3D" parent="Barrel_7" unique_id=1936110627]

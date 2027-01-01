@@ -19,7 +19,7 @@ func _init() -> void:
 				at = up.transform * at
 				up = up.get_parent()
 			var size := (at * mesh.get_aabb()).size
-			if maxf(size.x, maxf(size.y, size.z)) < LEAST: continue
+			if mesh.has_meta("near") or maxf(size.x, maxf(size.y, size.z)) < LEAST: continue
 			for i in mesh.mesh.get_surface_count():
 				var paint: Material = mesh.material_override if mesh.material_override else mesh.mesh.surface_get_material(i)
 				if not tools.has(paint):
@@ -44,8 +44,13 @@ func add(to: SurfaceTool, mesh: Mesh, surface: int, at: Transform3D) -> int:
 	var use: PackedInt32Array = made.get_surface_lod_indices(surface, lods - 1) if lods > 0 else (arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] else PackedInt32Array(range(arrays[Mesh.ARRAY_VERTEX].size())))
 	var uvs = arrays[Mesh.ARRAY_TEX_UV]
 	var turned := at.basis.inverse().transposed()
+	var colors = arrays[Mesh.ARRAY_COLOR] if at_paint(mesh, surface) else null
 	for i in use:
+		if colors: to.set_color(colors[i])
 		to.set_normal((turned * arrays[Mesh.ARRAY_NORMAL][i]).normalized())
 		to.set_uv(uvs[i] if uvs else Vector2.ZERO)
 		to.add_vertex(at * arrays[Mesh.ARRAY_VERTEX][i])
 	return use.size() / 3
+
+# The houses in demo/town have their paint in the corners' colour
+func at_paint(mesh: Mesh, surface: int) -> bool: return mesh.surface_get_material(surface) is ShaderMaterial

@@ -209,6 +209,7 @@ SOFTWARE.
 - `demo/underwater/models/shark.glb`: the shark of [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app), CC0 1.0, cut down to 968 triangles. `mermaid.glb`: see `demo/underwater/CREDITS.md`.
 - `addons/swimming`: `underwater.gdshader` after [godot-water](https://github.com/jalexiscv/godot-water) (MIT, © 2021 Jose Alexis Correa Valencia), `caustics.gdshader` after [godot-realtimecaustics](https://github.com/paddy-exe/godot-realtimecaustics) (MIT, paddy-exe); both licences are in `addons/swimming/LICENSE.txt`. Sounds from [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) by rubberduck, CC0 1.0.
 - `demo/open_world/models/horse.glb`: the horse of [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) with its idle, walk, trot, run and eating clips in one file, CC0 1.0.
+- The houses in `demo/town`: walls, roofs, windows, doors, stairs and the pictures in `sheets.webp` from [Medieval Village MegaKit](https://quaternius.com/packs/medievalvillagemegakit.html) (Standard) by Quaternius, CC0 1.0, cut down and made into one mesh a house by `tools/town/houses.gd`. Bread, cheese, sacks, barrel, hearth, rug, books and the lamp are our own, from Artheria-Architect. The rest was made for this project.
 - The textures in `demo/open_world/textures` were made for this project.
 
 ## Kyokushin karate motion capture (Taekwondo's front, round and spinning hook kicks)

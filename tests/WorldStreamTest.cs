@@ -99,11 +99,11 @@ public partial class WorldStreamTest : OpenWorldProbe
             (worst, was) = (Mathf.Max(worst, took), now);
         }
         Vector3 P(float x, float z) => new(x, 0f, z);
-        Vector3[] way = [P(96, 126), P(96, 97), P(66, 96), P(62.5f, 66), P(62, 58), P(66, 66), P(66, 95), P(28, 96), P(28, 134), P(28, 196), P(28, 218), P(62, 220), P(96, 216), P(96, 223.5f), P(126, 224), P(156, 224), P(192, 224), P(204, 222), P(202, 190), P(180, 172), P(182, 150), P(201.5f, 140), P(201.5f, 100), P(190, 96), P(188, 66), P(194, 56), P(201.5f, 30), P(204, 5), P(224, 4), P(224, 34), P(224, 68), P(226, 118), P(224, 130)];
+        Vector3[] way = [P(96, 126), P(96, 97), P(64.6f, 96), P(62.5f, 66), P(62, 58), P(64.6f, 66), P(64.6f, 95), P(28, 96), P(28, 134), P(28, 196), P(28, 218), P(62, 220), P(96, 216), P(96, 223.5f), P(126, 224), P(156, 224), P(192, 224), P(204, 222), P(202, 190), P(180, 172), P(182, 150), P(201.5f, 140), P(201.5f, 100), P(190, 96), P(188, 66), P(194, 56), P(201.5f, 30), P(204, 5), P(224, 4), P(224, 34), P(224, 68), P(226, 118), P(224, 130)];
         bool there = await GoBy(way, true, 4f, 25f, Watch);
         Check("ridden there", there);
         Check("on top of the cliff", Mathf.Abs(Local(World.Horse.GlobalPosition).Y - 14f) < 0.3f, $"{Local(World.Horse.GlobalPosition)}");
-        bool back = there && await GoBy(way.Select(p => p.X == 66f ? p with { X = 64.6f } : p).Reverse().ToArray(), true, 4f, 25f, Watch);
+        bool back = there && await GoBy(way.Reverse().ToArray(), true, 4f, 25f, Watch);
         Check("and back", back);
         seen.Add(new(1, 1));
         Check("through the cells", seen.Count == 16, $"{seen.Count}, not {string.Join(" ", cells.Cells.Except(seen))}");

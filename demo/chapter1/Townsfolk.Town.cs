@@ -62,7 +62,8 @@ public partial class Townsfolk
     {
         (_on, _pose, _poseAt) = (seat, pose, at);
         _way.Clear();
-        if (_body != null) _body.CollisionLayer = seat == null ? ParkourClasses.Combatant.FighterLayer : 0u;
+        // Nor may they look for the vehicle themselves: they sit inside it, and Jolt holds it back for that
+        if (_body != null) (_body.CollisionLayer, _body.CollisionMask) = seat == null ? (ParkourClasses.Combatant.FighterLayer, 1u) : (0u, 0u);
         if (seat != null) { Visible = true; ProcessMode = ProcessModeEnum.Inherit; }
         else { _anim.Play("idle", 0.2f); _anim.SpeedScale = 1f; }
     }

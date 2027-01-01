@@ -201,6 +201,7 @@ public partial class OpenWorld : Node3D
         Horse.AddChild(hoof);
         Horse.Stepped += gait => { hoof.VolumeDb = gait == "walk" ? -9f : gait == "trot" ? -4f : 0f; hoof.Play(); };
         Player.Mounted += Took;
+        Player.Dismounted += _ => Player.Camera.Over = Vector2.Zero;
     }
 
     // Roads and squares are laid on the ground without a body of their own, so where they lie is kept by cell
@@ -221,7 +222,11 @@ public partial class OpenWorld : Node3D
         return 0.75f;
     }
 
-    private void Took(IRideable ride) { if (ride is Mount or SteamWagon.Wagon) _last = ride; }
+    private void Took(IRideable ride)
+    {
+        Player.Camera.Over = (ride as SteamWagon.Wagon)?.ViewOver ?? Vector2.Zero;
+        if (ride is Mount or SteamWagon.Wagon) _last = ride;
+    }
 
     private void Offer(IRideable ride, string called, string says, float height, float range)
         => ((Node3D)ride).AddChild(new Interactable { Called = called, Prompt = () => says, Act = () => Player.GetOn(ride), Enabled = () => Player.Ride == null && ride.CanEnter(Player), AnchorHeight = height, Range = range });
@@ -375,6 +380,7 @@ public partial class OpenWorld : Node3D
         if (!IsInstanceValid(Player)) return;
         OnlyHuman(false);
         Player.Mounted -= Took;
+        Player.Camera.Over = Vector2.Zero;
         _book?.QueueFree();
         Player.ThrowOff();
         Player.Camera.Camera.Far = _lightWas.Far > 0f ? _lightWas.Far : Player.Camera.Camera.Far;

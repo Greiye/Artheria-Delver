@@ -36,6 +36,7 @@ public partial class Jeep : Wagon
     protected override WagonModel MakeModel() => new JeepModel();
     protected override float Loudness => 0.7f;
     protected override Vector3 SeatAt => new(-0.46f, 1.28f, 0.27f);
+    public override Vector2 ViewOver => new(3.2f, 1.2f);        // over the boiler behind the driver
     protected override Vector3[] Sides => Standing;
     private static readonly Vector3[] Standing = StandingRoom.Round(1.95f, 3.1f);
     protected override (Vector3 At, Vector3 Size)[] Solids =>
@@ -57,7 +58,7 @@ public partial class Jeep : Wagon
             Vector3 from = ToGlobal(WinchAt + Vector3.Forward * 0.1f), way = GlobalBasis * Vector3.Forward.Rotated(Vector3.Up, i * 0.13f);
             using var ask = PhysicsRayQueryParameters3D.Create(from, from + way * RopeLong, World, [GetRid()]);
             using var hit = GetWorld3D().DirectSpaceState.IntersectRay(ask);
-            if (hit.Count == 0 || hit["collider"].AsGodotObject() is not StaticBody3D || hit["normal"].AsVector3().Y > 0.5f) continue;
+            if (hit.Count == 0 || hit["collider"].AsGodotObject() is not StaticBody3D or AnimatableBody3D || hit["normal"].AsVector3().Y > 0.5f) continue;
             Vector3 place = hit["position"].AsVector3();
             float far = place.DistanceTo(from) * (1f + Mathf.Abs(i) * 0.1f);
             if (far < near && far > 2f) (near, at) = (far, place);

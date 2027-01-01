@@ -56,6 +56,7 @@ public partial class Wagon : RigidBody3D, IRideable, ISteamDriven
     protected virtual Vector3 SeatAt => new(0.3f, 1.3f, 0.42f);
     protected virtual Vector3[] Sides => Standing;
     private static readonly Vector3[] Standing = StandingRoom.Round(1.55f, 3.5f);
+    public virtual Vector2 ViewOver => Vector2.Zero;            // how much further back and up the camera goes to see past it, m
     protected virtual (Vector3 At, Vector3 Size)[] Solids =>
     [
         (new(0f, 1.05f, -1.45f), new(0.95f, 1.2f, 2.1f)),       // boiler and engine

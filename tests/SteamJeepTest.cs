@@ -88,8 +88,8 @@ public partial class SteamJeepTest : OpenWorldProbe
         await Frames(5);
         Check("headlamps burn at night", model.FindChildren("*", "SpotLight3D", true, false).Cast<SpotLight3D>().All(l => l.Visible && l.LightEnergy > 1f));
 
-        // ---------- the winch: towards the cottage wall ----------
-        await At(new(96f, 0.1f, 186f), -Mathf.Pi * 0.5f);
+        // ---------- the winch: towards the workshop wall ----------
+        await At(new(96f, 0.1f, 190.3f), -Mathf.Pi * 0.5f);
         Check("finds a hold ahead", Car.Hook(), $"{Local(Car.HookedTo)}");
         float began = Local(Car.GlobalPosition).X, tight = 0f;
         GetTree().Root.GetCamera3D();

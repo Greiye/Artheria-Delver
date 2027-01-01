@@ -353,7 +353,7 @@ public partial class VehicleWorkshop : Node3D
             foreach (float z in new[] { -1.7f, 0f, 1.7f }) slat.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(0.13f, Slat - 0.06f, 0.1f) }, MaterialOverride = iron, Position = new(0f, 0f, z) });
             _slats.Add(slat);
         }
-        var door = new StaticBody3D { Name = "Door" };
+        var door = new AnimatableBody3D { Name = "Door" };       // one that moves: no winch hooks onto it
         AddChild(door);
         door.AddChild(_shut = new CollisionShape3D { Shape = new BoxShape3D { Size = new(0.24f, DoorHigh, DoorWide) }, Position = new(West + 0.1f, DoorHigh * 0.5f, Lane.Z) });
         Hang();

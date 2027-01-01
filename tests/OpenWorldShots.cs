@@ -268,8 +268,8 @@ public partial class OpenWorldShots : OpenWorldProbe
                 await Roll(0.6f);
                 break;
             case "winch":
-                World.Jeep.PutAt(World.At(96f, 0.1f, 186f), -Mathf.Pi * 0.5f);
-                await Put(99.6f, 186.3f, Mathf.Pi * 0.5f, 0.1f, 40);
+                World.Jeep.PutAt(World.At(95f, 0.1f, 190.3f), -Mathf.Pi * 0.5f);
+                await Put(98.6f, 190.6f, Mathf.Pi * 0.5f, 0.1f, 40);
                 void Nose() { Vector3 w = Local(World.Jeep.GlobalPosition); See(w + new Vector3(4.6f, 1.5f, 4.4f), w + new Vector3(2f, 1f, 0f)); }
                 await Roll(0.6f, Nose);
                 World.Jeep.Hook(); await Roll(1f, Nose);

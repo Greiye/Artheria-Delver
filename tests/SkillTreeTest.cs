@@ -142,7 +142,7 @@ public partial class SkillTreeTest : Node
         {
             var got = new CampaignSkills();
             got.Hand(ware.Class);
-            Check($"The {ware.Name} comes with its first steps", got.Skills.Count == 3 && got.Skills.All(k => k.Item1 == ware.Class), string.Join(", ", got.State.Owned.Select(id => SkillTreeData.Node(id).Name)));
+            Check($"The {ware.Name} comes with its first steps", got.Skills.Count == (ware.Class == "Taekwondo" ? 4 : 3) && got.Skills.All(k => k.Item1 == ware.Class), string.Join(", ", got.State.Owned.Select(id => SkillTreeData.Node(id).Name)));
         }
         Check("A milestone pays once", c.Reach("dealbreaker") != null && c.Reach("dealbreaker") == null && c.State.Points == 8);
         c = new();

@@ -10,6 +10,8 @@ shopkeeper: What weapon tonight? [#mood=pleased]
 - "The carved staff." => staff
 - "The spear." => spear
 - "The axe." => axe
+- "The gauntlets." => gauntlets
+- "The boots." => boots
 => END
 
 ~ another
@@ -19,6 +21,8 @@ shopkeeper: Looking is free. Which one? [#mood=neutral]
 - "The carved staff." => staff
 - "The spear." => spear
 - "The axe." => axe
+- "The gauntlets." => gauntlets
+- "The boots." => boots
 => END
 
 ~ longsword
@@ -88,6 +92,34 @@ shopkeeper: Axe. A Brawler's friend. Swing it, throw it, and when it's gone use 
 - "Show me another."
 	$> SetFlag("tried_other")
 	$> SetFlag("saw_axe")
+	=> another
+=> END
+
+~ gauntlets
+if HasFlag("tried_other")
+	shopkeeper: Nothing with a handle, then. I like you. [#mood=pleased, #show=gauntlets]
+shopkeeper: Steel gauntlets, up to the elbow. A Boxer's trade. Hold them up and a sword stops dead on them. An arrow won't. [#mood=neutral, #show=gauntlets]
+- "I'll take them." (50 gold) [if Gold >= 50 /]
+	shopkeeper: Keep your elbows in. The steel ends there. [#mood=pleased]
+	$> TakeGold(50)
+	$> Pick("gauntlets")
+- "Show me another."
+	$> SetFlag("tried_other")
+	$> SetFlag("saw_gauntlets")
+	=> another
+=> END
+
+~ boots
+if HasFlag("tried_other")
+	shopkeeper: You looked at your feet just now. Good instinct. [#mood=pleased, #show=boots]
+shopkeeper: Armored boots, steel down the shin. You'd fight the Taekwondo way, all legs. Raise a knee, pick your height, and kick. [#mood=thinking, #show=boots]
+- "I'll take them." (50 gold) [if Gold >= 50 /]
+	shopkeeper: Mind the cobbles. They're louder than they look. [#mood=pleased]
+	$> TakeGold(50)
+	$> Pick("boots")
+- "Show me another."
+	$> SetFlag("tried_other")
+	$> SetFlag("saw_boots")
 	=> another
 => END
 

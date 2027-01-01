@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using ParkourMovement;
 using ParkourClasses;
 
 // Tents: from the stall into the pack, where one may be pitched, the bed, sleeping until morning, packing up, and that the camp is kept.
@@ -8,6 +9,10 @@ using ParkourClasses;
 public partial class CampingTest : OpenWorldProbe
 {
     private Camp Camp => World.Camp;
+
+    // Most checks are about what stands afterwards, so they skip the work
+    private bool Pitch() { Camp.Pitch(); Camp.Work?.Skip(); return Camp.Standing != null; }
+    private bool PackUp() { bool did = Camp.PackUp(); Camp.Work?.Skip(); return did; }
 
     private async Task Put(float x, float z, float yaw = 0f, float y = 0.1f)
     {
@@ -31,6 +36,7 @@ public partial class CampingTest : OpenWorldProbe
         await Bed();
         await Kept();
         await Packing();
+        await ByHand();
         await Wagon();
         await Fight();
     }
@@ -55,7 +61,7 @@ public partial class CampingTest : OpenWorldProbe
         Camp.Begin(TentKind.Small);
         await Frames(3);
         Check("not in town", Camp.Trouble == "too close to town", Camp.Trouble);
-        Camp.Pitch();
+        Pitch();
         Check("so pressing there does nothing", Camp.Standing == null && Player.Has("tent_small"));
 
         await Put(121f, 200f, -Mathf.Pi / 2f);
@@ -88,6 +94,11 @@ public partial class CampingTest : OpenWorldProbe
         crate.QueueFree();
         await Frames(4);
         await Tap("interact");
+        Check("the player sets it up by hand", Camp.Busy && Player.ProcessMode == ProcessModeEnum.Disabled);
+        await Frames(30);
+        Press("interact");
+        await Frames(3);
+        Check("the button skips it", !Camp.Busy && Camp.Tent.Raised == 1f && Player.ProcessMode == ProcessModeEnum.Inherit && Player.Camera.Camera.Current);
         Check("the tent stands, and is out of the pack", Camp.Standing == TentKind.Small && !Player.Has("tent_small") && Camp.Pitching == null, $"{Camp.Standing?.Id} {Camp.Trouble}");
         Check("a second one is refused", Camp.Begin(TentKind.Traveller) != null && Camp.Pitching == null);
     }
@@ -120,6 +131,9 @@ public partial class CampingTest : OpenWorldProbe
         await By(use, Camp.Tent.GlobalBasis * new Vector3(0.9f, 0f, 0f));
         Check("without a bed there is no sleep", !Camp.Sleep() && Player.InteractPrompt.Contains("Lay out the bedroll"), Player.InteractPrompt);
         await Tap("interact");
+        Check("the bed is laid by hand, which takes its time", Camp.Busy && !Camp.Sleep());
+        await Until(() => !Camp.Busy, 15f);
+        await Frames(10);
         Check("the bedroll is laid out", Camp.HasBed && Player.InteractPrompt.Contains("Sleep until morning"), Player.InteractPrompt);
 
         World.Segment = Segment.Dusk;
@@ -156,16 +170,59 @@ public partial class CampingTest : OpenWorldProbe
         Check("not with a full pack", Camp.Standing == TentKind.Small);
         foreach (var bit in Player.Pack.All.Where(l => l.Id.StartsWith("full")).ToArray()) Player.Pack.Lift(bit.Id);
         await Tap("interact");
+        Camp.Work?.Skip();
         Check("back into the pack", Camp.Standing == null && Player.Has("tent_small"));
 
         await Field(TentKind.Traveller);
-        Camp.Pitch();
+        Pitch();
         Check("the traveller's tent comes without a bed the first time", Camp.Standing == TentKind.Traveller && !Camp.HasBed, Camp.Trouble);
-        Camp.PackUp();
+        PackUp();
+        await Field(TentKind.Small);
+        Pitch();
+        Check("the small one remembers its bed", Camp.Standing == TentKind.Small && Camp.HasBed, Camp.Trouble);
+        PackUp();
+    }
+
+    private static void Press(string action)
+    {
+        foreach (bool down in new[] { true, false }) Input.ParseInputEvent(new InputEventAction { Action = ButtonMap.Id(action), Pressed = down });
+    }
+
+    // Every part of the tent and the player, as text
+    private string Pose() => string.Join(" ", Camp.Tent.GetChildren().OfType<Node3D>().Select(n => $"{n.Visible}{n.Transform.Origin:0.00}{n.Transform.Basis.Scale:0.00}")) + $" {Player.GlobalPosition:0.0}";
+
+    // All of it once without skipping, and the same seen from its end when it is skipped
+    private async Task ByHand()
+    {
+        await Field(TentKind.Small);
+        Pitch();
+        await Frames(2);
+        string skipped = Pose();
+        PackUp();
         await Field(TentKind.Small);
         Camp.Pitch();
-        Check("the small one remembers its bed", Camp.Standing == TentKind.Small && Camp.HasBed, Camp.Trouble);
+        var seen = new System.Collections.Generic.List<string>();
+        float off = 0f;
+        string worst = "";
+        void Look()
+        {
+            if (Camp.Work is not { } work) return;
+            if (seen.LastOrDefault() != work.Step) seen.Add(work.Step);
+            if (work.Step is "walk" or "" || !work.Reached || work.HandsOff <= off) return;
+            (off, worst) = (work.HandsOff, $"{work.Step} at {work.Done:0.00}");
+        }
+        async Task Through() { seen.Clear(); off = 0f; for (int i = 0; i < 60 * 80 && Camp.Busy; i++) { Look(); await Frames(1); } }
+        await Through();
+        await Frames(2);
+        string[] steps = ["canvas", "pole", "pole", "pole", "raise", "peg", "peg", "peg", "peg", "bed"];
+        Check("canvas, poles, raising, pegs and bed, one after the other", seen.Where(s => s is not ("walk" or "")).SequenceEqual(steps), string.Join(" ", seen));
+        Check("with the hands on them", off < 0.2f, $"{off:0.00} m off, {worst}");
+        Check("it ends as it does when skipped", Pose() == skipped, string.Join(" | ", Pose().Split(" True").Zip(skipped.Split(" True")).Where(p => p.First != p.Second)));
+        Check("and the player can walk", await GoBy([Me + Vector3.Back * 2f], false, 0.5f, 4f), $"{Me}");
         Camp.PackUp();
+        await Through();
+        Check("packing is the same backward", seen.Where(s => s is not ("walk" or "")).SequenceEqual(steps.Reverse()) && off < 0.2f, $"{string.Join(" ", seen)}, {off:0.00} m off, {worst}");
+        Check("and the tent is in the pack", Camp.Standing == null && Player.Has("tent_small"));
     }
 
     // The guard of the camp on the cliff
@@ -202,11 +259,11 @@ public partial class CampingTest : OpenWorldProbe
             if (stood = Camp.Trouble == "") break;
             GD.Print($"      {x}, {z}: {Camp.Trouble}");
         }
-        Camp.Pitch();
+        Pitch();
         Check("beside it, it goes up", stood && Camp.Standing == TentKind.Great, Camp.Trouble);
         World.Wagon.GlobalPosition += Vector3.Right * 30f;
-        Check("and can't be packed up without it", !Camp.PackUp() && Camp.Standing == TentKind.Great);
+        Check("and can't be packed up without it", !PackUp() && Camp.Standing == TentKind.Great);
         World.Wagon.GlobalPosition -= Vector3.Right * 30f;
-        Check("only with it", Camp.PackUp() && Camp.Standing == null);
+        Check("only with it", PackUp() && Camp.Standing == null);
     }
 }

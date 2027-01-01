@@ -11,7 +11,7 @@ public partial class Camp : Node3D
     public const float WagonReach = 8f, FightReach = 40f;
     private const string Section = "camp";
     private const float Gap = 1.6f, Uneven = 0.35f, Room = 0.35f;      // to the door from the player; of the ground; clear around the tent, m
-    private const float Dark = 0.6f, Asleep = 0.7f;
+    private const float Dark = 0.6f, Asleep = 0.7f;      // s
 
     public OpenWorld World { get; init; }
     public TentKind Pitching { get; private set; }          // being placed now
@@ -19,9 +19,12 @@ public partial class Camp : Node3D
     public TentKind Standing => _tent?.Kind;
     public bool HasBed => _tent?.HasBed ?? false;
     public bool Sleeping { get; private set; }
+    public bool Busy => _work != null;                      // the player is setting it up, packing it or laying the bed
+    public CampWork Work => _work;
     public TentModel Tent => _tent;
 
     private TentModel _tent, _preview;
+    private CampWork _work;
     private bool _inside;
     private readonly HashSet<string> _furnished = new();    // tents whose bed goes up with them
     private DemoPlayer Player => World.Player;
@@ -67,6 +70,7 @@ public partial class Camp : Node3D
     // Null when it began, or what is in the way of it
     public string Begin(TentKind kind)
     {
+        if (Busy) return "busy";
         if (Standing != null) return Say($"Pack up the {Lower(Standing)} first");
         if (Player.Ride != null) return Say("Not while riding");
         Cancel();
@@ -133,7 +137,7 @@ public partial class Camp : Node3D
 
     public void Pitch()
     {
-        if (Pitching == null) return;
+        if (Pitching == null || Busy) return;
         Aim();
         if (Trouble != "") { Player.Flash($"Not here: {Trouble}"); return; }
         var (kind, at) = (Pitching, _preview.Transform);
@@ -142,6 +146,15 @@ public partial class Camp : Node3D
         Stand(kind, at);
         Player.HitSounds.Play("seize", _tent.GlobalPosition, 0f, 0.7f);
         Keep();
+        Do(CampWork.Job.Pitch);
+    }
+
+    // The player does it by hand, step by step. With a fight near there is no time for that, and it is done at once
+    private void Do(CampWork.Job job, Action then = null)
+    {
+        void Over() { _work = null; then?.Invoke(); }
+        AddChild(_work = new CampWork { Name = "Work", Player = Player, Tent = _tent, Doing = job, Then = Over, Hurry = InFight, Wagon = World.Wagon });
+        if (InFight()) _work.Skip();
     }
 
     // ---------- the tent ----------
@@ -150,34 +163,34 @@ public partial class Camp : Node3D
         AddChild(_tent = new TentModel { Name = "Tent", Kind = kind, Transform = at });
         _tent.HasBed = _furnished.Contains(kind.Id);
         _inside = false;
-        _tent.AddChild(new Interactable { Name = "BedUse", Position = kind.BedAt, AnchorHeight = 0.9f, Range = 2f, Enabled = () => _inside && !Sleeping, Act = UseBed,
+        _tent.AddChild(new Interactable { Name = "BedUse", Position = kind.BedAt, AnchorHeight = 0.9f, Range = 2f, Enabled = () => _inside && !Sleeping && !Busy, Act = UseBed,
             Prompt = () => !HasBed ? $"Lay out the {kind.BedName} to sleep here" : InFight() ? "Can't sleep: a fight is near" : "Sleep until morning" });
-        _tent.AddChild(new Interactable { Name = "PackUp", Position = new(kind.Floor.X * 0.5f, 0f, kind.Floor.Y * 0.5f), Range = 1.5f, Enabled = () => !_inside && Pitching == null, Act = () => PackUp(),
+        _tent.AddChild(new Interactable { Name = "PackUp", Position = new(kind.Floor.X * 0.5f, 0f, kind.Floor.Y * 0.5f), Range = 1.5f, Enabled = () => !_inside && Pitching == null && !Busy, Act = () => PackUp(),
             Prompt = () => $"Pack up the {Lower(kind)}" });
     }
 
     private void UseBed()
     {
+        if (Busy) return;
         if (HasBed) { Sleep(); return; }
         _tent.HasBed = true;
         _furnished.Add(Standing.Id);
         Player.HitSounds.Play("card_hand", _tent.GlobalPosition, -4f, 0.8f);
         Keep();
+        Do(CampWork.Job.Bed);
     }
 
     public bool PackUp()
     {
-        if (Standing is not { } kind) return false;
+        if (Busy || Standing is not { } kind) return false;
         if (kind.Pavilion ? World.Wagon.GlobalPosition.DistanceTo(_tent.GlobalPosition) > WagonReach + kind.Floor.Y * 0.5f : !Player.Pocket(PackKind.Named(kind.Id)))
         {
             Player.Flash(kind.Pavilion ? "Bring the wagon closer" : "No room in the pack");
             return false;
         }
         Unveil(false);
-        _tent.QueueFree();
-        _tent = null;
-        Player.Found($"{kind.Name} packed up");
-        Keep();
+        Player.HitSounds.Play("card_hand", _tent.GlobalPosition, 0f, 0.6f);
+        Do(CampWork.Job.Pack, () => { _tent.QueueFree(); _tent = null; Player.Found($"{kind.Name} packed up"); Keep(); });
         return true;
     }
 
@@ -198,7 +211,7 @@ public partial class Camp : Node3D
     public override void _PhysicsProcess(double delta)
     {
         foreach (var (id, roll) in _rolls) roll.Visible = !Player.Has(id) && Standing?.Id != id;
-        if (_tent != null) Unveil(Holds(Player.GlobalPosition));
+        if (_tent != null && !Busy) Unveil(Holds(Player.GlobalPosition));
         if (Pitching == null) return;
         if (Player.Ride != null || !Player.Classes.Self.IsAlive || (!Pitching.Pavilion && !Player.Has(Pitching.Id))) Cancel(); else Aim();
     }
@@ -214,7 +227,7 @@ public partial class Camp : Node3D
     // Health, stamina and wounds are made good, and it is morning. False when it can't be done here
     public bool Sleep()
     {
-        if (Sleeping || !HasBed) return false;
+        if (Sleeping || Busy || !HasBed) return false;
         if (InFight()) { Player.Flash("Can't sleep: a fight is near"); return false; }
         Sleeping = true;
         GetTree().Paused = true;

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -23,9 +22,9 @@ public partial class TentModel : Node3D
         _canvas[1] = Cloth(Kind.Trim);
         _canvas[2] = (StandardMaterial3D)GD.Load<StandardMaterial3D>(OpenWorld.Folder + "/textures/beam.tres").Duplicate();
         Canvas();
-        Poles();
+        Timber();
         if (Preview) return;
-        Box(new(0f, 0.01f, 0f), new(Kind.Floor.X - 0.05f, 0.02f, Kind.Floor.Y - 0.05f), Wood("earth"));
+        _floor = Box(new(0f, 0.01f, 0f), new(Kind.Floor.X - 0.05f, 0.02f, Kind.Floor.Y - 0.05f), Wood("earth"));
         Walls();
     }
 
@@ -48,6 +47,77 @@ public partial class TentModel : Node3D
             cloth.Transparency = on ? BaseMaterial3D.TransparencyEnum.Alpha : BaseMaterial3D.TransparencyEnum.Disabled;
             cloth.AlbedoColor = cloth.AlbedoColor with { A = on ? Seen : 1f };
         }
+    }
+
+    // ---------- setting up and packing ----------
+    // How far each part is, 0 to 1. All at 1 is the tent as it stands. CampWork moves them
+    private sealed record Part(Node3D Node, Transform3D Rest);
+    private sealed record Peg(Vector3 At, MeshInstance3D Rope, Part Pin);
+    private readonly List<(Vector3 Foot, List<Part> Parts)> _poles = new();
+    private readonly List<Peg> _pegs = new();
+    private MeshInstance3D _floor, _ridge;
+    private Node3D _roll;
+    private float _unrolled = 1f, _raised = 1f;
+
+    public int Poles => _poles.Count;
+    public int Pegs => _pegs.Count;
+    public Vector3 PoleFoot(int i) => _poles[i].Foot;
+    public Vector3 PegAt(int i) => _pegs[i].At;
+    public static float Lies(Vector3 foot) => foot.Z > 0.1f ? -1f : 1f;        // which way along Z a pole lies before it is raised
+
+    // The canvas on the ground, from the door to the back
+    public float Unrolled
+    {
+        get => _unrolled;
+        set
+        {
+            _unrolled = value;
+            if (value < 1f && _roll == null) AddChild(_roll = Rolled(Kind));
+            if (value >= 1f) { _roll?.QueueFree(); _roll = null; }
+            if (_roll != null) (_roll.Position, _roll.Scale) = (new(0f, RollSize, RollAt), new Vector3(1f, 1f - 0.6f * value, 1f - 0.6f * value));
+            foreach (var (_, parts) in _poles) foreach (var part in parts) part.Node.Visible = value >= 1f;
+            if (_ridge != null) _ridge.Visible = value >= 1f;
+            Spread();
+        }
+    }
+    public float RollAt => Kind.Floor.Y * (0.5f - _unrolled);
+    public float RollSize => (Kind == TentKind.Small ? 0.24f : 0.3f) * (1f - 0.6f * _unrolled);
+
+    // The canvas from flat on the ground to its full height
+    public float Raised { get => _raised; set { _raised = value; Spread(); } }
+
+    private void Spread()
+    {
+        float deep = Mathf.Max(_unrolled, 0.001f);
+        Vector3 front = Vector3.Back * Kind.Floor.Y * 0.5f * (1f - deep);
+        foreach (string name in new[] { "Canvas0", "Canvas1" })
+            if (GetNodeOrNull<Node3D>(name) is { } cloth) (cloth.Scale, cloth.Position) = (new(1f, Mathf.Lerp(0.02f, 1f, _raised), deep), front + Vector3.Up * 0.03f * (1f - _raised));
+        (_floor.Scale, _floor.Position) = (new(1f, 1f, deep), front + Vector3.Up * 0.01f);
+        if (_ridge != null) _ridge.Position = _ridge.Position with { Y = Mathf.Lerp(0.08f, Kind.Top, _raised) };
+    }
+
+    // A pole from lying to upright, turning about its foot
+    public void SetPole(int i, float up)
+    {
+        var (foot, parts) = _poles[i];
+        var turn = new Transform3D(Basis.Identity, foot) * new Transform3D(new Basis(Vector3.Right, Lies(foot) * Mathf.DegToRad(88f) * (1f - up)), Vector3.Zero) * new Transform3D(Basis.Identity, -foot);
+        foreach (var part in parts) part.Node.Transform = turn * part.Rest;
+    }
+
+    // A peg from standing in the hole to driven in. Its rope is there with it
+    public void SetPeg(int i, float driven)
+    {
+        var peg = _pegs[i];
+        peg.Rope.Visible = peg.Pin.Node.Visible = driven > 0f;
+        peg.Pin.Node.Transform = peg.Pin.Rest.Translated(Vector3.Up * 0.16f * (1f - driven));
+    }
+
+    public void SetBed(float laid)
+    {
+        if (_bed == null) return;
+        _bed.Visible = laid > 0f;
+        float deep = Mathf.Max(laid, 0.02f);
+        (_bed.Scale, _bed.Position) = (new(1f, Kind.BedName == "bedroll" ? 1f : deep, deep), Kind.BedAt + Vector3.Forward * Kind.BedSize.Y * 0.5f * (1f - deep));
     }
 
     // ---------- the canvas ----------
@@ -134,38 +204,43 @@ public partial class TentModel : Node3D
         }
     }
 
-    private void Poles()
+    private void Timber()
     {
         float x = Kind.Floor.X * 0.5f, z = Kind.Floor.Y * 0.5f;
         Material beam = Preview ? _glass : _canvas[2];
+        void Upright(Vector3 foot, float tall, float thick) => _poles.Add((foot, [Kept(Pole(foot, foot + Vector3.Up * tall, thick, beam))]));
         if (Kind.Pavilion)
         {
-            Pole(Vector3.Zero, Vector3.Up * (Kind.Top + 0.7f), 0.07f, beam);
-            foreach (float side in new[] { -1f, 1f }) foreach (float end in new[] { -1f, 1f }) Pole(new(side * x, 0f, end * z), new(side * x, Kind.Wall, end * z), 0.05f, beam);
-            var flag = new PrismMesh { Size = new(0.45f, 0.8f, 0.02f) };
-            AddChild(new MeshInstance3D { Mesh = flag, MaterialOverride = Preview ? _glass : _canvas[1], Position = new(0.42f, Kind.Top + 0.45f, 0f), RotationDegrees = new(0f, 0f, -90f) });
+            Upright(Vector3.Zero, Kind.Top + 0.7f, 0.07f);
+            foreach (float side in new[] { -1f, 1f }) foreach (float end in new[] { -1f, 1f }) Upright(new(side * x, 0f, end * z), Kind.Wall, 0.05f);
+            var flag = new MeshInstance3D { Mesh = new PrismMesh { Size = new(0.45f, 0.8f, 0.02f) }, MaterialOverride = Preview ? _glass : _canvas[1], Position = new(0.42f, Kind.Top + 0.45f, 0f), RotationDegrees = new(0f, 0f, -90f) };
+            AddChild(flag);
+            _poles[0].Parts.Add(Kept(flag));
         }
         else
         {
-            Pole(new(0f, Kind.Top, z + 0.25f), new(0f, Kind.Top, -z - 0.25f), 0.035f, beam);
-            foreach (float side in new[] { -1f, 1f }) Pole(new(side * Kind.Door * 0.5f, 0f, z), new(side * Kind.Door * 0.5f, Kind.HeightAt(Kind.Door * 0.5f), z), 0.03f, beam);
-            Pole(new(0f, 0f, -z), new(0f, Kind.Top, -z), 0.035f, beam);
+            _ridge = Pole(new(0f, Kind.Top, z + 0.25f), new(0f, Kind.Top, -z - 0.25f), 0.035f, beam);
+            foreach (float side in new[] { -1f, 1f }) Upright(new(side * Kind.Door * 0.5f, 0f, z), Kind.HeightAt(Kind.Door * 0.5f), 0.03f);
+            Upright(new(0f, 0f, -z), Kind.Top, 0.035f);
         }
-        // Ropes and pegs
-        foreach (float side in new[] { -1f, 1f })
-            foreach (float end in new[] { -1f, 1f })
-            {
-                Vector3 peg = new(side * (x + 0.7f), 0f, end * (z + 0.3f));
-                Pole(new(side * x, Kind.Wall, end * z), peg, 0.012f, Wood("cloth_gold"));
-                Pole(peg - new Vector3(0f, 0.05f, 0f), peg + new Vector3(side * 0.05f, 0.18f, 0f), 0.025f, beam);
-            }
+        // Ropes and pegs, round the tent from the right of the door
+        foreach (var (side, end) in new[] { (1f, 1f), (1f, -1f), (-1f, -1f), (-1f, 1f) })
+        {
+            Vector3 peg = new(side * (x + 0.7f), 0f, end * (z + 0.3f));
+            var rope = Pole(new(side * x, Kind.Wall, end * z), peg, 0.012f, Wood("cloth_gold"));
+            _pegs.Add(new(peg, rope, Kept(Pole(peg - new Vector3(0f, 0.05f, 0f), peg + new Vector3(side * 0.05f, 0.18f, 0f), 0.025f, beam))));
+        }
     }
 
-    private void Pole(Vector3 from, Vector3 to, float thick, Material of)
+    private static Part Kept(Node3D node) => new(node, node.Transform);
+
+    private MeshInstance3D Pole(Vector3 from, Vector3 to, float thick, Material of)
     {
         Vector3 way = to - from;
         var turn = Mathf.Abs(way.Normalized().Dot(Vector3.Up)) > 0.999f ? Basis.Identity : new Basis(new Quaternion(Vector3.Up, way.Normalized()));
-        AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = thick, BottomRadius = thick, Height = way.Length(), RadialSegments = 6, Rings = 0 }, MaterialOverride = of, Transform = new(turn, (from + to) * 0.5f) });
+        var pole = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = thick, BottomRadius = thick, Height = way.Length(), RadialSegments = 6, Rings = 0 }, MaterialOverride = of, Transform = new(turn, (from + to) * 0.5f) };
+        AddChild(pole);
+        return pole;
     }
 
     private MeshInstance3D Box(Vector3 at, Vector3 size, Material of, Node3D on = null)

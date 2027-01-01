@@ -19,7 +19,7 @@ public partial class SoldierAnimator : Node
     private Skeleton3D _skeleton;
 
     // The rate at which a gait's feet keep pace with the ground
-    private float Pace(string gait, float speed) => _gaits[gait] > 0f ? speed / (_gaits[gait] * _skeleton.GlobalBasis.Scale.X) : 1f;
+    public float Pace(string gait, float speed) => _gaits[gait] > 0f ? speed / (_gaits[gait] * _skeleton.GlobalBasis.Scale.X) : 1f;
 
     public bool IsTurningInPlace => _feet.IsTurning;
 

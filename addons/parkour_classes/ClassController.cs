@@ -88,7 +88,7 @@ public partial class ClassController : Node
     // An attack out of a wall run, a slide, a hang
     public bool CanActMoving => TriggersLive && !Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && Disarmed <= 0f;
 
-    public bool BlocksJump => Self.Stunned > 0f || Self.Crawling || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || Sword.Other != null || (Kit?.BlocksJump ?? false) || (Pad == null && FacesView);      // the player doesn't hop about in a fight
+    public bool BlocksJump => Self.Stunned > 0f || Self.Crawling || Self.Rooted > 0f || Self.Wounds.LegsHurt == 2 || Self.HeldBy != null || Sword.Other != null || BladeHeld || (Kit?.BlocksJump ?? false) || (Pad == null && FacesView);      // the player doesn't hop about in a fight
     public float MoveScale => !Able ? 0f : Self.Wading * (Kit == null ? (Shover?.MoveScale ?? 1f) * Self.HurtPace
         : Self.Pace * (Shover?.MoveScale ?? 1f) * Kit.Definition.SpeedScale * (InCombat ? Kit.MoveScale : 1f) * (Avoiding != Avoid.None ? 0f : Striker.IsBusy && !Striker.HasLanded && CombatTempo.Weight > 0f ? CombatControls.RootScale : Striker.IsBusy || _recover > 0f ? CombatControls.RecoverScale : 1f) * (Self.Guarding ? 0.5f : 1f) * SwordPace * (LimbsBusy ? CombatControls.RecoverScale : 1f));
 
@@ -241,7 +241,8 @@ public partial class ClassController : Node
 
         if (Kit.NonCombat) { if (InCombat) StandDown(); }
         else if (AtPeace && !InCombat) { }
-        else if (Pad == null && Input.IsActionJustPressed(ButtonMap.Id(LockAction))) ToggleLock();
+        else if (Pad == null && Input.IsActionJustPressed(ButtonMap.Id(LockAction))) { if (!BladeHeld) ToggleLock(); }       // a thumb on the stick presses it by accident
+        else if (Shares && DrawsAndActs(PadSlot.LT) && SteerPressed && !ParkourPressed()) Draw();
         else if (Pad == null && Array.Exists(Kit.Actions, a => DrawsAndActs(a.Slot) && Input.IsActionJustPressed(a.Name)) && !ParkourPressed()) Draw();
         if (InCombat)
         {
@@ -262,13 +263,14 @@ public partial class ClassController : Node
         TickAvoid(dt);
         TickBlade(dt);
         TickContext(dt);
+        TickShared(dt, wishDir);
         ReadFighting();
         Kit.Advance(dt);
         string slide = SlideButton();
         if (slide != null) { ForgetButton(PadSlot.RB); Striker.Cancel(); Self.Guarding = false; }
         Leap(dt);
         if (Kit.NonCombat) Kit.Roam(dt, wishDir);
-        else if (InCombat && !Duck()) Kit.Tick(dt, wishDir);
+        else if (InCombat && ((Shares && slide != null) || !Duck())) Kit.Tick(dt, wishDir);
         TickOwnMoves(dt);
         Self.HeadShift = (Kit.Lean + AvoidLean + HeldLean + LimbLean + BladeLean).Head(Self.Facing);
         TickSword(dt);
@@ -312,7 +314,8 @@ public partial class ClassController : Node
     {
         // Player boxer: RB is head movement only, never a slide.
         if (Kit is BoxerKit { FullSpectrumHost: true }) return null;
-        if (!CanDodge || Kit.Performing || !Sprinting || !Self.Body.IsOnFloor() || !(Motor.Row.Has(Maneuver.Slide) || Motor.AlsoAllow.Contains(Maneuver.Slide))) return null;
+        if (BladeHeld || !CanDodge || Kit.Performing || !Sprinting || !Self.Body.IsOnFloor() || !(Motor.Row.Has(Maneuver.Slide) || Motor.AlsoAllow.Contains(Maneuver.Slide))) return null;
+        if (Shares) return Input.IsActionJustPressed(PadLayout.ActionOf(PadSlot.A)) && (Self.Body.Velocity with { Y = 0f }).Length() >= Motor.ScaleGroundSpeed(Motor.SlideMinSpeed) ? PadLayout.ActionOf(PadSlot.A) : null;     // RB is a step or a roll there
         return Kit.ActionOn(PadSlot.RB) is { } dodge && IsJustPressed(dodge) && (Self.Body.Velocity with { Y = 0f }).Length() >= Motor.ScaleGroundSpeed(Motor.SlideMinSpeed) ? dodge : null;
     }
 

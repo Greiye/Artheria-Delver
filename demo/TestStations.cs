@@ -81,7 +81,7 @@ public partial class TestStations : Node3D
         new("Clumsy running", "Rating 1: run or sprint and try to stay up", 1, new(-10f, 0.1f, 32f), -Mathf.Pi / 2f),
         new("Clumsy landing", "Rating 1: step off the edge", 1, new(-16f, 4.1f, -14f), Mathf.Pi / 2f),
         new("Class arena", "Pick a class in the pause menu, then lock on with {shared_lock}. One of them walks about, one has a knife the Grappler can take", 8, DemoPlayer.Arena, 0f),
-        new("Sword yard", "With any class, {shared_sword} draws the sword. Hold {sword_steer} and the right stick or the mouse steers the blade, {sword_swing} swings from there. The post attacks from every side, the lamp shows which", 8, DemoPlayer.SwordYard, 0f),
+        new("Sword yard", "With any class, {shared_sword} draws the sword. Hold {sword_steer} and the right stick or the mouse steers the blade, {sword_strike} swings from there, harder if you keep it down. The post attacks from every side, the lamp shows which", 8, DemoPlayer.SwordYard, 0f),
         new("Enemies that fight", "They chase, attack, block and dodge with classes of their own. Pick a class yourself, then lock on with {shared_lock}. The pause menu has their switches", 8, DemoPlayer.FoeArena, 0f),
         new("Dojo: summon enemy / ally", "Stand at a button and press {interact}: one fighter of your current class, 8 per side, 10 minutes each. Lever sets summoned enemies passive", 8, Dojo.Center + new Vector3(0f, 0f, 13.5f), 0f),
         new("Stick speed test", "Press {interact} at the stand: how fast your thumb plays the Bard's wheel, and how late your TV and pad are", 8, StickStand + new Vector3(0f, 0.1f, 1.7f), 0f),

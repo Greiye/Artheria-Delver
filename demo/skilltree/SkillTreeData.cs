@@ -100,8 +100,8 @@ public static class SkillTreeData
 
     // The middle of the wheel, and of every fight: steering the blow. Known from the start and never locked, whatever else is
     public static readonly DisciplineDef Core = new("Directional attack", "Combat", "nobody", [new("Core.Steer", "Directional attack", NodeKind.Root, "Directional attack",
-        $"Draw your weapon with {{{ClassController.SwordAction}}}. Hold {{{ClassController.SteerAction}}} and push the right stick, or move the mouse, to where the blow should start. {{{ClassController.SwingAction}}} swings from there, and a blade held in the way of theirs blocks."
-        + "\nBoxer: the right stick throws the punch. Taekwondo: it raises the knee, {class_rt} kicks.", [])]);
+        $"Draw your weapon with {{{ClassController.SwordAction}}}. Hold {{{ClassController.SteerAction}}} and push the right stick, or move the mouse, to where the blow should start. {{{ClassController.StrikeAction}}} swings from there, harder if you keep it down, and a blade held in the way of theirs blocks."
+        + "\nFists and kicks are aimed the same way, with no weapon drawn.", [])]);
 
     // The body itself, for every class
     public static readonly (string Name, string Text)[] Stats =

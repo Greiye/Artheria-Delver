@@ -9,6 +9,7 @@ namespace ParkourClasses;
 // Every move is on its own: a method, its cooldown and its reason for not working. All they share is where the shield is.
 public class ShieldbearerKit : ClassKit
 {
+    public override string SteersWith => ParkourWeapons.WeaponFamiliarity.Sword;
     public override ClassDefinition Definition { get; } = new("Shieldbearer", 8, 1f, MoveSet.All, [], 125f, 1.35f)
     {
         Shirt = new(0.62f, 0.95f, 0.78f),

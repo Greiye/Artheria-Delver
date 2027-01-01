@@ -147,6 +147,7 @@ public partial class Sword : Node
         Fighter.Coming = from == Vector2.Zero || Mathf.Abs(from.Y) > Mathf.Abs(from.X) ? (Low ? StrikeHeight.Low : StrikeHeight.Middle, false) : (Low ? StrikeHeight.Low : StrikeHeight.High, true);
         if (work.Coming is { } coming) Fighter.Coming = coming;
         _queued = _hurt = _committed = false;
+        _mayGrow = Pressing && (work == Plain || work.Grows) && from != Vector2.Zero;
         _struck.Clear(); _slipped = false;
         _start = Pose;
         Enter(SwordState.WindUp, WindUpNow * _pace);
@@ -211,6 +212,7 @@ public partial class Sword : Node
         if (_bind != null) { Hold(dt); return; }
 
         _time += dt;
+        if (State == SwordState.WindUp) Grow(dt);
         float t = Mathf.Clamp(_time / Mathf.Max(_length, 0.001f), 0f, 1f);
         float blowIn = State == SwordState.WindUp ? _length - _time + SwingNow * _pace * 0.4f : 0f;
         if (blowIn > 0f || Pair is not { State: SwordState.WindUp }) Fighter.BlowIn = blowIn;

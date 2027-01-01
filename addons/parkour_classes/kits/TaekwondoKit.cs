@@ -6,6 +6,7 @@ namespace ParkourClasses;
 // faster, but there is no slipping or parrying on one foot and any blow puts them on the floor. The big ones come out of a full turn.
 public partial class TaekwondoKit : MonkKit
 {
+    public override SteeredWeapon SteersBody => Legs;
     public override ClassDefinition Definition { get; } = Body("Taekwondo", 13, new(0.93f, 0.93f, 0.93f));
 
     private static readonly Strike

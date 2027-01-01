@@ -47,7 +47,7 @@ public partial class ClassController
         bool pressed = Pad == null ? Input.IsActionJustPressed(button) : Pad.IsPressed(ContextSlot), held = Pad == null ? Input.IsActionPressed(button) : Pad.IsHeld(ContextSlot);
         if (!held && !pressed) ContextTakes = false;
         Context = null;
-        if (!InCombat || !Able || Limp || Kit.Performing || Kit.TakesOver(ContextSlot)) { _wanted = null; return; }
+        if (!InCombat || !Able || Limp || Kit.Performing || BladeHeld || Kit.TakesOver(ContextSlot)) { _wanted = null; return; }
         if (_wanted != null)
         {
             if (CanAct || CanActMoving) { var move = _wanted; _wanted = null; move.Do(); return; }

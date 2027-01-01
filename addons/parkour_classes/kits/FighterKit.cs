@@ -7,6 +7,7 @@ namespace ParkourClasses;
 // Strong, simple melee with a knife in hand. Tap X to chain, hold RT for skills, one of which throws the knife; hold LT to guard.
 public class FighterKit : ClassKit
 {
+    public override string SteersWith => ParkourWeapons.WeaponFamiliarity.Sword;
     public override bool Pierces => true;
     public override ClassDefinition Definition { get; } = new("Fighter", 9, 1f, MoveSet.Climbing | MoveSet.Parkour, [], 130f, 1.2f)
     {
@@ -94,7 +95,7 @@ public class FighterKit : ClassKit
     }
 
     // Both knives may be thrown away
-    internal protected override bool TakesOver(PadSlot slot) => (Palette && slot is (PadSlot.X or PadSlot.Y or PadSlot.B or PadSlot.LB)) || base.TakesOver(slot);
+    internal protected override bool TakesOver(PadSlot slot) => (Palette && (slot == PadSlot.LB || (!Host.Shares && slot is PadSlot.X or PadSlot.Y or PadSlot.B))) || base.TakesOver(slot);
     public override string WeaponInHand => Weapons is { Knives: 0 } ? Fists : Weapons?.IdOf(ParkourWeapons.Weapon.Knife) ?? Knife;
 
     public override void Enter() { _chain = 0; Weapons?.Draw(ParkourWeapons.Weapon.Knife); }

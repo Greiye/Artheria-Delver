@@ -24,7 +24,7 @@ public sealed class GlovePath : SteerPath
     public static GlovePath Of(PunchKind punch, bool low) => (low ? Low : High)[(int)punch];
 
     // The spot on the stick that goes with it, as a steered weapon has them
-    public static Vector2 From(PunchKind punch) => punch switch { PunchKind.Hook or PunchKind.Overhand or PunchKind.Haymaker => Vector2.Right, PunchKind.Uppercut or PunchKind.Hookercut => new Vector2(0f, -1f), _ => Vector2.Zero };
+    public static Vector2 From(PunchKind punch) => punch switch { PunchKind.Hook or PunchKind.Haymaker => Vector2.Right, PunchKind.Overhand => new Vector2(0f, 1f), PunchKind.Uppercut or PunchKind.Hookercut => new Vector2(0f, -1f), _ => Vector2.Zero };
 
     private static Transform3D Arm(Vector3 fist, Vector3 way) => new(Basis.LookingAt(way.Normalized(), Mathf.Abs(way.Normalized().Y) > 0.95f ? Vector3.Back : Vector3.Up), fist);
 
@@ -47,7 +47,14 @@ public sealed class GlovePath : SteerPath
         float ease = Mathf.SmoothStep(0f, 1f, t);
         switch (_punch)
         {
-            case PunchKind.Hook or PunchKind.Overhand or PunchKind.Haymaker:
+            case PunchKind.Overhand:
+            {
+                // Up beside the head, over the top of a guard and down
+                Vector3 up = new(0.24f, 1.74f, -0.02f), over = new(0.16f, 2.02f, -0.62f), down = new(0f, _height - 0.04f, -0.9f);
+                Vector3 fist = up.Lerp(over, ease).Lerp(over.Lerp(down, ease), ease);
+                return Arm(fist, new Vector3(-0.1f, 0.7f, -0.6f).Lerp(new(-0.1f, -0.45f, -0.9f), ease));
+            }
+            case PunchKind.Hook or PunchKind.Haymaker:
             {
                 // Round the body, elbow bent, from beside the shoulder to past the middle
                 float angle = Mathf.DegToRad(Mathf.Lerp(88f, -38f, ease));

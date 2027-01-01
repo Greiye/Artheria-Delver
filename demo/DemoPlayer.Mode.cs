@@ -84,6 +84,7 @@ public partial class DemoPlayer
         bool heal = Input.IsActionPressed(ButtonMap.Id(HealAction)), other = Input.IsActionPressed(ButtonMap.Id("freerun"));
         bool pressed = heal && !_healWas, together = other && !_otherWas;
         (_healWas, _otherWas) = (heal, other);
+        if (Classes.BladeHeld) { _healShared = false; return; }
         if (pressed)
         {
             _healShared = together;

@@ -566,7 +566,7 @@ public partial class DelveIntro : Node3D
                 break;
             case Beat.WaveOne:
                 Hunt(dt);
-                Task($"First wave, {Left} left. {{shared_lock}} locks on. {Player.LearnedTip() ?? Bought.Tip(Player.Classes)}");
+                Task($"First wave, {Left} left. {{shared_lock}} locks on. {Player.LearnedTip() ?? (Player.Classes.Shares ? Player.SharedTip() : Bought.Tip(Player.Classes))}");
                 if (Left <= 1) CallForHelp();
                 break;
             case Beat.Call:

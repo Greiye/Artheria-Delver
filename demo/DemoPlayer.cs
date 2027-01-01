@@ -630,7 +630,7 @@ public partial class DemoPlayer : CharacterBody3D
         }
         else if (ButtonMap.Hit(e, "camera_view")) NextView();
         else if (ButtonMap.Hit(e, "reset")) Respawn();
-        if (ButtonMap.Hit(e, "sprint_toggle") && !Classes.ClaimsSprint) _sprintToggled = !_sprintToggled;
+        if (ButtonMap.Hit(e, "sprint_toggle") && !Classes.ClaimsSprint && !Classes.BladeHeld) _sprintToggled = !_sprintToggled;
     }
 
     private void NextView()
@@ -686,6 +686,7 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.StickPush = input.Length();
         TickInteract();
         if (Aside) { Classes.UnmuteAll(); return; }     // got on something, or opened a book
+        Classes.OnKeys = !_usingPad;
         Classes.Tick(dt, wishDir);
         FinishInteract();
         Motor.MustCrawl = Classes.Self.Crawling;
@@ -764,12 +765,12 @@ public partial class DemoPlayer : CharacterBody3D
         if (!step.TookOver)
         {
             v = step.Velocity;
-            bool classLeap = WipVelocity == null && Classes.TakeLeap();
+            bool classLeap = WipVelocity == null && Classes.TakeLeap(), hop = Classes.TakeHop(out float hopSpeed) && WipVelocity == null;
             bool plyo = WipVelocity == null && step.PlyoJump && !classLeap && !Classes.BlocksJump && !(Weapons.IsAiming && IsOnFloor());
             if (plyo) v += step.PlyoForwardImpulse;
-            if (WipVelocity == null && (plyo || classLeap || (step.Jump && !Classes.BlocksJump && !(Weapons.IsAiming && IsOnFloor()))))
+            if (WipVelocity == null && (plyo || classLeap || hop || (step.Jump && !Classes.BlocksJump && !(Weapons.IsAiming && IsOnFloor()))))
             {
-                v.Y = JumpVelocity * (plyo ? step.PlyoChargeScale : Motor.JumpScale());
+                v.Y = JumpVelocity * (plyo ? step.PlyoChargeScale : Motor.JumpScale() * (hop ? hopSpeed : 1f));
                 Jumped?.Invoke();
             }
             Velocity = v;
@@ -797,7 +798,7 @@ public partial class DemoPlayer : CharacterBody3D
         // Boxer in combat: the right stick is punches/head/guard, never
         // the camera (Michael, 2026-12-26). Locked on, the camera stays
         // framed on the enemy; RS up/down must not pitch it away.
-        bool boxerCombat = Classes.InCombat && Classes.Kit is ParkourClasses.BoxerKit;
+        bool boxerCombat = Classes.InCombat && Classes.Kit is ParkourClasses.BoxerKit && !Classes.Shares;
         Camera.LevelHorizon = Classes.FacesTarget;
         bool stickAvailable = !Classes.TakesLook && !Classes.Steering && !Wheel.IsOpen && !boxerCombat && !WipSuppressLook;
         bool dpadClaimed = Classes.Kit is ParkourClasses.BardKit { Playing: true };

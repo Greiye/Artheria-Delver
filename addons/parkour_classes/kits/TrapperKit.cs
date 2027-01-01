@@ -9,6 +9,7 @@ namespace ParkourClasses;
 // Fights with the ground, and with the walls and ledges: a trap goes on whatever is being climbed. Traps that catch the same foe in a row hurt more.
 public class TrapperKit : ClassKit
 {
+    public override string SteersWith => ParkourWeapons.WeaponFamiliarity.Axe;
     public override bool Pierces => true;
     public override ClassDefinition Definition { get; } = new("Trapper", 10, 1f, MoveSet.All, [], 100f) { Shirt = new(0.42f, 0.26f, 0.13f) };
 

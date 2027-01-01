@@ -9,6 +9,7 @@ namespace ParkourClasses;
 // Bare-handed it is the walls, the tables and other people: everything it does sends someone into something.
 public partial class BrawlerKit : ClassKit
 {
+    public override SteeredWeapon SteersBody => GlovePath.Kind;
     public override ClassDefinition Definition { get; } = new("Brawler", 9, 1f, MoveSet.Climbing | MoveSet.Parkour, [], 120f, 1.2f)
         { Shirt = new(0.24f, 0.3f, 0.03f), Learns = new() { [WeaponFamily.Unarmed] = 1.5f } };
 

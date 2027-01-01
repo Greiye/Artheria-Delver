@@ -57,6 +57,17 @@ public static class PadPages
     private static PadPage FightingButtons()
     {
         string rt = PadLayout.Name(PadSlot.RT, true);
+        if (ClassController.SharedControls)
+        {
+            string lt = PadLayout.Name(PadSlot.LT, true);
+            return new("Fighting", $"The same for every fighting class, once weapons are out. Every blow is aimed: no button strikes by itself. Guns, bows, spells, grabs and throws are on the class's own page.",
+            [
+                PadLayer.Of("", "Weapons out", (PadSlot.LT, "Hold: steer the weapon, fists or kicks. Aim, draw or cast, for whoever does"), (PadSlot.RB, ClassController.FeetText), (PadSlot.A, "Duck. At a sprint: slide"), (PadSlot.LB, "The class's own tool, grab or stance"))
+                    .With(PadPart.LeftStick, "Move, aim steps and throws").With(PadPart.RightStick, "Look. Nudge: body part, flick: target"),
+                PadLayer.Of($"+{lt}", $"while {lt} is held. Nothing else but the feet", (PadSlot.RT, "Strike from there: a swing, hook or roundhouse. In the middle: thrust, jab or front kick. Held: slower and harder"), (PadSlot.RB, ClassController.FeetText))
+                    .With(PadPart.RightStick, "Where the blow starts. Held there it blocks"),
+            ]);
+        }
         return new("Fighting layout", $"The same buttons for every fighting class, once weapons are out. {MoveList.ButtonFor("freerun", true)} tapped changes to the class's own specialized buttons and back, and each class remembers. A class's page says what they do in it.",
         [
             PadLayer.Of("", "Weapons out", (PadSlot.X, "Light attack"), (PadSlot.Y, "Heavy attack"), (PadSlot.B, "Shove or kick: makes space"), (PadSlot.A, "Duck"), (PadSlot.LT, "Guard (hold). Aim or draw, for whoever shoots"),
@@ -68,12 +79,12 @@ public static class PadPages
     private static PadPage Swordplay()
     {
         ClassController.BindSword();
-        return new("Sword", $"For any class, and for every weapon held like it: dagger, twin daggers, axe, mace, hammer, stick, staff, spear, warhammer, halberd. While it is out it has {PadLayout.Name(PadSlot.LT, true)} and {PadLayout.Name(PadSlot.X, true)}, and the class keeps the rest.",
+        return new("Sword", $"For any class, and for every weapon held like it: dagger, twin daggers, axe, mace, hammer, stick, staff, spear, warhammer, halberd. Hold {PadLayout.Name(PadSlot.LT, true)} to steer it: until you let go, {PadLayout.Name(PadSlot.RT, true)} and the two sticks are the only other controls, in every class and layout. With {PadLayout.Name(PadSlot.LT, true)} up the class has its moves back, except on {PadLayout.Name(PadSlot.RT, true)}.",
         [
             PadLayer.Bound("", "Sword drawn", ("forward", "Move"), ("look_up", "Look"), (ClassController.SwordAction, "Tap: draw the sword, or go back to the class's own weapons. Hold: pick another weapon, steered the same way"),
-                (ClassController.SteerAction, "Hold: steer the blade"), (ClassController.SwingAction, "Swing down from the right")),
-            PadLayer.Bound("Steer", "holding {sword_steer}", ("look_up", "Put the blade anywhere. In the way it blocks, moving into a cut it parries, near the hilt it catches"), (ClassController.SwingAction, "Swing from there. In the middle: thrust")),
-            PadLayer.Bound("Twin", "a dagger in each hand", ("look_up", "Right half: the right dagger. Left half: the left one. The other keeps its guard"), (ClassController.SwingAction, "The steered one cuts. In the middle they thrust in turn")),
+                (ClassController.SteerAction, "Hold: steer the blade")),
+            PadLayer.Bound("Steer", "holding {sword_steer}", ("look_up", "Put the blade anywhere. In the way it blocks, moving into a cut it parries, near the hilt it catches"), (ClassController.StrikeAction, "Swing from there, held: slower and much harder. In the middle: thrust")),
+            PadLayer.Bound("Twin", "a dagger in each hand", ("look_up", "Right half: the right dagger. Left half: the left one. The other keeps its guard"), (ClassController.StrikeAction, "The steered one cuts. In the middle they thrust in turn")),
             PadLayer.Bound("Bound", "blades locked or caught", (ClassController.SwingAction, "Mash: push, or pull free"), (ClassController.BreakAction, "Shove free, or disarm a caught blade")),
         ]);
     }

@@ -16,6 +16,8 @@ public partial class ClassController
     public float Threw { get; private set; }            // seconds the hand is still out after one
     public Vector3 ThrowsTo { get; private set; }
     public Vector3 ThrowsFrom => Self.Body.GlobalTransform * new Vector3(-0.35f, 1.6f, -0.2f);
+    public Func<bool> OwnInHand { get; set; }           // the host's: something of its own is in the throwing hand, and that is what goes
+    public Action<Vector3, Vector3> ThrowOwn { get; set; }      // from there, at that speed
     public event Action<string> ItemSaid;
 
     public const float ThrowNearest = 1.5f, ThrowFurthest = 13f, ThrowAhead = 6f, ThrowAside = 50f;       // metres, and degrees
@@ -45,7 +47,7 @@ public partial class ClassController
         if (!Throwing)
         {
             if (!BladeHeld || !Input.IsActionJustPressed(button) || Sword.IsBusy || Off.IsBusy || LimbsBusy || !Able) return;
-            if (!Items.HasAny) { ItemSaid?.Invoke($"No {Items.Now.Plural} left"); return; }
+            if (!Items.HasAny && OwnInHand?.Invoke() != true) { ItemSaid?.Invoke($"No {Items.Now.Plural} left"); return; }
             if (Self.LimpArms == 2) { ItemSaid?.Invoke("No arm to throw with"); return; }
             (Throwing, _mouseSpot) = (true, Vector2.Zero);
         }
@@ -61,6 +63,7 @@ public partial class ClassController
         Throwing = false;
         Threw = 0.3f;
         Sound("swing", Chest, -8f, 1.3f);
-        Items.Throw(Self, ThrowsFrom, Throwables.SpeedTo(ThrowsFrom, ThrowsTo + Vector3.Up * 0.05f), (name, where) => Sound(name, where, 0f, 1f));
+        if (OwnInHand?.Invoke() == true) ThrowOwn?.Invoke(ThrowsFrom, Throwables.SpeedTo(ThrowsFrom, ThrowsTo + Vector3.Up * 0.05f));
+        else Items.Throw(Self, ThrowsFrom, Throwables.SpeedTo(ThrowsFrom, ThrowsTo + Vector3.Up * 0.05f), (name, where) => Sound(name, where, 0f, 1f));
     }
 }

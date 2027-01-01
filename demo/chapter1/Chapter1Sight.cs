@@ -39,7 +39,7 @@ public partial class Chapter1
             air.FogDepthBegin = behind + SightRange * 0.4f;
             air.FogDepthEnd = behind + SightRange;
         }
-        camera.Far = Mathf.Max(Landmarks, behind + SightRange);
+        camera.Far = SceneTuning.GraphicsSettings.Within(Mathf.Max(Landmarks, behind + SightRange));
     }
 
     private void SightOn()

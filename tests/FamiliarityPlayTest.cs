@@ -259,6 +259,22 @@ public partial class FamiliarityPlayTest : Node
         float run = Weapons.Spread;
         Input.ActionRelease("forward");
         await Frames(60);
+        Input.ActionPress("aim");
+        async Task<bool> DotAt(float level)
+        {
+            Known.SetLevel(Pistol, level);
+            await Frames(90);
+            return Weapons.IsPinpoint && Weapons.Spread == 0f && Weapons.CircleRadius == 0f;
+        }
+        Check("No dot standing, even mastered", !await DotAt(1f) && Weapons.Spread > 0.1f, $"{Weapons.Spread:0.00} degrees");
+        Input.ActionRelease("aim");
+        await Tap("slide");
+        await Frames(60);
+        Input.ActionPress("aim");
+        bool low = _player.Motor.IsCrouching, sure = await DotAt(0.91f), unsure = await DotAt(0.89f);
+        Check("A dot crouched and still at 90%, not below", low && sure && !unsure, $"crouched {low}, 91% {sure}, 89% {unsure}");
+        Known.SetLevel(Pistol, 0.8f);
+        Input.ActionRelease("aim");
         await Tap("prone");
         await Frames(150);
         Input.ActionPress("aim");      // the circle is only there while aiming

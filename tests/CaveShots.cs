@@ -16,6 +16,7 @@ public partial class CaveShots : Node
         ("f2_hall", 3, new(1.5f, -9.8f, 6f), new(-0.5f, -10.4f, 26f), 72f),
         ("f2_mid", 3, new(-4f, -9.5f, 34f), new(1f, -9.5f, 60f), 72f),
         ("f2_guardian", 3, new(4.5f, -9f, 51f), new(-1f, -8f, 64f), 72f),
+        ("torch", 3, Vector3.Zero, Vector3.Zero, 50f),        // the player on Floor 2, from in front
         ("f3_top", 4, new(-3f, 0.5f, 98f), new(1f, 3f, 114f), 75f),
         ("f3_traps", 4, new(3.5f, -6.5f, 77f), new(0f, -7.4f, 88f), 75f),
         ("f3_climb", 4, new(2f, -8.5f, 78f), new(0f, -1f, 104f), 75f),
@@ -47,8 +48,24 @@ public partial class CaveShots : Node
                 camera.MakeCurrent();
             }
             camera.Fov = view.Fov;
-            camera.LookAtFromPosition(Chapter1.Site + view.From, Chapter1.Site + view.To);
-            await Frames(14);
+            if (view.Name == "torch")
+            {
+                // Not drawn while waiting: without a graphics card every frame takes a second. Needs --fixed-fps
+                RenderingServer.RenderLoopEnabled = false;
+                for (int i = 0; i < 400 && !player.CanProcess(); i++) await Frames(1);      // held still while the floor's title shows
+                await Frames(90);       // time to take it out
+                RenderingServer.RenderLoopEnabled = true;
+                // From in front: the game's own camera is behind the player, and takes the view back every frame
+                Vector3 at = player.GlobalPosition, ahead = ((at - player.Camera.Camera.GlobalPosition) with { Y = 0f }).Normalized(), side = ahead.Cross(Vector3.Up);
+                camera.LookAtFromPosition(at + ahead * 2.6f - side * 1.4f + Vector3.Up * 1.55f, at - side * 0.25f + Vector3.Up * 1.2f);
+                for (int i = 0; i < 12; i++) { camera.MakeCurrent(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            }
+            else
+            {
+                camera.LookAtFromPosition(Chapter1.Site + view.From, Chapter1.Site + view.To);
+                await Frames(14);
+            }
             GetViewport().GetTexture().GetImage().SavePng($"{dir}/{view.Name}.png");
             GD.Print("shot ", view.Name, " draws ", Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame), " tris ", Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame));
         }

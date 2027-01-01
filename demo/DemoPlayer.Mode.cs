@@ -13,7 +13,8 @@ public partial class DemoPlayer
     private static readonly Vector3[] KitSpots = [Arena + new Vector3(8f, -0.1f, 2f), SwordYard + new Vector3(4.5f, -0.1f, 1f)];
 
     private int[] _own;       // what they were before debug mode
-    private CanvasLayer _debugMark;
+    public PerfStrip Strip { get; private set; }     // the counter at the top left, with the DEBUG mark at its end
+    public bool TestNumbers { get; set; }            // agility, speed and the move limits in small print under it
 
     private void SetUpMode()
     {
@@ -33,23 +34,16 @@ public partial class DemoPlayer
         AddChild(new KitInHand { Kits = Kits, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton });
         foreach (var at in KitSpots) GetParent().CallDeferred(Node.MethodName.AddChild, new HealthKitPickup { Position = at, Player = this });
 
-        AddChild(_debugMark = new CanvasLayer { Layer = 5 });
-        var mark = new Label { Text = "DEBUG", HorizontalAlignment = HorizontalAlignment.Right };
-        mark.AddThemeFontSizeOverride("font_size", 20);
-        mark.AddThemeColorOverride("font_color", new Color(1f, 0.78f, 0.2f));
-        mark.AddThemeColorOverride("font_outline_color", Colors.Black);
-        mark.AddThemeConstantOverride("outline_size", 6);
-        _debugMark.AddChild(mark);
-        mark.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight, Control.LayoutPresetMode.Minsize, 16);
-        mark.GrowHorizontal = Control.GrowDirection.Begin;
-        mark.OffsetTop += 48f;      // under the capture buttons
+        AddChild(Strip = new PerfStrip { Name = "PerfStrip" });
+        SceneTuning.GraphicsDirector.Ensure(this);
+        Hud.OffsetTop += PerfStrip.Height;      // the counter has the first line
 
         GameMode.Changed += ApplyMode;
         TreeExiting += () => GameMode.Changed -= ApplyMode;
         ApplyMode();
     }
 
-    public bool ShowsDebug => _debugMark.Visible;
+    public bool ShowsDebug => Strip.Debug && Strip.Allowed;
 
     private void ApplyMode()
     {
@@ -69,7 +63,7 @@ public partial class DemoPlayer
         }
         self.Endless = Kits.Infinite = Classes.Items.Infinite = Weapons.InfiniteAmmo = Weapons.InfiniteKnives = RangerKit.EndlessArrows = debug;
         if (!debug) Weapons.Restock();
-        Pad.ShowStatus = _debugMark.Visible = debug;
+        Pad.ShowStatus = Strip.Debug = debug;
     }
 
     private const float HoldToHeal = 0.35f;

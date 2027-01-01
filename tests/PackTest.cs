@@ -25,7 +25,7 @@ public partial class PackTest : Node
     {
         _out = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("out="))?[4..];
         if (_out != null) RenderingServer.RenderLoopEnabled = false;
-        try { Grid(); await Hall(); await Screen(); await Protection(); await Kept(); await Bags(); await Tied(); }
+        try { Grid(); await Hall(); await Screen(); await Protection(); await Kept(); await Bags(); await Handy(); await Tied(); }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -237,6 +237,42 @@ public partial class PackTest : Node
         await Picture("bags-screen");
         await Press("ui_cancel");
         await Process(4);
+    }
+
+    // To hand: its own button, a tidy, and the numbers beside those of what is held
+    private async Task Handy()
+    {
+        foreach (string id in new[] { "nunchaku", "hammer", "whip" }) _player.Pocket(Kind(id));
+        // Scattered through the backpack's inside, with gaps between
+        _player.Move(new("knife", new(5, 4), Kind("knife").Size, false));
+        _player.Move(new("hammer", new(3, 1), Kind("hammer").Size, false));
+        var outside = _player.Pack.All.Where(l => _player.PlaceAt(l.At).Slot).ToArray();
+        string[] had = [.. _player.Pack.All.Select(l => l.Id).Order()];
+        _player.Tidy();
+        var loose = _player.Pack.All.Where(l => !_player.PlaceAt(l.At).Slot).ToArray();
+        bool apart = loose.All(a => loose.All(b => a.Id == b.Id || !a.Area.Intersects(b.Area)));
+        Check("Tidied, everything is still there, nothing overlaps, and what hangs outside hasn't moved", had.SequenceEqual(_player.Pack.All.Select(l => l.Id).Order()) && apart && outside.All(o => _player.Pack.Find(o.Id) == o),
+            string.Join(' ', _player.Pack.All.Select(l => $"{l.Id}@{l.At}")));
+        Check("With the largest first", _player.Pack.Find("hammer").Value.At is var big && _player.Pack.Find("knife").Value.At is var small && (big.Y < small.Y || (big.Y == small.Y && big.X < small.X)), $"hammer {_player.Pack.Find("hammer")?.At}, knife {_player.Pack.Find("knife")?.At}");
+        Classes.Hold(Classes.Carried.Find(i => i.Id == "sword"));
+        await Frames(5);
+        string mace = _player.Compared(Kind("mace")), sword = _player.Compared(Kind("sword"));
+        Check("A weapon's reach is told beside that of the one in the hand", mace.StartsWith("Reach") && mace.Contains("blunt") && mace.Contains("In your hand: sword") && sword.EndsWith("In your hand"), $"{mace} | {sword}");
+        Check("Nets, smoke and health kits are counted there", _player.Supplies.Contains("Nets") && _player.Supplies.Contains("Smoke grenades") && _player.Supplies.Contains("Health kits"), _player.Supplies);
+
+        // The pad's button for starting over, held
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = true });
+        await Frames(Mathf.CeilToInt(DemoPlayer.HoldForPack * 60f) + 8);
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = false });
+        await Process(4);
+        var open = GetTree().Root.GetNodeOrNull<PackScreen>("PackScreen");
+        Check("Held, the start-over button opens the pack", open != null && GetTree().Paused);
+        await Picture("pack-tidy");
+        await Press(JoyButton.RightShoulder);
+        Check("RB tidies from there", open != null && had.SequenceEqual(_player.Pack.All.Select(l => l.Id).Order()));
+        await Press("ui_cancel");
+        await Process(6);
+        Check("And B closes it", GetTree().Root.GetNodeOrNull<PackScreen>("PackScreen") == null && !GetTree().Paused);
     }
 
     private async Task Tied()

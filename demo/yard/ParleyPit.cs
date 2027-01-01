@@ -41,7 +41,7 @@ public partial class ParleyPit : Node3D
     {
         _player = player;
         YardSign.Sign(this, new Vector3(0f, 3.6f, 0f),
-            "The Parley Pit — Charisma\nAttack taunts the nearest hireling; aim+attack stands them back up",
+            "The Parley Pit — Charisma\nInteract taunts the nearest hireling. Held: stands them back up",
             40, YardSign.Paint);
         for (int i = 0; i < _folk.Length; i++)
         {

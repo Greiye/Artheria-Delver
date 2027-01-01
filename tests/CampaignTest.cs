@@ -249,9 +249,9 @@ public partial class CampaignTest : Node
         _player.GlobalPosition = prop.GlobalPosition with { Y = 0.1f } + Vector3.Back * 0.9f;
         _player.Rotation = Vector3.Zero;
         await Frames(10);
-        await Press("attack");
+        await Press("interact");
         await Frames(30);
-        Check($"The attack button picks up a {prop.Kind.Name}", _player.PropHands.Held == prop, $"near {_player.PropHands.Near?.Kind.Name}, free {_player.PropHands.HandsFree}");
+        Check($"The button to interact picks up a {prop.Kind.Name}", _player.PropHands.Held == prop, $"near {_player.PropHands.Near?.Kind.Name}, free {_player.PropHands.HandsFree}");
         float health = foe.Combatant.Health;
         foe.Combatant.Fool(60f);        // a bottle is good for one blow, so it mustn't be dodged
         int swings = 0;

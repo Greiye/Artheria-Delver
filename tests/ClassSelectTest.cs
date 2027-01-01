@@ -34,6 +34,9 @@ public partial class ClassSelectTest : Node
             a.Select(x => x.Name + ">" + x.Kit).SequenceEqual(["Warrior>Fighter", "Hunter>Ranger", "Assassin>Rogue", "Mage>Sorcerer"]));
         Check("Every kit exists", a.All(x => DemoPlayer.KitNamed(x.Kit) != null));
         Check("Starting ability + three loadout entries each", a.All(x => x.Loadout.Length == 3 && x.All.Length == 4));
+        Check("And a row for the other twenty of the skill tree's combat classes, each with what it steers and its skills", ClassSelectScreen.Others.Length == 20
+            && ClassSelectScreen.Others.All(o => ClassSelectScreen.Made(o) is { } made && made.Kit == o && made.Starting.Text.Contains("LT steers") && made.Loadout.Length <= 4),
+            string.Join(", ", ClassSelectScreen.Others.Select(o => $"{o} {ClassSelectScreen.Made(o).Loadout.Length}")));
         Check("Spec content", a[0].Starting.Name == "Dodge Roll" && a[0].Loadout.Select(x => x.Name).SequenceEqual(["Guard", "War Cry", "Skills"])
             && a[1].Loadout.Select(x => x.Name).SequenceEqual(["Snap Shot", "Read the Ground", "Piton & Line Arrows"])
             && a[2].Starting.Name == "Sidestep" && a[2].Loadout.Select(x => x.Name).SequenceEqual(["Flow", "Takedown", "Wall Knives"])
@@ -54,7 +57,7 @@ public partial class ClassSelectTest : Node
         // Works In Progress, then down to it with the pad
         await Pad(JoyButton.DpadDown);
         await Pad(JoyButton.A);
-        for (int i = 0; i < 20 && menu.GetViewport().GuiGetFocusOwner()?.Name != "classes"; i++) await Pad(JoyButton.DpadDown);
+        for (int i = 0; i < 20 && menu.GetViewport().GuiGetFocusOwner()?.Name != "arena"; i++) await Pad(JoyButton.DpadDown);
         await Pad(JoyButton.A);
         Check("Class screen opens first", await Until(() => screen.Visible));
         var labels = screen.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text).ToArray();
@@ -80,7 +83,7 @@ public partial class ClassSelectTest : Node
         // Back returns to the menu with its entry still focused.
         await Pad(JoyButton.B);
         Check("Back hides the screen", await Until(() => !screen.Visible));
-        Check("Back goes back to its entry", menu.GetViewport().GuiGetFocusOwner()?.Name == "classes",
+        Check("Back goes back to its entry", menu.GetViewport().GuiGetFocusOwner()?.Name == "arena",
             menu.GetViewport().GuiGetFocusOwner()?.Name);
 
         // Pick again, move to Assassin with the keyboard, select with Enter:

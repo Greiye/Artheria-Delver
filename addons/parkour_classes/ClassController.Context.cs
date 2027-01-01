@@ -64,11 +64,13 @@ public partial class ClassController
         else (_wanted, _waited) = (Context, 0f);
     }
 
+    private static readonly HashSet<string> Blows = ["Head slam", "Reverse stab", "Counter hook", "Body flurry", "Flyaway kick", "Springing kick", "Palm", "Spinning heel", "Back kick", "Riposte", "Stomp"];
     private ContextMove Offer()
     {
-        if (KitHasButtons && OffBalance() is { } broken) return new(HowTo(broken).Name, null) { Foe = broken };
+        // No button is a blow for a player on the shared controls: the finisher and a class's counters are steered like any other
+        if (KitHasButtons && !Shares && OffBalance() is { } broken) return new(HowTo(broken).Name, null) { Foe = broken };
         Look();
-        foreach (var (now, foe) in _now) if (Kit.ContextFor(now, foe) is { } move) return move;
+        foreach (var (now, foe) in _now) if (Kit.ContextFor(now, foe) is { } move && !(Shares && Blows.Contains(move.Name))) return move;
         if (KitHasButtons && Target != null && !Kit.UsesProps && FurnitureAhead() is { } prop) return new($"Kick {prop.Kind.Name}", () => KickFurniture(prop));
         return null;
     }

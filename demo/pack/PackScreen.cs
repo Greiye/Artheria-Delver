@@ -52,6 +52,7 @@ public partial class PackScreen : CanvasLayer
         else if (e.IsActionPressed("ui_accept")) View.Use();
         else if (Key(Godot.Key.R) || Pad(JoyButton.X)) View.TurnOrReturn();
         else if (Key(Godot.Key.F) || Pad(JoyButton.Y)) { if (View.Pitch()) _leaving = true; else View.Wear(); }
+        else if (Key(Godot.Key.T) || Pad(JoyButton.RightShoulder)) View.Tidy();
         else return;
         GetViewport().SetInputAsHandled();
     }
@@ -150,6 +151,13 @@ public partial class PackView : Control
     {
         if (Lifted != null) { (Turned, _grip) = (!Turned, Vector2I.Zero); Clamp(); Say("change", ""); }
         else if (Under is { } kind) { Changing(() => Player.Discard(kind.Id)); Say("change", $"{kind.Name}: back on its rack"); }
+    }
+
+    public void Tidy()
+    {
+        if (Lifted != null) return;
+        Player.Tidy();
+        Say("change", "Tidied: the largest first");
     }
 
     public void Wear()
@@ -336,7 +344,8 @@ public partial class PackView : Control
         var about = Lifted ?? Under;
         float below = Corner.Y + Square * (PackPlace.Board.Y + 0.7f), left = Stage.Position.X;
         if (about != null) Write(new(left, below), about.Name, big);
-        Write(new(left, below + Square * 0.45f), _said != "" ? _said : about?.Note ?? "", small, _said != "" ? lit : new(0.8f, 0.84f, 0.9f));
+        string more = about == null ? "" : Player.Compared(about);
+        Write(new(left, below + Square * 0.45f), _said != "" ? _said : about == null ? Player.Supplies : more == "" ? about.Note : $"{about.Note}. {more}", small, _said != "" ? lit : new(0.8f, 0.84f, 0.9f));
         bool pad = Player.UsingPad;
         string Button(string onPad, string key) => pad ? onPad : key;
         var hints = new List<string>();
@@ -346,6 +355,7 @@ public partial class PackView : Control
             if (about != null) hints.AddRange([$"{Button("A", "Enter")}  Lift", $"{Button("X", "R")}  Return to its rack"]);
             if (about?.Armor != null) hints.Add($"{Button("Y", "F")}  {(Worn(about) ? "Take off" : "Put on")}");
             if (about?.Tent != null) hints.Add($"{Button("Y", "F")}  Pitch");
+            hints.Add($"{Button("RB", "T")}  Tidy");
             hints.Add($"{Button("B", "Esc")}  Close");
         }
         Write(new(left, below + Square * 1.05f), string.Join("        ", hints), small, new(0.7f, 0.74f, 0.8f));

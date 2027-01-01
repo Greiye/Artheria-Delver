@@ -4,11 +4,9 @@ using Godot;
 // in a menu and become things you lift, read, and hang from. Four stations in a row — stat dial,
 // Boulder Row, Library, Long Hold, Parley Pit, The Trial, Measured Course — built procedurally on their own slab.
 //
-// Interact scheme (proximity, nearest station wins):
-//   attack           primary: dial +1 / lift, then throw / read / hang or turn the depth dial /
-//                    taunt / stand your ground / start the course clock
-//   aim + attack     secondary: dial -1 / put down or push / close the page / reset depth /
-//                    stand hirelings up / escape the dummy's hold
+// Interact scheme: the interact button, at whatever is nearest. A tap is the first thing it does, holding it the second:
+//   tap    dial +1 / lift, then throw / hang or turn the depth dial / taunt / stand your ground or escape / start the course clock
+//   hold   dial -1 / put down or push / reset depth / stand hirelings up
 //
 // Sandbox rule (locked decision 4): entering snapshots the real stats; leaving restores them and
 // lifts the stamina cap. Idle cost is one bounds check per frame; stations only tick while the
@@ -62,26 +60,26 @@ public partial class TestYard : Node3D
     public static TestStations.Station[] Stations() =>
     [
         new("Stat dial",
-            "Seven dials, one per stat. {attack} steps the nearest up, {aim}+{attack} steps it down. " +
+            "Seven dials, one per stat. {interact} steps the nearest up, holding {interact} steps it down. " +
             "Yard only: your real stats return when you leave", 8, StandAt(DialAt), Mathf.Pi),
         new("Boulder Row",
-            "Strength, as stones. {attack} lifts (or strains and drops), {attack} again throws down the " +
-            "marked lane, {aim}+{attack} puts down or pushes", 8, StandAt(BouldersAt), Mathf.Pi),
+            "Strength, as stones. {interact} lifts (or strains and drops), {interact} again throws down the " +
+            "marked lane, holding {interact} puts down or pushes", 8, StandAt(BouldersAt), Mathf.Pi),
         new("The Library",
-            "Intellect reads the page, Wisdom reads what it means. {attack} reads the nearest book, " +
-            "{aim}+{attack} closes it. One of these books is lying", 8, StandAt(LibraryAt), Mathf.Pi),
+            "Five books, each in the language of a people. Words you have learned are in English. " +
+            "Intellect adds the margin note, Wisdom what the page means. One of these books is lying", 8, StandAt(LibraryAt), Mathf.Pi),
         new("The Parley Pit",
-            "Charisma, as a voice. {attack} taunts the nearest hireling — yield or laughter; " +
-            "{aim}+{attack} stands them back up. Prices on the board fall as Charisma rises", 8, StandAt(ParleyAt), Mathf.Pi),
+            "Charisma, as a voice. {interact} taunts the nearest hireling — yield or laughter; " +
+            "holding {interact} stands them back up. Prices on the board fall as Charisma rises", 8, StandAt(ParleyAt), Mathf.Pi),
         new("The Trial",
-            "Willpower, as standing still. {attack} at a fear brazier stands your ground; " +
-            "{aim}+{attack} at the dummy escapes its hold against the clock", 8, StandAt(TrialAt), Mathf.Pi),
+            "Willpower, as standing still. {interact} at a fear brazier stands your ground; " +
+            "{interact} at the dummy escapes its hold against the clock", 8, StandAt(TrialAt), Mathf.Pi),
         new("The Measured Course",
             "Agility, measured. Five signed gates — vault, precision, cat leap, wall run, dash. " +
-            "{attack} at the start post runs the clock", 8, Origin + CourseAt + new Vector3(-1.2f, 0.1f, -2.5f), Mathf.Pi / 2f),
+            "{interact} at the start post runs the clock", 8, Origin + CourseAt + new Vector3(-1.2f, 0.1f, -2.5f), Mathf.Pi / 2f),
         new("The Long Hold",
-            "Endurance, timed. {attack} at the bar hangs; {attack} at the dial turns the depth and caps " +
-            "your stamina like the dungeon will; {aim}+{attack} resets depth", 8, StandAt(HoldAt), Mathf.Pi),
+            "Endurance, timed. {interact} at the bar hangs; {interact} at the dial turns the depth and caps " +
+            "your stamina like the dungeon will; holding {interact} resets depth", 8, StandAt(HoldAt), Mathf.Pi),
     ];
 
     private static Vector3 StandAt(Vector3 center) => Origin + center + new Vector3(0f, 0.1f, -3.2f);
@@ -120,6 +118,12 @@ public partial class TestYard : Node3D
         _parley.Build(Player);
         _trial.Build(Player);
         _course.Build(Player);
+
+        AddChild(_spot = new Interactable
+        {
+            Name = "YardSpot", Range = Reach, AnchorHeight = 1.2f, Enabled = () => _active && _found != null, Held = Press,
+            Prompt = () => _found is { } f ? f.Hold == "" ? f.Tap : f.Tap == "" ? $"Hold: {f.Hold}" : $"{f.Tap}. Hold: {f.Hold}" : "",
+        });
 
         // Any dial step re-grades every sign in the yard, live.
         _dial.Changed += RefreshAll;
@@ -165,7 +169,23 @@ public partial class TestYard : Node3D
         _parley.Tick(dt);
         _trial.Tick(dt);
         _course.Tick(dt);
-        if (Input.IsActionJustPressed("attack")) Interact(secondary: Input.IsActionPressed("aim"));
+        _found = _library.IsOpen ? null : Find();
+        if (_found is { } found) _spot.GlobalPosition = found.At;
+        if (_held < 0f || Input.IsActionPressed(DemoPlayer.InteractAction)) return;
+        if (_held < HoldFor) _found?.Do(false);
+        _held = -1f;
+    }
+
+    // One prompt, at whatever of the yard is nearest
+    private const float HoldFor = 0.35f;
+    private Interactable _spot;
+    private (Vector3 At, string Tap, string Hold, System.Action<bool> Do)? _found;
+    private float _held = -1f;
+
+    private void Press(float dt)
+    {
+        if (_held < 0f) _held = 0f;
+        if (_held < HoldFor && (_held += dt) >= HoldFor && _found is { Hold: not "" } found) found.Do(true);
     }
 
     private void Enter()
@@ -189,96 +209,30 @@ public partial class TestYard : Node3D
         if (Player?.Motor != null) Player.Motor.StaminaCeiling = 1f;
     }
 
-    // One press, nearest station. Carrying and an open page outrank distance: they are the thing
-    // in your hands.
-    private void Interact(bool secondary)
+    // What the button would do here: the nearest thing within reach. A boulder in the arms comes before anything
+    private (Vector3 At, string Tap, string Hold, System.Action<bool> Do)? Find()
     {
-        var stats = Player?.Classes?.Self?.Stats;
         Vector3 at = Player.GlobalPosition;
-
-        if (_boulders.Carrying)
-        {
-            if (secondary) _boulders.PutDown(); else _boulders.Throw();
-            return;
-        }
-        if (_library.IsOpen && secondary)
-        {
-            _library.Close();
-            return;
-        }
-
-        // Candidates: (distance, action). The nearest within reach wins.
+        if (_boulders.Carrying) return (at, "Throw", "put down", held => { if (held) _boulders.PutDown(); else _boulders.Throw(); });
         float best = Reach;
-        System.Action act = null;
-
+        (Vector3, string, string, System.Action<bool>)? found = null;
+        void Offer(Vector3 where, string tap, string hold, System.Action<bool> act, Vector3? stand = null)
+        {
+            float far = at.DistanceTo(stand ?? where);
+            if (far < best) (best, found) = (far, (where, tap, hold, act));
+        }
         for (int i = 0; i < StatDial.Names.Length; i++)
         {
-            float d = at.DistanceTo(_dial.PedestalGlobal(i));
-            if (d >= best) continue;
             int index = i;
-            best = d;
-            act = () =>
-            {
-                int value = _dial.Step(index, secondary ? -1 : 1);
-                Player.Flash($"{StatDial.Names[index]} {value}");
-            };
+            Offer(_dial.PedestalGlobal(i), $"{StatDial.Names[i]} up", "down", held => Player.Flash($"{StatDial.Names[index]} {_dial.Step(index, held ? -1 : 1)}"));
         }
-
-        int boulder = _boulders.Nearest(at, best);
-        if (boulder >= 0)
-        {
-            best = at.DistanceTo(_boulders.BoulderGlobal(boulder));
-            act = () => { if (secondary) _boulders.Push(boulder); else _boulders.TryLift(boulder); };
-        }
-
-        int book = _library.Nearest(at, best);
-        if (book >= 0)
-        {
-            best = at.DistanceTo(_library.BookGlobal(book));
-            act = () => { if (secondary) _library.Close(); else _library.Read(book, stats); };
-        }
-
-        float barDist = at.DistanceTo(_hold.BarGlobal);
-        if (barDist < best)
-        {
-            best = barDist;
-            act = () => { if (!secondary) _hold.ToggleHang(); };
-        }
-
-        float dialDist = at.DistanceTo(_hold.DialGlobal);
-        if (dialDist < best)
-        {
-            best = dialDist;
-            act = () => { if (secondary) _hold.ResetDepth(); else _hold.CycleDepth(); };
-        }
-
-        int hireling = _parley.Nearest(at, best);
-        if (hireling >= 0)
-        {
-            best = at.DistanceTo(_parley.HirelingGlobal(hireling));
-            act = () => { if (secondary) _parley.Reset(); else _parley.Taunt(hireling); };
-        }
-
-        int brazier = _trial.Nearest(at, best);
-        if (brazier >= 0)
-        {
-            best = at.DistanceTo(_trial.BrazierGlobal(brazier) + new Vector3(0f, 0f, -TrialRules.StandMark));
-            act = () => { if (!secondary) _trial.Face(brazier); };
-        }
-
-        float dummyDist = at.DistanceTo(_trial.DummyGlobal);
-        if (dummyDist < best)
-        {
-            best = dummyDist;
-            act = () => { if (secondary) _trial.StartEscape(); };
-        }
-
-        float startDist = at.DistanceTo(_course.StartGlobal);
-        if (startDist < best)
-        {
-            act = () => { if (!secondary) _course.StartRun(); };
-        }
-
-        act?.Invoke();
+        if (_boulders.Nearest(at, best) is >= 0 and var boulder) Offer(_boulders.BoulderGlobal(boulder), "Lift", "push", held => { if (held) _boulders.Push(boulder); else _boulders.TryLift(boulder); });
+        Offer(_hold.BarGlobal, "Hang, or let go", "", _ => _hold.ToggleHang());
+        Offer(_hold.DialGlobal, "Turn the depth", "reset it", held => { if (held) _hold.ResetDepth(); else _hold.CycleDepth(); });
+        if (_parley.Nearest(at, best) is >= 0 and var hireling) Offer(_parley.HirelingGlobal(hireling), "Taunt", "stand them all up", held => { if (held) _parley.Reset(); else _parley.Taunt(hireling); });
+        if (_trial.Nearest(at, best) is >= 0 and var brazier) Offer(_trial.BrazierGlobal(brazier), "Stand your ground", "", _ => _trial.Face(brazier), _trial.BrazierGlobal(brazier) + new Vector3(0f, 0f, -TrialRules.StandMark));
+        Offer(_trial.DummyGlobal, "Escape its hold", "", _ => _trial.StartEscape());
+        Offer(_course.StartGlobal, "Start the clock", "", _ => _course.StartRun());
+        return found;
     }
 }

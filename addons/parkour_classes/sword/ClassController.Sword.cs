@@ -23,6 +23,8 @@ public partial class ClassController
     public List<WeaponItem> Carried { get; } = [SteeredWeapon.Sword.Item()];
     public const float HoldToChoose = 0.25f;                        // seconds
     public bool Choosing { get; private set; }                      // the draw button is held: the host shows Carried, and calls Hold with the pick once this is false again
+    public bool OfferMore { get; set; }                             // the host has something else to pick there
+    public bool HandTaken { get; set; }                             // the host's: an orb in it. Nothing is steered, and a tap of the draw button swaps it for the weapon
     private float _drawHeld = -1f;
     public bool SwordOut { get; private set; }                      // chosen over the class's own weapons
     public float SwordGone { get; private set; }                    // seconds
@@ -31,7 +33,7 @@ public partial class ClassController
     private bool BladeOut => Shares && Sword.Drawn && KitHasButtons && !Kit.HandsFull;
     private static bool SteerHeld => Input.IsActionPressed(IdOf(PadSlot.LT)) || (InputMap.HasAction(SteerAction) && Input.IsActionPressed(SteerAction));
     // The player has LT down with something to steer, a weapon or the fists or feet: LT, RT and the two sticks are all there is. Not for whoever is held, or has the blades bound
-    public bool BladeHeld => ((BladeOut && Bound == null) || FistsReady) && Self.HeldBy == null && SteerHeld;
+    public bool BladeHeld => ((BladeOut && Bound == null) || FistsReady) && !HandTaken && Self.HeldBy == null && SteerHeld;
     public bool OnKeys { get; set; }            // mouse and keyboard: the swing stays on X's left button as well, which is free there
     // A player's LT steers whatever a mix has there
     private PadSlot? SwordOn(PadSlot verb) => Shares && verb == PadSlot.LT ? verb : Kit.SwordOn(verb);
@@ -149,7 +151,7 @@ public partial class ClassController
         if (_drawHeld < 0f) return;
         if (Input.IsActionPressed(action))
         {
-            Choosing = (_drawHeld += dt) >= HoldToChoose && Carried.Count > 1 && Able && SwordGone <= 0f;
+            Choosing = (_drawHeld += dt) >= HoldToChoose && (Carried.Count > 1 || OfferMore) && Able && SwordGone <= 0f;
             return;
         }
         if (!Choosing && !AtPeace) ToggleSword();

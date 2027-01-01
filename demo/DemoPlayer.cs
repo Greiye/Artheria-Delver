@@ -89,6 +89,8 @@ public partial class DemoPlayer : CharacterBody3D
 
     private bool _sprintToggled;
     private const float HoldToReset = 0.6f;
+    public const float HoldForPack = 0.35f;
+    private float _packHeld = -1f;
     private float _backHeld = -1f;      // seconds, below zero when it isn't
     private bool _usingPad;
     public bool UsingPad => _usingPad;
@@ -630,7 +632,10 @@ public partial class DemoPlayer : CharacterBody3D
             else if (_backHeld >= 0f && e.IsActionReleased("camera_view")) { _backHeld = -1f; NextView(); }
         }
         else if (ButtonMap.Hit(e, "camera_view")) NextView();
-        else if (ButtonMap.Hit(e, "reset")) Respawn();
+        // With a pack, the pad's button for starting over opens it when held, and starts over when let go sooner. On keys it is I
+        else if (ButtonMap.Hit(e, "reset")) { if (HasPack && e is InputEventJoypadButton) _packHeld = 0f; else Respawn(); }
+        else if (_packHeld >= 0f && e.IsActionReleased(ButtonMap.Id("reset"))) { _packHeld = -1f; Respawn(); }
+        else if (HasPack && e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.I }) PackScreen.Open(this);
         if (ButtonMap.Hit(e, "sprint_toggle") && !Classes.ClaimsSprint && !Classes.BladeHeld) _sprintToggled = !_sprintToggled;
     }
 
@@ -643,8 +648,10 @@ public partial class DemoPlayer : CharacterBody3D
     public override void _PhysicsProcess(double delta)
     {
         // Let go in the pause menu counts as neither
+        if (_packHeld >= 0f && (_packHeld += (float)delta) >= HoldForPack) { _packHeld = -1f; PackScreen.Open(this); }
         if (_backHeld >= 0f && !Input.IsActionPressed(ButtonMap.Id("camera_view"))) _backHeld = -1f;
-        if (_backHeld >= 0f && (_backHeld += (float)delta) >= HoldToReset) { _backHeld = -1f; Respawn(); }
+        // Held, the view's button opens the pack where there is one. Starting over is in the pause menu then
+        if (_backHeld >= 0f && (_backHeld += (float)delta) >= (HasPack ? HoldForPack : HoldToReset)) { _backHeld = -1f; if (HasPack) PackScreen.Open(this); else Respawn(); }
         float dt = (float)delta;
         ReadHeal(dt);
         ReadLayout();
@@ -689,6 +696,8 @@ public partial class DemoPlayer : CharacterBody3D
         if (Aside) { Classes.UnmuteAll(); return; }     // got on something, or opened a book
         Classes.OnKeys = !_usingPad;
         Classes.ItemTapTaken = DungeonTools;
+        Classes.OfferMore = OrbsToHand.Any();
+        if (Classes.HandTaken) foreach (var slot in Enum.GetValues<PadSlot>()) if (slot is not (PadSlot.RB or PadSlot.A or PadSlot.L3)) Classes.Mute(slot);
         Classes.Tick(dt, wishDir);
         ReadItems();
         FinishInteract();
@@ -963,6 +972,15 @@ public partial class DemoPlayer : CharacterBody3D
         if (item != null) Weapons.Items.Add(item);
     }
 
+    // The class's first weapon, for whoever starts as it with none of the kind: in the pack where there is one, so nothing is in the hands that isn't from there
+    public void TakeFirstWeapon()
+    {
+        if (Classes.Kit?.SteersWith is not { } kind) return;
+        // A long one goes across a light pack
+        if (HasPack) { if (!Has(kind) && PackKind.Named(kind) is { } item && !Pocket(item) && Pocket(PackKind.Named("light_pack"))) Pocket(item); }
+        else if (!Classes.Carried.Exists(i => SteeredWeapon.Of(i).Id == kind)) Classes.Carry([SteeredWeapon.Named(kind).Item(), .. Classes.Carried]);
+    }
+
     // The steered weapons owned, as Carry is for the rest
     public void CarrySteered(params string[] kinds) => Classes.Carry([.. kinds.Select(id => SteeredWeapon.Named(id).Item())]);
 
@@ -1133,7 +1151,7 @@ public partial class DemoPlayer : CharacterBody3D
     {
         if (Bare) return _usingPad ? "Left stick moves, right stick looks" : $"{string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)))} move, mouse looks";
         string walk = string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)));
-        string camera = !ButtonMap.Of("reset", _usingPad).Any(e => e.IsAction("camera_view")) ? "{camera_view} camera, {reset} start over" : "{camera_view} camera, hold it to start over";
+        string camera = !ButtonMap.Of("reset", _usingPad).Any(e => e.IsAction("camera_view")) ? (HasPack ? "{camera_view} camera, {reset} start over, hold it for the pack" : "{camera_view} camera, {reset} start over") : HasPack ? "{camera_view} camera, hold it for the pack" : "{camera_view} camera, hold it to start over";
         return MoveList.Fill(_usingPad
             ? $"{{weapon_next}} weapon or sword, hold for the wheel, {{slowmo}} slow motion\n{{heal}} health kit, {{capture_record}} record, hold for the camera menu\n{camera}, {{pause}} pause, moves and test stations"
             : (Classes.Kit == null ? $"{(walk.Length == 10 ? walk.Replace(", ", "") : walk)} move, {{walk}} walk, {{prone}} prone, {{pistol}} pistol, {{knife}} knife, {{hammer}} hammer, {{heal}} health kit, {{slowmo}} slow motion, {{agility_down}} / {{agility_up}} agility\n" : "{shared_sword} sword or the class's own weapons\n")

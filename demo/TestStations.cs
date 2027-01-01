@@ -87,7 +87,7 @@ public partial class TestStations : Node3D
         new("Stick speed test", "Press {interact} at the stand: how fast your thumb plays the Bard's wheel, and how late your TV and pad are", 8, StickStand + new Vector3(0f, 0.1f, 1.7f), 0f),
         new("Music stand", "Press {interact} at the stand: get the Bard's songs ready, four for fights and two rituals. More are on sheet music around the hall", 8, SongStand + new Vector3(-1.2f, 0.1f, 1.7f), 0f),
         new("Allies beside you", "Two allies follow you and fight whoever you lock on to with {shared_lock}. They have a green ring and arrow. The pause menu has their switches", 8, DemoPlayer.AllyArena, 0f),
-        new("Props", "With nothing in hand, {attack} picks up what glows. A light one: {attack} swings it, hold {aim} and {attack} to throw it, tap {aim} to put it down. A crate or barrel is only thrown. All of it breaks", 10, DemoPlayer.PropYard + new Vector3(0f, 0.1f, 1.5f), 0f),
+        new("Props", "With nothing in hand, {interact} picks up what glows. A light one: {attack} swings it, hold {aim} and {attack} to throw it, tap {aim} to put it down. A crate or barrel is only thrown. All of it breaks", 10, DemoPlayer.PropYard + new Vector3(0f, 0.1f, 1.5f), 0f),
         new(TavernCampaign.Title, "Walk through the tavern, beat the waves in the back room, then the boss", 8, TavernCampaign.Start, Mathf.Pi),
         .. BuildingYard.Stations(),
         .. TestYard.Stations(),

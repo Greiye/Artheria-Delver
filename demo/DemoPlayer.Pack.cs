@@ -34,9 +34,9 @@ public partial class DemoPlayer
         && (!place.Slot || Pack.All.All(l => l.Id == what.Id || !place.At.HasPoint(l.At)));
 
     // Where there is room for it, upright if it can
-    private PackGrid.Laid? Room(PackKind kind)
+    private PackGrid.Laid? Room(PackKind kind, bool slots = true)
     {
-        foreach (var place in Places)
+        foreach (var place in Places.Where(p => slots || !p.Slot))
             foreach (bool turned in new[] { false, true })
                 for (int y = place.At.Position.Y; y < place.At.End.Y; y++)
                     for (int x = place.At.Position.X; x < place.At.End.X; x++)
@@ -119,6 +119,33 @@ public partial class DemoPlayer
     }
 
     public bool Move(PackGrid.Laid to) => Fits(to) && Pack.Lay(to) && Repacked();
+
+    // Everything loose laid again, the largest first, so the small things close the gaps. What hangs in a slot outside stays there
+    public void Tidy()
+    {
+        var loose = Pack.All.Where(l => PlaceAt(l.At) is { Slot: false }).OrderByDescending(l => l.Size.X * l.Size.Y).ThenBy(l => PackKind.Named(l.Id)?.Name).ToList();
+        foreach (var laid in loose) Pack.Lift(laid.Id);
+        foreach (var laid in loose)
+            if (!(Room(PackKind.Named(laid.Id), slots: false) is { } there && Pack.Lay(there))) Pack.Lay(laid);
+        Repacked();
+    }
+
+    // What of it is told by numbers, beside the same of what is in the hand or on the body
+    public string Compared(PackKind kind)
+    {
+        if (kind.Armor is { } armor)
+        {
+            var worn = armor.OnHead ? Helmet : Suit;
+            return worn?.Armor == null || worn == kind ? "" : $"Worn now: {worn.Name}, stops {(1f - worn.Armor.Through) * 100f:0}%";
+        }
+        if (SteeredWeapon.All.FirstOrDefault(k => k.Id == kind.Id) is not { } weapon) return "";
+        var held = SteeredWeapon.Of(Classes.Sword.Item);
+        string own = $"Reach {weapon.Tip:0.00} m, {(weapon.Cuts ? "cuts" : "blunt")}";
+        return held.Id == weapon.Id ? $"{own}. In your hand" : $"{own}. In your hand: {held.Name.ToLower()}, {held.Tip:0.00} m, {(held.Cuts ? "cuts" : "blunt")}";
+    }
+
+    // What is carried besides, that has no place on the board
+    public string Supplies => $"Nets {Classes.Items.Count(0)}    Smoke grenades {Classes.Items.Count(1)}    Health kits {(Kits.Infinite ? "∞" : Kits.Count.ToString())}";
 
     private bool Repacked()
     {

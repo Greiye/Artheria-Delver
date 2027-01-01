@@ -19,8 +19,8 @@ public sealed record PackKind(string Id, string Name, Vector2I Size, Func<Node3D
 
     public static readonly PackKind[] Orbs =
     [
-        new("orb_sonar", "Sonar Orb", Vector2I.One, () => Orb(new(0.2f, 0.9f, 1f))) { Note = "Without a class: on the second page of the weapon wheel" },
-        new("orb_lidar", "Lidar Orb", Vector2I.One, () => Orb(new(0.3f, 1f, 0.5f))) { Note = "Without a class: on the second page of the weapon wheel" },
+        new("orb_sonar", "Sonar Orb", Vector2I.One, () => Orb(new(0.2f, 0.9f, 1f))) { Note = "On the weapon wheel. RT held raises it, let go uses it" },
+        new("orb_lidar", "Lidar Orb", Vector2I.One, () => Orb(new(0.3f, 1f, 0.5f))) { Note = "On the weapon wheel. RT held raises it, let go uses it" },
     ];
 
     public static readonly PackKind[] Tents =

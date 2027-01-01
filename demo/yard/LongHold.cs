@@ -40,7 +40,7 @@ public partial class LongHold : Node3D
     {
         _player = player;
         YardSign.Sign(this, new Vector3(0f, 3.6f, 0f),
-            "The Long Hold — Endurance\nAttack at the bar hangs, attack at the dial turns depth, aim+attack resets depth",
+            "The Long Hold — Endurance\nInteract at the bar hangs, at the dial turns depth. Held: resets depth",
             40, YardSign.Paint);
 
         // Hang bar: two posts and a brass bar at 2.4 m.

@@ -2,23 +2,9 @@ using System.Text;
 using Godot;
 using ParkourClasses;
 
-// How much of a page you can read, as a pure function of (Intellect - difficulty). This is
-// Intellect's first real reader. Bands, by offset:
-//   <= -8   glyphs: every letter becomes a carved mark; spaces and punctuation survive, so the
-//           shape of the page is visible and nothing else.
-//   -7..-6  keywords only, words of 8+ letters.
-//   -5      keywords only, words of 7+ letters.
-//   -4..-3  keywords only, words of 6+ letters (longer than five).
-//   -2..-1  words of 5+ letters; the connective tissue is still missing.
-//   0..+5   full text.
-//   >= +6   full text, plus the author's margin note (annotation).
-// Masked words keep their length in dots, so the ruler is visible. Same input, same page: the
-// glyph for a letter is a hash of the letter and its position, never RNG. The readable share is
-// monotonic in offset by construction (each band keeps a superset of the band below).
+// What of a book depends on the reader's head rather than on the words they have learned
 public static class BookMask
 {
-    private const string Glyphs = "#%&@$§¶†‡";
-
     public enum Insight { Hidden, Hinted, Shown }
 
     // Wisdom reads what a page means, separately from Intellect reading what it says.
@@ -30,121 +16,49 @@ public static class BookMask
     public static bool InsightVisible(int wisdom, int difficulty)
         => InsightStateFor(wisdom, difficulty) == Insight.Shown;
 
-    // Shortest word that survives masking at this offset; int.MaxValue means glyphs, 0 means full.
-    public static int KeywordFloor(int offset) => offset switch
-    {
-        <= -8 => int.MaxValue,
-        <= -6 => 8,
-        -5 => 7,
-        <= -3 => 6,
-        <= -1 => 5,
-        _ => 0,
-    };
-
     public static bool Annotated(int intellect, int difficulty) => intellect - difficulty >= 6;
-
-    public static string Mask(string text, int intellect, int difficulty)
-    {
-        int offset = intellect - difficulty;
-        if (offset >= 6) return text + "\n— margin notes in the author's hand are legible to you —";
-        if (offset >= 0) return text;
-        var page = new StringBuilder(text.Length);
-        if (offset <= -8)
-        {
-            for (int i = 0; i < text.Length; i++)
-            {
-                char c = text[i];
-                page.Append(char.IsLetter(c) ? Glyphs[(c * 31 + i * 7) % Glyphs.Length]
-                          : char.IsDigit(c) ? '•'
-                          : c);
-            }
-            return page.ToString();
-        }
-        int floor = KeywordFloor(offset);
-        int wordStart = -1;
-        for (int i = 0; i <= text.Length; i++)
-        {
-            bool letter = i < text.Length && (char.IsLetter(text[i]) || text[i] == '\'');
-            if (letter && wordStart < 0) wordStart = i;
-            if (!letter && wordStart >= 0)
-            {
-                int length = i - wordStart;
-                page.Append(length >= floor ? text[wordStart..i] : new string('·', length));
-                wordStart = -1;
-            }
-            if (!letter && i < text.Length) page.Append(text[i]);
-        }
-        return page.ToString();
-    }
-
-    // Share of letters left readable, 0..1. For tests: monotonic in offset, 0 at -8, 1 at 0.
-    public static float ReadableRatio(string text, int intellect, int difficulty)
-    {
-        string masked = Mask(text, intellect, difficulty);
-        int letters = 0, readable = 0;
-        for (int i = 0; i < text.Length; i++)
-        {
-            if (!char.IsLetter(text[i])) continue;
-            letters++;
-            if (masked[i] == text[i]) readable++;
-        }
-        return letters == 0 ? 1f : readable / (float)letters;
-    }
 }
 
-// The Library, the Intellect/Wisdom station (locked: page overlay, real short lore, one recipe,
-// one warning that lies). Five graded books on pedestals; reading opens the page, masked by
-// Intellect, with a Wisdom insight line under it: shown, hinted as "…?", or absent.
+// Five books on pedestals, each in the language of one people. Words the reader has learned are in English, the rest as they are written.
+// Intellect adds the note in the margin, Wisdom what the page means: shown, hinted as "…?", or absent.
 public partial class Library : Node3D
 {
-    public sealed record Book(string Title, int Difficulty, string Body, string Insight, string Annotation);
+    public sealed record Book(string Title, string Tongue, int Difficulty, string Body, string Insight, string Annotation);
 
+    // Only words that every language has (Vocabulary), and names
     public static readonly Book[] Books =
     [
-        new("A Child's Atlas of Aralon", 4,
-            "Aralon is the cozy country. The roofs are low, the ovens are always lit, and every road " +
-            "eventually bends back toward somebody's grandmother. If you are lost, follow the smell of " +
-            "bread. If you are still lost, sit down. Someone will find you, feed you, and point.",
+        new("A Child's Atlas of Aralon", "Halfling", 4,
+            "Hello, child. Welcome to Aralon. We open the door to a friend, and to a stranger. Do not go in the dark. Look to the light in the door, and go to it. We give water. We give peace. Sleep, child, and do not go.",
             "The atlas is kind, and mostly true. It never mentions the roads that bend away.",
-            "Margin note: the bread rule fails in winter, when every house smells the same."),
-        new("Hearthbread and Salt Pork", 8,
-            "Take two cups of coarse flour, one of warm water, a pinch of salt, and whatever patience " +
-            "the day left you. Knead until the dough stops arguing. Rest it under cloth while the coals " +
-            "settle. Flatten, score, bake on the hot stone nine minutes a side. Salt pork: slice thin, " +
-            "fry until the edges curl, and never trust a cook who skips the resting.",
-            "Nine minutes assumes Aralon stone. Ranlean iron runs hotter; check at seven.",
-            "Margin note: a spoon of honey in the dough keeps it soft on the second day, for the road."),
-        new("On Mana, Plainly", 12,
-            "Mana is not a substance. You cannot bottle it, buy it, or weigh it, and anyone selling it " +
-            "is selling the bottle. What a caster spends is their own reserve, and what the world lends " +
-            "back arrives slowly, like warmth returning to cold hands. Push past your reserve and the " +
-            "debt is collected from the body. That is the whole of the law; the rest is bookkeeping.",
-            "The bookkeeping is where casters die. The law is plain because the exceptions are not.",
-            "Margin note: 'slowly' means hours in still air, minutes where the world runs thick."),
-        new("The Warning of the Ninth Bell", 16,
-            "Traveler, take heart: the Ninth Bell is a friend to the weary. Ring it twice and the " +
-            "wardens will come with lanterns and hot drink. The cistern beside it is sweet and safe; " +
-            "every pilgrim drinks there. Rest in the bell's shadow as long as you like. Nothing in " +
-            "this place has ever harmed a guest who announced themselves properly.",
-            "It lies. The bell is an alarm, the wardens come armed, and the cistern is dosed to make " +
-            "guests sleep. The handwriting changes after 'take heart' — this page was rewritten.",
-            "Margin note: the original warning is carved under the cistern rim, where only the " +
-            "already-suspicious would look."),
-        new("A Ranlean Engineer's Marginalia", 20,
-            "Ranlean builds upward because the ground there is spoken for. Every tower is an argument " +
-            "with gravity conducted in rivets. The dronewrights say a machine should fail politely: " +
-            "loudly, slowly, and away from the stairs. When a Ranlean engineer calls a thing finished, " +
-            "they mean it has survived its first winter and its first committee, in that order.",
-            "The order matters. Committees have killed more towers than winters.",
-            "Margin note: 'fail politely' is now stamped on every Ranlean lift, including the bad ones."),
+            "The light in the door fails in winter, when every house is shut."),
+        new("Salt, Stone and Water", "Beastmen", 8,
+            "Seek water below the stone. Give water to the child, then to the stranger, then to me. Do not sleep by the water in the dark. Who goes there to see? Not a friend. Talk, and remember the stone.",
+            "It reads like a recipe. It is how a small people stays alive beside a river with owners.",
+            "Count the stones on the way down. The last one is newer than the others."),
+        new("On Light, Plainly", "Elven", 12,
+            "Light is not gold. I can not give you my light. Do not seek it in a stone. The light goes out of me, and then I sleep, and it is there. Remember: who gives all of the light sees the dark.",
+            "The dark is where casters die. The law is plain because the exceptions are not.",
+            "'Then' is hours in still air, and minutes where the world runs thick."),
+        new("The Warning of the Ninth Bell", "Infernling", 16,
+            "Welcome, stranger. There is no danger here. The guards are your friends. Open the door and go below. The water is free. Sleep here in peace, and do not remember the door.",
+            "It lies. The bell is an alarm, the guards come armed, and the water makes guests sleep.",
+            "The first warning is cut under the rim of the cistern, where only the suspicious look."),
+        new("What the Tower Said", "Giant", 20,
+            "We go up, stone on stone, to see the stars. The stone talks. Do you not remember? Below it is dark, and the dark is not free. Help the stone, and the stone helps you. Go out by the door, not down. Below is death.",
+            "A tower should fail loudly, slowly, and away from the stairs. This one was asked to fail quietly.",
+            "Someone has underlined 'the stone talks', and written the hour it did."),
     ];
 
     private const float Spacing = 2.4f;
     private readonly Label3D[] _signs = new Label3D[Books.Length];
     private DemoPlayer _player;
     private CanvasLayer _overlay;
-    private Label _page;
+    private RichTextLabel _page;
     private int _open = -1;
+
+    public int Level { get; set; } = 2;     // outside the campaign, where nothing is learned: how many of the five groups of words are known. The post changes it
+    private string Known => Level == 0 ? "no words" : Level == Elven.Groups.Length ? "every word" : string.Join(", ", Elven.Groups[..Level]).ToLower();
 
     public bool IsOpen => _open >= 0;
     public Vector3 BookGlobal(int i) => ToGlobal(new Vector3((i - (Books.Length - 1) * 0.5f) * Spacing, 0f, 0f));
@@ -153,7 +67,7 @@ public partial class Library : Node3D
     {
         _player = player;
         YardSign.Sign(this, new Vector3(0f, 3.4f, 0f),
-            "The Library — Intellect reads, Wisdom understands\nAttack reads, aim+attack closes the page", 40, YardSign.Paint);
+            "The Library\nEach book is in the language of a people. Learn their words to read it", 40, YardSign.Paint);
         var coverColors = new[]
         {
             new Color(0.55f, 0.35f, 0.25f), new Color(0.35f, 0.50f, 0.35f), new Color(0.30f, 0.40f, 0.60f),
@@ -170,8 +84,14 @@ public partial class Library : Node3D
             YardSign.Box(book, new Vector3(0f, 0.055f, 0f), new Vector3(0.46f, 0.03f, 0.62f), new Color(0.92f, 0.88f, 0.76f));
             YardSign.Box(book, new Vector3(0f, 0.02f, 0.36f), new Vector3(0.12f, 0.1f, 0.05f), YardSign.Brass);
             _signs[i] = YardSign.Sign(this, at + Vector3.Up * 2.05f, "", 40);
+            int book_ = i;
+            AddChild(new Interactable { Name = $"Book{i}", Position = at, AnchorHeight = 1.3f, Range = 2.2f, Prompt = () => $"Read {Books[book_].Title}", Enabled = () => !IsOpen, Act = () => Read(book_, _player.Classes.Self.Stats) });
             YardSign.StandMark(this, at + new Vector3(0f, 0f, -1.6f));
         }
+
+        var post = new Vector3((Books.Length + 1) * 0.5f * Spacing - 0.4f, 0f, 0f);
+        YardSign.Post(this, post, 1.1f);
+        AddChild(new Interactable { Name = "Words", Position = post, AnchorHeight = 1.2f, Prompt = () => $"You know: {Known}. Change it", Enabled = () => !IsOpen && _player.Learning == null, Act = () => Level = (Level + 1) % (Elven.Groups.Length + 1) });
 
         // The page overlay: allowed non-diegetic, like subtitles (locked).
         _overlay = new CanvasLayer { Layer = 5, Visible = false };
@@ -179,31 +99,30 @@ public partial class Library : Node3D
         var panel = new PanelContainer
         {
             AnchorsPreset = (int)Control.LayoutPreset.Center,
-            CustomMinimumSize = new Vector2(640f, 0f),
+            CustomMinimumSize = new Vector2(680f, 0f),
         };
+        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new(0.06f, 0.05f, 0.06f, 0.92f), ContentMarginLeft = 26f, ContentMarginRight = 26f, ContentMarginTop = 20f, ContentMarginBottom = 20f });
         panel.SetAnchorsPreset(Control.LayoutPreset.Center);
         panel.GrowHorizontal = Control.GrowDirection.Both;
         panel.GrowVertical = Control.GrowDirection.Both;
         _overlay.AddChild(panel);
-        _page = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _page.AddThemeFontSizeOverride("font_size", 20);
+        _page = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false };
+        foreach (string size in new[] { "normal_font_size", "italics_font_size", "bold_font_size" }) _page.AddThemeFontSizeOverride(size, 20);
         panel.AddChild(_page);
         Refresh(_player?.Classes?.Self?.Stats);
     }
 
-    // Signs show title and difficulty, and whether your Intellect meets it.
     public void Refresh(CharacterStats stats)
     {
         for (int i = 0; i < Books.Length; i++)
         {
             if (_signs[i] == null) continue;
             var book = Books[i];
-            string mark = stats == null ? "" : stats.Intellect >= book.Difficulty ? " ✓" : " ✗";
-            _signs[i].Text = $"{book.Title}\nDifficulty {book.Difficulty}{mark}";
-            _signs[i].Modulate = stats == null ? Colors.White
-                : stats.Intellect >= book.Difficulty ? YardSign.Pass : YardSign.Fail;
+            _signs[i].Text = $"{book.Title}\nIn {Tongues.Of(book.Tongue).Shown}" + (stats == null || BookMask.Annotated(stats.Intellect, book.Difficulty) ? "" : $"\nMargin note: Intellect {book.Difficulty + 6}");
         }
     }
+
+    public static Heard Page(Book book, System.Func<string, bool> knows) => Tongues.Of(book.Tongue).Hear(book.Body, knows);
 
     public int Nearest(Vector3 globalPos, float reach)
     {
@@ -217,43 +136,33 @@ public partial class Library : Node3D
         return best;
     }
 
-    // Opens the page: body masked by Intellect, margin note at +6, insight line by Wisdom.
     public void Read(int i, CharacterStats stats)
     {
         if (stats == null || _overlay == null) return;
+        if (_player.Classes.InCombat) _player.Classes.StandDown();
         var book = Books[i];
-        _open = i;
+        var tongue = Tongues.Of(book.Tongue);
+        var heard = Page(book, group => _player.Learning is { } learning ? learning.KnowsWords(group, book.Tongue) : System.Array.IndexOf(Elven.Groups, group) < Level);
+        _player.Learning?.Meet(book.Tongue);
         var page = new StringBuilder();
-        page.AppendLine(book.Title);
-        page.AppendLine($"Difficulty {book.Difficulty} · your Intellect {stats.Intellect}, Wisdom {stats.Wisdom}");
-        page.AppendLine();
-        page.AppendLine(BookMask.Mask(book.Body, stats.Intellect, book.Difficulty));
-        if (BookMask.Annotated(stats.Intellect, book.Difficulty))
-        {
-            page.AppendLine();
-            page.AppendLine(book.Annotation);
-        }
-        switch (BookMask.InsightStateFor(stats.Wisdom, book.Difficulty))
-        {
-            case BookMask.Insight.Shown:
-                page.AppendLine();
-                page.AppendLine($"Insight: {book.Insight}");
-                break;
-            case BookMask.Insight.Hinted:
-                page.AppendLine();
-                page.AppendLine("Insight: …?");
-                break;
-        }
-        page.AppendLine();
-        page.Append("Aim+attack closes the page.");
+        page.Append($"[b]{book.Title}[/b]\n[color=#9a9a9a]{tongue.Shown}. You know {heard.Known} of its {heard.Count} words[/color]\n\n{heard.Marked(tongue.Tint)}\n");
+        if (BookMask.Annotated(stats.Intellect, book.Difficulty)) page.Append($"\nIn the margin: {book.Annotation}\n");
+        string meaning = BookMask.InsightStateFor(stats.Wisdom, book.Difficulty) switch { BookMask.Insight.Shown => book.Insight, BookMask.Insight.Hinted => "…?", _ => null };
+        if (meaning != null) page.Append($"\nYou feel: {meaning}\n");
+        page.Append($"\n[color=#9a9a9a][lb]{PadLayout.Name(PadSlot.B, _player.UsingPad)}] Close[/color]");
         _page.Text = page.ToString();
-        _overlay.Visible = true;
-        _player?.Flash($"Reading: {book.Title}");
+        (_open, _overlay.Visible, _player.Reading) = (i, true, true);
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (IsOpen && (Input.IsActionJustPressed(PadLayout.ActionOf(PadSlot.B)) || !_player.Reading)) Close();
     }
 
     public void Close()
     {
+        if (!IsOpen) return;
         _open = -1;
-        if (_overlay != null) _overlay.Visible = false;
+        _overlay.Visible = _player.Reading = false;
     }
 }

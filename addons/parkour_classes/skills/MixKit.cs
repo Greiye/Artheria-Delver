@@ -75,6 +75,7 @@ public sealed class MixKit : ClassKit
 
     // --- buttons
 
+    internal (ClassKit Kit, PadSlot Home)? OwnerOf(PadSlot slot) => _now.TryGetValue(slot, out var owner) ? (owner.Part.Kit, owner.Home) : null;
     internal bool Picked(ClassKit kit, PadSlot home) => _parts.Find(p => p.Kit == kit).Picked.ContainsKey(home);
     internal PadSlot? ButtonOf(ClassKit kit, PadSlot home)
     {
@@ -168,6 +169,12 @@ public sealed class MixKit : ClassKit
     public override PadSlot? Counter => _parts.Select(p => p.Kit.Counter is { } home ? ButtonOf(p.Kit, home) : null).FirstOrDefault(s => s != null);
 
     // The sword is out for as long as a class that fights with it acted last. Then it has the buttons that class's skills are on, and with the blades locked those it always has
+    // What LT steers is the body's, whoever's skills are on the buttons
+    public override SteeredWeapon SteersBody => _body.SteersBody;
+    public override string SteersWith => _body.SteersWith;
+    public override bool KicksLow => _body.KicksLow;
+    public override bool OwnTrigger => _now.TryGetValue(PadSlot.LT, out var owner) && owner.Part.Kit.OwnTrigger;
+    public override DodgeStyle BladeDodge => _body.BladeDodge;
     public override bool Fences => Front.Fences;
     public override SteeredWeapon OwnBlade => Kits.Select(k => k.OwnBlade).FirstOrDefault(b => b != null);
     internal protected override PadSlot? SwordOn(PadSlot verb)

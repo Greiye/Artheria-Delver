@@ -5,7 +5,7 @@ using ParkourWeapons;
 
 namespace ParkourClasses;
 
-// Lets a fighter use what stands about, with empty hands and out of the class's stance: the attack button picks up the prop in front.
+// Lets a fighter use what stands about, with empty hands and out of the class's stance: the interact button picks up the prop in front (for whoever has a Pad, attack does).
 // A light one is swung with attack, thrown with aim held and attack (the longer attack is held, the further), put down with a tap of aim. A heavy one is only thrown, on letting attack go.
 // Whoever else wants it done, such as a class of its own or an enemy, calls Take, Swing, Throw and PutDown.
 // Add it after StrikeArms: both write to the same HandIK.
@@ -58,7 +58,7 @@ public partial class PropHands : Node
         ProcessPriority = 1;
         Classes.Props = this;
         // Ahead of the class, which would draw its weapons at the same press
-        Classes.Taken = slot => Listens && slot switch { PadSlot.RT => Held != null || Near != null || Incoming() != null || IncomingKnife() != null, PadSlot.LT => Held != null, _ => false };
+        Classes.Taken = slot => Listens && slot switch { PadSlot.RT => Held != null || Incoming() != null || IncomingKnife() != null, PadSlot.LT => Held != null, _ => false };
     }
 
     // Nothing else in them
@@ -251,7 +251,7 @@ public partial class PropHands : Node
             if (!attack) return;
             if (Incoming() is { } flying) Take(flying);
             else if (IncomingKnife() is { } knife) Classes.Weapons.Catch(knife);
-            else if (Near != null) Take(Near);
+            else if (Near != null && Classes.Pad != null) Take(Near);     // the player picks up with the interact button
             return;
         }
         // A throw is let go with the button: the longer it is held, the further it goes
@@ -424,6 +424,6 @@ public partial class PropHands : Node
     }
 
     // What the two buttons would do, for a panel. Empty when it is nothing
-    public string AttackText => !Listening ? "" : Held != null ? Held.Kind.Heavy || IsAiming ? "Throw" : "Swing" : Near != null ? $"Pick up {Near.Kind.Name}" : "";
+    public string AttackText => !Listening ? "" : Held != null ? Held.Kind.Heavy || IsAiming ? "Throw" : "Swing" : "";
     public string AimText => !Listening || Held == null ? "" : IsAiming ? "" : "Aim, tap: put down";
 }

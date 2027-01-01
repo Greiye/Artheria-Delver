@@ -46,21 +46,24 @@ public partial class DemoPlayer
         else { EquipOrb(SpellOrbs.OrbKind.None); Weapons.DrawNext(); }
     }
 
-    // The steered weapons, for any class: the draw button held opens the same wheel, and letting go takes the pick in hand
+    // The steered weapons and the spell orbs, for any class: the draw button held opens the same wheel, and letting go takes the pick in hand
     private bool _steeredWheel;
+    private System.Collections.Generic.IEnumerable<WeaponItem> OrbsToHand => _orbItems.Where(i => KindOf(i) != SpellOrbs.OrbKind.None);
     private void ReadSteeredWheel()
     {
         if (Classes.Kit == null) return;
         if (Classes.Choosing)
         {
-            if (!_steeredWheel) Wheel.Open([null, .. Classes.Carried], Classes.SwordOut && Classes.InCombat ? Classes.Sword.Item : null);
+            if (!_steeredWheel) Wheel.Open([null, .. Classes.Carried, .. OrbsToHand], Classes.HandTaken ? HeldOrbItem : Classes.SwordOut && Classes.InCombat ? Classes.Sword.Item : null);
             _steeredWheel = true;
             Wheel.Point(Classes.LookStick);
         }
         else if (_steeredWheel)
         {
             _steeredWheel = false;
-            if (InTown) PickInTown(Wheel.Picked); else Classes.Hold(Wheel.Picked);
+            if (InTown) PickInTown(Wheel.Picked);
+            else if (KindOf(Wheel.Picked) is var orb && orb != SpellOrbs.OrbKind.None) EquipOrb(orb);
+            else { EquipOrb(SpellOrbs.OrbKind.None); Classes.Hold(Wheel.Picked); }
             Wheel.Close();
         }
     }

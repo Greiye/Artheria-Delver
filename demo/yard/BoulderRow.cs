@@ -70,7 +70,7 @@ public partial class BoulderRow : Node3D
     {
         _player = player;
         YardSign.Sign(this, new Vector3(0f, 3.4f, 0f),
-            "Boulder Row — Strength\nAttack lifts, attack again throws, aim+attack puts down or pushes", 40, YardSign.Paint);
+            "Boulder Row — Strength\nInteract lifts, again throws. Held: puts down or pushes", 40, YardSign.Paint);
 
         for (int i = 0; i < Weights.Length; i++)
         {

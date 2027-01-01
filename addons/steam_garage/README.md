@@ -3,6 +3,7 @@
 Looks into a [steam wagon](../steam_wagon/README.md) and works on it. Adapted from the X-ray garage of [car-sim](https://github.com/Greiye/car-sim), with steam parts.
 
 - **`WagonCondition`**, a child of the `Wagon`: how each of its 24 parts is, how driving and crashes wear them, and what that does. Works without the garage. `Save()` and `Load()` for a save file, `DamageAt()` for blows and blasts, `Charge` to take payment (unset, work is free), `WearScale` and `CrashScale` 0 to turn them off.
+- **Other vehicles:** subclass `WagonCondition` with its own `All`, `Needed`, `Pulling` and `Find()`, and put it in the vehicle. The garage reads its parts from there. [steam_jeep](../steam_jeep/README.md) does.
 - **`Garage`**, anywhere in the scene: `Open(wagon)` on one that stands still and empty, `Close()`. It takes the camera and the mouse; the host holds its player still meanwhile. `Close()` refuses while a wheel, a brake or the steering is off; `Close(true)` puts them on first. It also closes itself when the wagon is freed.
 - **`WagonXray`**: three views, as it is, through the body, and through boiler, cylinders and tank as well. Green is sound, amber worn, red bad, blue missing.
 

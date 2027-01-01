@@ -40,6 +40,7 @@ forbidden. `demo/` may reference every addon; addons must never reference
 | `addons/steam_motorcycle` | `SteamMotorcycles` | rideables, steam_power | steam motorcycle: two-wheel driving, falling, its model |
 | `addons/steam_power` | `SteamPower` | — (engine only) | boiler, steam engine, smoke, steam and their sounds, for any vehicle |
 | `addons/steam_wagon` | `SteamWagon` | steam_power, rideables (`IRideable`, `StandingRoom`) | the steam wagon: springs, tyres, drive and model |
+| `addons/steam_jeep` | `SteamJeep` | steam_wagon, steam_garage, steam_power, rideables | the steam jeep: the wagon's physics with other numbers, four-wheel drive, a winch, its model and its 29 parts |
 | `addons/steam_garage` | `SteamGarage` | steam_wagon (`Wagon`, `WagonModel`), steam_power (`Boiler`) | X-ray, wear and repair of the steam wagon, part by part |
 
 Enforced by `tools/check_boundaries.py` (stdlib Python, scans

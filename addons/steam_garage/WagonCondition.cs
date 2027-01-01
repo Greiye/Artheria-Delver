@@ -22,7 +22,14 @@ public partial class WagonCondition : Node
     public event Action<string> Changed, Broke;                     // by a step that shows, or taken off, put on, mended
 
     private sealed class State { public bool Fitted = true; public float Now = 1f, Limit = 1f, Told = 1f; public int Tier; }
-    private readonly Dictionary<string, State> _parts = WagonParts.All.Keys.ToDictionary(id => id, _ => new State());
+    private readonly Dictionary<string, State> _parts;
+
+    // Another vehicle has its own list, and its own way of finding the meshes
+    public virtual IReadOnlyDictionary<string, PartInfo> All => WagonParts.All;
+    public virtual string Called => "Steam wagon";
+    protected virtual Dictionary<string, List<MeshInstance3D>> Find() => WagonParts.Find(Wagon.Model);
+    public WagonCondition() => _parts = All.Keys.ToDictionary(id => id, _ => new State());
+    public string Names(IEnumerable<string> ids) => string.Join(", ", ids.Select(id => All[id].Label.ToLower()));
     private Vector3[] _places;
     private float _since;
 
@@ -36,7 +43,7 @@ public partial class WagonCondition : Node
 
     private void Join()
     {
-        Meshes = WagonParts.Find(Wagon.Model);
+        Meshes = Find();
         Wagon.Bumped += Crash;
         Wagon.Boiler.Melted += Burnt;
         Apply();
@@ -57,15 +64,16 @@ public partial class WagonCondition : Node
     public float Overall => _parts.Keys.Average(Health);
     public IEnumerable<string> Missing => _parts.Keys.Where(id => !Fitted(id));
 
-    private static readonly string[] Needed = { "boiler", "tubes", "firebox", "grate", "smokebox", "safety", "engine", "valves", "piston_l", "piston_r", "crank", "chain", "tank" };
+    protected virtual string[] Needed => _needed;
+    private static readonly string[] _needed = { "boiler", "tubes", "firebox", "grate", "smokebox", "safety", "engine", "valves", "piston_l", "piston_r", "crank", "chain", "tank" };
     public List<string> WhyNoSteam => Needed.Where(id => Health(id) <= 0.02f).ToList();
-    public List<string> WhyNoRoll => WagonParts.All.Values.Where(p => p.NeededToRoll && !Fitted(p.Id)).Select(p => p.Id).ToList();
-    private bool HoldsSteam => WagonParts.All.Values.All(p => !p.HoldsSteam || Health(p.Id) > 0.02f);
+    public List<string> WhyNoRoll => All.Values.Where(p => p.NeededToRoll && !Fitted(p.Id)).Select(p => p.Id).ToList();
+    private bool HoldsSteam => All.Values.All(p => !p.HoldsSteam || Health(p.Id) > 0.02f);
     public bool HoldsFire => HoldsSteam && Health("grate") > 0.02f && Fitted("smokebox");
 
-    public List<string> BlocksRemoval(string id) => WagonParts.All.Values.Where(p => Fitted(p.Id) && (WagonParts.All[id].Behind.Contains(p.Id) || p.On.Contains(id))).Select(p => p.Id).ToList();
-    public List<string> BlocksFitting(string id) => WagonParts.All[id].Behind.Where(Fitted).ToList();
-    public List<string> MissingMounts(string id) => WagonParts.All[id].On.Where(other => !Fitted(other)).ToList();
+    public List<string> BlocksRemoval(string id) => All.Values.Where(p => Fitted(p.Id) && (All[id].Behind.Contains(p.Id) || p.On.Contains(id))).Select(p => p.Id).ToList();
+    public List<string> BlocksFitting(string id) => All[id].Behind.Where(Fitted).ToList();
+    public List<string> MissingMounts(string id) => All[id].On.Where(other => !Fitted(other)).ToList();
 
     // Everything that has to come off for this part, in order, it last
     public List<string> RemovalPlan(string id)
@@ -81,13 +89,13 @@ public partial class WagonCondition : Node
     {
         var on = _parts.Keys.Where(Fitted).ToHashSet();
         var want = new HashSet<string>();
-        void Want(string id) { if (on.Contains(id) || !want.Add(id)) return; foreach (string under in WagonParts.All[id].On) Want(under); }
+        void Want(string id) { if (on.Contains(id) || !want.Add(id)) return; foreach (string under in All[id].On) Want(under); }
         foreach (string id in _parts.Keys) if (wanted?.Invoke(id) ?? true) Want(id);
         var plan = new List<string>();
         while (want.Count > 0)
         {
             // Not one that would be in the way of another
-            string next = want.FirstOrDefault(id => WagonParts.All[id].On.All(on.Contains) && !WagonParts.All[id].Behind.Any(on.Contains) && !want.Any(other => other != id && WagonParts.All[other].Behind.Contains(id)));
+            string next = want.FirstOrDefault(id => All[id].On.All(on.Contains) && !All[id].Behind.Any(on.Contains) && !want.Any(other => other != id && All[other].Behind.Contains(id)));
             if (next == null) break;
             want.Remove(next); on.Add(next); plan.Add(next);
         }
@@ -116,12 +124,12 @@ public partial class WagonCondition : Node
     public bool CanRepair(string id) => !Fitted(id) && RepairLimit(id) > Now(id) + 0.01f;
     public int RepairCost(string id) => Mathf.CeilToInt(Price(id, Tier(id)) * RepairShare * Mathf.Max(0f, RepairLimit(id) - Now(id)));
 
-    public static int Price(string id, int tier) => Mathf.CeilToInt(WagonParts.All[id].Price * PartTier.All[tier].Price);
+    public int Price(string id, int tier) => Mathf.CeilToInt(All[id].Price * PartTier.All[tier].Price);
 
     // Both on a part that is off the wagon
     public bool Repair(string id)
     {
-        if (!CanRepair(id) || !Pays(RepairCost(id), $"Mend: {WagonParts.All[id].Label}")) return false;
+        if (!CanRepair(id) || !Pays(RepairCost(id), $"Mend: {All[id].Label}")) return false;
         _parts[id].Limit = _parts[id].Now = RepairLimit(id);
         Tell(id);
         return true;
@@ -129,7 +137,7 @@ public partial class WagonCondition : Node
 
     public bool Replace(string id, int tier = 0)
     {
-        if (Fitted(id) || !Pays(Price(id, tier), $"New: {WagonParts.All[id].Label}, {PartTier.All[tier].Name.ToLower()}")) return false;
+        if (Fitted(id) || !Pays(Price(id, tier), $"New: {All[id].Label}, {PartTier.All[tier].Name.ToLower()}")) return false;
         _parts[id].Tier = tier;
         _parts[id].Limit = _parts[id].Now = 1f;
         Tell(id);
@@ -152,9 +160,9 @@ public partial class WagonCondition : Node
     // Near a place in the wagon's own space: a crash, a blow, a blast
     public void DamageAt(Vector3 at, float much, float radius = 1.3f)
     {
-        _places ??= WagonParts.All.Keys.Select(Middle).ToArray();
+        _places ??= All.Keys.Select(Middle).ToArray();
         int i = 0;
-        foreach (string id in WagonParts.All.Keys) Damage(id, much * Mathf.Clamp(1f - _places[i++].DistanceTo(at) / radius, 0f, 1f));
+        foreach (string id in All.Keys) Damage(id, much * Mathf.Clamp(1f - _places[i++].DistanceTo(at) / radius, 0f, 1f));
         Apply();
     }
 
@@ -171,6 +179,11 @@ public partial class WagonCondition : Node
         return box.GetCenter();
     }
 
+    // What is off or broken is put back in working order, no better than that. The rest is left as it is
+    public void Patch(float to = 0.5f)
+    {
+        foreach (var (id, part) in _parts) if (!part.Fitted || part.Now < 0.1f) { (part.Fitted, part.Now, part.Limit) = (true, Mathf.Max(part.Now, to), Mathf.Max(part.Limit, to)); Tell(id); }
+    }
     public void Make(string id, int tier) { _parts[id].Tier = tier; Tell(id); }
     public void Set(string id, float now) { _parts[id].Now = Mathf.Clamp(now, 0f, 1f); Tell(id); }
 
@@ -201,10 +214,13 @@ public partial class WagonCondition : Node
     }
 
     // ---------- what it does ----------
-    // Sound down to 80%, then fading to `worst` when broken, and more than sound if it is better made. Missing is nothing at all
-    private float Does(string id, float worst) => !Fitted(id) ? 0f : Mathf.Lerp(worst, 1f, Mathf.Min(1f, Now(id) / 0.8f)) * WagonParts.Gain(id, Tier(id));
+    protected virtual string[] Pulling => _pulling;
+    private static readonly string[] _pulling = { "engine", "valves", "piston_l", "piston_r", "crank", "chain" };
 
-    public void Apply()
+    // Sound down to 80%, then fading to `worst` when broken, and more than sound if it is better made. Missing is nothing at all
+    protected float Does(string id, float worst) => !Fitted(id) ? 0f : Mathf.Lerp(worst, 1f, Mathf.Min(1f, Now(id) / 0.8f)) * WagonParts.Gain(id, Tier(id));
+
+    public virtual void Apply()
     {
         if (Meshes == null) return;
         var boiler = Wagon.Boiler;
@@ -213,7 +229,7 @@ public partial class WagonCondition : Node
         boiler.Feeds = Fitted("tank") ? Does("pump", 0f) : 0f;
         boiler.TankHolds = WagonParts.Gain("tank", Tier("tank"));
         boiler.TakeWater(0f);
-        Wagon.Engine.Health = new[] { "engine", "valves", "piston_l", "piston_r", "crank", "chain" }.All(id => Health(id) > 0.02f)
+        Wagon.Engine.Health = Pulling.All(id => Health(id) > 0.02f)
             ? Does("engine", 0.6f) * Does("valves", 0.5f) * (Does("piston_l", 0.3f) + Does("piston_r", 0.3f)) * 0.5f * Does("crank", 0.7f) * Does("chain", 0.7f) : 0f;
         Wagon.Steers = Does("steering", 0.35f);
         for (int i = 0; i < 4; i++)
@@ -250,6 +266,9 @@ public partial class WagonCondition : Node
         if (!HoldsSteam && boiler.Heat > 100f) boiler.Load(boiler.Save() with { Heat = 100f });
     }
 
+    // What else this vehicle has that wears. wears: hours, times the scale
+    protected virtual void Wears(float wears, float speed, float works) { }
+
     public override void _PhysicsProcess(double delta)
     {
         if (Meshes == null || (_since += (float)delta) < 0.1f) return;
@@ -266,6 +285,7 @@ public partial class WagonCondition : Node
         foreach (string id in new[] { "piston_l", "piston_r", "valves" }) Damage(id, works * wears);
         Damage("engine", works * 0.25f * wears); Damage("crank", works * 0.25f * wears); Damage("chain", works * 0.8f * wears);
         Damage("pump", 0.15f * wears); Damage("tank", 0.04f * wears); Damage("steering", Mathf.Abs(Wagon.Steer) * speed * 0.02f * wears);
+        Wears(wears, speed, works);
         for (int i = 0; i < 4; i++)
         {
             var wheel = Wagon.Wheels[i];

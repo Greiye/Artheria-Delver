@@ -27,7 +27,7 @@ public partial class AngleFilm : Node
         GetViewport().Disable3D = false;
         DemoPlayer.FightingFirst = true;
         _p.BodyParts = false;
-        _p.UseClass(who switch { "boxer" => "Boxer", "taekwondo" => "Taekwondo", "karate" => "Karate", _ => "Fighter" });
+        _p.UseClass(who switch { "boxer" or "buttons" => "Boxer", "taekwondo" => "Taekwondo", "karate" => "Karate", _ => "Fighter" });
         if (who == "sword") _p.CarrySteered(ParkourWeapons.WeaponFamiliarity.Sword);
         // The newer weapons by name: a version without them shows its sword
         string[] kinds = who == "weapons" ? [.. new[] { "whip", "nunchaku", "tonfa", "kusarigama", "ring_blade" }.Select(id => SteeredWeapon.Named(id) != null ? id : "sword").Distinct()] : null;
@@ -49,6 +49,11 @@ public partial class AngleFilm : Node
         await Shot();
         switch (who)
         {
+            case "buttons":     // LT let go, and each of the four buttons in turn, with what the screen calls them. Then a steered punch
+                Axis(JoyAxis.TriggerLeft, 0f); await Frames(40); await Shot();
+                foreach (var button in new[] { JoyButton.X, JoyButton.Y, JoyButton.B, JoyButton.LeftShoulder }) { Button(button, true); await Frames(8); Button(button, false); await Frames(45); }
+                Axis(JoyAxis.TriggerLeft, 1f); await Frames(25); await Aim(1f, 0f); await Strike(5);
+                return;
             case "karate":      // the lower half of the stick, then the upper
                 foreach (var (x, up) in new[] { (0.7f, -0.7f), (-0.7f, -0.7f), (0f, -1f), (1f, 0f), (0f, 1f) }) { await Aim(x, up); await Strike(5); await Aim(0f, 0f); }
                 return;

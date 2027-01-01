@@ -165,6 +165,8 @@ public partial class ClassController
     public string FightText(PadSlot slot)
     {
         if (FeetTake && slot == PadSlot.RB) return SwordLabel(slot);
+        // LT steers for everyone whose own trigger it isn't, whatever the class had there
+        if (Shares && slot == PadSlot.LT && !Kit.OwnTrigger && !Kit.TakesOver(slot) && KitHasButtons) return SwordLabel(slot) ?? "";
         if (On(slot, SkillsHeld) is { } move)
         {
             if (IsLocked(slot, move)) return Unlearned;

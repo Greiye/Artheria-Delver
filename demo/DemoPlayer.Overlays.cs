@@ -63,7 +63,7 @@ public partial class DemoPlayer
     private IEnumerable<(string, string)> OtherButtonsNow()
     {
         yield return ("pause", "Menu");
-        yield return ("camera_view", "View, restart (hold)");
+        yield return ("camera_view", HasPack ? "View, pack (hold)" : "View, restart (hold)");
         yield return (CaptureTool.CaptureTool.RecordAction, CaptureWheel.IsOpen ? "Let go to choose" : DungeonTools ? "Camera menu (hold)" : "Record. Hold: camera menu");
         if (!Classes.Self.IsAlive) yield break;
         if (Bare) { yield return ("forward", "Move"); yield return ("look_up", "Look"); yield break; }

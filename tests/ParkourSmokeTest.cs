@@ -3468,13 +3468,23 @@ public partial class ParkourSmokeTest : Node
         view = camera.View;
         Vector3 away = _player.GlobalPosition;
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = true });
-        await Frames(20);
-        bool early20 = _player.GlobalPosition.DistanceTo(away) < 0.5f;
-        await Frames(30);
+        await Frames(12);
+        bool stayed = _player.GlobalPosition.DistanceTo(away) < 0.5f && GetTree().Root.GetNodeOrNull<PackScreen>("PackScreen") == null;
+        await Frames(38);
         float moved = _player.GlobalPosition.DistanceTo(away);
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = false });
         await Frames(2);
-        Check("Holding Back starts over", early20 && moved > 3f && camera.View == view, $"moved {moved:0.0} m, still {camera.View}");
+        // In this hall there is a pack, so the hold opens that, and starting over is in the pause menu
+        if (_player.HasPack)
+        {
+            bool open = GetTree().Root.GetNodeOrNull<PackScreen>("PackScreen") != null;
+            Input.ParseInputEvent(new InputEventAction { Action = "ui_cancel", Pressed = true });
+            for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Input.ParseInputEvent(new InputEventAction { Action = "ui_cancel", Pressed = false });
+            for (int i = 0; i < 6; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Check("Holding Back opens the pack, and B closes it", stayed && open && camera.View == view && GetTree().Root.GetNodeOrNull<PackScreen>("PackScreen") == null && !GetTree().Paused, $"open {open}, still {camera.View}");
+        }
+        else Check("Holding Back starts over", stayed && moved > 3f && camera.View == view, $"moved {moved:0.0} m, still {camera.View}");
         _player.UseClass("None");
         while (camera.View != CameraView.ThirdPerson) camera.Cycle();
         await Frames(30);

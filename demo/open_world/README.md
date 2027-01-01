@@ -14,8 +14,8 @@ Start menu, Works In Progress. 256 x 256 m in 16 cells, nothing generated: every
 `OpenWorld.Now.Segment` is the part of the day the story has reached: Morning, Market, Dusk or Night. Nothing counts time. The bell in the market sets it here until the story does, and sleeping in a tent makes it Morning (`WakeTo`).
 
 The woods (cell 0,0) are made by `tools/forest`: `build_forest.py` and, with a screen and not headless, `pack_forest.gd`, which writes the meshes and, given `cell`, the scene again (edits made by
-hand in the scene are lost). Every tree is one node with three levels (about 900, 250 and 55 triangles). Bushes, ferns and flowers carry `near`, so they are not in the stand-in. The grass is one 16 m MultiMesh used 16 times and cleared by `ground.png`. Three
-lookout trees (group `climb_tree`) have knobs to climb by, and limb climbing is on beside them. "Whole-screen pixels" in the pause menu draws the 3D at 270 lines.
+hand in the scene are lost). Every tree is one node with three levels (about 900, 250 and 55 triangles); its shadow comes from the middle one, drawn in groups. Bushes, ferns and flowers are MultiMeshes too. Leaves and grass are cards of 32 and 16 pixels. Check budgets with `--rendering-method mobile`. The grass is one 16 m MultiMesh used 16 times and cleared by `ground.png`. Three
+lookout trees (group `climb_tree`) have knobs to climb by, and limb climbing is on beside them.
 
 The motorcycle stands by the road at the start, on the left. Roads and squares hold it better than grass: `OpenWorld.GripAt`.
 

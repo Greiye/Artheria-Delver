@@ -15,7 +15,7 @@ func _init() -> void:
 	paint("bark", "solid.gdshader", { skin = load(OUT + "/bark.png"), mossy = 0.55 })
 	paint("stone", "solid.gdshader", { skin = load(OUT + "/stone.png"), mossy = 0.9 })
 	var where := { ground = load(OUT + "/ground.png"), corner = Vector3(1400, 0, 0) }
-	paint("blades", "grass.gdshader", where)
+	paint("blades", "grass.gdshader", where.merged({ tufts = load(OUT + "/tufts.png") }))
 	paint("floor", "floor.gdshader", where.merged({ grass = load("res://demo/open_world/textures/grass.png"), earth = load("res://demo/open_world/textures/dirt.png") }))
 	for file in DirAccess.get_files_at(from): if file != "layout.json": model(file.get_basename(), JSON.parse_string(FileAccess.get_file_as_string(from.path_join(file))))
 	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(from.path_join("layout.json")))
@@ -63,6 +63,18 @@ func model(name: String, surfaces: Dictionary) -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, paints[key])
 	keep(mesh, name)
+	if not joined: return
+	# What throws the tree's shadow: its middle level, drawn in groups
+	var s: Dictionary = surfaces.leaves
+	var shade := SurfaceTool.new()
+	shade.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for at in s.lods[1]:
+		var i := int(at)
+		shade.set_normal(Vector3(s.n[i * 3], s.n[i * 3 + 1], s.n[i * 3 + 2]).normalized()); shade.set_uv(Vector2(s.uv[i * 2], s.uv[i * 2 + 1]))
+		shade.set_color(Color(1, s.c[i * 3 + 1], s.c[i * 3 + 2], 0.0 if i >= s.wood else 1.0)); shade.add_vertex(Vector3(s.v[i * 3], s.v[i * 3 + 1], s.v[i * 3 + 2]))
+	shade.index()
+	shade.set_material(paints.leaves)
+	keep(shade.commit(), name + "_shade")
 
 # The engine goes to a level once its error is under a pixel. This is the error that comes to one pixel at that distance, by the game's lens
 func edge(metres: float) -> float: return metres * 2.0 * tan(deg_to_rad(65.0) / 2.0) / 1080.0
@@ -70,14 +82,10 @@ func edge(metres: float) -> float: return metres * 2.0 * tan(deg_to_rad(65.0) / 
 func grass(clumps: Array) -> void:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var random := RandomNumberGenerator.new()
-	random.seed = 5
-	for i in 10:
-		var turn := random.randf() * TAU; var far := sqrt(random.randf()) * 0.34
-		var foot := Vector3(cos(turn) * far, 0, sin(turn) * far); var side := Vector3.RIGHT.rotated(Vector3.UP, random.randf() * TAU) * random.randf_range(0.014, 0.026)
-		var tip := foot + Vector3(random.randf_range(-0.14, 0.14), random.randf_range(0.2, 0.46), random.randf_range(-0.14, 0.14)); var own := random.randf()
-		for point in [[foot - side, 0.0], [tip, 1.0], [foot + side, 0.0]]:
-			tool.set_color(Color(point[1], 0, own)); tool.set_normal(Vector3.UP); tool.add_vertex(point[0])
+	for turn in [0.0, PI / 2]:		# two crossed cards to a tuft
+		var side := Vector3.RIGHT.rotated(Vector3.UP, turn) * 0.32
+		for point in [[-side, 0.0, 0.0], [Vector3.UP * 0.54 - side, 0.0, 1.0], [Vector3.UP * 0.54 + side, 1.0, 1.0], [-side, 0.0, 0.0], [Vector3.UP * 0.54 + side, 1.0, 1.0], [side, 1.0, 0.0]]:
+			tool.set_uv(Vector2(point[1], 1.0 - point[2])); tool.set_normal(Vector3.UP); tool.add_vertex(point[0])
 	tool.set_material(paints.blades)
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
@@ -94,6 +102,7 @@ func cell(layout: Dictionary) -> void:
 		else: root.remove_child(node); node.free()
 	var count := {}
 	var shapes := {}
+	var groups := {}
 	for thing in layout.things:
 		var kind: String = thing.kind
 		count[kind] = count.get(kind, 0) + 1
@@ -102,14 +111,13 @@ func cell(layout: Dictionary) -> void:
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = load(OUT.path_join(kind + ".res"))
 		mesh.scale = Vector3.ONE * thing.scale
-		if kind in ["fern", "flowers"] or kind.begins_with("bush"):
-			mesh.visibility_range_end = 75.0 if kind.begins_with("bush") else 40.0
+		var wild := not (kind in TRUNK or kind.begins_with("boulder") or kind == "lookout")
+		if wild or kind in TRUNK:
+			var group := "%s%s_%d_%d" % ["" if wild else "Shade", kind.to_pascal_case(), int(thing.x / 32), int(thing.z / 32)]
+			if not groups.has(group): groups[group] = [mesh.mesh if wild else load(OUT.path_join(kind + "_shade.res")), []]
+			groups[group][1].append(at * mesh.transform)
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if not (kind in TRUNK or kind.begins_with("boulder") or kind == "lookout"):
-			mesh.transform = at * mesh.transform
-			mesh.set_meta("near", true)		# not in the stand-in for the cell
-			put(root, root, mesh, name)
-			continue
+		if wild: mesh.free(); continue
 		var body := StaticBody3D.new()
 		body.transform = at
 		body.set_meta("surface", "stone" if kind.begins_with("boulder") else "wood")
@@ -124,17 +132,35 @@ func cell(layout: Dictionary) -> void:
 		shape.shape = shapes[key]
 		if kind in TRUNK: shape.position.y = 2.5
 		put(root, body, shape, "Shape")
+	# One draw for each kind in a quarter of the cell: undergrowth without shadows, and the shadows of the trees. It is not in the stand-in for the cell
+	for group in groups:
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = groups[group][0]
+		many.instance_count = groups[group][1].size()
+		for i in many.instance_count: many.set_instance_transform(i, groups[group][1][i])
+		var plants := MultiMeshInstance3D.new()
+		plants.multimesh = many
+		var shade: bool = group.begins_with("Shade")
+		plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shade else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		plants.visibility_range_end = 90.0 if shade or group.begins_with("Bush") else 56.0
+		put(root, root, plants, group)
 	for x in 4: for z in 4:
 		var patch := MultiMeshInstance3D.new()
 		patch.multimesh = load(OUT + "/grass_patch.res")
 		patch.transform = Transform3D(Basis(Vector3.UP, ((x * 3 + z) % 4) * PI / 2), Vector3(x * 16 + 8, 0, z * 16 + 8))
 		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		patch.visibility_range_end = 46.0		# the middle of it: its blades are gone at 34
+		patch.visibility_range_end = 38.0		# the middle of it: its blades are gone at 28
 		put(root, root, patch, "Grass_%d_%d" % [x, z])
 	var packed := PackedScene.new()
 	packed.pack(root)
 	print(CELL, " ", error_string(ResourceSaver.save(packed, CELL)), " ", count)
 	root.free()
+
+# Thin timber: no shadow, and not seen from far
+func slight(mesh: MeshInstance3D) -> void:
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mesh.visibility_range_end = 45.0
 
 func put(root: Node, parent: Node, node: Node, name: String) -> void:
 	node.name = name
@@ -157,11 +183,13 @@ func lookout(root: Node, body: StaticBody3D, layout: Dictionary) -> void:
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = load("res://demo/open_world/meshes/cube.res"); mesh.material_override = part[3]
 		mesh.transform = Transform3D(Basis.from_scale(part[1]), part[2])
+		if part[0] != "Boards": slight(mesh)
 		put(root, body, mesh, part[0] + "Mesh")
 	for side in [-1, 1]:		# struts
 		var strut := MeshInstance3D.new()
 		strut.mesh = load("res://demo/open_world/meshes/cube.res"); strut.material_override = beam
 		strut.transform = Transform3D(Basis(Vector3.RIGHT, -0.75) * Basis.from_scale(Vector3(0.12, 2.1, 0.12)), Vector3(side * 0.55, high - 0.85, -1.0))
+		slight(strut)
 		put(root, body, strut, "Strut" + ("L" if side < 0 else "R"))
 	var i := 0
 	for hold in layout.holds:

@@ -28,53 +28,76 @@ def bark_or_rock(name, size, pick, low, high, out):
     im = np.asarray(Image.open(f'{KIT}/{name}').convert('L').resize((size, size), Image.BOX), float)
     a, b = np.percentile(im, (2, 98)); t = np.clip((im - a) / (b - a), 0, 1)[..., None]
     Image.fromarray(snap(np.array(low) * (1 - t) + np.array(high) * t, pick)).save(f'{TEX}/{out}')
-bark_or_rock('Bark_NormalTree.png', 64, slice(8, 14), (46, 36, 28), (146, 128, 106), 'bark.png')
-bark_or_rock('Rocks_Diffuse.png', 64, slice(14, 19), (58, 60, 62), (150, 154, 154), 'stone.png')
+bark_or_rock('Bark_NormalTree.png', 32, slice(8, 14), (46, 36, 28), (146, 128, 106), 'bark.png')
+bark_or_rock('Rocks_Diffuse.png', 32, slice(14, 19), (58, 60, 62), (150, 154, 154), 'stone.png')
 
+# Cards to draw leaves on, 32 pixels across, each pixel 4 to 8 cm in the world. By hand as it were: every leaf is one of a few stamps
 ATLAS = np.zeros((128, 192, 4), np.uint8)          # cells of 64: broad leaves, far leaves, pine | fern, flowers, bush
-def leaves(x0, y0, count, size, shades, round_=29):
-    cell = np.zeros((64, 64, 4), np.uint8); yy, xx = np.mgrid[:64, :64]
+paint = np.random.default_rng(4)
+STAMPS = [[' l', 'lm', 'md'], ['lm ', 'mmd'], ['ll', 'md'], [' lm', 'mmd', 'd  '], ['l ', 'mm', ' d']]
+def put(cell, x, y, colour):
+    h, w = cell.shape[:2]
+    if 0 < x < w - 1 and 0 < y < h - 1: cell[y, x] = (*PALETTE[colour], 255)
+def stamp(cell, x, y, shade):       # l lit, m middle, d in its own shade
+    for dy, row in enumerate(STAMPS[paint.integers(len(STAMPS))]):
+        for dx, what in enumerate(row):
+            if what != ' ': put(cell, x + dx, y + dy, max(0, shade + {'l': 1, 'm': 0, 'd': -1}[what]))
+def leaves(size, count, round_, darkest, lightest):     # dark ones at the back and below, lit ones in front and on top
+    cell = np.zeros((size, size, 4), np.uint8); half = size / 2
     for i in range(count):
-        r, a = round_ * np.sqrt(rng.random()), rng.random() * 6.283
-        cx, cy, t, ln = 32 + r * np.cos(a), 32 + r * np.sin(a), rng.random() * 3.14, size * rng.uniform(0.75, 1.25)
-        u, v = (xx - cx) * np.cos(t) + (yy - cy) * np.sin(t), -(xx - cx) * np.sin(t) + (yy - cy) * np.cos(t)
-        on = (u / ln) ** 2 + (v / (ln * 0.55)) ** 2 < 1
-        k = int(np.clip(i / count * len(shades) + rng.uniform(-0.6, 0.6), 0, len(shades) - 1))      # the lit ones on top
-        cell[on] = (*PALETTE[shades[k]], 255)
-        cell[on & (v > ln * 0.18)] = (*PALETTE[max(shades[k] - 1, 0)], 255)
-    cell[[0, -1]] = 0; cell[:, [0, -1]] = 0
-    ATLAS[y0:y0 + 64, x0:x0 + 64] = cell
-leaves(0, 0, 120, 4.2, [1, 2, 3, 4, 5])
-leaves(64, 0, 230, 4.5, [1, 2, 3, 4], 28)
-leaves(128, 64, 130, 3.4, [1, 2, 3, 4, 5, 6])
-def picture(name, box, x0, y0, w, h, shades):
-    im = Image.open(f'{KIT}/{name}').convert('RGBA')
-    if box: im = im.crop([int(b * im.width) for b in box])
-    im = im.crop(im.getchannel('A').point(lambda a: 255 * (a > 128)).getbbox()).resize((w, h), Image.BOX)
-    a = np.asarray(im, float); lum = a[..., :3].mean(-1); on = a[..., 3] > 110
-    lo, hi = np.percentile(lum[on], (3, 97)); t = np.clip((lum - lo) / max(hi - lo, 1), 0, 0.999) if hi - lo > 6 else None
-    if t is None: yy, xx = np.mgrid[:h, :w]; t = np.clip(0.5 + 0.5 * np.sin(yy * 1.1 + np.abs(xx - w / 2) * 0.9) * 0.9, 0, 0.999)
-    px = PALETTE[np.array(shades)[(t * len(shades)).astype(int)]]
-    ATLAS[y0:y0 + h, x0:x0 + w, :3][on] = px[on]; ATLAS[y0:y0 + h, x0:x0 + w, 3][on] = 255
-def needles(x0, y0):       # twigs hanging from a middle, with needles down both sides
-    cell = np.zeros((64, 64, 4), np.uint8)
-    for i in range(26):
-        a = rng.uniform(-0.25, 3.4); x, y = 32 + rng.normal(0, 9), 24 + rng.normal(0, 9); ln = rng.integers(10, 22); k = [20, 1, 21, 2, 3][min(4, int(i / 26 * 5))]
-        for t in range(ln):
-            px, py = x + np.cos(a) * t, y + np.sin(a) * t * 0.6 + t * t * 0.018; w = max(1, int(4.5 * (1 - t / ln)) + 1)
-            for d in range(-w, w + 1):
-                qx, qy = int(px + d * 0.5), int(py + abs(d) * 0.9)
-                if 1 <= qx < 63 and 1 <= qy < 63 and (d + t) % 3: cell[qy, qx] = (*PALETTE[k if abs(d) < w else max(k - 1, 0) if k < 20 else k], 255)
-    ATLAS[y0:y0 + 64, x0:x0 + 64] = cell
-needles(128, 0)
-picture('Leaves.png', (0.0, 0.45, 0.3, 1.0), 12, 65, 40, 62, [2, 3, 4, 5])
-for i in range(5):          # white flowers on stalks
-    x = 70 + i * 12 + int(rng.integers(-2, 3)); top = 72 + int(rng.integers(0, 14))
-    ATLAS[top:127, x] = (*PALETTE[4], 255)
-    for y in range(top, top + 26, 3): w = 1 + (y - top) // 9; ATLAS[y:y + 2, x - w:x + w + 1] = (*PALETTE[19 if (y + i) % 2 else 18], 255)
-solid = ATLAS[..., 3] > 0                       # colour under the clear pixels, or far leaves get dark rims
-ATLAS[~solid, :3] = PALETTE[2]
-Image.fromarray(ATLAS).save(f'{TEX}/leaves.png')
+        r, a = round_ * np.sqrt(paint.random()), paint.random() * 6.283; x, y = half - 1 + r * np.cos(a), half - 1 + r * np.sin(a)
+        light = 0.5 * i / count + 0.5 * (1 - y / size) + paint.uniform(-0.15, 0.15)
+        stamp(cell, int(x), int(y), int(np.clip(round(darkest + light * (lightest - darkest)), 1, 6)))
+    return cell
+def sheet(x0, y0, cell):
+    k = 64 // cell.shape[0]; ATLAS[y0:y0 + 64, x0:x0 + 64] = cell.repeat(k, 0).repeat(k, 1)
+sheet(0, 0, leaves(32, 165, 13.5, 1, 5))
+sheet(64, 0, leaves(64, 700, 28, 1, 4))         # bigger cards far off, so as many pixels to the metre
+sheet(128, 64, leaves(32, 150, 13.5, 2, 6))
+def needles():              # drooping boughs to both sides, lit along the top, with needles hanging from them
+    cell = np.zeros((32, 32, 4), np.uint8)
+    for y in range(3, 27, 3):
+        for way in (-1, 1):
+            start, slope = y + int(paint.integers(-1, 2)), paint.uniform(0.15, 0.6)
+            for t in range(int(paint.integers(6, 15))):
+                for d in range(int(paint.integers(1, 5))): put(cell, 16 + way * t, start + int(t * slope) + d, [3, 2, 1, 20][d])
+    return cell
+sheet(128, 0, needles())
+def fern():                 # a stem with leaflets, shorter toward the tip
+    cell = np.zeros((32, 32, 4), np.uint8)
+    for y in range(2, 31):
+        put(cell, 15, y, 3); put(cell, 16, y, 2)
+        if y % 3 == 2: continue
+        wide = int(min((y - 1) * 0.9, 13 - max(0, y - 22)))
+        for d in range(1, wide + 1): put(cell, 15 - d, y - d // 4, 4 if y % 3 else 3); put(cell, 16 + d, y - d // 4, 3 if y % 3 else 2)
+    return cell
+sheet(0, 64, fern())
+def flowers():
+    cell = np.zeros((32, 32, 4), np.uint8)
+    for i in range(5):
+        x, top = 4 + i * 6 + int(paint.integers(-1, 2)), 4 + int(paint.integers(0, 7))
+        for y in range(top, 31): put(cell, x, y, 4)
+        for k, y in enumerate(range(top, top + 12, 2)): put(cell, x, y, 19); put(cell, x + (1 if k % 2 else -1), y + 1, 18); put(cell, x + (-1 if k % 2 else 1), y, 19 if k > 1 else 18)
+        put(cell, x - 1, 28, 3); put(cell, x + 1, 27, 4)
+    return cell
+sheet(64, 64, flowers())
+def clear(image, colour):       # a colour under the clear pixels, or what is far off gets dark rims
+    image[image[..., 3] == 0, :3] = PALETTE[colour]; return Image.fromarray(image)
+clear(ATLAS, 2).save(f'{TEX}/leaves.png')
+# Four tufts of grass, 16 pixels each: blades a pixel broad, two at the foot
+TUFTS = np.zeros((16, 64, 4), np.uint8)
+for k in range(4):
+    cell = np.zeros((16, 16, 4), np.uint8)
+    for i in range(9 if k < 3 else 6):
+        x, high, lean = 2 + i * 12 / (8 if k < 3 else 5), int(paint.integers(6, 15)), paint.uniform(-0.28, 0.28)
+        for t in range(high):
+            at = int(round(x + lean * t * t / high * 1.6)); c = [1, 2, 3, 4, 5][min(4, int(t / high * 4 + i % 2))]
+            if 0 <= at < 16: cell[15 - t, at] = (*PALETTE[c], 255)
+            if t < high * 0.45 and 0 <= at + 1 < 16: cell[15 - t, at + 1] = (*PALETTE[max(1, c - 1)], 255)
+        if k == 3 and 0 <= at < 16: cell[15 - high + 1:15 - high + 3, at] = (*PALETTE[7], 255)       # gone to seed
+    TUFTS[:, k * 16:k * 16 + 16] = cell
+clear(TUFTS, 2).save(f'{TEX}/tufts.png')
+rng.bit_generator.advance(2496)         # where the numbers stood when the trees and the clearing were settled
 CELL = {k: (x / 192, y / 128, 64 / 192, 64 / 128) for k, (x, y) in dict(leaf=(0, 0), far=(64, 0), pine=(128, 0), fern=(0, 64), flower=(64, 64), bush=(128, 64)).items()}
 
 # ---------- models ----------
@@ -269,7 +292,7 @@ from layout import lay
 things, ground = lay(rng)
 Image.fromarray(ground).save(f'{TEX}/ground.png')
 blades = []
-for i in range(1150): blades.append([round(float(t), 3) for t in (rng.uniform(-8, 8), rng.uniform(-8, 8), rng.random() * 6.283, rng.uniform(0.7, 1.25))])
+for i in range(760): blades.append([round(float(t), 3) for t in (rng.uniform(-8, 8), rng.uniform(-8, 8), rng.random() * 6.283, rng.uniform(0.7, 1.25))])
 json.dump(dict(things=things, holds=holds, high=HIGH, front=FRONT, grass=blades), open(f'{OUT}/layout.json', 'w'))
 from collections import Counter
 print(Counter(t['kind'] for t in things))

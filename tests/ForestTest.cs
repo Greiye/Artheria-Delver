@@ -32,7 +32,8 @@ public partial class ForestTest : OpenWorldProbe
         var wood = World.Cells.Root(new(0, 0));
         var trees = wood.GetChildren().OfType<StaticBody3D>().Where(n => n.Name.ToString().StartsWith("Tree")).ToArray();
         Check("the wood stands", trees.Length > 40, $"{trees.Length} trees");
-        Check("one blade patch for all the grass", wood.GetChildren().OfType<MultiMeshInstance3D>().Select(g => g.Multimesh).Distinct().Count() == 1 && wood.GetChildren().OfType<MultiMeshInstance3D>().First().Multimesh.InstanceCount > 1000);
+        var grass = wood.GetChildren().OfType<MultiMeshInstance3D>().Where(g => g.Name.ToString().StartsWith("Grass")).ToArray();
+        Check("one patch of tufts for all the grass", grass.Length == 16 && grass.Select(g => g.Multimesh).Distinct().Count() == 1 && grass[0].Multimesh.InstanceCount > 500);
         Check("the path is clear", await GoBy([new(47f, 0f, 18f), new(38f, 0f, 27f), new(33f, 0f, 36f), new(34f, 0f, 46f), new(41f, 0f, 55f)], false, 1.5f, 12f));
         Loose();
 
@@ -67,13 +68,5 @@ public partial class ForestTest : OpenWorldProbe
         Check("and as it was away from them", Player.Motor.LimbClimbing == before);
 
         foreach (var segment in Enum.GetValues<Segment>()) { World.WakeTo(segment); await Frames(5); }
-        var root = GetTree().Root;
-        var was = (root.Scaling3DScale, root.Scaling3DMode);
-        PixelLook.On = true;
-        await Frames(2);
-        Check("whole-screen pixels are whole", Mathf.IsZeroApprox(1f / root.Scaling3DScale % 1f) && root.Scaling3DMode == Viewport.Scaling3DModeEnum.Nearest);
-        PixelLook.On = false;
-        await Frames(2);
-        Check("and go again", (root.Scaling3DScale, root.Scaling3DMode) == was && !PixelLook.On);
     }
 }

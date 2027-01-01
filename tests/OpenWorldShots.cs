@@ -147,7 +147,6 @@ public partial class OpenWorldShots : OpenWorldProbe
             World.Segment = segment; await Frames(200);
             await Shot(name, new(50f, 1.7f, 14f), new(26f, 4.6f, 34f));
             await Shot(name + "_play");
-            if (segment == Segment.Dusk) { PixelLook.On = true; GetViewport().Disable3D = false; await Shot(name + "_pixels", new(50f, 1.7f, 14f), new(26f, 4.6f, 34f)); await Shot(name + "_pixels_play"); PixelLook.On = false; }
             await Shot(name + "_lookout", new(33f, 1.9f, 31f), new(27.5f, 3f, 34f));
         }
         foreach (var segment in new[] { Segment.Dusk, Segment.Night, Segment.Morning })

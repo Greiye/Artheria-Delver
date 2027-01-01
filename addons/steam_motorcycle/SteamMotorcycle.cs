@@ -92,6 +92,15 @@ public partial class SteamMotorcycle : Mount, ISteamDriven
         base.Leave();
     }
 
+    // Somewhere else, stopped and on its stand
+    public void PutAt(Vector3 at, float yaw)
+    {
+        GlobalTransform = new(new Basis(Vector3.Up, yaw), at);
+        (Speed, Velocity, _flight, _yaw, Slide, _air, _lift, Steered, Down, _alone, _backing) = (0f, Vector3.Zero, Vector3.Zero, 0f, 0f, 0f, 0f, 0f, false, false, false);
+        (Lean, _dry, _drier) = (Stand, GlobalTransform, GlobalTransform);
+        Pose3D();
+    }
+
     // Somebody stands it up. It takes LiftTime
     public bool PickUp()
     {

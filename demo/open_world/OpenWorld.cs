@@ -11,7 +11,7 @@ using SceneTuning;
 using WorldStream;
 
 // The open-world test area: 256 m each way in 16 streamed cells, all of them placed by hand. A town by a river, a farm, a cliff with a
-// rope lift and a camp. A horse, a steam wagon, a rowboat, a ferry, people by the segment of the story, and a journal to draw in. Not part of the campaign.
+// rope lift and a camp. A horse, a steam wagon, a steam jeep and somebody who brings them round, a rowboat, a ferry, people by the segment of the story, and a journal to draw in. Not part of the campaign.
 public partial class OpenWorld : Node3D
 {
     public static readonly Vector3 Site = new(1400f, 0f, 0f);
@@ -32,7 +32,9 @@ public partial class OpenWorld : Node3D
     public Rowboat Boat { get; private set; }
     public SteamMotorcycle Motorcycle { get; private set; }
     public SteamWagon.Wagon Wagon { get; private set; }
+    public SteamJeep.Jeep Jeep { get; private set; }
     public WagonYard Yard { get; private set; }
+    public VehicleWorkshop Workshop { get; private set; }
     public PathTransit Ferry { get; private set; }
     public PathTransit Lift { get; private set; }
     public Bench FerryBench { get; private set; }
@@ -125,7 +127,7 @@ public partial class OpenWorld : Node3D
         Coffee.Set(_segment, true);
         Light(true);
         GC.Collect();           // what loading left, while the screen is still black
-        Player.Task = "Open World Test: ride the horse or drive the steam wagon by the smithy, or the steam motorcycle by the road, take the ferry east and the rope lift up the cliff. Ring the market bell for the next part of the day";
+        Player.Task = "Open World Test: ask the vehicle dealer south of the smithy for the steam jeep, the steam wagon or the steam motorcycle, or ride the horse, take the ferry east and the rope lift up the cliff. Ring the market bell for the next part of the day";
     }
 
     // Riding, rowing, sitting and reading are poses of the human body, so that is the one shown here
@@ -157,10 +159,11 @@ public partial class OpenWorld : Node3D
 
     private IEnumerable<(Vector3, Vector3, float)> Movers()
     {
-        if (Player.Ride == Wagon) yield return (Wagon.GlobalPosition, Wagon.Going, Wagon.Engine.Sounding ? 4f : 2.2f);      // the whistle clears the road
+        if (Player.Ride is SteamWagon.Wagon car) yield return (car.GlobalPosition, car.Going, (car.Engine.Sounding ? 3.2f : 1.4f) + car.Tuning.Width * 0.5f);      // the whistle clears the road
         else if (Player.Ride == Motorcycle) yield return (Motorcycle.GlobalPosition, Motorcycle.Going, Motorcycle.Engine.Sounding ? 3f : 0.9f);
         else if (Player.Ride is Mount) yield return (Player.GlobalPosition, Player.Ride.Going, 0.75f);
         else if (Player.Ride == null) yield return (Player.GlobalPosition, Player.Velocity, 0.45f);
+        if (Workshop?.Bringing is { } brought) yield return (((Node3D)brought).GlobalPosition, brought.Going, 2.4f);
         if (!Horse.Occupied && Horse.Speed > 0.5f) yield return (Horse.GlobalPosition, Horse.Going, 0.75f);
         if (!Motorcycle.Occupied && Motorcycle.Speed > 0.5f) yield return (Motorcycle.GlobalPosition, Motorcycle.Going, 0.75f);
     }
@@ -188,8 +191,12 @@ public partial class OpenWorld : Node3D
         Motorcycle.AddChild(new Interactable { Prompt = () => "Pick up", Act = () => Motorcycle.PickUp(), Enabled = () => Player.Ride == null && Motorcycle.Down && Motorcycle.Speed == 0f, AnchorHeight = 0.7f, Range = 2.6f });
         AddChild(Wagon = new SteamWagon.Wagon { Name = "SteamWagon", Shuns = Horse.Shuns, Position = WagonYard.Stand, Rotation = Vector3.Zero });
         Wagon.People = Combatant.FighterLayer;
-        AddChild(Yard = new WagonYard { Name = "WagonYard", Wagon = Wagon, Motorcycle = Motorcycle, Player = Player });
+        AddChild(Jeep = new SteamJeep.Jeep { Name = "SteamJeep", Shuns = Horse.Shuns, Position = VehicleWorkshop.Bay, Rotation = new(0f, Mathf.Pi * 0.5f, 0f) });
+        Jeep.People = Combatant.FighterLayer;
+        AddChild(Yard = new WagonYard { Name = "WagonYard", Wagon = Wagon, Jeep = Jeep, Motorcycle = Motorcycle, Player = Player });
         Offer(Wagon, "Steam wagon", "Drive", 1f, 3f);
+        Offer(Jeep, "Steam jeep", "Drive", 1.1f, 3f);
+        AddChild(Workshop = new VehicleWorkshop { Name = "VehicleWorkshop", World = this });
         Offer(Horse, "Horse", "Ride", 1.6f, 2.6f);
         Offer(Boat, "Rowboat", "Row", 0.7f, 3.2f);
         var takes = new AudioStreamRandomizer { RandomPitch = 1.1f };
@@ -198,6 +205,7 @@ public partial class OpenWorld : Node3D
         Horse.AddChild(hoof);
         Horse.Stepped += gait => { hoof.VolumeDb = gait == "walk" ? -9f : gait == "trot" ? -4f : 0f; hoof.Play(); };
         Player.Mounted += Took;
+        Player.Dismounted += _ => Player.Camera.Over = Vector2.Zero;
     }
 
     // Roads and squares are laid on the ground without a body of their own, so where they lie is kept by cell
@@ -218,7 +226,11 @@ public partial class OpenWorld : Node3D
         return 0.75f;
     }
 
-    private void Took(IRideable ride) { if (ride is Mount or SteamWagon.Wagon) _last = ride; }
+    private void Took(IRideable ride)
+    {
+        Player.Camera.Over = (ride as SteamWagon.Wagon)?.ViewOver ?? Vector2.Zero;
+        if (ride is Mount or SteamWagon.Wagon) _last = ride;
+    }
 
     private void Offer(IRideable ride, string called, string says, float height, float range)
         => ((Node3D)ride).AddChild(new Interactable { Called = called, Prompt = () => says, Act = () => Player.GetOn(ride), Enabled = () => Player.Ride == null && ride.CanEnter(Player), AnchorHeight = height, Range = range });
@@ -303,7 +315,8 @@ public partial class OpenWorld : Node3D
         };
         _turning?.Kill();
         float takes = atOnce ? 0.001f : Turns;
-        if (Wagon != null) Wagon.Model.Lamps = lamps;
+        foreach (var car in new[] { Wagon, Jeep }) if (car != null) car.Model.Lamps = lamps;
+        Workshop?.Lit(lamps);
         _turning = CreateTween().SetParallel();
         _turning.TweenProperty(_air, "background_color", sky, takes);
         _turning.TweenProperty(_air, "fog_light_color", sky, takes);
@@ -376,6 +389,7 @@ public partial class OpenWorld : Node3D
         OnlyHuman(false);
         Player.Darkness = 0f;
         Player.Mounted -= Took;
+        Player.Camera.Over = Vector2.Zero;
         _book?.QueueFree();
         Player.ThrowOff();
         Player.Camera.Camera.Far = _lightWas.Far > 0f ? _lightWas.Far : Player.Camera.Camera.Far;

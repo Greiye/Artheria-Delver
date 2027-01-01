@@ -5,7 +5,7 @@ using Godot;
 using ParkourMovement;
 
 // Stills of the open-world area, and with --write-movie a clip of it. Needs a window (xvfb-run and Vulkan).
-//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|motorcycle|wagon|boat|ferry|lift|town|journal|garage|coffee]
+//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|motorcycle|wagon|dealer|winch|boat|ferry|lift|town|journal|garage|coffee]
 public partial class OpenWorldShots : OpenWorldProbe
 {
     private string _dir, _only;
@@ -113,6 +113,37 @@ public partial class OpenWorldShots : OpenWorldProbe
             yard.Garage.Close(true);
             await Shot("g_garage_tiers_on_it", WagonYard.Stand + new Vector3(-4.2f, 2.2f, -5f), WagonYard.Stand + new Vector3(0f, 1.2f, -0.6f));
         }
+        if (Wants("v_road")) { await Put(92f, 200f, -0.9f); await Shot("v_road", new(92f, 3f, 203f), new(107f, 2f, 185f)); }
+        if (Wants("v_shop"))
+        {
+            await Put(103f, 181.7f, -Mathf.Pi * 0.5f);
+            await Shot("v_shop_front", new(94f, 2.2f, 184f), new(107f, 2.6f, 186f));
+            await Shot("v_shop_dealer", new(102.3f, 1.7f, 179.6f), new(105.3f, 1.3f, 182f));
+            World.Workshop.Bring("jeep");
+            await Until(() => World.Workshop.DoorOpen > 0.45f, 9f); await Frames(1); GetViewport().Disable3D = false; await Shot("v_shop_door", new(99f, 1.5f, 187.5f), new(108f, 1.8f, 185.8f));
+            World.Workshop.Skip(); await Frames(5);
+            await Shot("v_jeep_front", new(96.8f, 1.9f, 205.2f), new(100.5f, 1.1f, 199.5f));
+            await Shot("v_jeep_side", new(95f, 1.5f, 199.5f), new(100.5f, 1.2f, 199.5f));
+            await Shot("v_jeep_back", new(104f, 2.3f, 194.6f), new(100.5f, 1.2f, 199.5f));
+            Player.GetOn(World.Jeep); await Frames(30); GetViewport().Disable3D = false; await Frames(20);
+            Vector3 j = Local(World.Jeep.GlobalPosition);
+            await Shot("v_jeep_driver", j + new Vector3(3.2f, 2f, 2.6f), j + new Vector3(0.3f, 1.5f, -0.2f));
+            Player.GetOff();
+        }
+        if (Wants("v_garage"))
+        {
+            World.Wagon.PutAt(World.At(96f, 0.1f, 236f), 0f);
+            World.Jeep.PutAt(World.At(WagonYard.Stand.X, 0.05f, WagonYard.Stand.Z), 0f);
+            await Put(105.2f, 157.25f, Mathf.Pi * 0.5f);
+            var (yard, state) = (World.Yard, World.Yard.JeepCondition);
+            foreach (var (id, now) in new[] { ("tubes", 0.55f), ("piston_l", 0.35f), ("brake_fl", 0.15f), ("gears", 0.6f) }) state.Set(id, now);
+            yard.WorkOn(World.Jeep); await Frames(60); await Shot("v_garage_1_normal");
+            yard.Garage.Look(SteamGarage.WagonXray.Mode.Body); await Frames(80); await Shot("v_garage_2_xray");
+            yard.Garage.Look(SteamGarage.WagonXray.Mode.Deep); await Frames(80); await Shot("v_garage_3_deep");
+            yard.Garage.Look(SteamGarage.WagonXray.Mode.Off);
+            yard.Garage.TakeOff("hood"); await Until(() => !yard.Garage.IsWorking, 20f); yard.Garage.TakeOff("piston_l"); await Until(() => !yard.Garage.IsWorking, 20f); await Frames(30); await Shot("v_garage_4_hood");
+            yard.Garage.Close(true);
+        }
         if (Wants("w_wagon"))
         {
             var wagon = World.Wagon;
@@ -190,6 +221,13 @@ public partial class OpenWorldShots : OpenWorldProbe
     private async Task Film(string which)
     {
         World.Journal.Visible = false;
+        int from = Engine.GetFramesDrawn();
+        await FilmOf(which);
+        GD.Print($"FILM {from} {Engine.GetFramesDrawn()}");       // for tools/film.sh
+    }
+
+    private async Task FilmOf(string which)
+    {
         switch (which)
         {
             case "garage":
@@ -212,6 +250,38 @@ public partial class OpenWorldShots : OpenWorldProbe
                 for (int i = 0; i < 1500 && garage.IsWorking; i++) await Frames(1);
                 garage.Select(null); await Roll(1f); garage.Close();
                 await Roll(1f);
+                break;
+            case "dealer":
+                await Put(102.9f, 180.9f, -Mathf.Pi * 0.5f, 0.1f, 20);
+                await Roll(1f);
+                var shop = World.Workshop;
+                Input.ActionPress(ButtonMap.Id("interact")); await Roll(0.1f); Input.ActionRelease(ButtonMap.Id("interact"));
+                int press = 0;
+                void Next()
+                {
+                    int beat = ++press % 130;
+                    if (beat is 0 or 4) Input.ParseInputEvent(new InputEventAction { Action = "ui_accept", Pressed = beat == 0, Strength = beat == 0 ? 1f : 0f });
+                }
+                for (int i = 0; i < 20 && shop.Bringing == null; i++) await Roll(0.5f, Next);
+                for (int i = 0; i < 60 && shop.Bringing != null; i++) await Roll(0.5f);
+                await Roll(0.8f);
+                Player.GetOn(World.Jeep);
+                Player.Rotation = new(0f, Mathf.Pi, 0f);
+                Input.ActionPress(ButtonMap.Id("forward"));
+                await Roll(2f);
+                await Roll(3f, () => { Vector3 w = Local(World.Jeep.GlobalPosition); See(w + new Vector3(-5f, 1.4f, 3.6f), w + new Vector3(0f, 1.1f, 0f)); });
+                See(null, default);
+                Input.ActionPress(ButtonMap.Id("right")); await Roll(1.6f);
+                Loose();
+                await Roll(0.6f);
+                break;
+            case "winch":
+                World.Jeep.PutAt(World.At(95f, 0.1f, 190.3f), -Mathf.Pi * 0.5f);
+                await Put(98.6f, 190.6f, Mathf.Pi * 0.5f, 0.1f, 40);
+                void Nose() { Vector3 w = Local(World.Jeep.GlobalPosition); See(w + new Vector3(4.6f, 1.5f, 4.4f), w + new Vector3(2f, 1f, 0f)); }
+                await Roll(0.6f, Nose);
+                World.Jeep.Hook(); await Roll(1f, Nose);
+                Player.GetOn(World.Jeep); Input.ActionPress(ButtonMap.Id("forward")); await Roll(5f, Nose); Loose(); await Roll(0.5f, Nose);
                 break;
             case "wagon":
                 var wagon = World.Wagon;
@@ -293,8 +363,8 @@ public partial class OpenWorldShots : OpenWorldProbe
                 break;
             // Across the terrace, in, a coffee, a chair; then the same house at dusk and at night
             case "coffee":
-                var shop = World.Coffee;
-                Vector3 In(float x, float z) => Local(shop.ToGlobal(new(x, 0f, z)));
+                var cafe = World.Coffee;
+                Vector3 In(float x, float z) => Local(cafe.ToGlobal(new(x, 0f, z)));
                 await Put(84.5f, 88.9f, Mathf.Pi * 0.5f, 0.1f, 90);
                 ulong first = Engine.GetProcessFrames();
                 foreach (var to in new[] { In(0.3f, 7f), In(0.1f, 3f), In(0.1f, 0.5f) })
@@ -308,7 +378,7 @@ public partial class OpenWorldShots : OpenWorldProbe
                 Loose();
                 await Roll(0.6f);
                 await Tap(DemoPlayer.InteractAction);
-                for (int i = 0, pick = 1; i < 2400 && shop.GetNodeOrNull<Conversation>("Conversation") is { } talk; i++)
+                for (int i = 0, pick = 1; i < 2400 && cafe.GetNodeOrNull<Conversation>("Conversation") is { } talk; i++)
                 {
                     await Frames(1);
                     if (!IsInstanceValid(talk) || talk.Balloon is not { Typing: false } balloon) continue;
@@ -317,9 +387,9 @@ public partial class OpenWorldShots : OpenWorldProbe
                     if (balloon.ResponseCount > 0) { balloon.ChooseResponse(pick); pick = 0; } else balloon.Advance();
                 }
                 await Roll(0.8f);
-                shop.Sit(Enumerable.Range(10, 5).First(i => shop.Seats[i].GetChildren().OfType<Interactable>().First().Enabled()));
+                cafe.Sit(Enumerable.Range(10, 5).First(i => cafe.Seats[i].GetChildren().OfType<Interactable>().First().Enabled()));
                 await Roll(5f);
-                shop.Sitting.StandUp();
+                cafe.Sitting.StandUp();
                 See(new(88.5f, 2.3f, 96.3f), new(73f, 4.2f, 87.5f));
                 await Roll(2f);
                 World.Segment = Segment.Dusk;

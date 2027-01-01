@@ -40,15 +40,16 @@ public sealed class WagonXray
         _shell.Shader = Glass;
         _shell.SetShaderParameter("tint", new Color(0.25f, 0.65f, 1f));
         _shell.SetShaderParameter("edge", 0.3f);
-        foreach (string id in WagonParts.All.Keys)
+        foreach (string id in _parts.All.Keys)
         {
             _looks[id] = (new() { Shader = Glass }, new() { Shader = Overlay });
-            _looks[id].Glass.SetShaderParameter("edge", id.StartsWith("wheel_") ? 0.42f : 0.7f);
+            _looks[id].Glass.SetShaderParameter("edge", Shell(id) ? 0.42f : 0.7f);
         }
         parts.Showing = true;
         Refresh();
     }
 
+    private static bool Shell(string id) => id.StartsWith("wheel_") || id == "hood";      // seen through in both views
     public static Color ColorOf(float health) => health >= 0.9f ? Good : health > 0.6f ? Worn.Lerp(Good, (health - 0.6f) / 0.3f) : Bad.Lerp(Worn, Mathf.Max(0f, health - 0.2f) / 0.4f);
 
     public void Look(Mode view)
@@ -59,13 +60,13 @@ public sealed class WagonXray
     }
 
     // True where a click should reach what is behind it
-    public bool IsGlass(string id) => !_parts.Fitted(id) || (View != Mode.Off && id != Selected && (id.StartsWith("wheel_") || (Casings.Contains(id) && (View == Mode.Deep || (Selected != null && Inside.Contains(Selected))))));
+    public bool IsGlass(string id) => !_parts.Fitted(id) || (View != Mode.Off && id != Selected && (Shell(id) || (Casings.Contains(id) && (View == Mode.Deep || (Selected != null && Inside.Contains(Selected))))));
 
     public void Refresh()
     {
         bool on = View != Mode.Off;
         foreach (var mesh in _body) (mesh.MaterialOverride, mesh.CastShadow) = (on ? _shell : _own[mesh].Look, on ? GeometryInstance3D.ShadowCastingSetting.Off : _own[mesh].Shadow);
-        foreach (string id in WagonParts.All.Keys) Draw(id, on);
+        foreach (string id in _parts.All.Keys) Draw(id, on);
         _insides.Water.Visible = on && _parts.Fitted("boiler") && IsGlass("boiler");
     }
 

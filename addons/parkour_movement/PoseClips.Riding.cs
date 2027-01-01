@@ -45,5 +45,5 @@ public static partial class PoseClips
     private static readonly Pose[] Looks = [Look(0f, Down, 14f, 8f), Look(0.3f, Fore, -6f, 14f), Look(0.55f, Reach, -12f, 16f), Look(0.8f, Fore, 4f, 10f), Look(1f, Down, 14f, 8f)];
 
     // One of them by itself, for somebody who needs no more
-    public static Animation AboutTown(string name, Skeleton3D skeleton, string path) => Build(skeleton, path, name switch { "chat" => Chats, "browse" => Looks, _ => SitBench }, true);
+    public static Animation AboutTown(string name, Skeleton3D skeleton, string path) => Build(skeleton, path, name switch { "chat" => Chats, "browse" => Looks, "drive_wagon" => DriveWagon, "ride_motorcycle" => RideMotorcycle, _ => SitBench }, true);
 }

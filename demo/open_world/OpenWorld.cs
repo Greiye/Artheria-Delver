@@ -300,6 +300,8 @@ public partial class OpenWorld : Node3D
         _lamps.Add(light);
     }
 
+    public const float NightAmbient = 0.18f, Moonlight = 0.1f;      // were 0.5 and 0.18: bright enough to do without a torch
+
     private void Light(bool atOnce)
     {
         if (_air == null) return;
@@ -309,7 +311,7 @@ public partial class OpenWorld : Node3D
             Segment.Morning => (new Color(0.78f, 0.79f, 0.78f), new Color(0.66f, 0.72f, 0.8f), 0.6f, new Color(1f, 0.88f, 0.7f), 0.95f, -26f, 95f, 0f),
             Segment.Market => (new Color(0.66f, 0.79f, 0.92f), new Color(0.72f, 0.78f, 0.86f), 0.65f, new Color(1f, 0.96f, 0.88f), 1.25f, -56f, 35f, 0f),
             Segment.Dusk => (new Color(0.86f, 0.6f, 0.44f), new Color(0.66f, 0.55f, 0.6f), 0.55f, new Color(1f, 0.62f, 0.36f), 0.9f, -14f, -75f, 1.3f),
-            _ => (new Color(0.05f, 0.07f, 0.13f), new Color(0.32f, 0.4f, 0.62f), 0.5f, new Color(0.6f, 0.7f, 1f), 0.18f, -48f, -30f, 2.4f),
+            _ => (new Color(0.03f, 0.04f, 0.08f), new Color(0.32f, 0.4f, 0.62f), NightAmbient, new Color(0.6f, 0.7f, 1f), Moonlight, -48f, -30f, 2.4f),
         };
         _turning?.Kill();
         float takes = atOnce ? 0.001f : Turns;
@@ -355,6 +357,8 @@ public partial class OpenWorld : Node3D
     public override void _PhysicsProcess(double delta)
     {
         _hoist?.Invoke();
+        // Night is dark outside the town's lamps: a torch, or the walls
+        if (IsInstanceValid(Player)) Player.Darkness = _segment == Segment.Night && !TownArea.Holds(Player.GlobalPosition) ? 1f : 0f;
         // Left to itself .NET clears up about once a minute and stops the game for a quarter to half a second. Little and often is not seen
         if (Engine.GetPhysicsFrames() % ClearsEvery == 0) GC.Collect(0);
         if (Journal.IsOpen && !Player.Reading) Journal.Close();
@@ -383,6 +387,7 @@ public partial class OpenWorld : Node3D
         }
         if (!IsInstanceValid(Player)) return;
         OnlyHuman(false);
+        Player.Darkness = 0f;
         Player.Mounted -= Took;
         Player.Camera.Over = Vector2.Zero;
         _book?.QueueFree();

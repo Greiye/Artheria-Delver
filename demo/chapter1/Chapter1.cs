@@ -195,7 +195,7 @@ public partial class Chapter1 : Node3D
     {
         GameMode.Debug = _debug;
         LeaveGuardian();
-        if (IsInstanceValid(Player)) { (Player.Downed, Player.Learning) = (null, null); Player.NoLimpOnPad = false; }
+        if (IsInstanceValid(Player)) { (Player.Downed, Player.Learning) = (null, null); Player.NoLimpOnPad = false; (Player.Darkness, Player.Torch.Owned, Player.Torch.Burn) = (0f, true, 1f); }
         foreach (var foe in _foes) if (IsInstanceValid(foe)) foe.QueueFree();
         _foes.Clear();
         if (IsInstanceValid(Company)) Company.QueueFree();

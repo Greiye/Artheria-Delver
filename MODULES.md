@@ -25,12 +25,14 @@ forbidden. `demo/` may reference every addon; addons must never reference
 | `addons/building_module` | `BuildingModule` | machines (by path) | BuildingModule `.building.json` reader |
 | `addons/machines` | — (GDScript) | — | machines and traps of buildings, copied from Artheria-Architect |
 | `addons/capture_tool` | `CaptureTool` | — | photo / clip capture |
+| `addons/pixel_style` | — (shader) | — | 9-slice pixel rims for boxes and posts, see `YardModel.Rim` |
 | `addons/parkour_movement` | `ParkourMovement` | — | agility-rated parkour motor |
 | `addons/parkour_weapons` | `ParkourWeapons` | parkour_movement | carried weapons, familiarity |
 | `addons/weapon_crafting` | `WeaponCrafting` | parkour_weapons (`WeaponFamiliarity` only) | crafting bench + pure core |
 | `addons/parkour_dialogue` | `ParkourDialogue` | — (vendored Dialogue Manager v4.3.0 only) | dialogue service/state/balloon/Talkable |
 | `addons/parkour_classes` | `ParkourClasses` | parkour_movement, parkour_weapons, agent_ai | classes, combat, enemies/allies |
 | `addons/parkour_sports` | `ParkourSports` | parkour_classes, parkour_movement, parkour_weapons | basketball: ball, hoop, player class, passer |
+| `addons/area_sound` | `AreaSound` | parkour_movement (`AudioBuses`, `Walls` only) | what each place sounds like: beds, music now and then, fires and rivers, echo |
 | `addons/scene_tuning` | `SceneTuning` | — (engine only) | occluders, distance culling, shadow reach, sparse crowd animation; graphics settings with presets and costs, and the director that applies them to any scene |
 | `addons/world_stream` | `WorldStream` | — (engine only) | hand-made cells that load and unload by distance |
 | `addons/rideables` | `Rideables` | — (engine only) | horse, rowboat, benches, ferries and lifts |

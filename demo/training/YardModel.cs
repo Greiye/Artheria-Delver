@@ -9,6 +9,9 @@ public static class YardModel
     public static readonly ShaderMaterial Wall = Tile("blocks", new(0.8f, 0.84f, 0.92f));
     public static readonly ShaderMaterial Block = Tile("blocks", new(1.75f, 1.66f, 1.45f));     // paler, so that what one climbs stands out from the walls
     public static readonly ShaderMaterial Planks = Tile("planks", Vector3.One);
+    // The same with a rim, for what stands free: see Rim
+    private static readonly ShaderMaterial RimBlock = Tile("blocks_rim", new(1.7f, 1.62f, 1.42f), 8f);
+    private static readonly ShaderMaterial RimPlanks = Tile("planks_rim", Vector3.One * 1.1f, 4f);
     private static readonly ShaderMaterial Stone = Tile("blocks", new(1.5f, 1.52f, 1.56f));     // props
 
     // The cobbled walks of both yards, as x, z and size: round the walls, and from place to place. All else is packed earth
@@ -84,10 +87,11 @@ public static class YardModel
         return ground;
     }
 
-    private static ShaderMaterial Tile(string picture, Vector3 tint)
+    private static ShaderMaterial Tile(string picture, Vector3 tint, float border = 0f)
     {
-        var tile = new ShaderMaterial { Shader = GD.Load<Shader>("res://demo/textures/pixel_tile.gdshader") };
-        tile.SetShaderParameter("picture", GD.Load<Texture2D>($"res://demo/textures/{picture}_px.png"));
+        var tile = new ShaderMaterial { Shader = GD.Load<Shader>(border > 0f ? "res://addons/pixel_style/pixel_rim.gdshader" : "res://demo/textures/pixel_tile.gdshader") };
+        if (border > 0f) tile.SetShaderParameter("border", border);
+        tile.SetShaderParameter("picture", GD.Load<Texture2D>($"res://{(border > 0f ? "addons/pixel_style" : "demo/textures")}/{picture}_px.png"));
         tile.SetShaderParameter("tint", tint);
         return tile;
     }
@@ -99,9 +103,24 @@ public static class YardModel
         {
             if (node is CsgBox3D floor && node.Name.ToString().StartsWith("Floor")) floor.MaterialOverride = Ground;
             else if (node is CsgShape3D block && block.Get("material").AsGodotObject() is StandardMaterial3D flat && flat.AlbedoTexture == null)
-                block.MaterialOverride = flat.AlbedoColor.R > flat.AlbedoColor.B * 1.5f ? Planks : Block;
-            else if (node is StaticBody3D and not Target && node.GetNodeOrNull<MeshInstance3D>("Mesh") is { } bar) bar.MaterialOverride = Planks;
+            {
+                bool timber = flat.AlbedoColor.R > flat.AlbedoColor.B * 1.5f;
+                if (block is CsgBox3D box) Rim(box, box.Size, timber || Mathf.Min(Mathf.Max(box.Size.X, box.Size.Z), box.Size.Y) < 0.4f);     // too thin for edge stones: a wooden post
+                else block.MaterialOverride = timber ? Planks : Block;
+            }
+            else if (node is StaticBody3D and not Target && node.GetNodeOrNull<MeshInstance3D>("Mesh") is { } bar)
+            {
+                if (bar.Mesh is CylinderMesh round) Rim(bar, new(round.BottomRadius * 2f, round.Height, round.BottomRadius * 2f), true, true); else bar.MaterialOverride = Planks;
+            }
         }
+    }
+
+    // Edge stones round a block, rails and iron corners round a crate, a band at each end of a post. Size is the mesh's own, in metres
+    public static void Rim(GeometryInstance3D thing, Vector3 size, bool timber, bool post = false)
+    {
+        thing.MaterialOverride = timber ? RimPlanks : RimBlock;
+        thing.SetInstanceShaderParameter("size", size);
+        thing.SetInstanceShaderParameter("post", post);
     }
 
     // Words for the front of a signpost, made smaller until they fit its board

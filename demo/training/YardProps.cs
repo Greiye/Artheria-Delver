@@ -36,6 +36,7 @@ public partial class YardProps : Node3D
             (lodge.Position, lodge.Rotation) = (new(65.5f, 0f, z), new(0f, ToWest, 0f));
             AddChild(lodge);
         }
+        SceneTuning.SceneTuner.JoinShadows(this);
     }
 
     private void Put(string model, Vector3 at, float yaw, Vector3 solid)

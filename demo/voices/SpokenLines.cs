@@ -41,7 +41,7 @@ public static class SpokenLines
     {
         var next = new Queue<AudioStream>();
         foreach (string line in lines) if (Of(who, line) is { } clip) next.Enqueue(clip);
-        var player = new AudioStreamPlayer { Name = "SpokenLine", ProcessMode = Node.ProcessModeEnum.Always };
+        var player = new AudioStreamPlayer { Name = "SpokenLine", Bus = ParkourMovement.AudioBuses.Voice, ProcessMode = Node.ProcessModeEnum.Always };
         host.AddChild(player);
         void Go()
         {

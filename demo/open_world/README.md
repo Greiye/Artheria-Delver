@@ -6,6 +6,7 @@ Start menu, Works In Progress. 256 x 256 m in 16 cells, nothing generated: every
 | --- | --- |
 | The cells | `cells/cell_<x>_<z>.tscn`, 64 m each, x east, z south. Edit them in Godot |
 | Their stand-ins | `far/`, made from the cells: `godot --headless --path . -s tools/open_world/far_meshes.gd` after changing one |
+| Their shadows | `shadows/`, one mesh for each quarter of a cell, made from the cells: `godot --headless --path . -s tools/open_world/shadow_meshes.gd` after changing one |
 | People's paths and spots | `town.tscn`: `TownWay` corners with the names they lead to, `TownSpot` places with what is done there and in which segments |
 | Beyond the edge | `surround.tscn` |
 | What brings it together | `OpenWorld.cs`: rides (the steam wagon's coal, water, workbench and post are `WagonYard.cs`; the jeep, the dealer and how a vehicle is driven out to the player are `VehicleWorkshop.cs`), light by segment, water, journal |

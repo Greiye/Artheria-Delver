@@ -8,8 +8,8 @@ namespace ParkourMovement;
 // 100% is the mix as it was; Master starts at 75% because it was too loud.
 public static class AudioBuses
 {
-    public const string Master = "Master", Movement = "Movement", Fight = "Fight", Music = "Music", Menu = "Menu", Ambience = "Ambience";
-    public static readonly string[] All = [Master, Movement, Fight, Music, Menu, Ambience];
+    public const string Master = "Master", Movement = "Movement", Fight = "Fight", Music = "Music", Menu = "Menu", Ambience = "Ambience", Voice = "Voice";
+    public static readonly string[] All = [Master, Movement, Fight, Music, Menu, Ambience, Voice];     // Voice last: Music listens to it, and a bus hears only those after it
 
     // Tests point this at a scratch file; the game uses the default.
     public static string SettingsPath = "user://audio.cfg";
@@ -29,6 +29,11 @@ public static class AudioBuses
             AudioServer.SetBusName(at, bus);
             AudioServer.SetBusSend(at, Master);
         }
+        // Music makes way for whoever speaks, and comes back once they are done
+        int music = AudioServer.GetBusIndex(Music);
+        bool ducks = false;
+        for (int i = 0; i < AudioServer.GetBusEffectCount(music); i++) ducks |= AudioServer.GetBusEffect(music, i) is AudioEffectCompressor;
+        if (!ducks) AudioServer.AddBusEffect(music, new AudioEffectCompressor { Sidechain = Voice, Threshold = -36f, Ratio = 2.2f, AttackUs = 2000f, ReleaseMs = 900f });
         if (_loaded) return;
         _loaded = true;
         Load();

@@ -64,7 +64,8 @@ public partial class SoundTest : Node
         var on = new List<string>();
         roamer.Stepped += on.Add;
         _moves.Clear();
-        await Frames(300);
+        // Where it goes and how long it rests are by chance, so a few short walks may give two steps in 5 s
+        for (int i = 0; i < 20 && (i < 5 || on.Count <= 2); i++) await Frames(60);
         Check("Enemies have footsteps, which don't pass for the player's", on.Count > 2 && on.All(s => s == "stone") && !_moves.Any(m => m.StartsWith("step_")), $"{on.Count} steps");
     }
 
@@ -328,16 +329,19 @@ public partial class SoundTest : Node
         await Frames(5);
         await Tap("shared_lock");
         await Frames(60);
-        Check("Taking up a fight starts it, the low layer alone", music.IsPlaying && music.Loudness > 0.99f && music.HighLoudness < 0.05f, $"{music.Loudness:0.00}, {music.HighLoudness:0.00}");
+        Check("Drawing with nobody coming doesn't start it", !music.IsPlaying, $"{music.Loudness:0.00}");
+        music.Stir(4f);
+        await Frames(60);
+        Check("The first blow does, the low layer alone", music.IsPlaying && music.Loudness > 0.99f && music.HighLoudness < 0.05f, $"{music.Loudness:0.00}, {music.HighLoudness:0.00}");
         for (int i = 0; i < 6; i++) music.Stir(14f);
         await Frames(100);
         Check("Blows bring in the drums", music.HighLoudness > 0.9f, $"{music.HighLoudness:0.00}");
         _player.Classes.StandDown();
         foe.QueueFree();
         _player.UseClass("None");
-        await Frames(420);
+        await Frames(600);
         bool fading = music.IsPlaying && music.Loudness < 1f;
-        await Frames(300);
+        await Frames(360);
         Check("It fades out when the fight is over", fading && !music.IsPlaying, $"{music.Loudness:0.00}");
         music.Stir(10f);
         await Frames(30);

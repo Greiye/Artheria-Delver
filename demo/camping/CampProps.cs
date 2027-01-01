@@ -128,6 +128,7 @@ public static partial class CampProps
             stick.Position = stick.Basis.Y * -0.05f + new Basis(Vector3.Up, Mathf.Tau * i / 5f) * Vector3.Left * 0.17f + Vector3.Up * 0.24f;
         }
         all.AddChild(new Flames { Name = "Flames", Of = Fire, Core = Glow });
+        all.AddChild(SoundPlaces.Burning(Vector3.Up * 0.3f));
         return all;
     }
 

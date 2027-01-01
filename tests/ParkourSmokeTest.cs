@@ -2215,7 +2215,7 @@ public partial class ParkourSmokeTest : Node
         await Button(JoyButton.A);
         string first = Lit();
         await Button(JoyButton.LeftShoulder);
-        Check("B goes back to the categories, LB and RB turn them", menu.Visible && back == "Movement" && next == "Combat" && first == "Infinite knives" && Lit() == "Stamina", $"{back}, {next}, {first}, {Lit()}");
+        Check("B goes back to the categories, LB and RB turn them", menu.Visible && back == "Movement" && next == "Combat" && first == "Taekwondo: steer the kicks with the right stick" && Lit() == "Stamina", $"{back}, {next}, {first}, {Lit()}");
         await Button(JoyButton.B);
         await Button(JoyButton.B);
         await Frames(2);
@@ -2241,11 +2241,11 @@ public partial class ParkourSmokeTest : Node
         await Button(JoyButton.DpadDown);
         Check("Rows wrap from first to last and back", firstRow == "Stamina" && lastRow.StartsWith("Advanced") && Lit() == "Stamina", $"{firstRow}, {lastRow}, {Lit()}");
         var entries = menu.FindChildren("*", "Button", true, false).Cast<Button>().Select(x => x.Text).ToArray();
-        Check("Six categories on the left", new[] { "Movement", "Combat", "Classes", "World", "Practice", "System" }.All(entries.Contains)
+        Check("Seven categories on the left", new[] { "Movement", "Combat", "Classes", "World", "Practice", "System", "Developer" }.All(entries.Contains)
             && !entries.Contains("Skills") || entries.Contains("Skills"), string.Join(",", entries.Where(e => new[] { "Movement", "Combat", "Classes", "World", "Practice", "System" }.Contains(e))));
         // Every old group is still there as a heading, and old rows are still reachable somewhere
         var headings = menu.FindChildren("*", "Button", true, false).Cast<Button>().Select(x => x.Text).ToHashSet();
-        string[] groups = ["Movement", "Skills", "Combat", "Shields", "Body parts", "Capoeirista", "Hit impact", "Flying moves", "Enemies", "Allies", "Props", "Gunslinger", "Boxing and clinch", "Stats", "Camera and screen", "Sound", "Training map", "Practice", "Duelist", "Campaign", "Timed trials", "Buttons"];
+        string[] groups = ["Movement", "Skills", "Combat", "Shields", "Body parts", "Capoeirista", "Hit impact", "Flying moves", "Enemies", "Allies", "Props", "Gunslinger", "Boxing and clinch", "Stats", "Camera and screen", "Graphics", "Sound", "Training map", "Practice", "Duelist", "Campaign", "Timed trials", "Buttons", "Debugging", "Optimization"];
         var labels = menu.FindChildren("*", "Label", true, false).Cast<Label>().Select(x => x.Text).ToArray();
         string[] rows = ["Stamina", "Magic moves", "Infinite knives", "Health for each body part", "Hits have impact", "Practice enemies", "Allies", "Things to grab and break", "Camera shake and rumble", "Movement sounds", "Ambience and music of places", "Slow motion button", SystemRegistry.IsOn("campaign") ? "Start the tavern campaign" : "Tavern campaign is off (Systems screen)"];
         Check("Every old group and its rows are still in the menu", groups.All(headings.Contains) && rows.All(r => headings.Contains(r) || labels.Any(l => l.StartsWith(r))),

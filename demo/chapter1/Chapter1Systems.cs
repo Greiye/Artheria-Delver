@@ -18,7 +18,7 @@ public partial class Chapter1
     public List<string> Relics { get; } = [];
     public HashSet<string> Visited { get; } = [];
 
-    private OmniLight3D _torch, _flareLight;
+    private OmniLight3D _flareLight;
     private readonly List<OmniLight3D> _brazierPool = [];
     private readonly Vector3[] _braziers = [new(-7, -10.4f, 12), new(7, -10.4f, 44), new(-6, -10.4f, 58), new(6, -10.4f, 70), new(0, 1.2f, -14)];
     private Node3D _sentinelNode, _sporeNode, _batNode;
@@ -82,8 +82,6 @@ public partial class Chapter1
 
     private void MakeLights()
     {
-        _torch = new OmniLight3D { Name = "TorchLight", LightColor = new(1f, 0.62f, 0.30f), ShadowEnabled = false, OmniRange = 9f, LightEnergy = 0f };
-        AddChild(_torch);
         for (int i = 0; i < 4; i++)
         {
             var l = new OmniLight3D { LightColor = new(1f, 0.55f, 0.25f), ShadowEnabled = false, OmniRange = 10f, LightEnergy = 0f };
@@ -135,7 +133,7 @@ public partial class Chapter1
         float speed = new Vector2(Player.Velocity.X, Player.Velocity.Z).Length();
         NoiseNow = MonsterBehavior.NoiseRadius(speed, Player.IsSprinting, Player.Motor.IsCrouching) * Chapter1Rules.NoiseScale;
         if (_noiseLabel != null) _noiseLabel.Text = Now is Phase.Floor1 or Phase.Floor2 or Phase.Golem ? $"noise {NoiseNow:0}m  torch {TorchBurn * 100:0}%" : "";
-        if (_torch != null) TorchTick(dt);
+        if (_flareLight != null) TorchTick(dt);
         SightTick(dt);
         Player.NoLimpOnPad = InBelly;
         Player.DungeonTools = Now is Phase.Floor2 or Phase.Golem or Phase.Floor3;
@@ -155,10 +153,10 @@ public partial class Chapter1
         if (lit && TorchBurn > 0f) TorchBurn = Mathf.Max(0f, TorchBurn - dt / Chapter1Rules.TorchBurnSeconds);
         foreach (var b in _braziers)
             if (At.DistanceTo(b) < 2.4f && TorchBurn < 1f) { TorchBurn = 1f; Say("Torch relit", "Brazier flame catches."); }
-        _torch.Position = At + new Vector3(0.5f, 2.6f, 0);      // held high: at head height it burned the face white
+        // The light is the torch in the player's hand: HeldTorch. Here only how much of it is left, and that it is dark
+        bool below = Now is Phase.Floor1 or Phase.Floor2 or Phase.Golem or Phase.Gold or Phase.Floor3;
+        (Player.Darkness, Player.Torch.Owned, Player.Torch.Burn) = (below ? 1f : 0f, !below || Loan.Length > 0, below ? TorchBurn : 1f);
         float flicker = 0.9f + 0.1f * Mathf.Sin(Time * 23f) * Mathf.Sin(Time * 7.3f);
-        _torch.LightEnergy = lit ? 1.7f * TorchBurn * flicker : 0f;
-        _torch.OmniRange = Chapter1Rules.TorchRadius(TorchBurn);
         // Brazier pool: nearest 4 only, rest culled (energy 0).
         var sorted = new List<Vector3>(_braziers);
         sorted.Sort((a, b) => At.DistanceSquaredTo(a).CompareTo(At.DistanceSquaredTo(b)));

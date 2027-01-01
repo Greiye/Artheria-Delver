@@ -111,8 +111,9 @@ public partial class ParkourWeapons : Node3D
     public float Spread { get; private set; }           // degrees from the middle of the aim to the edge of the circle a shot or throw can land in. 0 without Familiarity
     public RandomNumberGenerator Rng { get; } = new();
 
-    // Used to the weapon, lying down and still: shots land on the point aimed at
-    public bool IsPinpoint => Item != null && Familiarity != null && Motor.IsProne && Pace < 0.04f && Familiarity.Level(Item.Id) >= WeaponFamiliarity.PinpointLevel;
+    // Used to the weapon, low and still: shots land on the point aimed at. Crouching takes more practice than lying down, and standing is never steady enough
+    public bool IsPinpoint => Item != null && Familiarity != null && (Motor.IsProne || Motor.IsCrouching) && Pace < 0.04f
+        && Familiarity.Level(Item.Id) >= (Motor.IsProne ? WeaponFamiliarity.PinpointLevel : WeaponFamiliarity.CrouchPinpointLevel);
 
     // One hand is enough for every move here: the other holds on. Only lying flat out stops it.
     public bool CanUse => !Motor.IsFallen;
@@ -238,7 +239,7 @@ public partial class ParkourWeapons : Node3D
     public string IdInHand => Item?.Id;
     public string IdOf(Weapon weapon) => Pick(weapon)?.Id;
 
-    // Call with what an enemy was holding. It starts at nothing in familiarity, and is the one drawn next of its sort. One of each sort
+    // Call with what an enemy was holding. It starts at nothing in familiarity unless it was learned before, and is the one drawn next of its sort. One of each sort
     // can be carried besides one's own: the last one is dropped.
     public void TakeFromEnemy(WeaponItem item)
     {

@@ -309,6 +309,7 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.Sword.Settle = Classes.Off.Settle = 3f;
         AddChild(SwordArms = new SwordArms { Sword = Classes.Sword, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
         AddChild(OffArms = new SwordArms { Sword = Classes.Off, Left = true, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
+        SetUpTorch();
         AddChild(new GloveArms { Classes = Classes, Ik = Weapons.Ik, Offset = () => Smoother.Offset });
         AddChild(new KitProps { Classes = Classes, Skeleton = Weapons.Skeleton });
         AddChild(new StaffArms { Classes = Classes, Ik = Weapons.Ik, Skeleton = Weapons.Skeleton, Offset = () => Smoother.Offset });
@@ -1020,13 +1021,10 @@ public partial class DemoPlayer : CharacterBody3D
         if (_hudHeadFor != (row, Motor.AllowMagic, Motor.IsFreerunning))
         {
             _hudHeadFor = (row, Motor.AllowMagic, Motor.IsFreerunning);
-            _hudHead =
-                $"Agility {row.Rating} ({row.Label}){(Motor.AllowMagic ? "   MAGIC" : "")}{(Motor.IsFreerunning ? "   FREE-RUNNING" : "")}\n" +
-                $"Unlocked: {string.Join(", ", row.Unlocked)}\n";
+            _hudHead = $"Agility {row.Rating} ({row.Label}){(Motor.AllowMagic ? "  MAGIC" : "")}{(Motor.IsFreerunning ? "  FREE-RUNNING" : "")}   speed ";
             _hudStats =
-                $"   Vault {row.VaultHeight:0.00} m   Mantle reach {row.MantleMaxHeight:0.00} m above feet\n" +
-                $"Wall kicks {row.WallKicks}   Air dashes {row.AirDashes}   Dash cooldown {row.DashCooldown:0.0}s\n" +
-                $"Slide {row.SlideTime:0.00}s   Wall runs {row.WallRuns} x {row.WallRunTime:0.0}s\n";
+                $" m/s   vault {row.VaultHeight:0.00} m   mantle {row.MantleMaxHeight:0.00} m   wall kicks {row.WallKicks}   air dashes {row.AirDashes}   dash cooldown {row.DashCooldown:0.0} s\n" +
+                $"slide {row.SlideTime:0.00} s   wall runs {row.WallRuns} x {row.WallRunTime:0.0} s   unlocked {row.Unlocked.Count()}   momentum ";
         }
         // Built into a reused StringBuilder and only assigned when the
         // text actually changed: the old +-chain of interpolated pieces
@@ -1034,13 +1032,23 @@ public partial class DemoPlayer : CharacterBody3D
         // (~1.1 KB/frame at idle, perf hunt 2026-12-26). Text is identical.
         var hud = _hudBuilder;
         hud.Clear();
-        if (!Bare)
+        // The test numbers are small print under the counter, and only when asked for
+        if (Strip != null)
         {
-            hud.Append(_hudHead);
-            hud.Append("Speed ");
-            AppendNum(hud, flat.Length(), "0.0");
-            hud.Append(" m/s");
-            hud.Append(_hudStats);
+            if (Bare || !TestNumbers || !PerfStrip.Shown) Strip.Numbers = "";
+            else
+            {
+                var numbers = _numbersBuilder;
+                numbers.Clear();
+                numbers.Append(_hudHead);
+                AppendNum(numbers, flat.Length(), "0.0");
+                numbers.Append(_hudStats);
+                numbers.Append(Mathf.RoundToInt(Motor.Momentum * 20f) * 5);
+                numbers.Append('%');
+                if (!BuilderEquals(numbers, Strip.Numbers)) Strip.Numbers = numbers.ToString();
+            }
+            float top = HudTop + PerfStrip.Height + (Strip.Numbers == "" ? 0f : PerfStrip.NumbersHeight * 2f) + Strip.ListHeight;
+            if (Hud.OffsetTop != top) Hud.OffsetTop = top;
         }
         if (MetersOnScreen && Motor.UseStamina && Motor.Stamina < 1f)
         { hud.Append("Stamina "); AppendNum(hud, Motor.Stamina * 100f, "0"); hud.Append("%\n"); }
@@ -1073,7 +1081,6 @@ public partial class DemoPlayer : CharacterBody3D
         }
         if (Classes.Kit != null && UseFamiliarity) hud.Append($"{NameOf(WeaponInHand)}   {FamiliarityText(WeaponInHand)}\n");
         if (SlowMotion.IsSlow) hud.Append("SLOW MOTION\n");
-        if (!Bare) hud.Append(MomentumLines[Mathf.Clamp(Mathf.RoundToInt(Motor.Momentum * 20f), 0, 20)]);
         if (MetersOnScreen) hud.Append(LastLine());
         if (Task != "") { hud.Append("\n"); hud.Append(MoveList.Fill(Task, _usingPad)); }
         if (!BuilderEquals(hud, _hudText)) Hud.Text = _hudText = hud.ToString();
@@ -1088,7 +1095,6 @@ public partial class DemoPlayer : CharacterBody3D
     private string _lastLine = "";
     private (Prop prop, int branch, bool pad) _propSayFor;
     private string _propSay = "";
-    private static readonly string[] MomentumLines = Enumerable.Range(0, 21).Select(n => $"Momentum {new string('|', n)}\n").ToArray();
 
     private static void AppendNum(StringBuilder hud, float value, string format)
     {
@@ -1132,6 +1138,9 @@ public partial class DemoPlayer : CharacterBody3D
 
     private (AgilityRow row, bool magic, bool free) _hudHeadFor;
     private string _hudHead = "", _hudStats = "";
+    private readonly System.Text.StringBuilder _numbersBuilder = new();
+    private float HudTop => _hudTop ??= Hud.OffsetTop - PerfStrip.Height;
+    private float? _hudTop;
     private static readonly string[] Bars = Enumerable.Range(0, 21).Select(n => new string('|', n)).ToArray();
     private (bool pad, bool noKit, int version, bool nintendo) _helpFor;
     private string _helpText;

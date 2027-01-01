@@ -95,7 +95,7 @@ public static class SceneTuner
             Mesh mesh = thing switch { MeshInstance3D { Skin: null } m => m.Mesh, CsgBox3D { Operation: CsgShape3D.OperationEnum.Union } b when b.GetChildCount() == 0 && b.GetParent() is not CsgShape3D => new BoxMesh { Size = b.Size }, _ => null };
             if (mesh == null) continue;
             bool solid = true;
-            for (int i = 0; i < mesh.GetSurfaceCount(); i++) solid &= (thing.MaterialOverride ?? (thing is CsgBox3D box ? box.Material : mesh.SurfaceGetMaterial(i))) is null or BaseMaterial3D { Transparency: BaseMaterial3D.TransparencyEnum.Disabled };
+            for (int i = 0; i < mesh.GetSurfaceCount(); i++) solid &= Solid(thing.MaterialOverride ?? (thing is CsgBox3D box ? box.Material : mesh.SurfaceGetMaterial(i)));
             if (!solid) continue;
             Vector3 middle = (at * mesh.GetAabb()).GetCenter();
             var key = new Vector2I(Mathf.FloorToInt(middle.X / square), Mathf.FloorToInt(middle.Z / square));
@@ -115,6 +115,14 @@ public static class SceneTuner
         }
         return off;
     }
+
+    // A shader counts too, if it neither moves the corners nor lets anything through
+    private static bool Solid(Material paint) => paint switch
+    {
+        null or BaseMaterial3D { Transparency: BaseMaterial3D.TransparencyEnum.Disabled } => true,
+        ShaderMaterial { Shader: { } shader } => !System.Text.RegularExpressions.Regex.IsMatch(shader.Code, @"\bVERTEX(\.\w+)?\s*[-+*/]?=[^=]|\b(POSITION|ALPHA)\s*=|\bdiscard\b"),
+        _ => false,
+    };
 
     private static bool Stays(Node3D thing, Node3D root, out Transform3D at)
     {

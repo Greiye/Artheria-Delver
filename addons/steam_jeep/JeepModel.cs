@@ -57,7 +57,10 @@ public partial class JeepModel : WagonModel
             var (left, back) = (i % 2 == 0, i > 1);
             var node = new Node3D { Name = "Wheel_" + Ends[i] };
             AddChild(node);
-            _corners[i] = (node, Put(left ? "wl" : "wr", "wheel_" + Ends[i], node, Vector3.Zero));
+            var spins = new Node3D { Name = "Spins" };      // one wheel for all four, so they are drawn together
+            node.AddChild(spins);
+            Put("wheel", "wheel_" + Ends[i], spins, Vector3.Zero).Rotation = new(0f, left ? 0f : Mathf.Pi, 0f);
+            _corners[i] = (node, spins);
             Vector3 at = Place("spring");
             _springs[i] = Put("spring", "spring_" + Ends[i], at: new(left ? at.X : -at.X, at.Y, back ? -at.Z : at.Z));
         }

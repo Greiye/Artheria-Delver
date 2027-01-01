@@ -80,7 +80,7 @@ public partial class TownLife : Node3D
     private void Arrange(bool atOnce)
     {
         Vector3 me = Around();
-        bool Suits(TownSpot spot, float within) => spot.Used.Contains(Now) && spot.GlobalPosition.DistanceTo(me) < within;
+        bool Suits(TownSpot spot, float within) => !spot.Held && spot.Used.Contains(Now) && spot.GlobalPosition.DistanceTo(me) < within;
         foreach (var person in About.ToArray())
         {
             if (person.Flees) continue;
@@ -106,6 +106,8 @@ public partial class TownLife : Node3D
             person.Body.Go(Path(from.GlobalPosition, at), Facing(spot), spot.Does, spot.Seat);
         }
     }
+
+    public TownSpot SpotAt(Vector3 global) => _spots.FirstOrDefault(s => s.GlobalPosition.DistanceTo(global) < 0.5f);
 
     private static Vector3 Facing(Node3D at) => -at.GlobalBasis.Z;
 

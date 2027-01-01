@@ -27,6 +27,7 @@ public partial class OpenWorld : Node3D
     public DemoPlayer Player { get; init; }
     public CellStreamer Cells { get; private set; }
     public TownLife Town { get; private set; }
+    public CoffeeShop Coffee { get; private set; }
     public Horse Horse { get; private set; }
     public Rowboat Boat { get; private set; }
     public SteamMotorcycle Motorcycle { get; private set; }
@@ -72,6 +73,7 @@ public partial class OpenWorld : Node3D
             if (_segment == value) return;
             _segment = value;
             Town.Set(value);
+            Coffee.Set(value, false);
             Light(false);
             if (value == Segment.Morning) Camp?.NewDay();
         }
@@ -101,6 +103,7 @@ public partial class OpenWorld : Node3D
         foreach (var post in map.FindChildren("Lamp*", "Marker3D", true, false).Cast<Marker3D>()) Lamp(post);
         AddChild(Town = new TownLife { Name = "TownLife", Map = map, Around = () => Player.GlobalPosition, Movers = Movers, Fights = Fights });
         AddChild(new TownArea { Name = "TownArea", Position = new(99f, 0f, 81f), Size = new(58f, 25f, 142f) });      // from the church to the tavern, west side to dock
+        AddChild(Coffee = new CoffeeShop { Name = "CoffeeShop", World = this });
         Bell(map.GetNode<Marker3D>("Bell"));
         MakeJournal();
         AddChild(Camp = new Camp { Name = "Camp", World = this });
@@ -121,6 +124,7 @@ public partial class OpenWorld : Node3D
         Cells.Settle(Player.GlobalPosition);
         _segment = Segment.Market;
         Town.Set(_segment, true);
+        Coffee.Set(_segment, true);
         Light(true);
         GC.Collect();           // what loading left, while the screen is still black
         Player.Task = "Open World Test: ask the vehicle dealer south of the smithy for the steam jeep, the steam wagon or the steam motorcycle, or ride the horse, take the ferry east and the rope lift up the cliff. Ring the market bell for the next part of the day";

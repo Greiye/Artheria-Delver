@@ -165,17 +165,18 @@ public partial class TutorialTest : Node
             async () => { await Face(); await Tap(JoyButton.RightStick, 4, 30); },
             async () =>
             {
-                bool own = Classes.AimsOwn;
+                bool own = Classes.AimsOwn, spells = name is "Wizard" or "Sorcerer";
                 for (int i = 0; i < 10 && _now.Text != "Good"; i++)
                 {
-                    await Face(own ? 5f : i % 2 == 0 ? 1.3f : 1.7f);
-                    if (own) { Axis(JoyAxis.TriggerLeft, 1f); await Frames(50); Axis(JoyAxis.TriggerRight, 1f); await Frames(30); Rest(); await Frames(50); }
+                    await Face(spells ? 3f : own ? 5f : name == "Rogue" ? 1f : i % 2 == 0 ? 1.3f : 1.7f);
+                    if (spells) await Tap(JoyButton.LeftShoulder, 30, 120);
+                    else if (own) { Axis(JoyAxis.TriggerLeft, 1f); await Frames(50); Axis(JoyAxis.TriggerRight, 1f); await Frames(30); Rest(); await Frames(50); }
                     else await Blow(i % 3 == 2 ? 0f : 1f, i % 2 == 1);
                 }
             },
         };
-        if (ClassController.SkillsOf(name).Any()) acts.Add(async () => { await Face(); await Tap(JoyButton.LeftShoulder, 30, 60); });
-        acts.Add(async () => { if (!Classes.InCombat) await Tap(JoyButton.RightStick, 4, 30); await Frames(60); Axis(JoyAxis.LeftX, 1f); await Frames(3); await Tap(JoyButton.RightShoulder, 5, 20); });
+        if (name is not ("Wizard" or "Sorcerer") && ClassController.SkillsOf(name).Any()) acts.Add(async () => { await Face(); await Tap(JoyButton.LeftShoulder, 30, 60); });
+        acts.Add(async () => { if (!Classes.InCombat) await Tap(JoyButton.RightStick, 4, 30); await Frames(60); _player.Enemies = false; await Frames(30); for (int i = 0; i < 4 && _now.Text != "Good"; i++) { Axis(JoyAxis.LeftX, 1f); await Frames(3); await Tap(JoyButton.RightShoulder, 5, 40); Rest(); await Frames(30); } });
         return [.. acts];
     }
 

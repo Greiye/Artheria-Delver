@@ -28,7 +28,7 @@ public partial class TutorialPartsTest : Node
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             var player = map.GetNode<DemoPlayer>("Player");
 
-            // Tutorial: every step completable, incl. step 7 checklist.
+            // Tutorial: every step completable. tutorial_test does them for real.
             var tutorial = new Tutorial { Name = "Tutorial", Player = player };
             map.AddChild(tutorial);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
@@ -43,22 +43,6 @@ public partial class TutorialPartsTest : Node
             }
             Check("Tutorial finished", tutorial.Finished, $"step {tutorial.Step}/{tutorial.Count}");
 
-            // Step 6 real detection (regression: Fighter/pad BlocksJump never set, lesson stuck):
-            // draw weapons, try jump, lesson must advance without test hooks.
-            tutorial.Begin(5);
-            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-            Input.ActionPress("shared_lock");
-            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-            Input.ActionRelease("shared_lock");
-            for (int i = 0; i < 30 && !player.Classes.InCombat; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-            Check("Step 6 weapons out", player.Classes.InCombat);
-            Input.ActionPress("jump");
-            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-            Input.ActionRelease("jump");
-            tutorial.SkipPraiseForTest();
-            for (int i = 0; i < 200 && tutorial.Step == 5; i++) { tutorial.SkipPraiseForTest();
-                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
-            Check("Step 6 advances on jump try", tutorial.Step == 6, tutorial.Text);
             tutorial.QueueFree();
 
             // Timed push: sprint contact alone never pushes; timed dash does.

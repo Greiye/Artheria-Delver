@@ -50,7 +50,9 @@ public partial class StepFeet : Node
         _setsOff = on && (first || _setsOff);
         for (int i = 0; i < 2; i++)
         {
-            Vector3 ankle = Shown(i), local = ankle - Motor.Body.GlobalPosition;
+            // At a run a foot is down for a few frames only, so it is read from this frame's clip, not from what was drawn last
+            bool runs = v.Length() > WalksTo && Inertia is not { IsSettled: false };
+            Vector3 ankle = runs ? Ankle(i == 0 ? "LeftFoot" : "RightFoot") : Shown(i), local = ankle - Motor.Body.GlobalPosition;
             float drift = (local - _was[i]).Dot(v) / Mathf.Max(v.Length() * dt, 0.0001f);    // speed over the body, along the way it goes
             Vector3 over = (local - _was[i]) with { Y = 0f } + v * dt;      // and over the ground
             _was[i] = local;
@@ -60,7 +62,7 @@ public partial class StepFeet : Node
             // While one clip turns into another there is always one on the ground, whatever they make of it between them
             bool left = _planted[i] && (ankle - _down[i] with { Y = ankle.Y }).Length() > (_setsOff ? 2.3f : 1f) * LockSlack;      // turning round to go, a foot is soon on the other side of the body
             if (on && (_setsOff || Inertia is { IsSettled: false }) && _planted[i] && !_planted[1 - i] && v.Length() < WalksTo && !left) continue;
-            if (low && !_planted[i] && _hold[i] < 0.3f && (v.Length() > WalksTo || over.Length() < 0.8f * dt)) (_setsOff, _planted[i], _down[i]) = (false, true, At(i));
+            if (low && !_planted[i] && _hold[i] < 0.3f && (v.Length() > WalksTo || over.Length() < 0.8f * dt)) (_setsOff, _planted[i], _down[i]) = (false, true, runs ? ankle : At(i));
             else if (_planted[i] && (!low || left)) (_planted[i], _behind[i]) = (false, (_down[i] - Ik.GetSkeleton().GlobalTransform * (i == 0 ? Ik.LeftWas : Ik.RightWas)) with { Y = 0f });
             _hold[i] = Mathf.MoveToward(_hold[i], _planted[i] ? 1f : 0f, dt * (_planted[i] ? 40f : 7f));
         }

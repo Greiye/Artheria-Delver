@@ -133,13 +133,16 @@ public partial class Tutorial : CanvasLayer
         kit.Discard();
         string with = body || tool == null ? "nothing but your body" : $"{tool.ToLowerInvariant()}, which is on the racks here and lent to you now";
         var lessons = new List<Lesson> { new($"The {ClassDefinition.LabelOf(name)} fights with {with}. {{shared_lock}} locks on to the practice enemy", Arena, name, [("locked on", "out")]) };
-        if (trigger) lessons.Add(new($"{{class_lt}}: {Lower(sheet[0].TextOf(PadSlot.LT).Split(". With a weapon")[0])}. {{class_rt}}: {Lower(sheet[0].TextOf(PadSlot.RT) is { Length: > 0 } shoots ? shoots : "let it go")}. Hit the enemy", null, null, [("hit", "hit")]));
+        string pull = trigger ? sheet[0].TextOf(PadSlot.RT) ?? "" : "", lt = trigger ? Lower(sheet[0].TextOf(PadSlot.LT).Split(". With a weapon")[0]) : "";
+        bool spells = trigger && pull == "";        // all it has to hit with is on the skills' wheel
+        if (spells) lessons.Add(new($"{{class_lt}}: {lt}. Your spells are your skills: hold {{class_lb}}, the right stick picks one and letting go casts it. A tap casts the last one again. {Skills(sheet)}. Hit the enemy", null, null, [("a spell", "skill"), ("hit", "hit")]));
+        else if (trigger) lessons.Add(new($"{{class_lt}}: {lt}. {{class_rt}}: {Lower(pull)}. Hit the enemy", null, null, [("hit", "hit")]));
         else
         {
             string free = name == "Boxer" ? " Locked on, a fist flies without {class_lt} too: quicker, but with your guard down." : "";
             lessons.Add(new($"Hold {{class_lt}} and push the right stick. {sheet[1].Lines.First(l => l.Part == PadPart.RightStick).Text}. {{class_rt}}: {Lower(sheet[1].TextOf(PadSlot.RT))}.{free} Hit the enemy", null, null, [("hit", "hit"), ("a strong one", "strong")]));
         }
-        if (ClassController.SkillsOf(name).Any()) lessons.Add(new($"Hold {{class_lb}} for your skills: the right stick picks, letting go does it. A tap does the last one again. {Skills(sheet)}", null, null, [("a skill", "skill")]));
+        if (!spells && ClassController.SkillsOf(name).Any()) lessons.Add(new($"Hold {{class_lb}} for your skills: the right stick picks, letting go does it. A tap does the last one again. {Skills(sheet)}", null, null, [("a skill", "skill")]));
         lessons.Add(new("{class_rb} with the left stick sidesteps, held it is a roll. Standing still it ducks", null, null, [("sidestep or roll", "dodge")]));
         return [.. lessons];
     }

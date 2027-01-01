@@ -147,7 +147,7 @@ To move a button for every class, change `PadLayout.For`. A press up to 0.18 s e
 | | Agility | Health | On foot | In a fight |
 |---|---|---|---|---|
 | Fighter | 9 | 130 | Climbs, vaults, rolls, runs up walls | Guards, three skills with cooldowns |
-| Duelist | 11 | 100 | Everything | The sword is the class. A cut stopped with the blade opens a riposte, two beats take the weapon |
+| Duelist | 11 | 100 | Everything | A fencing foil, and the only class with one. A cut stopped with the blade opens a riposte, two beats take the weapon |
 | Rogue | 12 | 85 | Wall-runs, cat leaps, air dash | Alternate X and Y for up to +40%; double damage from behind; knives stick in walls and can be climbed |
 | Ranger | 11 | 95 | Everything | Arrows that stick in walls as climbing holds, and lines anyone can climb or slide down |
 | Monk | 13 | 100 | Everything | Slips and parries open elbow, knee and palm; strikes in every move; floors, never kills |
@@ -232,7 +232,7 @@ Shoves, bashes, cries, grabs and throws teach nothing.
 
 | | Learns faster |
 |---|---|
-| Duelist | Swords x2.5 |
+| Duelist | Foil x2.5, swords x2.5 |
 | Rogue | Blades x1.5 (daggers, thrown knives) |
 | Fighter | Blades x1.25 (knife), unarmed x1.25 (heavy, spin, leap, left hand) |
 | Stick Fighter | Sticks x1.5 |
@@ -321,7 +321,9 @@ A move of a class can go through the same blade: `Sword.Do(from, work)` is a cut
 
 ### The Duelist
 
-| | Sword drawn | In a parkour move | Bare hands |
+Fights with a fencing foil (`SteeredWeapon.Foil`), in one hand with the other up behind. It is the class's own (`ClassKit.OwnBlade`): carried besides anything in the pack, first on the wheel, and gone with the class. Length, damage and timing are the sword's. Another steered weapon in hand gets the same moves.
+
+| | Foil drawn | In a parkour move | Bare hands |
 |---|---|---|---|
 | LT | Steer the blade, 25% faster, and parry a moment longer | Deflect | Hand parry |
 | X | Swing from where the blade is | | Punch |
@@ -329,7 +331,7 @@ A move of a class can go through the same blade: `Sword.Do(from, work)` is a cut
 | B | Beat: knocks a guard aside. On someone open it disarms | | Take the weapon of someone open |
 | RB | Step, with the blade still up | | Step |
 | LB | Feint: shows a cut, then the blade is on the other side. In a swing it calls it off | | |
-| RT | Step-in cut. Within 0.9 s of a block, parry or beat: riposte, twice as fast and 1.8 times the damage | Running slash | Draw the sword |
+| RT | Step-in cut. Within 0.9 s of a block, parry or beat: riposte, twice as fast and 1.8 times the damage | Running slash | Draw the foil |
 
 `DuelistKit.Rules` has the numbers, and the demo a slider for each under **Duelist**. The Fighter uses the sword as anyone does; what stands on these buttons is the Duelist's alone.
 

@@ -7,13 +7,14 @@ public partial class PauseMenu
 {
     private Label _renderNow, _graphicsNote;
     private float _renderNext;
-    private const string GraphicsHint = "Pick a row to read what it does. The number at the right is its cost.";
 
     private void AddDeveloper(Container left)
     {
         var debugging = Group(left, "Debugging");
         Toggle(debugging, "Frame rate and draw call counter (top left)", () => PerfStrip.Shown, on => PerfStrip.Shown = on);
         Toggle(debugging, "Test numbers under the counter (agility, speed, move limits)", () => Player.TestNumbers, on => Player.TestNumbers = on);
+        Toggle(debugging, "Draw calls by name under the counter", () => PerfStrip.Listed, on => PerfStrip.Listed = on);
+        Press(debugging, "Measure draw calls by group (the picture flickers)", () => { PerfStrip.Listed = true; OptionsStore.Save("debugging.draw-calls-by-name-under-the-counter"); Close(); _ = Player.Strip.Measure(); });
         Toggle(debugging, "Debug mode: top stats, nothing runs out", () => GameMode.Debug, on => { GameMode.Debug = on; Refresh(); });
         Toggle(debugging, "Infinite knives", () => Player.Weapons.InfiniteKnives, on => Player.Weapons.InfiniteKnives = on);
         Toggle(debugging, "Infinite health kits", () => Player.Kits.Infinite, on => Player.Kits.Infinite = on);
@@ -76,8 +77,10 @@ public partial class PauseMenu
             OptionsStore.Save("graphics.fullscreen");
             Refresh();
         }), "Every row here back to the High preset, brightness to 100%, and out of fullscreen.");
-        graphics.AddChild(_graphicsNote = Note(GraphicsHint, new Color(1f, 1f, 1f, 0.75f)));
-        _graphicsNote.CustomMinimumSize = new Vector2(PageWidth - 12f, 66f);
+        // What the picked row does, beside the page where it is read whatever the page has scrolled to
+        AddChild(_graphicsNote = Note("", new Color("#e8e2cf")));
+        (_graphicsNote.Position, _graphicsNote.CustomMinimumSize, _graphicsNote.Size, _graphicsNote.Visible) = (new Vector2(896f, 132f), new Vector2(340f, 0f), new Vector2(340f, 0f), false);
+        _graphicsNote.AddThemeFontSizeOverride("font_size", 15);
         GraphicsDirector.Ensure(this);
     }
 
@@ -85,8 +88,9 @@ public partial class PauseMenu
 
     private void Describe(Control row, string what)
     {
-        row.FocusEntered += () => _graphicsNote.Text = what;
-        row.MouseEntered += () => _graphicsNote.Text = what;
+        row.FocusEntered += () => (_graphicsNote.Text, _graphicsNote.Visible) = (what, true);
+        row.MouseEntered += () => (_graphicsNote.Text, _graphicsNote.Visible) = (what, true);
+        row.FocusExited += () => _graphicsNote.Visible = false;
     }
 
     private static Label Note(string text, Color colour)

@@ -1050,7 +1050,7 @@ public partial class DemoPlayer : CharacterBody3D
                 numbers.Append('%');
                 if (!BuilderEquals(numbers, Strip.Numbers)) Strip.Numbers = numbers.ToString();
             }
-            float top = HudTop + PerfStrip.Height + (Strip.Numbers == "" ? 0f : PerfStrip.NumbersHeight * 2f);
+            float top = HudTop + PerfStrip.Height + (Strip.Numbers == "" ? 0f : PerfStrip.NumbersHeight * 2f) + Strip.ListHeight;
             if (Hud.OffsetTop != top) Hud.OffsetTop = top;
         }
         if (MetersOnScreen && Motor.UseStamina && Motor.Stamina < 1f)

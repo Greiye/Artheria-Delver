@@ -30,6 +30,7 @@ public partial class DarkTorchTest : Node
         {
             await Counter();
             Folder();
+            await DrawList();
             await Graphics();
             await TorchInTheDark();
         }
@@ -86,6 +87,53 @@ public partial class DarkTorchTest : Node
         Check("They are saved under the new folder", keys.Contains("debugging.infinite-knives") && keys.Contains("debugging.debug-mode") && !keys.Contains("combat.infinite-knives") && !keys.Contains("practice.debug-mode"), "");
         Check("So are the graphics", GraphicsSettings.All.All(l => keys.Contains($"graphics.{l.Id}")) && keys.Contains("graphics.brightness"), string.Join(" ", keys.Where(k => k.StartsWith("graphics"))));
         Check("The one resolution slider and the cave switch are gone", !keys.Contains("camera-and-screen.render-resolution") && !keys.Any(k => k.Contains("cave-light")), "");
+    }
+
+    private async Task DrawList()
+    {
+        var strip = _player.Strip;
+        Check("The list of draw calls is off until asked for", !strip.ListShown && strip.ListHeight == 0f && GroupOf("Draw calls by name") == "Debugging", GroupOf("Draw calls by name"));
+        float top = _player.Hud.OffsetTop;
+        PerfStrip.Listed = true;
+        Check("Asked for, it names Godot's three kinds and seven groups", await Until(() => strip.ListShown && strip.ListText.Contains("~")) && new[] { "scene", "shadows", "UI", "People", "Buildings", "Trees and plants", "Props", "Vehicles", "Ground", "Effects" }.All(strip.ListText.Contains), strip.ListText);
+        await Frames(3);
+        Check("The rest of the HUD moves down for it", Mathf.IsEqualApprox(_player.Hud.OffsetTop, top + strip.ListHeight) && strip.ListHeight > 150f, $"{_player.Hud.OffsetTop} {top} {strip.ListHeight}");
+
+        // Sorted by what a thing hangs under and how it is called
+        var yard = new Node3D { Name = "Sorting" };
+        _player.GetParent().AddChild(yard);
+        T Under<T>(string parent, T drawn) where T : Node3D { var holder = new Node3D { Name = parent }; yard.AddChild(holder); holder.AddChild(drawn); return drawn; }
+        var tree = Under("TreeB_12", new MeshInstance3D { Mesh = new BoxMesh(), Position = new(0f, 500f, 0f) });
+        var wall = Under("Shell", new MeshInstance3D { Name = "CastleWall_3", Mesh = new BoxMesh() });
+        var crate = Under("Crate", new MeshInstance3D { Mesh = new BoxMesh() });
+        var jeep = Under("SteamJeep", new MeshInstance3D { Mesh = new BoxMesh() });
+        var road = Under("Road_2", new MeshInstance3D { Mesh = new PlaneMesh() });
+        var sparks = Under("Fire", new GpuParticles3D());
+        var body = _player.Weapons.Skeleton.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().First();
+        Check("People, buildings, plants, props, vehicles, ground and effects are told apart", DrawGroups.Of(body) == DrawGroups.People && DrawGroups.Of(wall) == DrawGroups.Buildings && DrawGroups.Of(tree) == DrawGroups.Plants
+            && DrawGroups.Of(crate) == DrawGroups.Props && DrawGroups.Of(jeep) == DrawGroups.Vehicles && DrawGroups.Of(road) == DrawGroups.Ground && DrawGroups.Of(sparks) == DrawGroups.Effects,
+            string.Join(" ", new Node[] { body, wall, tree, crate, jeep, road, sparks }.Select(n => DrawGroups.Names[DrawGroups.Of(n)])));
+        var groups = DrawGroups.Sort(GetTree());
+        Check("Everything drawn is in exactly one group", groups.Sum(g => g.Count) == GetTree().Root.FindChildren("*", "GeometryInstance3D", true, false).Count && groups[DrawGroups.People].Contains(body), "");
+
+        // Only what the camera has in view is counted
+        var camera = new Camera3D { Position = new(0f, 500f, 6f) };
+        yard.AddChild(camera);
+        camera.LookAtFromPosition(new(0f, 500f, 6f), new(0f, 500f, 0f));
+        int ahead = DrawGroups.OnScreen(groups, camera)[DrawGroups.Plants];
+        camera.LookAtFromPosition(new(0f, 500f, 6f), new(0f, 500f, 12f));
+        int behind = DrawGroups.OnScreen(groups, camera)[DrawGroups.Plants];
+        Check("A tree ahead counts, one behind the camera doesn't", ahead >= 1 && behind == ahead - 1, $"{ahead} {behind}");
+
+        // Measuring hides a group at a time and puts everything back
+        int shown = groups.Sum(g => g.Count(d => d.Visible));
+        var measuring = strip.Measure();
+        Check("Measuring runs to its end", await Until(() => measuring.IsCompleted) && strip.Measured is { Length: 7 } && !strip.Measuring, $"{measuring.Status}");
+        Check("And leaves everything showing as it was", DrawGroups.Sort(GetTree()).Sum(g => g.Count(d => d.Visible)) == shown && tree.Visible && wall.Visible, "");
+        Check("The list then has a measured column", await Until(() => strip.ListText.Contains("measured")), strip.ListText);
+        yard.QueueFree();
+        PerfStrip.Listed = false;
+        Check("Switched off, the HUD is back up", await Until(() => !strip.ListShown) && await Until(() => Mathf.IsEqualApprox(_player.Hud.OffsetTop, top)), $"{_player.Hud.OffsetTop} {top}");
     }
 
     private async Task Graphics()

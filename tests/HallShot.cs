@@ -4,7 +4,7 @@ using Godot;
 
 // A picture of the hall from anywhere, of any version of it: -- out=/tmp/a.png from=-9,2.1,2.4 to=-12.5,0.8,-2.4
 // Several at once: -- out=/tmp/a.png,/tmp/b.png from=0,3,9;0,9,40 to=0,1,-10;0,0,0     plain=1 leaves out the HUD
-// menu=System opens the pause menu at that category, row=Brightness picks the row that starts so (spaces as _)
+// menu=System opens the pause menu at that category, row=Brightness picks the row that starts so (spaces as _), press=Measure presses a button of it
 // For tools/progress.sh. Needs a display and --fixed-fps 60
 public partial class HallShot : Node
 {
@@ -28,6 +28,12 @@ public partial class HallShot : Node
             string Named(Control c) => c.GetParent() is HBoxContainer line && line.GetChild(0) is Label label ? label.Text : c is Button b ? b.Text : "";
             var rows = menu.FindChildren("*", "Control", true, false).Cast<Control>().Where(c => c.FocusMode == Control.FocusModeEnum.All && c.IsVisibleInTree()).ToArray();
             Arg("row", "").Replace('_', ' ').Split('|').Where(r => r != "").Select(r => rows.FirstOrDefault(c => Named(c).StartsWith(r))).FirstOrDefault(c => c != null)?.GrabFocus();
+            // press=Measure_draw_calls presses that button of the page. A version without it just closes the menu
+            if (Arg("press", "").Replace('_', ' ') is { Length: > 0 } press)
+            {
+                if (buttons.FirstOrDefault(b => b.IsVisibleInTree() && b.Text.StartsWith(press)) is { } hit) hit.EmitSignal(BaseButton.SignalName.Pressed); else menu.Close();
+                for (int i = 0; i < 45; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
         }
         var camera = new Camera3D { Fov = 55f };
         AddChild(camera);

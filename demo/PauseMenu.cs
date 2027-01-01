@@ -88,7 +88,7 @@ public partial class PauseMenu : CanvasLayer
         scroll.AddChild(edge);
         var left = new VBoxContainer { CustomMinimumSize = new Vector2(250f, 0f) };
         _left = left;
-        left.AddThemeConstantOverride("separation", 4);
+        left.AddThemeConstantOverride("separation", 2);     // was 4: with the Developer folder the list still ends on the screen at 720p
         edge.AddChild(left);
         _right = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         columns.AddChild(_right);

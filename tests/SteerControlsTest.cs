@@ -37,6 +37,8 @@ public partial class SteerControlsTest : Node
         try
         {
             foreach (string name in FightingLayout.Classes.Order().Where(n => Only == null || Only.Contains(n))) await Each(name);
+            foreach (var kind in SteeredWeapon.All.Where(k => k.Pulls && (Only == null || Only.Contains("hauls")))) await Hauls(kind);
+            if (Only == null || Only.Contains("items")) { foreach (string name in new[] { "Fighter", "Boxer" }) await Throws(name); await Smokes(); await DPad(); }
             if (Only?.Contains("faces") == true) await Faces();
             if (Only?.Contains("turns") == true) await TurnsOver();
             if (Only?.Contains("kicks") == true) foreach (string name in new[] { "Karate", "Monk" }) await KicksBelow(name);
@@ -210,6 +212,119 @@ public partial class SteerControlsTest : Node
         var tap = await Hit(4);
         var hold = await Hit(200);
         Check($"{kind.Name}: kept down it is slower and harder", tap.Dealt > 5f && hold.Dealt > tap.Dealt * 1.4f && hold.Dealt < tap.Dealt * 1.8f && hold.Frames > tap.Frames * 1.25f, $"{tap.Dealt:0.0} after {tap.Frames} frames, {hold.Dealt:0.0} after {hold.Frames}");
+        LetGo();
+    }
+
+    private async Task Press(JoyButton button, int frames, int after = 4) { Button(button, true); await Frames(frames); Button(button, false); await Frames(after); }
+
+    // LT + LB: aimed with the right stick, thrown when LB is let go, kept when LT is let go first
+    private async Task Throws(string name)
+    {
+        await Ready(name, WeaponFamiliarity.Sword, name == "Fighter");
+        var items = Classes.Items;
+        items.Refill(); items.Index = 0;
+        _foe = Foe(new(0f, 0f, -5f));
+        var other = Foe(new(3.2f, 0f, -5f));
+        Axis(JoyAxis.TriggerLeft, 1f); await Frames(30);
+        Button(JoyButton.LeftShoulder, true); await Frames(20);
+        Check($"{name}: LT + LB readies the net on whoever is faced", Classes.Throwing && Classes.Target == _foe.Combatant && Classes.ThrowsTo.DistanceTo(_foe.GlobalPosition) < 0.3f && items.Left[0] == Throwables.Most, $"{Classes.Throwing}, {Classes.ThrowsTo.DistanceTo(_foe.GlobalPosition):0.00} m off");
+        float At() => (Classes.ThrowsTo - _player.GlobalPosition).Length();
+        Stick(0f, 1f); await Frames(3); float far = At();
+        Stick(0f, -1f); await Frames(3); float near = At();
+        Stick(1f, 0f); await Frames(3); Vector3 right = Classes.ThrowsTo - _player.GlobalPosition;
+        var spot = name == "Fighter" ? Mine.Steer : Classes.LimbSpot;
+        Check($"{name}: up throws further, down nearer, right to the right, and the weapon stays put", far > 12f && near < 1.8f && right.X > 3f && spot == Vector2.Zero, $"{far:0.0} m, {near:0.0} m, {right.X:0.0} m aside, weapon at {spot}");
+        Axis(JoyAxis.TriggerRight, 1f); await Frames(4); Axis(JoyAxis.TriggerRight, 0f); await Frames(4);
+        Check($"{name}: RT does nothing meanwhile", !Mine.IsBusy && !Classes.LimbsBusy);
+        Axis(JoyAxis.TriggerLeft, 0f); await Frames(4); Button(JoyButton.LeftShoulder, false); await Frames(30);
+        Check($"{name}: LT let go first keeps it", !Classes.Throwing && items.Left[0] == Throwables.Most);
+        Stick(0f, 0f); Axis(JoyAxis.TriggerLeft, 1f); await Frames(30);
+        Button(JoyButton.LeftShoulder, true); await Frames(15); Button(JoyButton.LeftShoulder, false); await Frames(60);
+        Check($"{name}: thrown, it holds them and nobody beside them", _foe.Combatant.Rooted > 1f && _foe.Combatant.Pace == 0f && other.Combatant.Rooted <= 0f && items.Left[0] == Throwables.Most - 1, $"held for {_foe.Combatant.Rooted:0.0} s more, {items.Left[0]} left");
+        await Frames(190);
+        Check($"{name}: and lets them go again", _foe.Combatant.Rooted <= 0f && _foe.Combatant.Health >= 99f);
+        items.Left[0] = 0;
+        Button(JoyButton.LeftShoulder, true); await Frames(10);
+        Check($"{name}: with none left there is nothing to throw", !Classes.Throwing);
+        Button(JoyButton.LeftShoulder, false); items.Refill(); other.QueueFree(); LetGo(); await Frames(5);
+    }
+
+    private async Task Smokes()
+    {
+        await Ready("Fighter", WeaponFamiliarity.Sword, true);
+        Classes.Items.Refill(); Classes.Items.Index = 1;
+        _foe = Foe(new(0f, 0f, -8f));
+        await Frames(5);
+        bool before = Classes.Striker.CanSee(_foe.Combatant);
+        Axis(JoyAxis.TriggerLeft, 1f); await Frames(20);
+        Stick(0f, -0.6f); await Frames(3);
+        Button(JoyButton.LeftShoulder, true); await Frames(10); Button(JoyButton.LeftShoulder, false); await Frames(100);
+        bool during = Classes.Striker.CanSee(_foe.Combatant);
+        _foe.GlobalPosition = Open + new Vector3(0f, 0f, -1.3f);
+        bool close = Classes.Striker.CanSee(_foe.Combatant);
+        _foe.GlobalPosition = Open + new Vector3(0f, 0f, -8f);
+        LetGo(); await Frames(460);
+        Check("Nobody sees through the smoke, whoever is at arm's length is still seen, and it clears", before && !during && close && Classes.Striker.CanSee(_foe.Combatant) && Classes.Items.Left[1] == Throwables.Most - 1, $"{before}, {during}, {close}");
+
+        // Somebody after the player loses them in it
+        _foe.QueueFree(); _foe = null;
+        var squad = new EnemySquad(new EnemyTuning());
+        var hunter = _player.AddFoe("Ranger", Open + new Vector3(0f, 0f, -9f), squad);
+        await Frames(60);
+        bool hunts = hunter.Brain.Foe == Classes.Self && hunter.Brain.Fighting;
+        SmokeCloud.Rise(_player.GetParent(), Open, 3.2f);
+        bool lost = false;
+        for (int i = 0; i < 120 && !lost; i++) { await Frames(1); lost = !hunter.Brain.Fighting; }
+        Check("An enemy further off loses sight of whoever stands in it, and stops shooting", hunts && lost, $"after them {hunts}, lost them {lost}");
+        hunter.QueueFree();
+        await Frames(5);
+    }
+
+    // Left: tapped the other throwable, held a wheel. Down: tapped a video as ever, held the camera's wheel
+    private async Task DPad()
+    {
+        await Ready("Fighter", WeaponFamiliarity.Sword, true);
+        Classes.Items.Index = 0;
+        await Press(JoyButton.DpadLeft, 4);
+        int tapped = Classes.Items.Index;
+        Button(JoyButton.DpadLeft, true); await Frames(25);
+        bool open = _player.ItemWheel.IsOpen;
+        Stick(0f, 1f); await Frames(5); Stick(0f, 0f); Button(JoyButton.DpadLeft, false); await Frames(4);
+        Check("D-pad left: a tap is the next throwable, held it is a wheel", tapped == 1 && open && Classes.Items.Index == 0 && !_player.ItemWheel.IsOpen && !_player.Motor.IsRagdolling, $"{tapped}, open {open}, then {Classes.Items.Index}");
+
+        float yaw = _player.Rotation.Y;
+        Button(JoyButton.DpadDown, true); await Frames(25);
+        open = _player.CaptureWheel.IsOpen;
+        string[] names = _player.CaptureWheel.Names;
+        Stick(0.7f, 0.7f); await Frames(10);
+        string pick = names.Length > 0 ? names[_player.CaptureWheel.Index] : "";
+        bool still = Mathf.Abs(Mathf.AngleDifference(yaw, _player.Rotation.Y)) < 0.01f;
+        Stick(0f, 0f); await Frames(2);
+        bool recording = _player.Capture.IsRecording;
+        Stick(0f, 1f); await Frames(5); Stick(0f, 0f); Button(JoyButton.DpadDown, false); await Frames(4);
+        Check("D-pad down held: photo, video and the rest, with the view still. Let go at the top it does nothing", open && pick == "Photo" && names.Contains("Record video") && still && !recording && !_player.Capture.IsRecording && !_player.CaptureWheel.IsOpen, $"open {open}, {pick}, still {still}");
+        Axis(JoyAxis.TriggerLeft, 1f); await Frames(10);
+        Button(JoyButton.DpadDown, true); await Frames(25);
+        Check("Not while LT steers", !_player.CaptureWheel.IsOpen);
+        Button(JoyButton.DpadDown, false); LetGo(); await Frames(5);
+        Check("Nor is a video started by that", !_player.Capture.IsRecording);
+    }
+
+    // Kept down, a whip and a chain bring whoever they catch nearer
+    private async Task Hauls(SteeredWeapon kind)
+    {
+        float from = Mathf.Max(kind.Tip, kind.Far) + 0.1f;
+        async Task<float> Left(int held)
+        {
+            await Ready("Fighter", kind.Id, true);
+            _foe = Foe(new(0f, 0f, -from));
+            Axis(JoyAxis.TriggerLeft, 1f); Stick(1f, 0f); await Frames(30);
+            await Pull(held, 100);
+            float away = _foe.GlobalPosition.DistanceTo(_player.GlobalPosition);
+            return _foe.Combatant.Health < 100f ? away : -away;
+        }
+        float tap = Mathf.Abs(await Left(4)), hold = await Left(70);
+        Check($"{kind.Name}: a power swing brings them nearer, a plain one doesn't", tap > from - 0.02f && hold > 0f && hold < from - 0.3f, $"from {from:0.00} m: {tap:0.00} m, {hold:0.00} m");
         LetGo();
     }
 

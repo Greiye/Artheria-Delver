@@ -16,8 +16,8 @@ public partial class Armory : Node3D
 
     public override void _Ready()
     {
-        const float apart = 0.32f;
         int count = PackKind.Weapons.Length;
+        float apart = Mathf.Min(0.32f, 4.9f / count);       // between the orbs and the armor
         float wide = count * apart + 0.1f;
         void Board(Vector3 at, Vector3 size, bool dark = false) => YardSign.Box(this, at, size, dark ? YardSign.WoodDark : YardSign.Wood);
         foreach (float side in new[] { -0.5f, 0f, 0.5f })

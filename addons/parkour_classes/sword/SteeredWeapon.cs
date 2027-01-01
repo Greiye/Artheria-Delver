@@ -22,6 +22,11 @@ public sealed record SteeredWeapon(string Id, string Name, float Guard, float Ti
     public bool Tied { get; init; }             // on a line to the wrist: knocked out of the hand, it is hauled back and never lies about
     public bool Twin { get; init; }             // one in each hand. Each has its half of the stick, and the other keeps a guard by itself
 
+    public bool Bends { get; init; }            // a whip or a chain: it goes round what is hard instead of bouncing off it
+    public float Far { get; init; }             // metres to the end of what a thrust or a power swing lets fly, when that is longer than what it cuts with
+    public bool Pulls { get; init; }            // a power swing brings whoever it catches nearer
+    public float? Holds { get; init; }          // for Middle, where half the length is no place to hold it by
+
     public static readonly SteeredWeapon Sword = new(WeaponFamiliarity.Sword, "Sword", BladePose.Guard, BladePose.Tip, true, WeaponModels.Sword) { Second = -0.12f };
 
     public static readonly SteeredWeapon Roped = Sword with { Id = WeaponFamiliarity.Roped, Name = "Roped sword", Tied = true, Model = Knotted };
@@ -52,6 +57,11 @@ public sealed record SteeredWeapon(string Id, string Name, float Guard, float Ti
         new(WeaponFamiliarity.Spear, "Spear", 0.1f, 1.13f, true, () => Whole("Spear", "spear")) { Heft = 0.55f, Second = 0.45f },
         new(WeaponFamiliarity.Warhammer, "Warhammer", 0.1f, 0.91f, false, () => Whole("Warhammer", "warhammer")) { Heft = 0.85f, Second = 0.4f },
         new(WeaponFamiliarity.Halberd, "Halberd", 0.1f, 1.76f, true, () => Whole("Halberd", "halberd")) { Heft = 1f, Second = 0.5f },
+        new(WeaponFamiliarity.Whip, "Whip", 0.1f, WeaponLine.WhipTip, true, WeaponLine.Whip) { Heft = 0.25f, Locks = false, Bends = true, Pulls = true, Holds = 0.5f },
+        new(WeaponFamiliarity.Nunchaku, "Nunchaku", 0.06f, WeaponLine.NunchakuTip, false, WeaponLine.Nunchaku) { Heft = 0.15f, Locks = false, Bends = true },
+        new(WeaponFamiliarity.Tonfa, "Tonfa", 0.04f, WeaponLine.TonfaTip, false, WeaponLine.Tonfa) { Heft = 0.15f, Twin = true },
+        new(WeaponFamiliarity.Kusarigama, "Kusarigama", 0.06f, WeaponLine.KusarigamaTip, true, WeaponLine.Kusarigama) { Heft = 0.3f, Far = WeaponLine.KusarigamaFar, Pulls = true },
+        new(WeaponFamiliarity.RingBlade, "Ring blade", 0.06f, WeaponLine.RingTip, true, WeaponLine.Ring) { Heft = 0.4f },
     ];
 
     private static readonly Dictionary<string, SteeredWeapon> ById = new();
@@ -62,7 +72,7 @@ public sealed record SteeredWeapon(string Id, string Name, float Guard, float Ti
     public static SteeredWeapon Named(string id) => ById.GetValueOrDefault(id);
 
     // Metres from the hand to the part put in the way of a cut: the sword's 0.5
-    public float Middle => (Guard + Tip) * 0.5f - 0.025f;
+    public float Middle => Holds ?? (Guard + Tip) * 0.5f - 0.025f;
 
     // A character's own
     public WeaponItem Item() => WeaponItem.Steered(Id, Name);

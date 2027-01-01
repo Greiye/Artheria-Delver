@@ -34,6 +34,7 @@ public partial class ClassController
     // Before anything hears its buttons
     private void TickShared(float dt, Vector3 wishDir)
     {
+        TickItems(dt);
         if (!Shares || !InCombat) { (_hopHeld, _strikeWaits, _lent) = (-1f, 0f, false); return; }
         LendSword();
         LockToSteer();
@@ -108,8 +109,8 @@ public partial class ClassController
     // --- RT with a fist or a foot
 
     private static bool SteerPressed => Input.IsActionJustPressed(IdOf(PadSlot.LT)) || (InputMap.HasAction(SteerAction) && Input.IsActionJustPressed(SteerAction));
-    private bool StrikeDown => Input.IsActionPressed(StrikeAction) || (OnKeys && Input.IsActionPressed(SwingAction));
-    private bool StrikePressed => Input.IsActionJustPressed(StrikeAction) || (OnKeys && Input.IsActionJustPressed(SwingAction));
+    private bool StrikeDown => !Throwing && (Input.IsActionPressed(StrikeAction) || (OnKeys && Input.IsActionPressed(SwingAction)));
+    private bool StrikePressed => !Throwing && (Input.IsActionJustPressed(StrikeAction) || (OnKeys && Input.IsActionJustPressed(SwingAction)));
 
     private static Vector2 Aside(Vector2 spot) => spot with { X = Mathf.Abs(spot.X) };
 
@@ -141,7 +142,7 @@ public partial class ClassController
         {
             StayInCombat();
             Self.Guarding = false;
-            Vector2 stick = LookStick * new Vector2(1f, -1f);
+            Vector2 stick = Throwing ? Vector2.Zero : LookStick * new Vector2(1f, -1f);
             if (stick.Length() > 0.15f) _byMouse = false;
             LimbSpot = _byMouse ? _mouseSpot : stick.Length() > 0.15f ? stick.LimitLength(1f) : Vector2.Zero;
             if (Kit.KicksLow && !LimbsBusy && IsLow(LimbSpot) != _kicksLow)

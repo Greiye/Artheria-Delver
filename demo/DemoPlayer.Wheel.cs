@@ -80,14 +80,27 @@ public partial class DemoPlayer
     }
 }
 
-public partial class WeaponWheel : Control
+public partial class WeaponWheel : PickWheel
+{
+    public WeaponItem[] Items { get; private set; } = [];       // null is empty hands, at the top
+    public WeaponItem Picked => IsOpen ? Items[Index] : null;
+
+    public void Open(WeaponItem[] items, WeaponItem now)
+    {
+        Items = items;
+        Open([.. items.Select(i => i == null ? "Empty hands" : i.Name)], System.Array.IndexOf(items, now));
+    }
+}
+
+// Names round a ring. The right stick, or the mouse, points at one
+public partial class PickWheel : Control
 {
     private const float Inner = 60f, Outer = 150f;
 
     public bool IsOpen { get; private set; }
-    public WeaponItem[] Items { get; private set; } = [];       // null is empty hands, at the top
+    public string[] Names { get; private set; } = [];
+    public string[] Notes { get; set; }                         // one for each, shown in the middle
     public int Index { get; private set; }
-    public WeaponItem Picked => IsOpen ? Items[Index] : null;
 
     public override void _Ready()
     {
@@ -96,10 +109,10 @@ public partial class WeaponWheel : Control
         Visible = false;
     }
 
-    public void Open(WeaponItem[] items, WeaponItem now)
+    public void Open(string[] names, int now)
     {
-        (Items, IsOpen, Visible) = (items, true, true);
-        Index = Mathf.Max(0, System.Array.IndexOf(items, now));
+        (Names, IsOpen, Visible) = (names, true, true);
+        Index = Mathf.Max(0, now);
         QueueRedraw();
     }
 
@@ -109,7 +122,7 @@ public partial class WeaponWheel : Control
     public void Point(Vector2 stick)
     {
         if (stick.Length() < 0.5f) return;
-        int index = Mathf.PosMod(Mathf.RoundToInt(Mathf.Atan2(stick.X, -stick.Y) / Mathf.Tau * Items.Length), Items.Length);
+        int index = Mathf.PosMod(Mathf.RoundToInt(Mathf.Atan2(stick.X, -stick.Y) / Mathf.Tau * Names.Length), Names.Length);
         if (index == Index) return;
         Index = index;
         QueueRedraw();
@@ -118,14 +131,16 @@ public partial class WeaponWheel : Control
     public override void _Draw()
     {
         Vector2 middle = Size * 0.5f;
-        float each = Mathf.Tau / Items.Length;
-        for (int i = 0; i < Items.Length; i++)
+        float each = Mathf.Tau / Names.Length;
+        for (int i = 0; i < Names.Length; i++)
         {
             float at = i * each - Mathf.Pi * 0.5f, half = each * 0.5f - 0.03f;
             var color = i == Index ? new Color(0.35f, 0.75f, 1f, 0.85f) : new Color(0.05f, 0.07f, 0.1f, 0.72f);
             DrawArc(middle, (Inner + Outer) * 0.5f, at - half, at + half, 32, color, Outer - Inner, true);
-            string name = Items[i] == null ? "Empty hands" : Items[i].Name;
-            DrawString(ThemeDB.FallbackFont, middle + Vector2.FromAngle(at) * (Inner + Outer) * 0.5f + new Vector2(-60f, 5f), name, HorizontalAlignment.Center, 120f, 15, i == Index ? Colors.Black : Colors.White);
+            DrawString(ThemeDB.FallbackFont, middle + Vector2.FromAngle(at) * (Inner + Outer) * 0.5f + new Vector2(-60f, 5f), Names[i], HorizontalAlignment.Center, 120f, 15, i == Index ? Colors.Black : Colors.White);
         }
+        if (Notes == null || Index >= Notes.Length) return;
+        DrawCircle(middle, Inner - 4f, new(0.05f, 0.07f, 0.1f, 0.72f));
+        DrawMultilineString(ThemeDB.FallbackFont, middle + new Vector2(-50f, -12f), Notes[Index], HorizontalAlignment.Center, 100f, 12, 4);
     }
 }

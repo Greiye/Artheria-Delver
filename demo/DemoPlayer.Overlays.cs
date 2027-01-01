@@ -64,14 +64,14 @@ public partial class DemoPlayer
     {
         yield return ("pause", "Menu");
         yield return ("camera_view", "View, restart (hold)");
-        yield return (CaptureTool.CaptureTool.RecordAction, "Record");
+        yield return (CaptureTool.CaptureTool.RecordAction, CaptureWheel.IsOpen ? "Let go to choose" : DungeonTools ? "Camera menu (hold)" : "Record. Hold: camera menu");
         if (!Classes.Self.IsAlive) yield break;
         if (Bare) { yield return ("forward", "Move"); yield return ("look_up", "Look"); yield break; }
 
         bool music = Classes.Kit is BardKit { Playing: true }, boxes = Classes.InCombat && Classes.Kit is BoxerKit { FullSpectrumHost: true };
         bool zooms = (Classes.Kit == null || Classes.Kit is ParkourKit) && !music;
         yield return ("forward", Motor.IsRagdolling || Motor.IsLimbClimbing ? "Reach, steer" : Motor.IsOnLedge || Motor.IsHolding ? "Shimmy, climb, swing" : Classes.InCombat ? Classes.Shares ? "Move, aim steps" : "Move, aim dodges" : "Move");
-        yield return ("look_up", Wheel.IsOpen ? "Pick a weapon" : Classes.Steering ? Classes.SteersFists ? "Aim the fists" : Classes.SteersFeet ? "Aim the kick" : "Steer the blade" : Classes.Kit is TaekwondoKit { Steers: true } ? "Raise a knee" : boxes ? "Punches, head" : zooms && Input.IsActionPressed(ButtonMap.Id("camera_mod")) ? "Zoom" : !IsOnFloor() && Motor.SpinModifierHeld ? "Turn in the air" : Classes.FacesTarget ? "Body part, flick: target" : "Look");
+        yield return ("look_up", Wheel.IsOpen ? "Pick a weapon" : ItemWheel.IsOpen || CaptureWheel.IsOpen ? "Pick one" : Classes.Throwing ? "Aim the throw" : Classes.Steering ? Classes.SteersFists ? "Aim the fists" : Classes.SteersFeet ? "Aim the kick" : "Steer the blade" : Classes.Kit is TaekwondoKit { Steers: true } ? "Raise a knee" : boxes ? "Punches, head" : zooms && Input.IsActionPressed(ButtonMap.Id("camera_mod")) ? "Zoom" : !IsOnFloor() && Motor.SpinModifierHeld ? "Turn in the air" : Classes.FacesTarget ? "Body part, flick: target" : "Look");
         bool fights = Classes.Kit is { NonCombat: false };
         if (InTown) { if (Classes.Kit is not { NonCombat: true }) yield return (ClassController.LockAction, "Draw (hold)"); }
         else if (fights) yield return (ClassController.LockAction, Classes.LockPutsAway ? "Weapons away" : "Lock on");
@@ -85,7 +85,7 @@ public partial class DemoPlayer
             else if (NoLimpOnPad) { yield return (Chapter1.PitonAction, "Piton"); yield return (Chapter1.FlareAction, "Flare"); }
             else if (Motor.RagdollAction != ClassController.Unused) yield return ("ragdoll", "Go limp (hold)");
         }
-        if (zooms) yield return ("camera_mod", "Zoom (hold)");
+        if (Classes.Shares && Classes.InCombat) yield return (ClassController.ItemAction, $"{Classes.Items.Now.Name} {Classes.Items.Count(Classes.Items.Index)}. Tap: next, hold: choose");
         if (InTown) { if (Classes.Kit == null || (fights && Classes.Carried.Count > 1)) yield return (Classes.Kit == null ? "weapon_next" : ClassController.SwordAction, "Choose weapon (hold)"); }
         else if (fights) yield return (ClassController.SwordAction, (Classes.Sword.Drawn ? $"{Classes.Sword.Kind.Name} away" : Classes.Sword.Kind.Name) + (Classes.Carried.Count > 1 ? ", pick (hold)" : ""));
         else if (Classes.Kit == null) yield return ("weapon_next", "Weapon, wheel (hold)");

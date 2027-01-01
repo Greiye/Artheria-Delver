@@ -20,7 +20,7 @@ public partial class Sword
         if (all <= 0f || ahead < winds || ahead > all) return false;
         float t = State == SwordState.WindUp ? (ahead - winds) / (all - winds) : (_time + ahead) / _length;
         var pose = Path.Strike(_from, Mathf.Lerp(_work.StartsAt, 1f, Mathf.Min(1f, t)));
-        (hilt, tip) = (Body * Kind.On(pose, 0f), Body * Kind.On(pose, 1f));
+        (hilt, tip) = (Body * Along(pose, 0f), Body * Along(pose, 1f));
         return true;
     }
 }

@@ -126,6 +126,7 @@ public partial class DemoPlayer : CharacterBody3D
         ApplyMeters();   // meters off by default: breathing, posture and shaking hands say it
         Hud.GetParent().AddChild(ModeLight = new ModeLight { Player = this });
         Hud.GetParent().AddChild(Wheel = new WeaponWheel());
+        SetUpItems();
         SetUpCombatControls();
         SetUpOrbs();
         SetUpRope();
@@ -310,7 +311,7 @@ public partial class DemoPlayer : CharacterBody3D
             Classes = Classes, Camera = Camera.Camera,
             TextNow = ButtonNow, JumpText = JumpNow, Note = StateNow,
             ActionNow = ActionNow,
-            Extra = () => Kits.IsUsing ? $"Patching up {Kits.Progress * 100f:0}%" : $"Health kits {(Kits.Infinite ? "∞" : $"{Kits.Count}/{Kits.Most}")} ({MoveList.ButtonFor(HealAction, _usingPad)})",
+            Extra = () => Kits.IsUsing ? $"Patching up {Kits.Progress * 100f:0}%" : $"Health kits {(Kits.Infinite ? "∞" : $"{Kits.Count}/{Kits.Most}")} ({MoveList.ButtonFor(HealAction, _usingPad)})" + ItemLine(),
         });
     }
 
@@ -687,7 +688,9 @@ public partial class DemoPlayer : CharacterBody3D
         TickInteract();
         if (Aside) { Classes.UnmuteAll(); return; }     // got on something, or opened a book
         Classes.OnKeys = !_usingPad;
+        Classes.ItemTapTaken = DungeonTools;
         Classes.Tick(dt, wishDir);
+        ReadItems();
         FinishInteract();
         Motor.MustCrawl = Classes.Self.Crawling;
         HoldMode();
@@ -801,10 +804,10 @@ public partial class DemoPlayer : CharacterBody3D
         // framed on the enemy; RS up/down must not pitch it away.
         bool boxerCombat = Classes.InCombat && Classes.Kit is ParkourClasses.BoxerKit && !Classes.Shares;
         Camera.LevelHorizon = Classes.FacesTarget;
-        bool stickAvailable = !Classes.TakesLook && !Classes.Steering && !Wheel.IsOpen && !boxerCombat && !WipSuppressLook;
+        bool stickAvailable = !Classes.TakesLook && !Classes.Steering && !Wheel.IsOpen && !ItemWheel.IsOpen && !CaptureWheel.IsOpen && !boxerCombat && !WipSuppressLook;
         bool dpadClaimed = Classes.Kit is ParkourClasses.BardKit { Playing: true };
         bool cameraMod = (Classes.Kit == null || Classes.Kit is ParkourKit) && !dpadClaimed
-            && InputMap.HasAction(ButtonMap.Id("camera_mod")) && Input.IsActionPressed(ButtonMap.Id("camera_mod"));
+            && !CaptureWheel.IsOpen && InputMap.HasAction(ButtonMap.Id("camera_mod")) && Input.IsActionPressed(ButtonMap.Id("camera_mod"));
         Vector2 rawStick = Classes.LookStick;
         if (cameraMod && stickAvailable) Camera.AdjustFollowDistance(rawStick.Y, dt);
         bool airSpin = stickAvailable && !IsOnFloor() && Motor.SpinModifierHeld && Motor.FreeToAct;     // else it is the camera's, on a ledge too
@@ -987,6 +990,7 @@ public partial class DemoPlayer : CharacterBody3D
         WipClip = null;
         Classes.Self.Restore();
         Kits.Refill();
+        Classes.Items.Refill();
         _push = Vector3.Zero;
     }
 

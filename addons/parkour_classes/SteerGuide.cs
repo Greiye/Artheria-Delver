@@ -25,7 +25,7 @@ public partial class SteerGuide : Control
     private float _seen;
 
     public IReadOnlyCollection<string> Thrown => _thrown;
-    public bool Shows => On && May && Classes is { Shares: true, InCombat: true, Kit: { SteersBody: not null, HandsFull: false }, Sword.Drawn: false };
+    public bool Shows => On && May && Classes is { Shares: true, InCombat: true, Kit.HandsFull: false, Sword.Drawn: false } && Steers != null;
 
     public override void _Ready()
     {
@@ -47,18 +47,21 @@ public partial class SteerGuide : Control
 
     // The place on the stick in the middle of this eighth, from the right and on round upward
     private static Vector2 Eighth(int i) => Vector2.FromAngle(Mathf.Tau * i / 8f);
-    private string Name(Vector2 spot) => spot == Vector2.Zero && Classes.Kit.SteersBody.Path is GlovePath ? "Jab, cross" : Classes.LimbStrike(spot);
+    private string Name(Vector2 spot) => spot == Vector2.Zero && Steers.Path is GlovePath ? "Jab, cross" : Classes.LimbStrike(spot);
     private bool HasThrown(string name) => name == "Jab, cross" ? _thrown.Contains("Jab") && _thrown.Contains("Cross") : _thrown.Contains(name);
+
+    // Karate and the Monk have both: fists above, kicks below
+    private SteeredWeapon Steers => Classes.Kit?.SteersBody ?? (Classes.Kit is { KicksLow: true } ? GlovePath.Kind : null);
 
     public override void _Draw()
     {
-        if (Classes.Kit?.SteersBody == null) return;
+        if (Steers == null) return;
         bool pad = UsingPad(), held = Classes.BladeHeld, straight = Classes.LimbSpot.Length() <= Middle;
         Vector2 spot = Classes.LimbSpot;
         float power = Classes.LimbPower;
         string now = held ? Name(straight ? Vector2.Zero : spot) : "", lt = PadOverlay.Short(Key(ClassController.SteerAction, pad)), rt = PadOverlay.Short(Key(pad ? ClassController.StrikeAction : ClassController.SwingAction, pad)), rb = PadOverlay.Short(Key(PadLayout.ActionOf(PadSlot.RB), pad));
         string stick = pad ? "right stick" : "mouse";
-        bool feet = Classes.Kit.SteersBody.Path is KickPath;
+        bool feet = Steers.Path is KickPath;
         DrawRect(new(0f, 0f, Wide, High), Under);
         string head = !held ? $"1. Hold {lt} to raise your {(feet ? "leg" : "fists")}" : power >= 1f ? $"Power {now.ToLower()}!" : straight ? $"2. Aim with the {stick}, or press {rt} for a {(feet ? "front kick" : "jab or cross")}" : $"3. {rt}: {now.ToLower()}. Keep it down for power";
         Text(new(0f, 20f), head, Wide, 14, power >= 1f ? Strong : Colors.White);

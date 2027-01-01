@@ -66,6 +66,7 @@ public partial class ClassController
 
     public static void BindSword()
     {
+        BindItems();
         PadLayout.Register(SwordAction, JoyButton.DpadRight, key: Key.Key4, use: ParkourMovement.ButtonUse.ClassMoving | ParkourMovement.ButtonUse.ClassFighting);
         PadLayout.Register(SteerAction, PadSlot.LT);
         PadLayout.Register(SwingAction, PadSlot.X);
@@ -186,13 +187,14 @@ public partial class ClassController
             if (!was) _mouseSpot = Sword.Spot;
             Vector2 stick = Pad != null ? Pad.Look : InputMap.HasAction(LookUpAction) && InputMap.HasAction(LookLeftAction) ? Input.GetVector(LookLeftAction, LookRightAction, LookDownAction, LookUpAction) : Vector2.Zero;
             if (Pad != null || stick.Length() > 0.15f) _byMouse = false;
-            Sword.Steer = _byMouse ? _mouseSpot : stick;
+            Sword.Steer = Throwing ? Vector2.Zero : _byMouse ? _mouseSpot : stick;
         }
         var swings = Twins(dt);
-        Sword.Pressing = Off.Pressing = Sword.Steering && Shares && (Input.IsActionPressed(StrikeAction) || (OnKeys && Input.IsActionPressed(ListensTo(PadSlot.X, SwingAction))));
+        Sword.Readied = Off.Readied = Throwing ? new(-0.42f, 1.62f, 0.12f) : Threw > 0f ? new(-0.16f, 1.42f, -0.6f) : null;
+        Sword.Pressing = Off.Pressing = Sword.Steering && Shares && !Throwing && (Input.IsActionPressed(StrikeAction) || (OnKeys && Input.IsActionPressed(ListensTo(PadSlot.X, SwingAction))));
         bool swing = (Shares && (Sword.Steering || Bound != null) && (Input.IsActionJustPressed(StrikeAction) || (OnKeys && Input.IsActionJustPressed(ListensTo(PadSlot.X, SwingAction)))))
             || (!BladeHeld && (!Shares || Bound != null) && Claims(PadSlot.X) && (Buttons?.IsPressed(PadSlot.X) ?? Input.IsActionJustPressed(ListensTo(PadSlot.X, SwingAction))));
-        if (Sword.Able && swing) { StayInCombat(); swings.Swing(); _offNext = swings != Off; }
+        if (Sword.Able && swing && !Throwing) { StayInCombat(); swings.Swing(); _offNext = swings != Off; }
         if (Sword.Able && Claims(PadSlot.B) && (Buttons?.IsPressed(PadSlot.B) ?? Input.IsActionJustPressed(ListensTo(PadSlot.B, BreakAction)))) (Sword.Other == null && Off.Other != null ? Off : Sword).Break();
         if (Sword.Other != null || Off.Other != null) StayInCombat();
         Self.Guarding = false;

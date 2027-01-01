@@ -222,6 +222,7 @@ public partial class Striker : Node
     public bool CanSee(Combatant other)
     {
         Vector3 chest = Vector3.Up * 1.1f;
+        if (SmokeCloud.Between(Fighter.Body.GlobalPosition + chest, other.Body.GlobalPosition + chest)) return false;
         var own = Fighter.Own;
         own.Add(other.Body.GetRid());
         using var query = PhysicsRayQueryParameters3D.Create(Fighter.Body.GlobalPosition + chest, other.Body.GlobalPosition + chest, WorldMask, own);

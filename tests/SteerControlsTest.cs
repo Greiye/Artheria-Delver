@@ -92,7 +92,7 @@ public partial class SteerControlsTest : Node
         bool Steers() => Classes.BladeHeld && Held() is { Drawn: true, Steering: true, Spot.X: > 0.8f };
         Check($"{who}: LT steers", Steers() && Held().Kind.Id == want, $"held {Classes.BladeHeld}, {Held().Kind.Id}, drawn {Held().Drawn}, steers {Held().Steering}, {Held().Spot:0.00}");
 
-        // Every other button but RB, held to the right
+        // Every other button but RB, and LB, which throws (Throws), held to the right
         Vector3 at = _player.GlobalPosition;
         var lost = new List<string>();
         foreach (var button in Others.Select(o => PadLayout.For(o).Button).Concat(Rest))
@@ -104,7 +104,7 @@ public partial class SteerControlsTest : Node
             Forget();
         }
         Check($"{who}: no other button does anything", lost.Count == 0, string.Join(' ', lost));
-        Check($"{who}: nor says it does", Others.All(s => Classes.SwordLabel(s) == "") && Classes.SwordLabel(PadSlot.RT).Contains("power"), Classes.SwordLabel(PadSlot.RT));
+        Check($"{who}: nor says it does", Others.All(s => Classes.SwordLabel(s) is var says && (says == "" || (s == PadSlot.LB && says.StartsWith("Hold: throw")))) && Classes.SwordLabel(PadSlot.RT).Contains("power"), Classes.SwordLabel(PadSlot.RT));
 
         await Pull(4, 75);
         Check($"{who}: RT strikes from the stick's side", _swings == 1 && _thrusts == 0 && !_last.Left && _last.From.X > 0.8f && !_last.Work.Strong && _strikes.Count == 0, $"{_swings} swings, {_thrusts} thrusts, {string.Join('/', _strikes)}");

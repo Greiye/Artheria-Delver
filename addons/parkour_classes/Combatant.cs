@@ -222,7 +222,7 @@ public partial class Combatant : Node3D
         Vector3 here = Body.GlobalPosition, from = hit.Source?.Body.GlobalPosition ?? here - hit.Direction;
         if (Cover is { IsAlive: true } cover && CombatRules.GuardCovers(from, here, Facing)) { cover.Take(hit with { Source = this, Unblockable = true, Knockback = 0f }); return HitResult.Blocked; }
         if (Screen != null && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing) && Screen(hit)) { Struck?.Invoke(hit, HitResult.Blocked, 0f); return HitResult.Blocked; }
-        var (blade, turned) = hit.Swept || hit.Unblockable ? default : Sword is { Drawn: true } ? Sword.Answer(hit) : Limb is { Drawn: true, Kind.Body.AnswersBlows: true } && !hit.Ranged && !hit.Cuts ? Limb.Answer(hit) : default;
+        var (blade, turned) = hit.Swept || hit.Unblockable ? default : Sword is { Drawn: true } ? Sword.Answer(hit) : Limb is { Drawn: true } arm && !hit.Ranged && (arm.InSteel || (arm.Kind.Body.AnswersBlows && !hit.Cuts)) ? Limb.Answer(hit) : default;
         bool opens = KickOpens && hit.Kick;
         if ((Parrying > 0f && !hit.Unblockable && !opens && CombatRules.GuardCovers(from, here, Facing)) || turned)
         {

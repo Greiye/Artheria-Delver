@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using Godot;
 using ParkourMovement;
 
-// Pictures of the player's book. Run windowed: res://tests/field_book_shots.tscn -- out=/tmp/book page=Map|Journal|Tasks|Codex|Pack|Skills [dark=1] [steps=3] [film=1]
+// Pictures of the player's book. Run windowed: res://tests/field_book_shots.tscn -- out=/tmp/book page=Map|Journal|Tasks|Codex|Pack|Skills [dark=1] [steps=3] [film=1] [fight=1]. With clip=1 and --write-movie it opens, turns a page and closes, and says where that starts
 public partial class FieldBookShots : Node
 {
     public override async void _Ready()
@@ -25,9 +25,36 @@ public partial class FieldBookShots : Node
             await Frames(20);
             for (int i = 0; i < 400 && !player.CanProcess(); i++) await Frames(1);
         }
+        if (Arg("fight") == "1")
+        {
+            // Sword in hand, and a foe as near as one gets
+            player.LineUp = DemoPlayer.EveryWeapon;
+            player.Enemies = true;
+            player.DummyDrive = 0f;
+            await Frames(10);
+            player.UseClass("Fighter");
+            var foe = player.Dummies.First(d => d.Mode == DummyMode.Sword);
+            player.GlobalPosition = foe.GlobalPosition + foe.Combatant.Facing * 1f;
+            player.LookAt(foe.GlobalPosition with { Y = player.GlobalPosition.Y });
+            if (!player.Classes.Sword.Drawn) player.Classes.ToggleSword();
+        }
         await Frames(90);
         var menu = FieldBookMenu.Of(player);
         menu.Seen.LookAll();
+        if (Arg("clip") == "1")
+        {
+            RenderingServer.RenderLoopEnabled = true;
+            GD.Print("clip from ", Engine.GetProcessFrames());
+            await Frames(15);
+            menu.Open(page);
+            await Frames(35);
+            menu.Reader.TurnTo(menu.Reader.At + 1);
+            await Frames(35);
+            menu.Reader.Close();
+            await Frames(30);
+            GetTree().Quit();
+            return;
+        }
         menu.Open(page);
         int shot = 0;
         async Task Shot(string name)
@@ -40,10 +67,13 @@ public partial class FieldBookShots : Node
         if (Arg("film") == "1")
         {
             RenderingServer.RenderLoopEnabled = true;
-            for (int i = 0; i < 30; i += 3) { await Frames(3); await Shot($"film-{shot++:00}"); }
+            for (int i = 0; i < 30; i += 3) { await Frames(3); await Shot($"film-{shot++:00}"); GD.Print("film ", shot - 1, " inside ", player.Camera.Inside, " body ", player.Visual.Visible); }
             await Frames(20);
             menu.Reader.TurnTo(menu.Reader.At + 1);
             for (int i = 0; i < 24; i += 4) { await Frames(3); await Shot($"film-{shot++:00}"); }
+            await Frames(20);
+            menu.Reader.Close();
+            for (int i = 0; i < 24; i += 3) { await Frames(2); await Shot($"film-{shot++:00}"); GD.Print("film ", shot - 1, " inside ", player.Camera.Inside, " body ", player.Visual.Visible); }
         }
         else
         {
@@ -61,7 +91,7 @@ public partial class FieldBookShots : Node
         GD.Print("idle 12 steps: ", Engine.GetFramesDrawn() - drawn, " frames drawn, low ", OS.LowProcessorUsageMode);
         // As the window's own cross does it: quitting while the book lies still has hung before
         GetTree().Root.PropagateNotification((int)NotificationWMCloseRequest);
-        if (!GetTree().AutoAcceptQuit) await Frames(30);
+        await Frames(30);
         GetTree().Quit();
     }
 

@@ -15,7 +15,7 @@ public partial class FieldBookMenu : Node
     private readonly List<CanvasLayer> _layers = [];
     private readonly List<Node3D> _held = [];
     private CameraView _view;
-    private bool _lively;
+    private bool _lively, _bodied;
 
     public static FieldBookMenu Of(DemoPlayer player)
     {
@@ -64,6 +64,7 @@ public partial class FieldBookMenu : Node
     {
         _view = Player.Camera.View;
         Player.Camera.View = CameraView.FirstPerson;
+        _bodied = Player.Visual.Visible;
         Live(true);
         _layers.Clear();
         foreach (var node in GetTree().Root.FindChildren("*", "CanvasLayer", true, false))
@@ -77,6 +78,7 @@ public partial class FieldBookMenu : Node
     private void PutAway()
     {
         Live(false);
+        Player.Visual.Visible = _bodied;
         Player.Weapons.Ik.Left = Player.Weapons.Ik.Right = default;
         foreach (var layer in _layers) if (IsInstanceValid(layer)) layer.Visible = true;
         foreach (var held in _held) if (IsInstanceValid(held)) held.Visible = true;
@@ -92,6 +94,8 @@ public partial class FieldBookMenu : Node
     public override void _Process(double delta)
     {
         if (!Reader.IsOpen) return;
+        // The view goes through the player's neck on its way in and out
+        Player.Visual.Visible = _bodied && Player.Camera.Inside is (< 0.3f or > 0.999f);
         if (_lively && Reader.Settled) { Live(false); return; }
         if (!_lively) { if (Reader.Settled) return; }
         var book = Reader.Book.GlobalTransform;

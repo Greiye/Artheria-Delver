@@ -37,6 +37,7 @@ public partial class Warehouse : Node3D
         Solid(ground, Concrete, new(0f, -0.5f, 0f), new(Size.X, 1f, Size.Z));
         Shell(Body("metal"));
         Frame();
+        AddChild(new AreaSound.SoundArea { Name = "HallSound", Size = Size, Sounds = () => SoundPlaces.Hall });
         Lamps();
         if (Crates) Stacks(Body("wood"));
         foreach (var (material, tool) in _looks)

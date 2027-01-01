@@ -32,6 +32,7 @@ public partial class SwordArms : Node
 
     private Vector3 _sway, _swaySpeed, _was;                // the slow swing of its end, body space
     private float _loose, _breath;
+    private const float SpringRate = 120f;                  // steps a second, at the least
 
     [Export] public float SwayTime { get; set; } = 3f;      // seconds a swing of it takes to die down
     [Export] public float SwayScale { get; set; } = 1f;     // 0 holds it as still as it is steered
@@ -76,8 +77,12 @@ public partial class SwordArms : Node
         static void Spring(ref Vector3 at, ref Vector3 speed, Vector3 to, float hertz, float most, float dt)
         {
             float w = Mathf.Tau * hertz;
-            speed += (w * w * (to - at) - 2f * 0.5f * w * speed) * dt;
-            at += speed * dt;
+            int parts = Mathf.CeilToInt(dt * SpringRate);       // one long step of a stiff spring overshoots by more than it was off, and it shakes: below 40 frames a second
+            for (float step = dt / parts; parts > 0; parts--)
+            {
+                speed += (w * w * (to - at) - 2f * 0.5f * w * speed) * step;
+                at += speed * step;
+            }
             if ((at - to).Length() > most) at = to + (at - to).Normalized() * most;
         }
         Spring(ref _hilt, ref _hiltSpeed, pose.Origin, Mathf.Lerp(9f, 5f, heft), Mathf.Lerp(0.02f, 0.06f, heft), dt);

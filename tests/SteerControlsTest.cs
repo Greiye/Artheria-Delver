@@ -42,6 +42,7 @@ public partial class SteerControlsTest : Node
                 foreach (var kind in SteeredWeapon.All) await Power(kind);
                 foreach (string name in new[] { "Boxer", "Taekwondo" }) await Body(name);
                 await Keys();
+                await Still();
             }
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
@@ -251,6 +252,31 @@ public partial class SteerControlsTest : Node
     private static void Button(JoyButton button, bool down) => Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = down });
     private static void Axis(JoyAxis axis, float value) => Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = value });
     private static void Stick(float x, float up) { Axis(JoyAxis.RightX, x); Axis(JoyAxis.RightY, -up); }
+    // At 30 frames a second too, a weapon held still is shown still
+    private async Task Still()
+    {
+        await Ready("Fighter", WeaponFamiliarity.Sword, true);
+        Axis(JoyAxis.TriggerLeft, 1f);
+        Stick(1f, 0f);
+        await Frames(60);
+        foreach (var kind in SteeredWeapon.All)
+        {
+            Mine.Kind = kind;
+            await Frames(30);
+            Vector3 was = default;
+            float most = 0f;
+            for (int i = 0; i < 90; i++)
+            {
+                _player.SwordArms._Process(1.0 / 30.0);
+                Vector3 now = _player.Weapons.Ik.Right.Target;
+                if (i > 60) most = Mathf.Max(most, now.DistanceTo(was));
+                was = now;
+            }
+            Check($"{kind.Name}: still in the hand at 30 frames a second", most < 0.005f, $"{most * 1000f:0.0} mm a frame");
+        }
+        LetGo();
+    }
+
     private async Task Pull(int frames, int after) { Axis(JoyAxis.TriggerRight, 1f); await Frames(frames); Axis(JoyAxis.TriggerRight, 0f); await Frames(after); }
     private static void LetGo() { Stick(0f, 0f); Axis(JoyAxis.LeftX, 0f); Axis(JoyAxis.TriggerLeft, 0f); Axis(JoyAxis.TriggerRight, 0f); }
     private async Task Frames(int count) { for (int i = 0; i < count; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }

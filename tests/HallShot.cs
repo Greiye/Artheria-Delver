@@ -3,22 +3,29 @@ using System.Linq;
 using Godot;
 
 // A picture of the hall from anywhere, of any version of it: -- out=/tmp/a.png from=-9,2.1,2.4 to=-12.5,0.8,-2.4
+// Several at once: -- out=/tmp/a.png,/tmp/b.png from=0,3,9;0,9,40 to=0,1,-10;0,0,0     plain=1 leaves out the HUD
 // For tools/progress.sh. Needs a display and --fixed-fps 60
 public partial class HallShot : Node
 {
     public override async void _Ready()
     {
-        string Arg(string name) => OS.GetCmdlineUserArgs().First(a => a.StartsWith(name + "="))[(name.Length + 1)..];
-        Vector3 Point(string name) => Arg(name).Split(',').Select(n => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray() is var p ? new(p[0], p[1], p[2]) : default;
+        string Arg(string name, string none = null) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(name + "="))?[(name.Length + 1)..] ?? none ?? throw new ArgumentException(name);
+        Vector3[] Points(string name) => Arg(name).Split(';').Select(at => at.Split(',').Select(n => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray() is var p ? new Vector3(p[0], p[1], p[2]) : default).ToArray();
         var map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
         AddChild(map);
         for (int i = 0; i < 20; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        if (Arg("plain", "0") == "1") foreach (var layer in GetTree().Root.FindChildren("*", "CanvasLayer", true, false)) ((CanvasLayer)layer).Visible = false;
         var camera = new Camera3D { Fov = 55f };
         AddChild(camera);
-        camera.LookAtFromPosition(Point("from"), Point("to"));
-        for (int i = 0; i < 6; i++) { camera.MakeCurrent(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
-        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        GetViewport().GetTexture().GetImage().SavePng(Arg("out"));
+        var (files, from, to) = (Arg("out").Split(','), Points("from"), Points("to"));
+        for (int shot = 0; shot < files.Length; shot++)
+        {
+            camera.LookAtFromPosition(from[shot], to[shot]);
+            for (int i = 0; i < 6; i++) { camera.MakeCurrent(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            GetViewport().GetTexture().GetImage().SavePng(files[shot]);
+            GD.Print($"{files[shot]}: {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draw calls, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} triangles");
+        }
         GetTree().Quit();
     }
 }

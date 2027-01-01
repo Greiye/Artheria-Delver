@@ -92,7 +92,7 @@ public partial class SheetPage : Node3D
         ("Shanty", new(1.2f, 2.1f, 8.6f), "on the platform before the air dash gap"),
         ("Rag", new(-36f, 1.1f, -34f), "at the posts for precision jumps"),
         ("War Drums", new(-17.5f, 4.1f, -14f), "on the landing roll platform"),
-        ("Reel", new(43.6f, 4.1f, -16.9f), "by the zip line"),
+        ("Reel", new(38.6f, 4.1f, -16.9f), "by the zip line"),
         ("Dawn", new(-37.5f, 12.1f, 16f), "at the top of the ragdoll tower"),
     ];
 

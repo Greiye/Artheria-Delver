@@ -21,18 +21,18 @@ public partial class Trial : CanvasLayer
     private static readonly Gate
         Bars = new("Swinging bars", new(12.6f, 0.9f, -35.5f), new(16.6f, 2.5f, -32.5f), new(13.6f, 1.1f, -34f), East),
         Platform = new("Pole and platform", new(23f, 3.9f, -35.5f), new(26f, 5.5f, -32.5f), new(24.5f, 4.1f, -34f), East),
-        Cat = new("Cat leap", new(58f, 3.1f, -35.5f), new(62f, 5f, -32.5f), new(60f, 3.3f, -34f), West),
-        Tower = new("Zip tower", new(42f, 3.9f, -19.5f), new(46f, 5.5f, -16.5f), new(43f, 4.1f, -18f), East),
-        Zip = new("Zip line", new(58f, 0f, -20f), new(66f, 3f, -16f), new(64f, 0.1f, -18f), West),
-        Pipe = new("Pipe blocks", new(44f, 2.5f, -11f), new(46f, 4.5f, -9f), new(45f, 2.7f, -10f), East),
-        Block = new("Corner block", new(48f, 3.9f, -2.5f), new(56f, 5.5f, 2.5f), new(52f, 4.1f, 0f), South);
+        Cat = new("Cat leap", new(53f, 3.1f, -35.5f), new(57f, 5f, -32.5f), new(55f, 3.3f, -34f), West),
+        Tower = new("Zip tower", new(37f, 3.9f, -19.5f), new(41f, 5.5f, -16.5f), new(38f, 4.1f, -18f), East),
+        Zip = new("Zip line", new(53f, 0f, -20f), new(61f, 3f, -16f), new(59f, 0.1f, -18f), West),
+        Pipe = new("Pipe blocks", new(39f, 2.5f, -11f), new(41f, 4.5f, -9f), new(40f, 2.7f, -10f), East),
+        Block = new("Corner block", new(43f, 3.9f, -2.5f), new(51f, 5.5f, 2.5f), new(47f, 4.1f, 0f), South);
 
     public static readonly Course[] All =
     [
-        new("Rooftop line", "Over the roofs of the east side, down the zip line and up the corner block", 12, false, 23f, 30f, 42f, new(44f, 2.1f, -34f), East,
+        new("Rooftop line", "Over the roofs of the east side, down the zip line and up the corner block", 12, false, 23f, 30f, 42f, new(39f, 2.1f, -34f), East,
         [
             Cat,
-            new("High ledge", new(50.7f, 3.3f, -31.3f), new(55.8f, 5f, -29.3f), new(53.2f, 3.5f, -30.3f), West),
+            new("High ledge", new(45.7f, 3.3f, -31.3f), new(50.8f, 5f, -29.3f), new(48.2f, 3.5f, -30.3f), West),
             Tower, Zip, Pipe, Block,
         ]),
         new("No-floor climb", "Bars, pole, then down over the blocks to the round tower. The floor sends you back", 14, true, 17f, 22f, 32f, new(-1.5f, 1.1f, -34f), East,
@@ -57,7 +57,7 @@ public partial class Trial : CanvasLayer
             new("Boxes", new(6.7f, 2.9f, -9.3f), new(9.3f, 5f, -6.7f), new(8f, 3.1f, -8f), North),
             new("Big wall", new(-7f, 6.8f, -24.4f), new(7f, 9f, -23.4f), new(0f, 0.1f, -30f), North),
             Bars, Platform, Cat, Tower, Zip, Pipe, Block,
-            new("Window", new(50.2f, 0f, 13.1f), new(53f, 3f, 14.9f), new(52f, 0.1f, 14f), East),
+            new("Window", new(45.2f, 0f, 13.1f), new(48f, 3f, 14.9f), new(47f, 0.1f, 14f), East),
         ]),
     ];
 

@@ -519,7 +519,7 @@ public partial class FeelSmokeTest : Node
 
     private async Task LimbClimb()
     {
-        var at = new Vector3(70f, 0.1f, 24.7f);
+        var at = new Vector3(17.5f, 0.1f, -11.3f);
         Motor.Agility.Rating = 12;
         async Task Start()
         {
@@ -555,7 +555,7 @@ public partial class FeelSmokeTest : Node
         for (int i = 0; i < 1200 && Motor.IsLimbClimbing; i++)
         {
             await Frames(1);
-            worst = Mathf.Max(worst, Motor.Limbs.Where(l => l.On).Select(l => Mathf.Abs(l.Point.Z - 24f)).DefaultIfEmpty().Max());
+            worst = Mathf.Max(worst, Motor.Limbs.Where(l => l.On).Select(l => Mathf.Abs(l.Point.Z + 12f)).DefaultIfEmpty().Max());
         }
         for (int i = 0; i < 150 && _player.GlobalPosition.Y < 5.3f; i++) { if (Motor.IsHanging && i % 20 == 0) await Tap("jump"); await Frames(1); }
         Input.ActionRelease("forward");

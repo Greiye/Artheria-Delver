@@ -1,0 +1,10 @@
+# A long cloth with a swallow tail on a wall bracket. Hangs in front of the wall it is on, faces -Y.
+pole = cyl(0.035,1.5,segs=8,axis=x) | move(0,-0.22,3.6) | mat("oak",color=(0.33,0.22,0.13))
+_knob = icosphere(0.07,1) | mat("brass",color=(0.75,0.57,0.25))
+inst(_knob, at=[(-0.77,-0.22,3.6),(0.77,-0.22,3.6)], name="knob")
+_arm = box(0.05,0.24,0.05) | mat("iron",color=(0.2,0.2,0.22))
+inst(_arm, at=[(-0.5,-0.12,3.6),(0.5,-0.12,3.6)], name="arm")
+cloth = extrude2d([(-0.6,3.6),(0.6,3.6),(0.6,0.25),(0,0.75),(-0.6,0.25)],-0.012,0.012) | rot(90,0,0) | move(0,-0.24,0) | mat("linen",color=(0.5,0.1,0.09))
+edge = extrude2d([(-0.6,3.3),(0.6,3.3),(0.6,3.12),(-0.6,3.12)],-0.016,0.016) | rot(90,0,0) | move(0,-0.24,0) | mat("linen",color=(0.8,0.62,0.27))
+badge = extrude2d([(0,2.55),(0.3,2.1),(0,1.55),(-0.3,2.1)],-0.016,0.016) | rot(90,0,0) | move(0,-0.24,0) | mat("linen",color=(0.8,0.62,0.27))
+heart = extrude2d([(0,2.34),(0.17,2.09),(0,1.79),(-0.17,2.09)],-0.02,0.02) | rot(90,0,0) | move(0,-0.24,0) | mat("linen",color=(0.5,0.1,0.09))

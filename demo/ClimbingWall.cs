@@ -33,7 +33,7 @@ public partial class ClimbingWall : StaticBody3D
             _stone.Finish();
             return;
         }
-        AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size, Material = BuildingModule.DeltaTextures.Paint(new Color(0.5f, 0.52f, 0.55f)) }, Position = middle });
+        AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size, Material = YardModel.Block }, Position = middle });
 
         if (Map.Length > 0) ByHand(); else Scatter();
 

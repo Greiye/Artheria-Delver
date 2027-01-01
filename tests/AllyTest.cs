@@ -68,7 +68,7 @@ public partial class AllyTest : Node
     private async Task CatchesUp()
     {
         await With("Fighter", 2);
-        _player.GlobalPosition = new Vector3(50f, 0.05f, -20f);
+        _player.GlobalPosition = new Vector3(45f, 0.05f, -20f);
         int frames = await Until(() => _player.Allies.All(a => Far(a) < 4f), 60);
         Check("Left far behind, they appear", _player.Allies.All(a => Far(a) < 4f), $"after {frames} frames");
         // On top of something too high to hop onto
@@ -188,7 +188,7 @@ public partial class AllyTest : Node
         Tuning.Range = 14f;
         await Frames(60);
         Check("Only so far from the player", left && First.Brain.Foe == foe.Combatant);
-        _player.GlobalPosition = new Vector3(50f, 0.05f, -5f);
+        _player.GlobalPosition = new Vector3(45f, 0.05f, -5f);
         await Frames(360);
         Check("And they break off when the player leaves", First.Brain.Foe != foe.Combatant && Far(First) < 6f, $"{Far(First):0.0} m, {First.Brain.Doing}, on {First.Brain.Foe?.Body.GetPath()} {First.Brain.Foe?.Body.GlobalPosition}");
     }

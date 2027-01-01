@@ -245,8 +245,8 @@ public partial class ParkourSmokeTest : Node
         var motor = _player.Motor;
         async Task<(bool leapt, bool caught)> Cat(int rating)
         {
-            await Place(new Vector3(44f, 2.05f, -34f), rating, ToEast);
-            await RunTo(52.3f, "forward", "sprint");
+            await Place(new Vector3(39f, 2.05f, -34f), rating, ToEast);
+            await RunTo(47.3f, "forward", "sprint");
             await Tap("jump");
             bool leapt = await Until(() => motor.IsCatLeaping, 3), caught = await Until(() => motor.IsOnLedge, 90);
             Input.ActionRelease("forward"); Input.ActionRelease("sprint");
@@ -265,8 +265,8 @@ public partial class ParkourSmokeTest : Node
             bool pushed = false;
             Action onTic = () => pushed = true;
             motor.TicTacked += onTic;
-            await Place(new Vector3(45f, 0.05f, -26f), rating, ToEast);
-            await RunTo(50.7f, "forward");
+            await Place(new Vector3(40f, 0.05f, -26f), rating, ToEast);
+            await RunTo(45.7f, "forward");
             await Tap("jump");
             await Until(() => motor.IsOnLedge, 90);
             motor.TicTacked -= onTic;
@@ -283,8 +283,8 @@ public partial class ParkourSmokeTest : Node
         var motor = _player.Motor;
         async Task<bool> Zip()
         {
-            await Place(new Vector3(43f, 4.05f, -18f), 8, ToEast);
-            await RunTo(45f, "forward");
+            await Place(new Vector3(38f, 4.05f, -18f), 8, ToEast);
+            await RunTo(40f, "forward");
             await Tap("jump");
             bool on = await Until(() => motor.IsOnZip, 40);
             Input.ActionRelease("forward");
@@ -294,23 +294,23 @@ public partial class ParkourSmokeTest : Node
         }
         bool caught = await Zip();
         float off = 0f, top = 0f;
-        while (motor.IsOnZip && _player.GlobalPosition.X < 70f)
+        while (motor.IsOnZip && _player.GlobalPosition.X < 65f)
         {
-            Vector3 cable = new Vector3(45f, 6.25f, -18f), hands = _player.GlobalPosition + Vector3.Up * motor.HangReach;
+            Vector3 cable = new Vector3(40f, 6.25f, -18f), hands = _player.GlobalPosition + Vector3.Up * motor.HangReach;
             Vector3 way = new Vector3(17f, -3.75f, 0f).Normalized(), away = hands - cable;
             if (motor.LineDistance > 3f) off = Mathf.Max(off, (away - way * away.Dot(way)).Length());
             top = Mathf.Max(top, motor.ZipSpeed);
             await Frames(1);
         }
         await Frames(40);
-        Check("Zip line carries you to its end", caught && _player.GlobalPosition.X > 60f && off < 0.03f && top is > 4f and < 11.1f && _player.IsOnFloor() && !motor.IsFallen, $"to x {_player.GlobalPosition.X:0}, {top:0.0} m/s, {off * 100f:0} cm off the cable");
+        Check("Zip line carries you to its end", caught && _player.GlobalPosition.X > 55f && off < 0.03f && top is > 4f and < 11.1f && _player.IsOnFloor() && !motor.IsFallen, $"to x {_player.GlobalPosition.X:0}, {top:0.0} m/s, {off * 100f:0} cm off the cable");
         await Zip();
         await Frames(40);
         await Tap("slide");
         await Frames(2);
-        Check("Slide lets go of the zip line", !motor.IsOnZip && _player.GlobalPosition.X < 60f, $"x {_player.GlobalPosition.X:0}");
+        Check("Slide lets go of the zip line", !motor.IsOnZip && _player.GlobalPosition.X < 55f, $"x {_player.GlobalPosition.X:0}");
 
-        await Place(new Vector3(48f, 0.05f, -10f), 10, ToEast);
+        await Place(new Vector3(43f, 0.05f, -10f), 10, ToEast);
         Input.ActionPress("forward");
         await Frames(4);
         await Tap("jump");
@@ -351,9 +351,9 @@ public partial class ParkourSmokeTest : Node
             bool swung = false;
             Action onSwing = () => swung = true;
             motor.CornerSwung += onSwing;
-            await Place(new Vector3(pressed ? 49f : 47f, 0.05f, -3f), rating, ToEast);
+            await Place(new Vector3(pressed ? 44f : 42f, 0.05f, -3f), rating, ToEast);
             if (pressed) Input.ActionPress("right");
-            await RunTo(55f, "forward");
+            await RunTo(50f, "forward");
             float before = FlatSpeed();
             Input.ActionPress("right");
             await Tap("jump");
@@ -368,24 +368,24 @@ public partial class ParkourSmokeTest : Node
         }
         var (went, x, z, kept) = await Corner(12);
         float facing = Mathf.Abs(Mathf.AngleDifference(_player.Rotation.Y, Mathf.Pi));
-        Check("Corner swing goes round without slowing", went && x is > 56f and < 57.2f && z > -1.5f && kept > 0.9f && facing < 0.1f, $"to {x:0.0}, {z:0.0}, {kept * 100f:0}% speed, {Mathf.RadToDeg(facing):0} degrees off");
+        Check("Corner swing goes round without slowing", went && x is > 51f and < 52.2f && z > -1.5f && kept > 0.9f && facing < 0.1f, $"to {x:0.0}, {z:0.0}, {kept * 100f:0}% speed, {Mathf.RadToDeg(facing):0} degrees off");
         Check("Also while pressed against the wall", (await Corner(12, true)).swung, "swung");
         Check("No corner swing at agility 10", !(await Corner(10)).swung, "plain jump");
 
-        await Place(new Vector3(47f, 0.05f, 8.1f), 8, ToEast);
+        await Place(new Vector3(42f, 0.05f, 8.1f), 8, ToEast);
         Input.ActionPress("forward");
         bool squeezed = await Until(() => motor.IsSqueezing, 120);
-        await Until(() => _player.GlobalPosition.X > 53.5f, 400);
+        await Until(() => _player.GlobalPosition.X > 48.5f, 400);
         Input.ActionRelease("forward");
-        Check("Squeezes through a 0.5 m gap", squeezed && !motor.IsSqueezing && _player.GlobalPosition.X > 53.4f && ((CapsuleShape3D)motor.Collider.Shape).Radius > 0.3f, $"out at {_player.GlobalPosition.X:0.0}");
-        await Place(new Vector3(47f, 0.05f, 8.1f), 8, ToEast);
+        Check("Squeezes through a 0.5 m gap", squeezed && !motor.IsSqueezing && _player.GlobalPosition.X > 48.4f && ((CapsuleShape3D)motor.Collider.Shape).Radius > 0.3f, $"out at {_player.GlobalPosition.X:0.0}");
+        await Place(new Vector3(42f, 0.05f, 8.1f), 8, ToEast);
         Input.ActionPress("forward");
-        await Until(() => _player.GlobalPosition.X > 50f, 300);
+        await Until(() => _player.GlobalPosition.X > 45f, 300);
         Input.ActionRelease("forward");
         Input.ActionPress("backward");
-        await Until(() => _player.GlobalPosition.X < 48f, 300);
+        await Until(() => _player.GlobalPosition.X < 43f, 300);
         Input.ActionRelease("backward");
-        Check("Backs out of the gap", !motor.IsSqueezing && _player.GlobalPosition.X < 48.1f, $"{_player.GlobalPosition.X:0.0}");
+        Check("Backs out of the gap", !motor.IsSqueezing && _player.GlobalPosition.X < 43.1f, $"{_player.GlobalPosition.X:0.0}");
     }
 
     private async Task VaultKinds()
@@ -411,7 +411,7 @@ public partial class ParkourSmokeTest : Node
         var spin = await Try(new Vector3(-22.5f, 0.05f, 28f), ToEast - 0.6f + 1.2f * 1f, 14, -19f, "forward", "freerun");
         Check("Vault style follows speed and angle", walk == (VaultKind.Step, true) && run == (VaultKind.Speed, true) && fast == (VaultKind.Kong, true) && slant == (VaultKind.Lazy, true) && spin == (VaultKind.Spin, true),
             $"walking {walk}, running {run}, sprinting {fast}, slanted {slant}, free-running {spin}");
-        var window = await Try(new Vector3(45f, 0.05f, 14f), ToEast, 10, 50f, "forward");
+        var window = await Try(new Vector3(40f, 0.05f, 14f), ToEast, 10, 45f, "forward");
         Check("Dives through a window", window == (VaultKind.Kong, true), $"{window}");
     }
 
@@ -441,7 +441,7 @@ public partial class ParkourSmokeTest : Node
     private async Task Flow()
     {
         var motor = _player.Motor;
-        await Place(new Vector3(35f, 0.05f, 20f), 12, ToEast);
+        await Place(new Vector3(4f, 0.05f, 23f), 12, ToEast);
         Input.ActionPress("forward");
         Input.ActionPress("sprint");
         await Frames(40);
@@ -506,11 +506,11 @@ public partial class ParkourSmokeTest : Node
         await WallRun(15, true);
         await WallKick(14);
         await Roll(14);
-        await Place(new Vector3(45f, 0.05f, -26f), 14, ToEast);
+        await Place(new Vector3(40f, 0.05f, -26f), 14, ToEast);
         await RunTo(50.7f, "forward");
         await Tap("jump");
         await Frames(30);
-        await Place(new Vector3(47f, 0.05f, 8.1f), 14, ToEast);
+        await Place(new Vector3(42f, 0.05f, 8.1f), 14, ToEast);
         Input.ActionPress("forward");
         await Frames(60);
         Input.ActionRelease("forward");
@@ -3251,7 +3251,7 @@ public partial class ParkourSmokeTest : Node
             stumbles = falls = 0;
             for (int s = 0; s < seconds; s += 5)
             {
-                await Place(new Vector3(-10f, 0.1f, 32f), rating, -Mathf.Pi / 2f);
+                await Place(new Vector3(-30f, 0.1f, 30f), rating, -Mathf.Pi / 2f);
                 Input.ActionPress("forward");
                 Input.ActionPress("sprint");
                 await Frames(300);

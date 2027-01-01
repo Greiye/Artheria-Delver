@@ -587,7 +587,7 @@ public partial class DemoPlayer : CharacterBody3D
     private void Crack(Combatant foe) => HitSounds.Play("punch", foe.Body.GlobalPosition + Vector3.Up * 0.5f, 3f, 1.9f);
 
     // A swordsman and a practice post, there once someone goes to them
-    public static readonly Vector3 SwordYard = new(68f, 0.1f, 30f);
+    public static readonly Vector3 SwordYard = new(-14.5f, 0.1f, 40f);
     private bool _yardOpen;
 
     private void OpenSwordYard()

@@ -278,7 +278,7 @@ public partial class FixNotesTest : Node
     {
         foreach (float chance in new[] { 0f, 1f })
         {
-            await Stand(null, DemoPlayer.Arena + new Vector3(0f, 0f, 9f));
+            await Stand(null, DemoPlayer.FoeArena);
             _player.FoeKind = "Fighter";
             _player.FoeCount = 1;
             _player.FoeTuning.HealChance = chance;

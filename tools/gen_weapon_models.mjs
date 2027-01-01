@@ -11,9 +11,11 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const MARMOR = process.env.MARMOR?.split(' ') ?? ['npx', '-y', 'marmor-3d@0.8.0'];
-const WEAPONS = '../addons/parkour_weapons/models/', DIRS = { motorcycle: '../addons/steam_motorcycle/models/' }, work = mkdtempSync(tmpdir() + '/marmor-');
+const WEAPONS = '../addons/parkour_weapons/models/', YARD = '../demo/training/models/',
+  TRAINING = ['arch', 'brazier', 'post-dummy', 'straw-target', 'target-tree', 'weapon-stand', 'banner', 'barrel', 'signpost', 'timber-tower'],
+  DIRS = { motorcycle: '../addons/steam_motorcycle/models/', ...Object.fromEntries(TRAINING.map(name => [name, YARD])) }, work = mkdtempSync(tmpdir() + '/marmor-');
 const MADE_OF = { steel: 'metal', iron: 'metal', plate: 'metal', dark: 'metal', brass: 'metal', wood: 'wood', leather: 'leather', string: 'leather', oak: 'wood', hide: 'leather', paint: 'leather', linen: 'leather',
-  rubber: 'leather', coal: 'leather', ember: 'ember', lamp: 'lamp', lamp_back: 'lamp_back' };
+  rubber: 'leather', coal: 'leather', ember: 'ember', lamp: 'lamp', lamp_back: 'lamp_back', stone: 'stone', straw: 'straw', plaster: 'plaster', shingle: 'shingle' };
 const BRIGHTER = 1 / 0.8;  // the textures average 0.8 of white
 const TILES = 4;           // a metre, 64 texels each
 
@@ -33,6 +35,7 @@ const GROUPS = {
     thigh: /pad/, shin: /knee|boot/, foot: /shoe/,
   },
   helmet: { head: /./ },
+  ...Object.fromEntries(TRAINING.map(name => [name, { all: /./ }])),      // the castle yard's props
   motorcycle: {
     steering: /steering|grips|gauge|dial|lantern|light_F|guard_F/, wheel_F: /(tyre|rim)_F/, wheel_R: /(tyre|rim)_R|crank/,
     piston_L: /piston_L/, piston_R: /piston_R/, conrod_L: /conrod_L/, conrod_R: /conrod_R/, body: /./,

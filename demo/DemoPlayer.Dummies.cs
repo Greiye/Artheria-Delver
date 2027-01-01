@@ -6,7 +6,7 @@ using ParkourClasses;
 // The practice enemies, there with a class or without: a few plain ones, and one for each weapon and habit in a labelled row across from them.
 public partial class DemoPlayer
 {
-    public static readonly Vector3 Arena = new(68f, 0.1f, 8f);
+    public static readonly Vector3 Arena = new(0f, 0.1f, 38.5f);
     public const string PlainFew = "A plain few", EveryWeapon = "Every weapon";
 
     public static readonly Dictionary<DummyMode, string> DummyNames = new()
@@ -48,8 +48,8 @@ public partial class DemoPlayer
         if (!_enemies) { SendAway(); return; }
         if (_dummies.Count > 0) return;
         if (DummyNames.FirstOrDefault(n => n.Value == _lineUp) is { Value: not null } one) { AddDummy(one.Key, Arena + new Vector3(0f, -0.05f, -8f), Mathf.Pi); return; }
-        for (int i = 0; i < Few.Length; i++) AddDummy(Few[i], Few[i] == DummyMode.Roam ? new Vector3(68f, 0.05f, -9f) : Arena + new Vector3(-6f + 4f * i, -0.05f, -8f), Mathf.Pi);
-        if (_lineUp == EveryWeapon) for (int i = 0; i < Row.Length; i++) AddDummy(Row[i], Arena + new Vector3((i - (Row.Length - 1) * 0.5f) * 3.4f, -0.05f, 7.5f), 0f, true);
+        for (int i = 0; i < Few.Length; i++) AddDummy(Few[i], Few[i] == DummyMode.Roam ? Arena + new Vector3(10f, -0.05f, -5f) : Arena + new Vector3(-6f + 4f * i, -0.05f, -8f), Mathf.Pi);
+        if (_lineUp == EveryWeapon) for (int i = 0; i < Row.Length; i++) AddDummy(Row[i], Arena + new Vector3((i - (Row.Length - 1) * 0.5f) * 3.4f, -0.05f, 6f), 0f, true);
     }
 
     private CombatDummy AddDummy(DummyMode mode, Vector3 at, float yaw, bool named = false)

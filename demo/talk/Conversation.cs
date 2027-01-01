@@ -22,6 +22,9 @@ public partial class Conversation : Node
     public LanguageVoice Voice { get; private set; }
 
     public bool IsActive => Service.IsActive;
+    public static bool AnyOn => All.Exists(static talk => talk.IsActive);
+    private static readonly List<Conversation> All = new();
+    public override void _EnterTree() => All.Add(this);
     public DialogueBalloon Balloon => Service.Balloon;
     public TalkCamera Camera { get; private set; }
     public DialogueService Service { get; private set; }
@@ -199,7 +202,7 @@ public partial class Conversation : Node
         _still = null;
     }
 
-    public override void _ExitTree() { if (_still != null) GiveBack(); }
+    public override void _ExitTree() { All.Remove(this); if (_still != null) GiveBack(); }
 }
 
 // Keeps the player where they are for a scene, but breathing: nothing they press does anything, and the body goes on standing there

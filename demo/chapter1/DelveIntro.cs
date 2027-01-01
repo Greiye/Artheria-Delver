@@ -119,6 +119,7 @@ public partial class DelveIntro : Node3D
             Yard();
         }
         TempleRuins();
+        Hear();
         SceneTuner.Occlude(this);
         SceneTuner.HideSmall(this);
         Terrace();              // after the tuning, as it comes down
@@ -184,6 +185,15 @@ public partial class DelveIntro : Node3D
     {
         AddChild(new OmniLight3D { Position = at, OmniRange = range, LightColor = Lamplight, LightEnergy = energy });
         AddChild(new MeshInstance3D { Position = at, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Mesh = new BoxMesh { Size = new(0.22f, 0.3f, 0.22f), Material = CombatFx.Glow(Lamplight) } });
+    }
+
+    private void Hear()
+    {
+        void Place(string name, float from, float to, float wide, Func<AreaSound.SoundPlace> sounds) => AddChild(new AreaSound.SoundArea { Name = name, Position = new(0f, 0f, (from + to) * 0.5f), Size = new(wide, 40f, to - from), Below = 20f, Sounds = sounds });
+        Place("StreetSound", -20f, Doorway, 50f, () => SoundPlaces.NightMarket);
+        Place("TavernSound", Doorway, YardDoor, 40f, () => Now <= Beat.Tavern ? SoundPlaces.Tavern : SoundPlaces.TavernHushed);
+        Place("YardSound", YardDoor, 150f, 50f, () => SoundPlaces.BackYard);
+        Place("RuinsSound", 150f, 300f, 120f, () => SoundPlaces.Ruins);
     }
 
     private void Street()
@@ -863,6 +873,7 @@ public partial class DelveIntro : Node3D
     {
         Now = Beat.Offer;
         Player.Reach("dealbreaker");
+        Player.Ambience.Sting(SoundPlaces.Victory);
         if (Boss.Combatant.IsAlive) Boss.Combatant.Yielded = ForGood;
         _screen.Boss(null, 0f);
         _back.Open = true;

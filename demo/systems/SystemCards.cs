@@ -105,7 +105,7 @@ public static class SystemCards
                 () => Prop.Rules.Toughness * 100, v => Prop.Rules.Toughness = (float)v / 100f, "%")]),
         new("capture", "Photo and recorder", "Take photos and record clips of play.",
             ["core"], [], Restart: false, Locked: false, DefaultOn: true, []),
-        new("sound", "Sound and music", "Movement and fight sounds, fight music, hall ambience, menu clicks.",
+        new("sound", "Sound and music", "Movement and fight sounds, fight music, ambience and music of places, menu clicks.",
             ["core"], [], Restart: false, Locked: false, DefaultOn: true,
             [S("sound.master", "Master volume", 0, 100, 5,
                 () => AudioBuses.Percent(AudioBuses.Master), v => AudioBuses.SetPercent(AudioBuses.Master, (float)v), "%")]),

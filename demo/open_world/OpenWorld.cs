@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AreaSound;
 using Godot;
 using PaperJournal;
 using ParkourClasses;
@@ -106,6 +107,10 @@ public partial class OpenWorld : Node3D
         AddChild(Town = new TownLife { Name = "TownLife", Map = map, Around = () => Player.GlobalPosition, Movers = Movers, Fights = Fights });
         AddChild(new TownArea { Name = "TownArea", Position = new(99f, 0f, 81f), Size = new(58f, 25f, 142f) });      // from the church to the tavern, west side to dock
         AddChild(Coffee = new CoffeeShop { Name = "CoffeeShop", World = this });
+        AddChild(new SoundArea { Name = "CountrySound", Position = new(128f, 0f, 128f), Size = new(340f, 90f, 340f), Below = 20f, Sounds = () => SoundPlaces.Country(_segment) });
+        AddChild(new SoundArea { Name = "TownSound", Position = new(99f, 0f, 81f), Size = new(58f, 25f, 142f), Sounds = () => SoundPlaces.Town(_segment) });
+        AddChild(new SoundArea { Name = "CoffeeSound", Position = Coffee.Position, Size = new(7.5f, 7f, 7.5f), Sounds = () => SoundPlaces.CoffeeShop(_segment) });
+        AddChild(new SoundSpot { Name = "RiverSound", Noise = SoundPlaces.Water, Loud = -6f, Reach = 34f, Muffles = false, Nearest = ear => { ear -= GlobalPosition; return At(Mathf.Clamp(ear.X, RiverFrom + 2f, RiverTo - 2f), WaterAt, Mathf.Clamp(ear.Z, -40f, 300f)); } });
         Bell(map.GetNode<Marker3D>("Bell"));
         MakeJournal();
         AddChild(Camp = new Camp { Name = "Camp", World = this });
@@ -143,6 +148,8 @@ public partial class OpenWorld : Node3D
     {
         _occluded += SceneTuner.Occlude(cell);
         SceneTuner.HideSmall(cell);
+        for (int part = 0; part < 4; part++)
+            if ($"{Folder}/shadows/shadow_{at.X}_{at.Y}_{part}.res" is var shadows && ResourceLoader.Exists(shadows)) SceneTuner.JoinShadows(cell, GD.Load<Mesh>(shadows));
     }
 
     // Each cell's occluders switch it off as they go

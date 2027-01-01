@@ -54,7 +54,7 @@ public partial class DemoPlayer : CharacterBody3D
     public HitSounds HitSounds { get; private set; }
     public FightMusic Music { get; private set; }
     public HitImpact Impact { get; private set; }
-    public AudioStreamPlayer Ambience { get; private set; }     // the air of the hall
+    public AreaSound.AreaSounds Ambience { get; private set; }  // the air of wherever they are, and its music
     private readonly List<CombatDummy> _dummies = new();
     private readonly HashSet<Combatant> _grabbed = new();       // held on to while limp
     private float _sinceHurt = 100f, _outCold;
@@ -232,7 +232,11 @@ public partial class DemoPlayer : CharacterBody3D
         AddChild(HitSounds = Weapons.Sounds = new HitSounds());
         AddChild(Impact = new HitImpact { Self = self, Time = SlowMotion, Impacts = Animator.Impacts, Sounds = HitSounds });
         AudioBuses.Ensure();
-        AddChild(Ambience = new AudioStreamPlayer { Stream = Looped("res://demo/sounds/hall_loop.wav"), VolumeDb = -4f, Autoplay = true, Bus = AudioBuses.Ambience });
+        AddChild(Ambience = new AreaSound.AreaSounds
+        {
+            Elsewhere = SoundPlaces.Yard, Where = () => GlobalPosition, Ear = () => GetViewport().GetCamera3D()?.GlobalPosition ?? GlobalPosition, Talking = () => Conversation.AnyOn,
+            Fighting = () => Music.Threatened || Music.Loudness > 0f || Classes.Kit is BardKit { Playing: true },
+        });
         Classes.StanceChanged += () => { if (Classes.Kit?.As<RogueKit>() != null) HitSounds.Play(Classes.InCombat ? "knife_draw" : "knife_away", GlobalPosition + Vector3.Up); }; // daggers aren't one of Weapons' own
         self.Wounds.Worsened += HearBone(self);
         // A brawl with music under it would go over the top
@@ -504,13 +508,6 @@ public partial class DemoPlayer : CharacterBody3D
     }
 
     private void After(float seconds, Action what) => CreateTween().TweenCallback(Callable.From(what)).SetDelay(seconds);
-
-    private static AudioStream Looped(string path)
-    {
-        var sound = GD.Load<AudioStreamWav>(path);
-        (sound.LoopMode, sound.LoopEnd) = (AudioStreamWav.LoopModeEnum.Forward, (int)(sound.GetLength() * sound.MixRate));
-        return sound;
-    }
 
     // Easiest first, by how tight the timing is and how much there is to keep track of: six easy, eleven in between, eight hard
     public static readonly string[] ClassNames = { "None", "Brawler", "Fighter", "Shieldbearer", "Boxer", "Karate", "Generalist",

@@ -83,6 +83,7 @@ public partial class SunkenTemple : Node3D
     private void Begin()
     {
         (Done, _reached) = (false, 0);
+        AddChild(new AreaSound.SoundArea { Name = "TempleSound", Position = new(0f, 0f, 50f), Size = new(80f, 40f, 180f), Below = 40f, Sounds = () => SoundPlaces.Flooded });
         Player.GoTo(Site + Start, Mathf.Pi, Player.Motor.Row.Rating);
         Player.Task = Title + ": talk to the mermaid in the pool, then follow her down. In deep water you swim where you look; {jump} goes up, {slide} down, {sprint} kicks hard, " + (Player.UsingPad ? "{roll}" : "{dash}") + " darts aside.";
         Guide.Begin();

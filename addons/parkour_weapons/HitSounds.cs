@@ -64,7 +64,9 @@ public partial class HitSounds : Node3D
     {
         if (!Enabled || !IsInsideTree() || !_takes.TryGetValue(name, out var stream)) return;
         var voice = _voices[_next = (_next + 1) % _voices.Length];
-        (voice.GlobalPosition, voice.Stream, voice.VolumeDb, voice.PitchScale) = (at, stream, VolumeDb + louder, pitch);
+        bool behind = GetViewport().GetCamera3D() is { } ear && Walls.Between(this, ear.GlobalPosition, at);
+        (voice.GlobalPosition, voice.Stream, voice.VolumeDb, voice.PitchScale) = (at, stream, VolumeDb + louder - (behind ? Walls.Quieter : 0f), pitch);
+        voice.AttenuationFilterCutoffHz = behind ? Walls.DullHz : Walls.ClearHz;
         voice.Play();
         Played?.Invoke(name, at);
     }

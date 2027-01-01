@@ -393,7 +393,7 @@ public partial class PauseMenu : CanvasLayer
         Choice(sound, () => "Bard's band", ["Off", "In fights", "Always"], () => (int)BardKit.Band, i => BardKit.Band = (BardBand)i);
         Toggle(sound, "Bard's staff", () => BardKit.ShowStaff, on => BardKit.ShowStaff = on);
         Slide(sound, () => $"Bard's sound delay: {BardKit.Delay * 1000f:0} ms", 0, 300, 10, () => Mathf.Round(BardKit.Delay * 1000f), v => BardKit.Delay = (float)v / 1000f);
-        Toggle(sound, "Hall ambience", () => Player.Ambience.VolumeDb > -60f, on => Player.Ambience.VolumeDb = on ? -4f : -80f);
+        Toggle(sound, "Ambience and music of places", () => Player.Ambience.Enabled, on => Player.Ambience.Enabled = on);
         foreach (var bus in AudioBuses.All)
         {
             string name = bus;
@@ -612,7 +612,7 @@ public partial class PauseMenu : CanvasLayer
     private static readonly string[] FrontSliders =
     [
         "Station", "Slow motion speed", "Fight music", "Master volume", "Movement volume", "Fight volume",
-        "Music volume", "Menu volume", "Ambience volume", "Agility", "Strength", "Endurance", "Wisdom",
+        "Music volume", "Menu volume", "Ambience volume", "Voice volume", "Agility", "Strength", "Endurance", "Wisdom",
         "Charisma", "Brightness", "Frame rate goal", "Draw call limit", "How many", "Number of allies", "How eager", "Look speed while aiming", "Aim assist strength",
     ];
 

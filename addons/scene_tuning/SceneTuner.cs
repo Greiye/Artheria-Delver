@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace SceneTuning;
@@ -52,7 +53,7 @@ public static class SceneTuner
         foreach (var node in root.FindChildren("*", "MeshInstance3D", true, false))
         {
             var mesh = (MeshInstance3D)node;
-            if (mesh.Mesh == null || mesh.VisibilityRangeEnd > 0f || mesh.GetParent() is Skeleton3D) continue;
+            if (mesh.Mesh == null || mesh.VisibilityRangeEnd > 0f || mesh.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly || mesh.GetParent() is Skeleton3D) continue;
             float end = (mesh.GlobalTransform * mesh.GetAabb()).GetLongestAxisSize() * metres;
             if (end >= never) continue;
             (mesh.VisibilityRangeEnd, mesh.VisibilityRangeEndMargin) = (end, end * 0.05f);      // the margin stops it flickering at the edge
@@ -60,6 +61,72 @@ public static class SceneTuner
         }
         return set;
     }
+
+    // The shadows of all that never moves in a place, as one mesh made beforehand (tools/open_world/shadow_meshes.gd): one draw for each split
+    // of the sun instead of one for each thing. What it stands for throws none of its own from then on.
+    public static int JoinShadows(Node3D root, Mesh joined)
+    {
+        if (!Enabled || joined == null) return 0;
+        int off = 0;
+        foreach (string path in joined.GetMeta("joined").AsStringArray())
+        {
+            if (root.GetNodeOrNull<MeshInstance3D>(path) is not { } mesh) continue;
+            if (mesh.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly) mesh.Visible = false;
+            else mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            off++;
+        }
+        Throw(root, joined);
+        return off;
+    }
+
+    private static void Throw(Node3D root, Mesh joined) => root.AddChild(new MeshInstance3D { Name = "JoinedShadows", Mesh = joined, MaterialOverride = Dark, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly }, true);
+
+    // The same for a place put together in code: call it once everything stands. Left out: whatever has a script on it or above it below root,
+    // bodies that move, skins and anything see-through. into: where the shadows go, for a root whose children are counted. In squares of so many metres, so that the near split draws only what is near
+    public static int JoinShadows(Node3D root, float square = 24f, Node3D into = null)
+    {
+        if (!Enabled) return 0;
+        var squares = new Dictionary<Vector2I, List<Vector3>>();
+        int off = 0;
+        foreach (var node in root.FindChildren("*", "GeometryInstance3D", true, false))
+        {
+            var thing = (GeometryInstance3D)node;
+            if (!thing.Visible || thing.CastShadow != GeometryInstance3D.ShadowCastingSetting.On || !Stays(thing, root, out var at)) continue;
+            Mesh mesh = thing switch { MeshInstance3D { Skin: null } m => m.Mesh, CsgBox3D { Operation: CsgShape3D.OperationEnum.Union } b when b.GetChildCount() == 0 && b.GetParent() is not CsgShape3D => new BoxMesh { Size = b.Size }, _ => null };
+            if (mesh == null) continue;
+            bool solid = true;
+            for (int i = 0; i < mesh.GetSurfaceCount(); i++) solid &= (thing.MaterialOverride ?? (thing is CsgBox3D box ? box.Material : mesh.SurfaceGetMaterial(i))) is null or BaseMaterial3D { Transparency: BaseMaterial3D.TransparencyEnum.Disabled };
+            if (!solid) continue;
+            Vector3 middle = (at * mesh.GetAabb()).GetCenter();
+            var key = new Vector2I(Mathf.FloorToInt(middle.X / square), Mathf.FloorToInt(middle.Z / square));
+            if (!squares.TryGetValue(key, out var corners)) squares[key] = corners = new();
+            foreach (var corner in mesh.GetFaces()) corners.Add(at * corner);
+            thing.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            off++;
+        }
+        foreach (var corners in squares.Values)
+        {
+            var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = corners.ToArray();
+            var joined = new ArrayMesh();
+            joined.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            Throw(into ?? root, joined);
+        }
+        return off;
+    }
+
+    private static bool Stays(Node3D thing, Node3D root, out Transform3D at)
+    {
+        at = Transform3D.Identity;
+        for (Node up = thing; up != root; up = up.GetParent())
+        {
+            if (up is not Node3D { Visible: true } place || up is RigidBody3D or AnimatableBody3D or CharacterBody3D or Skeleton3D || up.GetScript().Obj != null) return false;
+            at = place.Transform * at;
+        }
+        return true;
+    }
+    private static readonly StandardMaterial3D Dark = new() { CullMode = BaseMaterial3D.CullModeEnum.Disabled };
 
     // A sun redraws everything in reach once per split. Fewer splits over a shorter reach: the near ones stay as sharp
     public static void Sun(DirectionalLight3D sun, float reach = 60f)

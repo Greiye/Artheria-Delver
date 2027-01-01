@@ -158,6 +158,12 @@ public partial class OpenWorld : Node3D
         Join(at, cell);
         _occluded += SceneTuner.Occlude(cell);
         SceneTuner.HideSmall(cell);
+        for (int part = 0; part < 4; part++)
+            if ($"{Folder}/shadows/shadow_{at.X}_{at.Y}_{part}.res" is var shadows && ResourceLoader.Exists(shadows))
+            {
+                SceneTuner.JoinShadows(cell, GD.Load<Mesh>(shadows));
+                if (cell.GetNodeOrNull<MeshInstance3D>("JoinedThings") is { } things) things.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;      // theirs are in there too
+            }
     }
 
     // Each cell's occluders switch it off as they go

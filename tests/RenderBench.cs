@@ -25,7 +25,11 @@ public partial class RenderBench : Node
         ("cave_climb", 4, Chapter1.Site, new(2f, -8.5f, 78f), new(0f, -1f, 104f)),
         ("old_tavern", 0, TavernCampaign.Site, new(0f, 1.8f, -31f), new(0f, 1.6f, 0f)),
         ("old_tavern_in", 0, TavernCampaign.Site, new(0f, 1.8f, -14f), new(0f, 1.6f, 10f)),
+        ("market", World, OpenWorld.Site, new(97f, 3f, 99f), new(75f, 4f, 87f)),
+        ("windows", World, OpenWorld.Site, new(79.2f, 1.8f, 85.6f), new(75f, 2.1f, 82.6f)),
+        ("market_far", World, OpenWorld.Site, new(96f, 1.8f, 122f), new(96f, 1.8f, 60f)),
     ];
+    private const int World = 9;        // the open-world town
 
     public override async void _Ready()
     {
@@ -36,6 +40,7 @@ public partial class RenderBench : Node
         if (Arg("scale") is { } scale) GetViewport().Scaling3DScale = float.Parse(scale, System.Globalization.CultureInfo.InvariantCulture);
         if (Arg("tuned") == "0") SceneTuning.SceneTuner.Enabled = false;       // as it was before
         if (off.Contains("effects")) Chapter1.LightEffects = false;
+        string[] without = (Arg("sun") ?? "").Split(',');       // sun=none: no shadow. sun=one: one split
         int frames = int.Parse(Arg("frames") ?? "30");
         if (dir != null) DirAccess.MakeDirRecursiveAbsolute(dir);
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
@@ -56,9 +61,11 @@ public partial class RenderBench : Node
                 player.Enemies = false;
                 await Frames(3);
                 if ((part = v.Part) is > 0 and < 5) player.UseClass("Fighter");
-                if (part >= 0 && Chapter1.Open(player, part % 5 == 0 ? 1 : part) is { } chapter && part == 2) { map.GetNode<DelveIntro>("DelveIntro").QueueFree(); chapter.StartDungeon(); }
+                if (part == World) { var world = OpenWorld.Open(player); player.GoTo(world.At(96f, 0.1f, 101f), 0.9f, 8); world.Cells.Settle(player.GlobalPosition); if (Arg("segment") is { } time) world.WakeTo(System.Enum.Parse<Segment>(time, true)); await Frames(60); }
+                else if (part >= 0 && Chapter1.Open(player, part % 5 == 0 ? 1 : part) is { } chapter && part == 2) { map.GetNode<DelveIntro>("DelveIntro").QueueFree(); chapter.StartDungeon(); }
                 await Frames(20);
                 foreach (var layer in GetTree().Root.FindChildren("*", "CanvasLayer", true, false)) ((CanvasLayer)layer).Visible = false;
+                if (without[0] != "" && map.GetNodeOrNull<DirectionalLight3D>("Sun") is { } sun) { if (without[0] == "none") sun.ShadowEnabled = false; else sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal; }
                 map.AddChild(camera = new Camera3D { Far = player.Camera.Camera.Far, Fov = 75f });
                 camera.MakeCurrent();
             }

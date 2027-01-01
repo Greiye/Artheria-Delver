@@ -43,10 +43,43 @@ public partial class SceneTuningTest : Node
         var sun = map.GetNode<DirectionalLight3D>("Sun");
         Check("The sun keeps its shadow, over a shorter reach", sun.ShadowEnabled && sun.DirectionalShadowMaxDistance == 60f);
         Check("The camera stops where the fog is solid", player.Camera.Camera.Far >= map.GetNode<WorldEnvironment>("WorldEnvironment").Environment.FogDepthEnd, $"{player.Camera.Camera.Far}");
+        var props = map.GetNode<YardProps>("YardProps");
+        var course = map.GetNode<Node3D>("Course");
+        Check("The yard's fixed things throw one shadow together", new Node3D[] { props, map.GetNode<Node3D>("CourseShadows") }.All(p => p.GetChildren().Any(c => c.Name.ToString().StartsWith("JoinedShadows"))) && props.GetNode<MeshInstance3D>("barrel").CastShadow == GeometryInstance3D.ShadowCastingSetting.Off);
+        Check("The course's children are still only the obstacles", !course.GetChildren().Any(c => c.Name.ToString().Contains("Shadow")));
+        Check("What turns or slides keeps its own", course.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Any(m => course.GetPathTo(m).ToString().StartsWith("Spinner") && m.CastShadow == GeometryInstance3D.ShadowCastingSetting.On));
         intro.Free();
         Check("And off again once the place is gone", !GetViewport().UseOcclusionCulling);
+        JoinedShadows();
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    private void JoinedShadows()
+    {
+        const string From = OpenWorld.Folder + "/shadows/";
+        string stale = "", lost = "", twice = "";
+        int things = 0, scripted = 0;
+        var files = ResourceLoader.ListDirectory(From).Select(f => (Mesh: GD.Load<Mesh>(From + f), Cell: $"{OpenWorld.Folder}/cells/cell_{string.Join('_', f.GetBaseName().Split('_')[1..3])}.tscn")).GroupBy(f => f.Cell);
+        foreach (var file in files)
+        {
+            if (file.Any(f => f.Mesh.GetMeta("cell").AsString() != FileAccess.GetMd5(file.Key))) stale += file.Key + " ";
+            var cell = GD.Load<PackedScene>(file.Key).Instantiate<Node3D>();
+            foreach (var (mesh, _) in file)
+            {
+                int joined = SceneTuner.JoinShadows(cell, mesh);
+                if (joined != mesh.GetMeta("joined").AsStringArray().Length) lost += file.Key + " ";
+                things += joined;
+            }
+            // Whatever still throws a shadow of its own may move or is see-through
+            var own = cell.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(m => m.Visible && m.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off && !m.Name.ToString().StartsWith("JoinedShadows")).ToArray();
+            scripted += own.Length;
+            if (own.Any(m => m.GetParent() == cell && m.GetScript().Obj == null && (m.MaterialOverride ?? m.Mesh.SurfaceGetMaterial(0)) is not BaseMaterial3D { Transparency: not BaseMaterial3D.TransparencyEnum.Disabled })) twice += file.Key + " ";
+            cell.Free();
+        }
+        Check("The open world's joined shadows are of the cells as they are now (else run tools/open_world/shadow_meshes.gd)", files.Count() == 16 && stale == "", stale);
+        Check("Everything they stand for is found and throws none of its own", things > 300 && lost == "", $"{things} things {lost}");
+        Check("Only what may move or is see-through keeps its own", twice == "", $"{scripted} left {twice}");
     }
 
     private void Check(string what, bool ok, string more = "")

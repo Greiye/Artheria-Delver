@@ -232,11 +232,7 @@ public partial class ClassController
     // Where the player has what the class keeps on this button of its own
     public static string SharedButton(string name, PadSlot home, bool pad)
     {
-        if (SharedControls && FightingLayout.Of(name) is { } layout)
-        {
-            foreach (var (slot, move) in layout.Plain) if (move?.Home == home) return PadLayout.Name(slot, pad);
-            foreach (var (slot, move) in layout.Skills) if (move?.Home == home) return $"{PadLayout.Name(PadSlot.RT, pad)} held, {PadLayout.Name(slot, pad)}";
-        }
+        if (SharedControls) foreach (var (slot, move) in FirstBar(name)) if (move.Home == home && move.Pick < 0) return PadLayout.Name(slot, pad);
         return PadLayout.Name(home, pad);
     }
     public static bool AlwaysStrikes(string name, PadSlot home) => Strikes.TryGetValue(name, out var own) && Array.IndexOf(own, home) >= 0;
@@ -257,8 +253,11 @@ public partial class ClassController
         string strike = what switch { "kicks" => "Kick from there. In the middle: front kick", "fists" => "Punch from there. In the middle: jab, then cross", _ => "Swing from there. In the middle: thrust" } + ". Held: slower and harder";
         var layout = FightingLayout.Of(name);
         var own = kit.Sheet.Length > 0 ? kit.Sheet[0] : null;
-        string Text(FightMove move, PadSlot slot) => move == null || move.Own == OwnMove.Shove || (move.Own == OwnMove.Guard && !kit.OwnTrigger) || (move.Home is { } home && AlwaysStrikes(name, home)) ? "" : move.Text ?? own?.TextOf(move.Home.Value) ?? "";
-        string Plain(PadSlot slot) => slot == PadSlot.A ? "Duck. At a sprint: slide" : layout == null ? AlwaysStrikes(name, slot) ? "" : own?.TextOf(slot) ?? "" : slot == PadSlot.RT ? layout.Shoots ? own?.TextOf(slot) ?? "" : "" : Text(layout.Plain.GetValueOrDefault(slot), slot);
+        var bar = FirstBar(name);
+        string Plain(PadSlot slot) => slot == PadSlot.A ? "Duck. At a sprint: slide" : layout == null ? AlwaysStrikes(name, slot) ? "" : own?.TextOf(slot) ?? ""
+            : slot == PadSlot.RT ? layout.Shoots ? own?.TextOf(slot) ?? "" : ""
+            : bar.GetValueOrDefault(slot) is { } move ? move.Text ?? (move.Pick >= 0 ? kit.QuickText(move.Pick) : null) ?? own?.TextOf(move.Home.Value) ?? ""
+            : slot == PadSlot.LT && kit.OwnTrigger && layout.Plain.GetValueOrDefault(slot) is { } trigger ? trigger.Text ?? own?.TextOf(trigger.Home.Value) ?? "" : "";
         string steer = PadLayout.Name(PadSlot.LT, true), rt = PadLayout.Name(PadSlot.RT, true);
         var lines = new[] { PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.A, PadSlot.LB, PadSlot.RT }.Select(s => (s, Plain(s))).Where(l => l.Item2 != "").ToList();
         lines.Insert(0, (PadSlot.RB, FeetText));
@@ -268,8 +267,6 @@ public partial class ClassController
             PadLayer.Of("", "In combat", [.. lines]),
             PadLayer.Of(kit.OwnTrigger ? $"Weapon +{steer}" : $"+{steer}", kit.OwnTrigger ? $"weapon drawn, {steer} held. Nothing else but the feet" : $"{steer} held. Nothing else but the feet", (PadSlot.RT, strike), (PadSlot.RB, FeetText)).With(PadPart.RightStick, aim),
         };
-        var skills = layout?.Skills.Select(s => (s.Key, Text(s.Value, s.Key))).Where(s => s.Item2 != "").ToArray() ?? [];
-        if (skills.Length > 0) all.Add(PadLayer.Of($"+{rt}", $"{rt} held, {steer} up", skills));
         return [.. all];
     }
 }

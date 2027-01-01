@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using ParkourMovement;
 
@@ -20,6 +22,50 @@ public partial class ClassController
     private readonly VirtualPad _turned = new();
     private readonly FightMove[] _sent = new FightMove[Slots.Length];       // what each button went down as. It stays that until it is let go
     private FightingLayout _layout;
+
+    // The four buttons of a player on the shared controls. They hold skills, which is whatever of the class's is no blow: a blow is steered (ClassController.Shared.cs).
+    // Each is where the class had it if that was one of the four, and the ones it had behind RT held fill what is left
+    private readonly Dictionary<PadSlot, FightMove> _bar = new();
+    private static readonly Dictionary<string, Dictionary<PadSlot, FightMove>> Bars = new();     // as the player left them, by class
+    public IReadOnlyDictionary<PadSlot, FightMove> Bar => _bar;
+    public static List<FightMove> SkillsOf(string name)
+    {
+        var all = new List<FightMove>();
+        if (FightingLayout.Of(name) is not { } layout) return all;
+        foreach (var from in new[] { layout.Plain, layout.Skills })
+            foreach (var slot in FightingLayout.SkillSlots)
+                if (from.GetValueOrDefault(slot) is { Own: OwnMove.None } move && !(move.Home is { } home && AlwaysStrikes(name, home)) && !all.Contains(move)) all.Add(move);
+        return all;
+    }
+    public static Dictionary<PadSlot, FightMove> FirstBar(string name)
+    {
+        var bar = new Dictionary<PadSlot, FightMove>();
+        if (FightingLayout.Of(name) is not { } layout) return bar;
+        var skills = SkillsOf(name);
+        var free = FightingLayout.SkillSlots.ToList();
+        foreach (var slot in FightingLayout.SkillSlots)
+            if (layout.Plain.GetValueOrDefault(slot) is { } move && skills.Remove(move)) { bar[slot] = move; free.Remove(slot); }
+        foreach (var move in skills.Take(free.Count)) { bar[free[0]] = move; free.RemoveAt(0); }
+        return bar;
+    }
+    public string SkillText(FightMove move) => (move.Pick >= 0 ? Kit.QuickText(move.Pick) : null) ?? move.Text ?? Kit.TextFor(move.Home.Value);
+    // One that is on another of the four already changes places with what was here. Null empties the button
+    public void PutOnBar(PadSlot slot, FightMove move)
+    {
+        var was = _bar.GetValueOrDefault(slot);
+        if (move != null) foreach (var other in _bar.Where(b => b.Value == move && b.Key != slot).Select(b => b.Key).ToList()) { if (was != null) _bar[other] = was; else _bar.Remove(other); }
+        if (move == null) _bar.Remove(slot); else _bar[slot] = move;
+        Bars[Kit.Definition.Name] = new(_bar);
+        LetGo();
+        LayoutChanged?.Invoke();
+    }
+    public void FirstSkills() { Bars.Remove(Kit.Definition.Name); FillBar(); LetGo(); LayoutChanged?.Invoke(); }
+    private void FillBar()
+    {
+        _bar.Clear();
+        if (_layout == null) return;
+        foreach (var (slot, move) in Bars.GetValueOrDefault(Kit.Definition.Name) ?? FirstBar(Kit.Definition.Name)) _bar[slot] = move;
+    }
     private bool _powered;                                          // the class's RT is down for its skills, for as long as the player's is
     private float _shoveWaits, _stepHeld = -1f;
     private Vector3 _stepWay;
@@ -35,6 +81,7 @@ public partial class ClassController
         LetGo();
         Fighting = on;
         _layout = on ? FightingLayout.Of(Kit.Definition.Name) : null;
+        FillBar();
         Kit?.ForgetPresses();
         if (Pad == null) Self.Guarding = false;
         LayoutChanged?.Invoke();
@@ -52,7 +99,7 @@ public partial class ClassController
     private static bool Down(PadSlot slot) => Input.IsActionPressed(IdOf(slot));
     // RT with LT held is a shooter's trigger
     private bool Triggered => _layout.Shoots && Down(PadSlot.LT);
-    private bool SkillsHeld => Fighting && KitHasButtons && Down(PadSlot.RT) && !BladeOut && !Triggered && Sword.Other == null && !Kit.TakesOver(PadSlot.RT);
+    private bool SkillsHeld => Fighting && !Shares && KitHasButtons && Down(PadSlot.RT) && !BladeOut && !Triggered && Sword.Other == null && !Kit.TakesOver(PadSlot.RT);
 
     private void ReadFighting()
     {
@@ -73,6 +120,7 @@ public partial class ClassController
 
     private void LetGoOf(FightMove move)
     {
+        if (move.Power && !_powered) _turned.Up(PadSlot.RT);
         if (move.Home is not { } home || (home == PadSlot.RT && _powered)) return;
         foreach (var other in _sent) if (other?.Home == home) return;
         _turned.Up(home);
@@ -82,10 +130,13 @@ public partial class ClassController
     {
         if (On(slot, SkillsHeld) is not { } move) return;
         if (IsLocked(slot, move)) { Say($"Not learned: {move.Text ?? Kit.QuickText(move.Pick) ?? Kit.TextFor(HomeOf(move).Value)}"); return; }
+        // One thing in the hands: a skill of a class that has its own tool there puts a steered weapon away first
+        if (Shares && SwordOut && !ReferenceEquals(move, Same[(int)slot]) && (Kit.Prop != KitProp.None || Kit.OwnTrigger || move.Home == PadSlot.LT)) ToggleSword();
         if (move.Pick >= 0 && !Kit.QuickPick(move.Pick)) return;
         _sent[(int)slot] = move;
         if (move.Own == OwnMove.Shove) _shoveWaits = ClassKit.PressMemory;
         if (move.Home is not { } home) return;
+        if (move.Power && !_powered) _turned.Down(PadSlot.RT);      // the class's own with its RT held
         _turned.Up(home);
         _turned.Down(home);
     }
@@ -93,7 +144,7 @@ public partial class ClassController
     private static readonly FightMove[] Same = Array.ConvertAll(Slots, s => new FightMove(s));
 
     // What a button is just now. Its own self in the middle of a parkour move, in a hold or a list to pick from, with the blades bound, and for a drawn sword
-    private FightMove On(PadSlot slot, bool skills) => Meant(slot, skills) is { } move && !(Shares && !Kit.TakesOver(slot) && (move.Own == OwnMove.Shove || (move.Own == OwnMove.Guard && !Kit.OwnTrigger) || (move != Same[(int)slot] && move.Home is { } home && Shut(Kit, home)))) ? move : null;
+    private FightMove On(PadSlot slot, bool skills) => Meant(slot, skills) is { } move && !(Shares && !Kit.TakesOver(slot) && (move.Own == OwnMove.Shove || (move.Own == OwnMove.Guard && !Kit.OwnTrigger) || ((!ReferenceEquals(move, Same[(int)slot]) || !KitHasButtons) && move.Home is { } home && Shut(Kit, home)))) ? move : null;
     private FightMove Meant(PadSlot slot, bool skills)
     {
         var same = Same[(int)slot];
@@ -103,6 +154,7 @@ public partial class ClassController
         if (slot == PadSlot.RB && FeetTake) return null;
         if (slot == PadSlot.RB || SwordTakes(slot)) return same;
         if (slot == PadSlot.RT) return Triggered ? same : null;
+        if (Shares && Array.IndexOf(FightingLayout.SkillSlots, slot) >= 0) return _bar.GetValueOrDefault(slot);
         return _layout.Plain.TryGetValue(slot, out var plain) ? plain : null;
     }
 
@@ -116,11 +168,11 @@ public partial class ClassController
         if (On(slot, SkillsHeld) is { } move)
         {
             if (IsLocked(slot, move)) return Unlearned;
-            if (move == Same[(int)slot] && SwordLabel(slot) is { } blade) return blade;
+            if (ReferenceEquals(move, Same[(int)slot]) && SwordLabel(slot) is { } blade) return blade;
             if (slot == PadSlot.RB && !Kit.TakesOver(slot) && Kit is not BoxerKit) return FightingLayout.StepText;
-            return (move.Pick >= 0 ? Kit.QuickText(move.Pick) : null) ?? move.Text ?? Kit.TextFor(move.Home.Value);
+            return SkillText(move);
         }
-        return slot switch { PadSlot.A => "Duck", PadSlot.RT when Array.Exists(FightingLayout.SkillSlots, s => On(s, true) != null) => "Skills (hold)", _ => "" };
+        return slot switch { PadSlot.A => "Duck", PadSlot.RT when !Shares && Array.Exists(FightingLayout.SkillSlots, s => On(s, true) != null) => "Skills (hold)", _ => "" };
     }
 
     // The moves some classes have none of their own for, after the class has had its turn

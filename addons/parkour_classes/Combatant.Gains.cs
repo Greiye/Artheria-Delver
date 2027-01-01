@@ -16,7 +16,8 @@ public partial class Combatant
     public (string Class, PadSlot Home)? Using { get; set; }        // the skill whose button was taken up last: what is spent and struck now is its
 
     internal float Gained(Gain gain) => Using is { } skill && Gains != null ? Gains(skill, gain) : 0f;
-    internal float SteeredGain(Gain gain) => Gains?.Invoke((Steered, PadSlot.X), gain) ?? 0f;
+    internal float SteeredGain(Gain gain, ClassController.Blow blow = ClassController.Blow.Every) => (Gains?.Invoke((Steered, PadSlot.X), gain) ?? 0f) + (SteerSkill?.Invoke(blow, gain) ?? 0f);
+    public Func<ClassController.Blow, Gain, float> SteerSkill { get; set; }      // what the class's own skills add to this blow
 
     internal Strike Better(Strike strike)
     {

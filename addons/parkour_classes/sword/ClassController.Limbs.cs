@@ -16,6 +16,7 @@ public partial class ClassController
     {
         (Limb.Fighter, OffLimb.Fighter, Limb.Pair, OffLimb.Pair) = (Self, Self, OffLimb, Limb);
         Self.Limb = Limb;
+        Self.SteerSkill = SteerSkill;
         foreach (var limb in new[] { Limb, OffLimb })
         {
             AddChild(limb);

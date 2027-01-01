@@ -74,6 +74,7 @@ public abstract partial class ClassKit
     public virtual bool UsesProps => false;             // fights with what it picks up, and gives PropHands its orders in combat
     public virtual SteeredWeapon SteersBody => null;        // what LT steers for a player with empty hands by choice (ClassController.Shared.cs): fists or feet. Null is a weapon
     public virtual string SteersWith => null;           // and which of the weapons carried suits it best
+    public virtual bool KicksLow => false;              // fists, and its kicks in the lower half of the stick
     public virtual bool OwnTrigger => false;            // LT aims, draws or casts, so a weapon has to be drawn before it steers one
     internal protected virtual bool Strikes(PadSlot home) => false;      // that button is a blow just now, besides those that always are
     public virtual SteeredWeapon OwnBlade => null;     // a steered weapon only this class has. It is carried besides whatever else is

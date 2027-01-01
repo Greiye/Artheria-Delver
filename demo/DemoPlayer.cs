@@ -793,6 +793,7 @@ public partial class DemoPlayer : CharacterBody3D
     [Export] public float LedgeTurnSpeed { get; set; } = 5f;        // radians a second the view turns to the wall on a drop to hang
     private bool _turnToLedge;
 
+    private const float SteerTurnSpeed = 1.8f;      // rad/s
     private void Look(float dt)
     {
         // Boxer in combat: the right stick is punches/head/guard, never
@@ -819,6 +820,7 @@ public partial class DemoPlayer : CharacterBody3D
             if (Classes.Swinging && Classes.Striker.TurnRate > LockTurnSpeed) Rotation = new Vector3(0f, Classes.SwingYaw(dt), 0f);
             else Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-aim.X, -aim.Z), Mathf.Min(LockTurnSpeed, Classes.Striker.TurnRate) * dt), 0f);
         }
+        else if (Classes.BladeHeld) RotateY(-Input.GetAxis(ButtonMap.Id("left"), ButtonMap.Id("right")) * SteerTurnSpeed * dt);      // nobody to face: the other stick turns
         else if (!Motor.IsWallJumping && !Classes.Calling) RotateY(-stick.X * StickLookSpeed.X * dt);
         // Climbing down over an edge turns the body to the wall. The view comes along, or the wall is right in front of the
         // camera and hides the body. Looking round takes it back.

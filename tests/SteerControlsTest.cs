@@ -37,12 +37,20 @@ public partial class SteerControlsTest : Node
         try
         {
             foreach (string name in FightingLayout.Classes.Order().Where(n => Only == null || Only.Contains(n))) await Each(name);
+            if (Only?.Contains("faces") == true) await Faces();
+            if (Only?.Contains("turns") == true) await TurnsOver();
+            if (Only?.Contains("kicks") == true) foreach (string name in new[] { "Karate", "Monk" }) await KicksBelow(name);
+            if (Only?.Contains("skills") == true) await Practised();
             if (Only == null || Only.Contains("rest"))
             {
                 foreach (var kind in SteeredWeapon.All) await Power(kind);
                 foreach (string name in new[] { "Boxer", "Taekwondo" }) await Body(name);
                 await Keys();
                 await Still();
+                await Faces();
+                await TurnsOver();
+                foreach (string name in new[] { "Karate", "Monk" }) await KicksBelow(name);
+                await Practised();
             }
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
@@ -252,6 +260,97 @@ public partial class SteerControlsTest : Node
     private static void Button(JoyButton button, bool down) => Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = down });
     private static void Axis(JoyAxis axis, float value) => Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = value });
     private static void Stick(float x, float up) { Axis(JoyAxis.RightX, x); Axis(JoyAxis.RightY, -up); }
+    private CombatDummy Foe(Vector3 at) { var foe = new CombatDummy { Mode = DummyMode.Idle, Position = Open + at, Rotation = new(0f, Mathf.Pi, 0f) }; _player.GetParent().AddChild(foe); return foe; }
+    private float Off(Node3D foe) => Mathf.RadToDeg((-_player.GlobalBasis.Z).AngleTo(((foe.GlobalPosition - _player.GlobalPosition) with { Y = 0f }).Normalized()));
+
+    // The stick has the weapon, so LT finds somebody to face
+    private async Task Faces()
+    {
+        await Ready("Fighter", WeaponFamiliarity.Sword, false);
+        Axis(JoyAxis.TriggerLeft, 1f); await Frames(40);
+        float yaw = _player.Rotation.Y;
+        Axis(JoyAxis.LeftX, 1f); await Frames(30); Axis(JoyAxis.LeftX, 0f);
+        Check("With nobody near, the left stick turns whoever steers", Mathf.Abs(Mathf.AngleDifference(yaw, _player.Rotation.Y)) > 0.5f, $"{Mathf.RadToDeg(Mathf.AngleDifference(yaw, _player.Rotation.Y)):0} degrees");
+        LetGo(); await Frames(30);
+        (_player.GlobalPosition, _player.Rotation) = (Open, Vector3.Zero);
+        var near = Foe(new(1.6f, 0f, 0.4f)); var far = Foe(new(-3f, 0f, 0f));
+        await Frames(10);
+        Axis(JoyAxis.TriggerLeft, 1f); await Frames(50);
+        Check("LT faces the nearest", Classes.Target == near.Combatant && Off(near) < 5f, $"{Off(near):0} degrees off");
+        near.GlobalPosition = Open + new Vector3(0f, 0f, 1.6f); await Frames(50);
+        Check("And goes on facing them as they go round", Off(near) < 5f, $"{Off(near):0} degrees off");
+        near.Combatant.Take(new HitInfo { Source = Classes.Self, Damage = 999f, Unblockable = true, Direction = Vector3.Back }); await Frames(60);
+        Check("Then the next one", Classes.Target == far.Combatant && Off(far) < 5f, $"{Off(far):0} degrees off");
+        Axis(JoyAxis.TriggerLeft, 0f); await Frames(10);
+        Check("Let go of, the view is the player's again", Classes.Target == null && Classes.InCombat);
+        near.QueueFree(); far.QueueFree();
+        LetGo(); await Frames(5);
+    }
+
+    // Steered round in a circle it has to lie the other way at the top and the bottom, and is turned over there instead of jumping
+    private async Task TurnsOver()
+    {
+        await Ready("Fighter", WeaponFamiliarity.Sword, true);
+        Axis(JoyAxis.TriggerLeft, 1f); Stick(1f, 0f); await Frames(60);
+        Vector3 Tip() => Mine.Pose.Origin - Mine.Pose.Basis.Z * Mine.Kind.Tip;
+        Vector3 was = Tip(), moved = Vector3.Zero;
+        float fastest = 0f, jolt = 0f;
+        for (int i = 0; i < 480; i++)
+        {
+            var at = Vector2.FromAngle(i / 240f * Mathf.Tau) * 0.95f;
+            Stick(at.X, at.Y); await Frames(1);
+            Vector3 step = Tip() - was;
+            was = Tip();
+            (fastest, jolt, moved) = (Mathf.Max(fastest, step.Length() * 60f), i > 2 ? Mathf.Max(jolt, (step - moved).Length() * 1000f) : 0f, step);
+        }
+        Check("A slow circle turns the blade over without a jolt", jolt < 60f, $"tip at most {fastest:0.0} m/s, {jolt:0} mm between two steps");
+        LetGo(); await Frames(5);
+    }
+
+    private async Task KicksBelow(string name)
+    {
+        await Ready(name, WeaponFamiliarity.Sword, false);
+        var named = new List<string>();
+        void Hear(string what) => named.Add(what);
+        Classes.LimbStruck += Hear;
+        Axis(JoyAxis.TriggerLeft, 1f); await Frames(40);
+        foreach (var (at, leg) in new[] { (new Vector2(0f, -1f), true), (new(0.7f, -0.7f), true), (new(-0.7f, -0.7f), true), (new(1f, 0f), false), (Vector2.Zero, false), (new(0f, 1f), false) })
+        {
+            _foe?.QueueFree(); await Frames(3); (_player.GlobalPosition, _player.Rotation) = (Open, Vector3.Zero); _foe = Foe(new(0f, 0f, -1.15f));
+            Stick(at.X, at.Y); await Frames(30);
+            int before = named.Count;
+            float health = _foe.Combatant.Health;
+            await Pull(4, 60);
+            Stick(0f, 0f); await Frames(50);            // nobody stands on one leg for long
+            Check($"{name}: stick at {at} {(leg ? "kicks" : "punches")}", named.Count == before + 1 && (named[^1].Contains("kick") || named[^1].Contains("oundhouse")) == leg && _foe.Combatant.Health < health, $"{(named.Count > before ? named[^1] : "nothing")}, {health - _foe.Combatant.Health:0} damage, {_foe.GlobalPosition.DistanceTo(_player.GlobalPosition):0.00} m, {Off(_foe):0} degrees off, clean {Classes.LimbOn(at.X < 0f).Clean:0.00}, target {Classes.Target == _foe.Combatant}");
+        }
+        Classes.LimbStruck -= Hear;
+        LetGo(); await Frames(20);
+    }
+
+    // What the skill tree has for the old striking buttons is of these blows
+    private async Task Practised()
+    {
+        foreach (string name in new[] { "Fighter", "Boxer" })
+        {
+            await Ready(name, WeaponFamiliarity.Sword, name == "Fighter");
+            async Task<float> Hit(bool held, bool straight)
+            {
+                _foe?.QueueFree(); await Frames(3); (_player.GlobalPosition, _player.Rotation) = (Open, Vector3.Zero); _foe = Foe(new(0f, 0f, -1.1f));
+                Axis(JoyAxis.TriggerLeft, 1f); Stick(straight ? 0f : 1f, 0f); await Frames(50);
+                float health = _foe.Combatant.Health;
+                await Pull(held ? 60 : 4, 70);
+                return health - _foe.Combatant.Health;
+            }
+            float swing = await Hit(false, false), power = await Hit(true, false), thrust = await Hit(false, true);
+            Classes.Self.Gains = (skill, gain) => gain == Gain.Damage && skill.Class == name ? skill.Home switch { PadSlot.X => 0.5f, PadSlot.Y => 1f, _ => 0f } : 0f;
+            float swing2 = await Hit(false, false), power2 = await Hit(true, false), thrust2 = await Hit(false, true);
+            Classes.Self.Gains = null;
+            Check($"{name}: what was learned for X goes to the swing, for Y to the power swing", swing2 > swing * 1.3f && power2 > power * 1.6f && Mathf.Abs(thrust2 - thrust) < thrust * 0.15f, $"swing {swing:0} to {swing2:0}, power {power:0} to {power2:0}, thrust {thrust:0} to {thrust2:0}");
+        }
+        LetGo();
+    }
+
     // At 30 frames a second too, a weapon held still is shown still
     private async Task Still()
     {

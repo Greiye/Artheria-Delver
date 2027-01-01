@@ -143,7 +143,7 @@ public partial class Sword : Node
         if (!Fighter.Spend(work.Stamina, true)) return false;
         (_from, _for, _work, _feint) = (from, Steering ? null : Called?.Part, work, false);
         _spot = Called?.Spot ?? AimSpot.Middle;
-        _pace = work.Pace * (Familiarity?.Time(Item.Id) ?? 1f) / CharacterStats.Scale(Fighter.Stats.Strength, 0.9f, 1.1f) * (Fighter.Tired ? CombatTempo.Tired : 1f) / Fighter.Quicken / (1f + Fighter.SteeredGain(Gain.Speed));
+        _pace = work.Pace * (Familiarity?.Time(Item.Id) ?? 1f) / CharacterStats.Scale(Fighter.Stats.Strength, 0.9f, 1.1f) * (Fighter.Tired ? CombatTempo.Tired : 1f) / Fighter.Quicken / (1f + Fighter.SteeredGain(Gain.Speed, from == Vector2.Zero ? ClassController.Blow.Thrust : ClassController.Blow.Swing));
         Fighter.Coming = from == Vector2.Zero || Mathf.Abs(from.Y) > Mathf.Abs(from.X) ? (Low ? StrikeHeight.Low : StrikeHeight.Middle, false) : (Low ? StrikeHeight.Low : StrikeHeight.High, true);
         if (work.Coming is { } coming) Fighter.Coming = coming;
         _queued = _hurt = _committed = false;
@@ -279,10 +279,34 @@ public partial class Sword : Node
         // Quick at first and slower and slower, until it is as good as there (BladePose.At)
         if (Settle > 0f && goal.Length() < 0.1f && Spot.Length() > 0.1f) Spot *= Mathf.Exp(-Mathf.Log(10f) / Settle * dt);
         else Spot = Spot.MoveToward(goal, 7f * quick * dt);
+        bool lay = _flipped;
         var at = Cocked is { } back ? back.Path.Strike(back.From, back.T) : Kind.Path.Rest(Spot, ref _flipped, Kind.Middle);
+        // Steered slowly round the top or the bottom, the blade has to lie the other way: eased over, not snapped
+        if (Settle > 0f && Steering && lay != _flipped && Cocked == null && Spot.DistanceTo(goal) < 0.12f) (_over, _turning) = (TurnOver, 0f);
         if (Kind.Path.WithHead > 0f && Cocked == null) at.Origin += Body.Basis.Transposed() * Fighter.HeadShift * Kind.Path.WithHead;
-        Follow(at, dt, quick);
+        if ((_over -= dt) > 0f && Steering) TurnOverTo(at, dt);
+        else Follow(at, dt, quick);
         _swept = Steering && SpeedAt(1f, dt).Length() > ParrySpeed ? ParryTime : _swept - dt;
+    }
+
+    private const float TurnOver = 1.2f;        // seconds, at the most
+    private float _over, _turning;              // rad/s
+    private void TurnOverTo(Transform3D goal, float dt)
+    {
+        Quaternion now = Pose.Basis.GetRotationQuaternion(), then = goal.Basis.GetRotationQuaternion();
+        float off = now.AngleTo(then);
+        float close = Mathf.Lerp(60f, 9f, Mathf.Clamp(_over / TurnOver, 0f, 1f));      // the stick goes on round, so it has to catch up with it too
+        _turning = Mathf.Min(Mathf.MoveToward(_turning, 9f, 40f * dt), off * close);
+        Pose = new Transform3D(new Basis(now.Slerp(then, off < 0.001f ? 1f : Mathf.Min(1f, _turning * dt / off)).Normalized()), Pose.Origin.MoveToward(goal.Origin, 2.5f * dt));
+        if (off < 0.03f) _over = 0f;
+    }
+
+    // From now on a fist instead of a foot, or the other way round: it starts from where that one hangs
+    internal void Become(SteeredWeapon kind)
+    {
+        Cancel();
+        (Kind, Spot, _held, _flipped) = (kind, Vector2.Zero, null, false);
+        Pose = WasPose = kind.Path.Slack;
     }
 
     // The hands only move so fast
@@ -356,10 +380,11 @@ public partial class Sword : Node
         return hit.Count > 0 && (_met is Prop || _met is CollisionObject3D body && (body.CollisionLayer & WorldMask) != 0 || _met is not CollisionObject3D);
     }
 
+    private ClassController.Blow Sort => _from == Vector2.Zero ? ClassController.Blow.Thrust : _work.Strong ? ClassController.Blow.Power : ClassController.Blow.Swing;
     private HitInfo Blow(Combatant foe) => new()
     {
-        Source = Fighter, Direction = ((foe.Body.GlobalPosition - Fighter.Body.GlobalPosition) with { Y = 0f }).Normalized(), Swept = true, Poise = _work.Poise * (1f + Fighter.SteeredGain(Gain.Force)), Recover = RecoverNow * _pace, Height = Fighter.Coming.Height, Round = Fighter.Coming.Round,
-        Damage = (_work.Deals ?? (_from == Vector2.Zero ? ThrustDamage : Damage)) * _work.Damage * Fighter.Wounds.Force * (Familiarity?.Damage(Item.Id) ?? 1f) * (1f + Fighter.SteeredGain(Gain.Damage)), Knockback = (_work.Pushes ?? Knockback) * _work.Knockback * (1f + Fighter.SteeredGain(Gain.Force)), Stun = 0.15f, BackstabMult = _from == Vector2.Zero ? 2f : 1f,
+        Source = Fighter, Direction = ((foe.Body.GlobalPosition - Fighter.Body.GlobalPosition) with { Y = 0f }).Normalized(), Swept = true, Poise = _work.Poise * (1f + Fighter.SteeredGain(Gain.Force, Sort)), Recover = RecoverNow * _pace, Height = Fighter.Coming.Height, Round = Fighter.Coming.Round,
+        Damage = (_work.Deals ?? (_from == Vector2.Zero ? ThrustDamage : Damage)) * _work.Damage * Fighter.Wounds.Force * (Familiarity?.Damage(Item.Id) ?? 1f) * (1f + Fighter.SteeredGain(Gain.Damage, Sort)), Knockback = (_work.Pushes ?? Knockback) * _work.Knockback * (1f + Fighter.SteeredGain(Gain.Force, Sort)), Stun = 0.15f, BackstabMult = _from == Vector2.Zero ? 2f : 1f,
     };
 
     // How well the latest strike of a fist or a foot landed, 0..1: full speed, and square on. It is the share of its damage that gets through, from Glancing up

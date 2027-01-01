@@ -21,7 +21,11 @@ public partial class ClassController
     private const float StrikeMemory = 0.25f;
 
     private bool FistsReady => Shares && KitHasButtons && !Sword.Drawn && !Kit.HandsFull && !Kit.OwnTrigger && !Self.Crawling;
-    private SteeredWeapon Bare => Kit.SteersBody ?? GlovePath.Kind;
+    private SteeredWeapon Bare => _kicksLow && Kit.KicksLow ? TaekwondoKit.Legs : Kit.SteersBody ?? GlovePath.Kind;
+    private bool _kicksLow;                                         // the stick is in the lower half, where a class with both has its kicks
+    private static bool IsLow(Vector2 spot) => spot.Y < -0.3f && spot.Length() > 0.35f;
+    // The lower half of the stick as the whole of a leg's: straight down is the front kick, out to a side from there a roundhouse, higher the nearer the middle line
+    private static Vector2 KickSpot(Vector2 spot) => new(spot.X, spot.Y + 0.75f);
     private bool _lent;                                             // LT brought the weapon out, in place of the class's own tool
     private float _hopHeld = -1f, _hopPower = -1f, _strikeWaits;
     private bool _leftNext, _leftLimb;
@@ -32,7 +36,29 @@ public partial class ClassController
     {
         if (!Shares || !InCombat) { (_hopHeld, _strikeWaits, _lent) = (-1f, 0f, false); return; }
         LendSword();
+        LockToSteer();
         TickFeet(dt, wishDir);
+    }
+
+    // The right stick has the weapon while LT is down, so it can't turn the view: whoever is nearest in sight is faced for that long, and the next one
+    // when they fall. Locked on with R3 before, it stays so after
+    [Export] public float SteerLockRange { get; set; } = 10f;
+    private bool _steerLock;
+    private void LockToSteer()
+    {
+        if (!BladeHeld)
+        {
+            if (_steerLock && !Sword.IsBusy && !Off.IsBusy && !LimbsBusy) (Target, _hadTarget, _steerLock) = (null, false, false);
+            return;
+        }
+        if (Target != null) return;
+        float near = SteerLockRange;
+        foreach (var foe in Foes(SteerLockRange))
+        {
+            float far = Distance(foe) + (foe.Yielded > 0f || foe.Routed ? 100f : 0f);
+            if (far < near && Striker.CanSee(foe)) (Target, near) = (foe, far);
+        }
+        (_hadTarget, _steerLock) = (Target != null, Target != null);
     }
 
     // A class that fights with weapons has the one it carries in hand from the moment LT goes down
@@ -93,8 +119,10 @@ public partial class ClassController
     public string LimbStrike(Vector2 spot)
     {
         string side = spot.X < 0f ? "Left" : "Right";
-        if (Bare.Path is KickPath) return KickPath.KindFrom(Aside(spot)) == LegKick.Round ? $"{side} {KickPath.Name(Aside(spot)).ToLower()}" : KickPath.Name(Aside(spot));
-        return PunchFrom(spot) switch { PunchKind.Hook => spot.Y < -0.35f ? $"{side} body hook" : $"{side} hook", PunchKind.Overhand => "Overhand", PunchKind.Uppercut => "Uppercut", _ => _leftNext ? "Jab" : "Cross" };
+        if (Kit.KicksLow) { if (IsLow(spot)) spot = KickSpot(spot); else return Fist(); }
+        else if (Bare.Path is not KickPath) return Fist();
+        return KickPath.KindFrom(Aside(spot)) == LegKick.Round ? $"{side} {KickPath.Name(Aside(spot)).ToLower()}" : KickPath.Name(Aside(spot));
+        string Fist() => PunchFrom(spot) switch { PunchKind.Hook => spot.Y < -0.35f ? $"{side} body hook" : $"{side} hook", PunchKind.Overhand => "Overhand", PunchKind.Uppercut => "Uppercut", _ => _leftNext ? "Jab" : "Cross" };
     }
     public event Action<string> LimbStruck;                         // LimbStrike of what has just been thrown
     // How far the one under way is toward being a strong one, 0 to 1
@@ -116,6 +144,12 @@ public partial class ClassController
             Vector2 stick = LookStick * new Vector2(1f, -1f);
             if (stick.Length() > 0.15f) _byMouse = false;
             LimbSpot = _byMouse ? _mouseSpot : stick.Length() > 0.15f ? stick.LimitLength(1f) : Vector2.Zero;
+            if (Kit.KicksLow && !LimbsBusy && IsLow(LimbSpot) != _kicksLow)
+            {
+                _kicksLow = !_kicksLow;
+                fists = !_kicksLow;
+                Limb.Become(Bare); OffLimb.Become(Bare);
+            }
             if (Mathf.Abs(LimbSpot.X) > 0.15f && !LimbsBusy) _leftLimb = LimbSpot.X < 0f;
         }
         else (LimbSpot, _mouseSpot) = (Vector2.Zero, Vector2.Zero);
@@ -130,7 +164,7 @@ public partial class ClassController
         {
             var leg = LimbOn(left);
             bool this_ = left == _leftLimb && LimbSpot != Vector2.Zero;
-            leg.Steer = this_ ? Aside(LimbSpot) : Vector2.Zero;
+            leg.Steer = this_ ? LegSpot : Vector2.Zero;
             leg.Steering = this_ || leg.Spot.Length() > 0.1f;       // still on its way down
         }
         Limb.Parries = OffLimb.Parries = held;
@@ -145,8 +179,9 @@ public partial class ClassController
         _strikeWaits = 0f;
         LimbStruck?.Invoke(LimbStrike(LimbSpot));
         if (fists) { Punch(hand, LimbSpot); _leftNext = !hand; }
-        else Kick(hand, LimbSpot.Length() <= 0.35f ? Vector2.Zero : Aside(LimbSpot));
+        else Kick(hand, LegSpot.Length() <= 0.35f ? Vector2.Zero : LegSpot);
     }
+    private Vector2 LegSpot => Aside(Kit.KicksLow ? KickSpot(LimbSpot) : LimbSpot);
 
     private void Punch(bool left, Vector2 spot)
     {
@@ -179,6 +214,30 @@ public partial class ClassController
         ["Staff Fighter"] = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.LB, PadSlot.A], ["Stick Fighter"] = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.LB, PadSlot.RT],
         ["Taekwondo"] = [PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.RT], ["Tinkerer"] = [PadSlot.X], ["Trapper"] = [PadSlot.X],
     };
+
+    // A skill tree's skills for those buttons are of the steered blow instead: in this order, and any more of them of every blow
+    public enum Blow { Swing, Power, Thrust, Every }
+    public static Blow? BlowOf(string name, PadSlot home) => Strikes.TryGetValue(name, out var own) && Array.IndexOf(own, home) is >= 0 and var i ? (Blow)Mathf.Min(i, 3) : null;
+    public const float BlowLearned = 0.05f;                         // more damage from that blow, for having learned it
+    private float SteerSkill(Blow blow, Gain gain)
+    {
+        if (!Shares || !Strikes.TryGetValue(Kit.Definition.Name, out var own)) return 0f;
+        float all = 0f;
+        for (int i = 0; i < own.Length; i++)
+            if ((i >= 3 || i == (int)blow) && HasLearned(Kit.Definition.Name, own[i]))
+                all += (Self.Gains?.Invoke((Kit.Definition.Name, own[i]), gain) ?? 0f) + (gain == Gain.Damage && Learned != null ? BlowLearned : 0f);
+        return all;
+    }
+    // Where the player has what the class keeps on this button of its own
+    public static string SharedButton(string name, PadSlot home, bool pad)
+    {
+        if (SharedControls && FightingLayout.Of(name) is { } layout)
+        {
+            foreach (var (slot, move) in layout.Plain) if (move?.Home == home) return PadLayout.Name(slot, pad);
+            foreach (var (slot, move) in layout.Skills) if (move?.Home == home) return $"{PadLayout.Name(PadSlot.RT, pad)} held, {PadLayout.Name(slot, pad)}";
+        }
+        return PadLayout.Name(home, pad);
+    }
     public static bool AlwaysStrikes(string name, PadSlot home) => Strikes.TryGetValue(name, out var own) && Array.IndexOf(own, home) >= 0;
     public bool Shut(ClassKit kit, PadSlot home) => Shares && !Kit.HandsFull && ((home == PadSlot.LT && !Fighting && !kit.OwnTrigger) || AlwaysStrikes(kit.Definition.Name, home) || kit.Strikes(home));
 
@@ -190,6 +249,7 @@ public partial class ClassController
         string aim = what switch
         {
             "kicks" => "Sides: roundhouse, high, middle or low. Up: axe kick. Down: low front kick. Held there, the shin blocks",
+            "fists" when kit.KicksLow => "Upper half punches. Sides: hook. Up: overhand. Lower half kicks. Down: front kick. Out to a side: roundhouse",
             "fists" => "Sides: hook, low for the body. Up: overhand. Down: uppercut. Held there, the fists block",
             _ => "Where the cut starts. Held there, the blade blocks",
         };

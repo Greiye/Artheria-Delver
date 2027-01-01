@@ -217,9 +217,24 @@ public static class SkillTreeData
             string[] needs = s == root ? [] : s.Requires.Length > 0 ? s.Requires
                 : [.. s.With.Where(w => skills.Any(o => o.Home == w) && !Leads(w, s.Home)).Select(w => $"{s.Class}.{w}").DefaultIfEmpty(root.Id)];
             var kind = s == root ? NodeKind.Root : s.Home is PadSlot.Y or PadSlot.RT or PadSlot.L3 ? NodeKind.Major : NodeKind.Skill;
+            if (ClassController.SharedControls && ClassController.BlowOf(s.Class, s.Home) is { } blow) return new NodeDef(s.Id, s.Class, kind, BlowName(s.Class, blow), BlowText(blow), needs, Slot: s.Home);
             return new NodeDef(s.Id, s.Class, kind, char.ToUpper(s.Name[0]) + s.Name[1..], s.More, needs, Slot: s.Home);
         })];
     }
+
+    // The buttons that struck before every blow was steered teach the steered blows now
+    private static string BlowName(string of, ClassController.Blow blow)
+    {
+        bool bare = of is "Boxer" or "Brawler" or "Karate" or "Monk" or "Taekwondo" or "Capoeirista" or "Grappler" or "Jiu-Jitsu Fighter" or "Luchador";
+        return blow switch { ClassController.Blow.Swing => bare ? "Side blows" : "Swing", ClassController.Blow.Power => bare ? "Power blows" : "Power swing", ClassController.Blow.Thrust => bare ? "Straight blows" : "Thrust", _ => "Every blow" };
+    }
+    private static string BlowText(ClassController.Blow blow) => $"{ClassController.BlowLearned * 100f:0}% more damage with it.\nHold {{{ClassController.SteerAction}}}, " + blow switch
+    {
+        ClassController.Blow.Swing => $"push {{look_up}} to a side and press {{{ClassController.StrikeAction}}}.",
+        ClassController.Blow.Power => $"push {{look_up}} to a side and keep {{{ClassController.StrikeAction}}} down.",
+        ClassController.Blow.Thrust => $"leave {{look_up}} in the middle and press {{{ClassController.StrikeAction}}}.",
+        _ => $"and strike from anywhere with {{{ClassController.StrikeAction}}}.",
+    };
 
     // --- Rules ---
     // What is unheard of is a silhouette: a discipline shows once one of its kind has been taught. The planner shows everything

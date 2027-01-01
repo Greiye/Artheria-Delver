@@ -130,6 +130,8 @@ public partial class Chapter1 : Node3D
         Player.Downed = GameOver;
         Player.Learning = new CampaignSkills();
         BuildDungeon();
+        AddChild(new AreaSound.SoundArea { Name = "DungeonSound", Position = new(0f, 0f, 50f), Size = new(110f, 50f, 260f), Below = 70f, Sounds = () => SoundPlaces.Dungeon });
+        foreach (Vector3 drip in new Vector3[] { new(6f, 0.5f, -4f), new(-5f, -11f, 28f), new(4f, -11f, 64f), new(-4f, -8f, 88f) }) AddChild(SoundPlaces.Dripping(drip));
         WatchFloors();
         BuildUi();
         SystemsReady();
@@ -138,7 +140,11 @@ public partial class Chapter1 : Node3D
         _intro = DelveIntro.Open(Player, this);
     }
 
-    private void GameOver() => Over = EndScreen.GameOver(this, () => { Over = null; Player.Respawn(); });
+    private void GameOver()
+    {
+        Player.Ambience.Sting(SoundPlaces.Defeat);
+        Over = EndScreen.GameOver(this, () => { Over = null; Player.Respawn(); });
+    }
 
     // ---------- construction: greybox floors/walls + GLB props ----------
     private static Material Paint(Color c) => BuildingModule.DeltaTextures.Paint(c); // Delta atlas slice
@@ -423,6 +429,7 @@ public partial class Chapter1 : Node3D
         _goldWall.QueueFree();
         _goldGlow.LightEnergy = 2.2f;                     // artifact-glow/dust tell (light stub)
         Now = Phase.Gold;
+        if (Part == 3) Player.Ambience.Sting(SoundPlaces.Victory);           // not when Part 4 is begun from the menu
         Verbs.Add("loot");
         Player.Reach("guardian");
         Say("The guardian bows and is still", "Your artifact glows east. Dust falls from a fake wall.");

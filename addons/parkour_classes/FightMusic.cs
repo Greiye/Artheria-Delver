@@ -4,13 +4,16 @@ using ParkourMovement;
 namespace ParkourClasses;
 
 // Music for as long as a fight lasts, in two layers that run in step: Low from the first blow, High on top as it gets hard.
-// In combat stance it plays by itself. Tell it of every blow with Stir, so that a fight without a class is heard too.
+// It begins with a gong, and ends with the bar it is in. Drawing a weapon with nobody about is not a fight: it takes a blow (tell it of each with Stir) or someone coming.
 // A Bard in combat stance has a band of their own, and it makes way for that.
 [GlobalClass]
 public partial class FightMusic : Node
 {
     [Export] public AudioStreamOggVorbis Low { get; set; }      // both loop, and are equally long. Empty: the ones in the music folder
     [Export] public AudioStreamOggVorbis High { get; set; }
+    [Export] public AudioStream Opening { get; set; }           // once, over the start
+    [Export] public bool InStance { get; set; }                 // also for as long as the combat stance is up, without a fight
+    [Export] public float Bar { get; set; } = 3f;               // seconds
     [Export] public bool Enabled { get; set; } = true;
     [Export] public float VolumeDb { get; set; } = -12f;
     [Export] public float FadeIn { get; set; } = 0.6f;          // seconds
@@ -28,14 +31,16 @@ public partial class FightMusic : Node
 
     private const float Silent = -60f;
 
-    private readonly AudioStreamPlayer _player = new();
+    private readonly AudioStreamPlayer _player = new(), _opening = new();
     private readonly AudioStreamSynchronized _both = new() { StreamCount = 2 };
-    private float _left;
+    private float _left, _rest;                                 // _rest: seconds to the end of the bar
+    private bool _was;
 
     public override void _Ready()
     {
         Low ??= GD.Load<AudioStreamOggVorbis>("res://addons/parkour_classes/music/fight_low.ogg");
         High ??= GD.Load<AudioStreamOggVorbis>("res://addons/parkour_classes/music/fight_high.ogg");
+        Opening ??= GD.Load<AudioStream>("res://addons/parkour_classes/music/fight_gong.ogg");
         Low.Loop = High.Loop = true;
         _both.SetSyncStream(0, Low);
         _both.SetSyncStream(1, High);
@@ -44,6 +49,8 @@ public partial class FightMusic : Node
         _player.Bus = AudioBuses.Music;
         _player.Stream = _both;
         AddChild(_player);
+        (_opening.Bus, _opening.Stream) = (AudioBuses.Music, Opening);
+        AddChild(_opening);
     }
 
     // A blow given or taken, with its damage
@@ -58,9 +65,16 @@ public partial class FightMusic : Node
         float dt = (float)delta;
         var self = Classes?.Self;
         bool alive = self?.IsAlive != false, theirs = Classes is { InCombat: true, Kit.MakesMusic: true };
-        bool fighting = Enabled && alive && !theirs && (Classes?.InCombat == true || Threatened || _left > 0f);
+        bool fighting = Enabled && alive && !theirs && ((InStance && Classes?.InCombat == true) || Threatened || _left > 0f);
         _left = alive ? Mathf.Max(0f, _left - dt) : 0f;
         Heat = alive ? Mathf.Max(0f, Heat - dt / Calm) : 0f;
+
+        if (fighting && Loudness <= 0f) { _opening.VolumeDb = VolumeDb; _opening.Play(); }
+        // Not in the middle of a bar, unless the fight is lost, switched off or the Bard's
+        if (_was && !fighting && Enabled && alive && !theirs) _rest = Bar - _player.GetPlaybackPosition() % Bar;
+        _rest = fighting || !Enabled || !alive || theirs ? 0f : Mathf.Max(0f, _rest - dt);
+        _was = fighting;
+        if (_rest > 0f) return;
 
         Loudness = Mathf.MoveToward(Loudness, fighting ? 1f : 0f, dt / (fighting || theirs ? FadeIn : FadeOut));
         if (Loudness <= 0f)

@@ -135,6 +135,7 @@ jobs:
           - pad_sheet_test
           - parkour_kit_test
           - path_transit_test
+          - places_sound_test
           - persistence_test
           - power_jump_test
           - prop_test

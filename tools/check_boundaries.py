@@ -21,6 +21,7 @@ NAMESPACES = {
     "parkour_classes": "ParkourClasses",
     "parkour_movement": "ParkourMovement",
     "parkour_weapons": "ParkourWeapons",
+    "area_sound": "AreaSound",
     "weapon_crafting": "WeaponCrafting",
     "parkour_dialogue": "ParkourDialogue",
     "parkour_sports": "ParkourSports",
@@ -53,6 +54,7 @@ ALLOWED = {
     "steam_wagon": {"steam_power", "rideables"},
     "steam_garage": {"steam_power", "steam_wagon"},
     "parkour_weapons": {"parkour_movement"},
+    "area_sound": {"parkour_movement"},
     "weapon_crafting": {"parkour_weapons"},  # WeaponFamiliarity only
     "parkour_classes": {"parkour_movement", "parkour_weapons", "agent_ai"},
     "parkour_sports": {"parkour_movement", "parkour_weapons", "parkour_classes"},

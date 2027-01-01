@@ -31,7 +31,7 @@ public partial class LanguageVoice : Node
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
-        AddChild(_player = new AudioStreamPlayer());
+        AddChild(_player = new AudioStreamPlayer { Bus = ParkourMovement.AudioBuses.Voice });
     }
 
     // A null among the words is where a sentence ends

@@ -65,7 +65,7 @@ public static class SystemCards
             ["core"], [], Restart: true, Locked: false, DefaultOn: true,
             [S("dialogue.text-size", "Subtitle text size", 80, 160, 10,
                 () => Chapter1Rules.TextScale * 100, v => Chapter1Rules.TextScale = (float)v / 100f, "%")]),
-        new("chapter1", "Chapter 1: Project Delve", "The night market, the tavern, the temple, the giant and the collapse.",
+        new("chapter1", "Chapter 1: Project Delver", "The night market, the tavern, the temple, the giant and the collapse.",
             ["dialogue", "classes", "weapons"], ["campaign"], Restart: true, Locked: false, DefaultOn: true,
             [S("chapter1.trap-damage", "Trap damage", 25, 150, 5,
                 () => Chapter1Rules.TrapDamageScale * 100, v => Chapter1Rules.TrapDamageScale = (float)v / 100f, "%"),

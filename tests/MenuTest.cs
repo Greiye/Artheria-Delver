@@ -38,6 +38,21 @@ public partial class MenuTest : Node
 
     private static void Clear() { foreach (var ending in new[] { WeaponBench.Ending, WeaponBench.BowEnding }) foreach (var f in WeaponBench.Newest(CraftedWeapons.Folder, 99, ending)) DirAccess.RemoveAbsolute(f); }
 
+    // Works In Progress, Tutorials, Weapons, and the first class's lesson, all on the pad
+    private async Task Lesson()
+    {
+        async Task Down(string to) { for (int i = 0; i < 12 && Now<StartMenu>().GetViewport().GuiGetFocusOwner()?.Name != to; i++) await Pad(JoyButton.DpadDown); await Pad(JoyButton.A); await Wait(2); }
+        await Down("WorksInProgress"); await Down("Tutorials");
+        Check("The lessons have a page", Now<StartMenu>().Page == StartMenu.LessonsPage, Now<StartMenu>().Page);
+        await Down("Tutorials-Weapons"); await Down("tutorial-Fighter");
+        await Until(() => GetTree().CurrentScene?.GetNodeOrNull<Tutorial>("Tutorial") != null);
+        await Wait(20);
+        Check("A class's lesson opens with the pad", GetTree().CurrentScene?.GetNodeOrNull<Tutorial>("Tutorial") is { Teaches: "Fighter", Step: 0 });
+        StartMenu.Back(GetTree());
+        await Until(() => Now<StartMenu>() != null);
+        await Wait(3);
+    }
+
     private async Task Play()
     {
         var tree = GetTree();
@@ -61,6 +76,10 @@ public partial class MenuTest : Node
         Check("So does Esc", Now<StartMenu>().Page == "Main menu" && Lit() == "Campaign", $"{Now<StartMenu>().Page} {Lit()}");
         Check("The version is the newest merged pull request", BuildHistory.LatestPr > 0 && BuildHistory.Changes.Contains("#" + BuildHistory.LatestPr)
             && Now<StartMenu>().GetNode<Label>("VersionLabel").Text.EndsWith("PR #" + BuildHistory.LatestPr), $"{BuildHistory.LatestPr}");
+
+        string[] bare = [.. Now<StartMenu>().FindChildren("*", "Button", true, false).Select(b => (string)b.Name).Where(n => (StartMenu.Modules.Any(m => m.Id == n) || StartMenu.Lessons.Any(l => l.Id == n) || n is "Campaign" or "Chapter1" or "WorksInProgress" || n.StartsWith("Tutorials")) && StartMenu.PictureOf(n) == null)];
+        Check("Every place has its picture", bare.Length == 0, string.Join(", ", bare));
+        await Lesson();
 
         foreach (var module in StartMenu.Modules)
         {

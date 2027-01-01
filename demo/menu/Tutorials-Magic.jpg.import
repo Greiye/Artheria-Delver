@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://5u6meod02l8g"
-path="res://.godot/imported/climbing.jpg-75330da251f654687f77788bfe31f827.ctex"
+uid="uid://d3lnsoy3ndep0"
+path="res://.godot/imported/Tutorials-Magic.jpg-c89ec05c41cc958d9fc522833a11cf72.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://demo/menu/climbing.jpg"
-dest_files=["res://.godot/imported/climbing.jpg-75330da251f654687f77788bfe31f827.ctex"]
+source_file="res://demo/menu/Tutorials-Magic.jpg"
+dest_files=["res://.godot/imported/Tutorials-Magic.jpg-c89ec05c41cc958d9fc522833a11cf72.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://wyogefix2tkc"
-path="res://.godot/imported/weapons.jpg-a87324389e72c0363e2cb1ec42f314fa.ctex"
+uid="uid://ecn8rdwbptrt"
+path="res://.godot/imported/Tutorials-Strikers.jpg-c9a37d9ea48734d065c0e7ec763f55b3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://demo/menu/weapons.jpg"
-dest_files=["res://.godot/imported/weapons.jpg-a87324389e72c0363e2cb1ec42f314fa.ctex"]
+source_file="res://demo/menu/Tutorials-Strikers.jpg"
+dest_files=["res://.godot/imported/Tutorials-Strikers.jpg-c9a37d9ea48734d065c0e7ec763f55b3.ctex"]
 
 [params]
 

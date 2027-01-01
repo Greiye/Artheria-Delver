@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dnsmooy8jph2r"
-path="res://.godot/imported/campaign.jpg-97080901cc50e61d2c7b088a2ea41994.ctex"
+uid="uid://dfin3in230mxr"
+path="res://.godot/imported/tutorial-weapons.jpg-86b62aba203533b5ea8bb4591d9be108.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://demo/menu/campaign.jpg"
-dest_files=["res://.godot/imported/campaign.jpg-97080901cc50e61d2c7b088a2ea41994.ctex"]
+source_file="res://demo/menu/tutorial-weapons.jpg"
+dest_files=["res://.godot/imported/tutorial-weapons.jpg-86b62aba203533b5ea8bb4591d9be108.ctex"]
 
 [params]
 

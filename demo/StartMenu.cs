@@ -179,9 +179,14 @@ public partial class StartMenu : Control
 
         margin.AddChild(_list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(330f, 0f) });
         _list.AddThemeConstantOverride("separation", 4);
-        var title = new Label { Text = "Artheria" };
-        title.AddThemeFontSizeOverride("font_size", 34);
-        _list.AddChild(title);
+        foreach (string file in new[] { "res://demo/menu/symbol.svg", "res://demo/menu/symbol.png" })
+            if (ResourceLoader.Exists(file)) { _list.AddChild(new TextureRect { Name = "Symbol", Texture = GD.Load<Texture2D>(file), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspect, CustomMinimumSize = new Vector2(0f, 72f) }); break; }
+        foreach (var (words, size) in new[] { ("Artheria", 40), ("Project Delver", 22) })
+        {
+            var title = new Label { Text = words };
+            title.AddThemeFontSizeOverride("font_size", size);
+            _list.AddChild(title);
+        }
         _list.AddChild(_heading = new Label { Name = "Heading", Modulate = new Color(1f, 1f, 1f, 0.65f) });
         _list.AddChild(new Control { CustomMinimumSize = new Vector2(0f, 10f) });
 
@@ -198,7 +203,7 @@ public partial class StartMenu : Control
         foreach (var lesson in Lessons)
         {
             string page = PageFor(lesson);
-            if (!_pages.ContainsKey(page) && page != LessonsPage) Leads(LessonsPage, page[(LessonsPage.Length + 2)..], page.Replace(" ", "").Replace(":", ""), "A lesson for each class of these.", page);
+            if (!_pages.ContainsKey(page) && page != LessonsPage) Leads(LessonsPage, page[(LessonsPage.Length + 2)..], page.Replace(": ", "-").Replace(" ", ""), "A lesson for each class of these.", page);
             var button = Entry(lesson.Title, lesson.Blurb, lesson.Id);
             button.Pressed += () => Pick(lesson);
             PageOf(page).AddChild(button);
@@ -373,6 +378,19 @@ public partial class StartMenu : Control
         }
     }
 
+    // Where the pictures are taken: the place, who stands there and the camera. tests/menu_shots.tscn takes them again
+    public static Godot.Collections.Dictionary Views => _views ??= Json.ParseString(FileAccess.GetFileAsString("res://demo/menu/views.json")).AsGodotDictionary()["views"].AsGodotDictionary();
+    private static Godot.Collections.Dictionary _views;
+
+    // An entry's own, one it shares, or for a class's lesson the one of its kind
+    public static string PictureOf(string entry)
+    {
+        foreach (var (key, view) in Views) if (view.AsGodotDictionary().TryGetValue("also", out var also) && also.AsStringArray().Contains(entry)) entry = key.AsString();
+        if (!Views.ContainsKey(entry) && Array.Find(Lessons, l => l.Id == entry) is { } lesson) entry = PageFor(lesson);
+        string path = $"res://demo/menu/{entry.Replace(": ", "-").Replace(" ", "")}.jpg";
+        return ResourceLoader.Exists(path) ? path : null;
+    }
+
     private Button Entry(string text, string blurb, string picture)
     {
         var button = new Button { Text = text, Alignment = HorizontalAlignment.Left, Name = picture == "" ? text.Replace(" ", "") : picture };
@@ -384,8 +402,7 @@ public partial class StartMenu : Control
         button.FocusEntered += () =>
         {
             if (_blurb != null) _blurb.Text = blurb;
-            string path = $"res://demo/menu/{picture}.jpg";
-            if (ResourceLoader.Exists(path)) _view.Texture = GD.Load<Texture2D>(path);
+            if (PictureOf(picture) is { } path) _view.Texture = GD.Load<Texture2D>(path);
         };
         button.GuiInput += e => { if (e is InputEventMouseMotion && !button.HasFocus()) button.GrabFocus(); };      // one entry lit at a time, whatever is used
         return button;

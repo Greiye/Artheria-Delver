@@ -31,7 +31,7 @@ public partial class DelveIntro : Node3D
         new("axe", "axe", "Brawler", "{brawl_swing} swings, {brawl_haymaker} hits hard, {brawl_grab} picks things up"),
     ];
 
-    public const string Title = "Project Delve", Welcome = "Welcome to Artheria", BossName = "The Dealbreaker", Talks = "res://dialogue/act1/delve_intro.dialogue";
+    public const string Title = "Project Delver", Welcome = "Welcome to Artheria", BossName = "The Dealbreaker", Talks = "res://dialogue/act1/delve_intro.dialogue";
     public const int Purse = 60;
     public static readonly Vector3 Site = new(420f, 0f, 0f);
     public static readonly Vector3 Temple = new(0f, 0f, 204f);      // where the climb starts, from the site

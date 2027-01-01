@@ -1,0 +1,23 @@
+{
+  "about": "Where each picture of the main menu is taken, for tests/menu_shots.tscn and for showing the places themselves one day. open: the entry or door it loads (StartMenu). class, at, turn: who stands where (turn in degrees). foe: a practice enemy that far ahead. racks: the racks, boards and fences show too, signs: and what is on them. bench: a made weapon to hold up. steps: buttons held, for that many frames. from, to: the camera and what it looks at, in metres; beside the player (x right, y up, z behind) unless world is true. A picture also serves the entries in also.",
+  "views": {
+    "chapter1-part1": { "also": ["Campaign", "Chapter1"], "open": "chapter1-part1", "wait": 200, "from": [1.6, 2.2, 4.2], "to": [-0.6, 1.3, -6], "fov": 60 },
+    "chapter1-part2": { "open": "chapter1-part2", "wait": 200, "from": [2.6, 1.6, 7], "to": [0, 6, -12], "fov": 65 },
+    "chapter1-part3": { "open": "chapter1-part3", "wait": 120, "from": [1.4, 2.0, 4], "to": [-0.5, 1.2, -8], "fov": 65 },
+    "chapter1-part4": { "open": "chapter1-part4", "wait": 120, "from": [1.4, 2.0, 4], "to": [-0.5, 1.2, -8], "fov": 65 },
+    "training": { "racks": true, "signs": true, "also": ["WorksInProgress"], "open": "training", "class": "Fighter", "at": [-9.6, 0.1, 0.6], "turn": 70, "wait": 30, "world": true, "from": [-7.4, 2.3, 5.4], "to": [-11.6, 1.0, -3.5], "fov": 62 },
+    "random": { "racks": true, "open": "random", "wait": 30, "from": [1.8, 3.6, 4], "to": [-0.9, 0, -9], "fov": 65 },
+    "open-world": { "open": "open-world", "wait": 200, "from": [2.2, 2.4, 6], "to": [-2, 1.6, -14], "fov": 65 },
+    "sunken-temple": { "open": "sunken-temple", "at": [-1200, -4.6, 42], "turn": 180, "wait": 60, "steps": [["forward", 50]], "from": [1.8, 1.0, 3.4], "to": [-0.9, 0.2, -6], "fov": 65 },
+    "crafting": { "open": "crafting", "wait": 40, "bench": "res://tests/v1/Granite_hammer.weapon.json" },
+    "tutorial-moving": { "also": ["Tutorials"], "open": "parkour", "class": "Fighter", "at": [20, 0.1, 30], "turn": 0, "wait": 20, "steps": [["forward,sprint", 75]], "from": [-2.4, 1.2, -3.2], "to": [-0.9, 1.0, 0], "fov": 55 },
+    "tutorial-parkour": { "open": "parkour", "class": "Parkour", "at": [-31, 0.1, 26], "turn": -90, "wait": 20, "steps": [["forward", 40], ["forward,jump", 4], ["forward", 14]], "from": [-3, 1.2, -2.2], "to": [-0.8, 0.9, 0.2], "fov": 55 },
+    "tutorial-climbing": { "open": "climbing", "class": "Parkour", "wait": 20, "steps": [["forward", 20], ["forward,jump", 6], ["forward", 110]], "from": [-2.8, 0.4, 3.2], "to": [-0.9, 1.6, -0.5], "fov": 60 },
+    "tutorial-weapons": { "racks": true, "open": "tutorial-weapons", "class": "Fighter", "world": true, "at": [-11.3, 0.1, -1.4], "turn": 90, "wait": 30, "from": [-10.2, 1.7, -4.2], "to": [-12.3, 0.9, -0.6], "fov": 60 },
+    "Tutorials-Strikers": { "open": "tutorial-Boxer", "foe": 1.3, "wait": 20, "steps": [["shared_lock", 4], ["", 50], ["class_lt", 20]], "from": [-2.6, 1.5, 1.2], "to": [-0.9, 1.1, -0.9], "fov": 50 },
+    "Tutorials-Grapplers": { "open": "tutorial-Grappler", "foe": 1.1, "wait": 20, "steps": [["shared_lock", 4], ["", 50], ["class_lb", 6], ["", 40]], "from": [-2.6, 1.5, 1.2], "to": [-0.9, 1.0, -0.9], "fov": 50 },
+    "Tutorials-Weapons": { "open": "tutorial-Shieldbearer", "foe": 1.9, "wait": 20, "steps": [["shared_lock", 4], ["", 50], ["class_lt", 25]], "from": [-2.8, 1.5, 1.0], "to": [-0.9, 1.1, -1.1], "fov": 50 },
+    "Tutorials-Rangedandgadgets": { "open": "tutorial-Ranger", "foe": 9, "wait": 20, "steps": [["shared_lock", 4], ["", 50], ["class_lt", 50]], "from": [-2.4, 1.6, 1.2], "to": [-0.1, 1.2, -1.6], "fov": 50 },
+    "Tutorials-Magic": { "open": "tutorial-Wizard", "foe": 4, "wait": 20, "steps": [["shared_lock", 4], ["", 50], ["class_lb", 30], ["", 8]], "from": [-2.6, 1.5, 1.6], "to": [-0.8, 1.2, -1.8], "fov": 50 }
+  }
+}

@@ -122,11 +122,11 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.AutoVault = GetTree().CurrentScene?.SceneFilePath.StartsWith("res://tests/") != true;
         AddReload();
         SetUpClasses();
+        SetUpItems();
         SetUpMode();
         ApplyMeters();   // meters off by default: breathing, posture and shaking hands say it
         Hud.GetParent().AddChild(ModeLight = new ModeLight { Player = this });
         Hud.GetParent().AddChild(Wheel = new WeaponWheel());
-        SetUpItems();
         SetUpCombatControls();
         SetUpOrbs();
         SetUpRope();
@@ -1135,7 +1135,7 @@ public partial class DemoPlayer : CharacterBody3D
         string walk = string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)));
         string camera = !ButtonMap.Of("reset", _usingPad).Any(e => e.IsAction("camera_view")) ? "{camera_view} camera, {reset} start over" : "{camera_view} camera, hold it to start over";
         return MoveList.Fill(_usingPad
-            ? $"{{weapon_next}} weapon or sword, hold for the wheel, {{slowmo}} slow motion\n{{heal}} health kit, {{capture_record}} record\n{camera}, {{pause}} pause, moves and test stations"
+            ? $"{{weapon_next}} weapon or sword, hold for the wheel, {{slowmo}} slow motion\n{{heal}} health kit, {{capture_record}} record, hold for the camera menu\n{camera}, {{pause}} pause, moves and test stations"
             : (Classes.Kit == null ? $"{(walk.Length == 10 ? walk.Replace(", ", "") : walk)} move, {{walk}} walk, {{prone}} prone, {{pistol}} pistol, {{knife}} knife, {{hammer}} hammer, {{heal}} health kit, {{slowmo}} slow motion, {{agility_down}} / {{agility_up}} agility\n" : "{shared_sword} sword or the class's own weapons\n")
                 + $"{camera}, {{pause}} pause, moves and test stations\n{{capture_photo}} photo, {{capture_record}} record, {{capture_hide}} hide this", _usingPad);
     }

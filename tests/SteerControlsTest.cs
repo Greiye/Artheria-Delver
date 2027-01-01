@@ -302,7 +302,7 @@ public partial class SteerControlsTest : Node
         Stick(0f, 0f); await Frames(2);
         bool recording = _player.Capture.IsRecording;
         Stick(0f, 1f); await Frames(5); Stick(0f, 0f); Button(JoyButton.DpadDown, false); await Frames(4);
-        Check("D-pad down held: photo, video and the rest, with the view still. Let go at the top it does nothing", open && pick == "Photo" && names.Contains("Record video") && still && !recording && !_player.Capture.IsRecording && !_player.CaptureWheel.IsOpen, $"open {open}, {pick}, still {still}");
+        Check("D-pad down held: photo, video and the rest, with the view still. Let go at the top it does nothing", open && pick == "Photo" && names.Contains("Record video") && names.Contains("Mark") && still && !recording && !_player.Capture.IsRecording && !_player.CaptureWheel.IsOpen, $"open {open}, {pick}, still {still}");
         Axis(JoyAxis.TriggerLeft, 1f); await Frames(10);
         Button(JoyButton.DpadDown, true); await Frames(25);
         Check("Not while LT steers", !_player.CaptureWheel.IsOpen);

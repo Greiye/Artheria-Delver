@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using ParkourClasses;
 
 // The hall's armory: a weapon rack, an armor rack and a stand for the orbs. There is one of each thing. It is taken from its place into the
 // pack, and goes back to it from there. Built around its own middle, front toward +Z.
@@ -52,6 +53,24 @@ public partial class Armory : Node3D
         foreach (float side in new[] { -0.78f, 0.78f }) Board(new(bags + side, 0.35f, 0f), new(0.07f, 0.7f, 0.45f), true);
         YardSign.Collide(this, new(bags, 0.4f, 0f), new BoxShape3D { Size = new(1.7f, 0.8f, 0.55f) });
         for (int i = 0; i < PackKind.Bags.Length; i++) Place(PackKind.Bags[i], new(bags + (i - 1.5f) * 0.42f, 0.75f, 0f), 0.35f);
+
+        // A crate of things to throw, in front of the bags' end
+        const float crate = -5.7f;
+        foreach (float y in new[] { 0.06f, 0.24f, 0.42f })
+            foreach (float side in new[] { -1f, 1f }) { Board(new(crate, y, side * 0.24f), new(0.7f, 0.14f, 0.03f)); Board(new(crate + side * 0.34f, y, 0f), new(0.03f, 0.14f, 0.46f)); }
+        Board(new(crate, 0.3f, 0f), new(0.66f, 0.03f, 0.46f), true);
+        YardSign.Collide(this, new(crate, 0.25f, 0f), new BoxShape3D { Size = new(0.7f, 0.5f, 0.5f) });
+        for (int i = 0; i < 6; i++)
+        {
+            var one = Throwables.All[i % 2].Model();
+            (one.Position, one.RotationDegrees) = (new(crate - 0.22f + 0.22f * (i / 2), i % 2 == 0 ? 0.34f : 0.4f, i % 2 == 0 ? -0.1f : 0.12f), new(0f, i * 40f, i % 2 == 0 ? 0f : 12f));
+            AddChild(one);
+        }
+        AddChild(new Interactable
+        {
+            Name = "Throwables", Position = new(crate, 0f, 0.35f), AnchorHeight = 0.6f, Range = 1.9f, Called = "Throwables", Prompt = () => "Fill up on nets and smoke grenades",
+            Act = () => { Player.Classes.Items.Refill(); Player.Found("Nets and smoke grenades"); },
+        });
 
         const float orbs = -3f;
         YardSign.Pedestal(this, new(orbs, 0f, 0f), 0.9f);

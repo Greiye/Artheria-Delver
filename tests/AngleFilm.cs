@@ -27,9 +27,13 @@ public partial class AngleFilm : Node
         GetViewport().Disable3D = false;
         DemoPlayer.FightingFirst = true;
         _p.BodyParts = false;
-        _p.UseClass(who switch { "boxer" => "Boxer", "taekwondo" => "Taekwondo", _ => "Fighter" });
+        _p.UseClass(who switch { "boxer" => "Boxer", "taekwondo" => "Taekwondo", "karate" => "Karate", _ => "Fighter" });
         if (who == "sword") _p.CarrySteered(ParkourWeapons.WeaponFamiliarity.Sword);
-        map.AddChild(new CombatDummy { Mode = DummyMode.Idle, Position = Open + Vector3.Forward * 1.2f, Rotation = new(0f, Mathf.Pi, 0f) });
+        // The newer weapons by name: a version without them shows its sword
+        string[] kinds = who == "weapons" ? [.. new[] { "whip", "nunchaku", "tonfa", "kusarigama", "ring_blade" }.Select(id => SteeredWeapon.Named(id) != null ? id : "sword").Distinct()] : null;
+        if (kinds != null) _p.CarrySteered(kinds);
+        var dummy = new CombatDummy { Mode = DummyMode.Idle, Position = Open + Vector3.Forward * (who == "items" ? 5f : 1.2f), Rotation = new(0f, Mathf.Pi, 0f) };
+        map.AddChild(dummy);
         void Axis(JoyAxis axis, float value) => Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = value });
         void Button(JoyButton button, bool down) => Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = down });
         async Task Aim(float x, float up) { Axis(JoyAxis.RightX, x); Axis(JoyAxis.RightY, -up); await Frames(28); }
@@ -43,6 +47,36 @@ public partial class AngleFilm : Node
         await Shot(); await Frames(30);
         Axis(JoyAxis.TriggerLeft, 1f); await Frames(30);
         await Shot();
+        switch (who)
+        {
+            case "karate":      // the lower half of the stick, then the upper
+                foreach (var (x, up) in new[] { (0.7f, -0.7f), (-0.7f, -0.7f), (0f, -1f), (1f, 0f), (0f, 1f) }) { await Aim(x, up); await Strike(5); await Aim(0f, 0f); }
+                return;
+            case "lock":        // somebody walks all the way round whoever steers, is struck from behind them, and the blade goes round slowly
+                for (int i = 0; i < 150; i++) { float a = i / 150f * Mathf.Pi * 1.5f; dummy.GlobalPosition = Open + new Vector3(Mathf.Sin(a), 0f, -Mathf.Cos(a)) * 1.3f; await Frames(1); }
+                await Shot(); await Aim(1f, 0f); await Strike(5); await Aim(-1f, 0f); await Strike(5);
+                for (int i = 0; i < 300; i++) { float a = i / 150f * Mathf.Tau; Axis(JoyAxis.RightX, Mathf.Cos(a)); Axis(JoyAxis.RightY, -Mathf.Sin(a)); await Frames(1); }
+                return;
+            case "weapons":
+                foreach (var item in _p.Classes.Carried.ToArray())
+                {
+                    _p.Classes.Hold(item); dummy.Combatant.Restore(); dummy.GlobalPosition = Open + Vector3.Forward * (item.Id is "whip" or "kusarigama" ? 1.9f : 1.2f);
+                    await Aim(1f, 0f); await Strike(5);
+                    await Aim(-1f, 0f); await Strike(45); await Frames(15);
+                    await Aim(0f, 0f); await Strike(5);
+                }
+                return;
+            case "items":       // LT stays down: the net, the next one, the smoke. Then the camera's menu
+                async Task Throw(float x, float up) { Button(JoyButton.LeftShoulder, true); await Frames(12); Axis(JoyAxis.RightX, x); Axis(JoyAxis.RightY, -up); await Frames(35); await Shot(); Button(JoyButton.LeftShoulder, false); await Frames(10); await Aim(0f, 0f); await Frames(35); await Shot(); }
+                await Throw(0f, 0f); await Frames(50);
+                Axis(JoyAxis.TriggerLeft, 0f); await Frames(15);
+                Button(JoyButton.DpadLeft, true); await Frames(30); Axis(JoyAxis.RightY, 1f); await Frames(20); await Shot(); Axis(JoyAxis.RightY, 0f); Button(JoyButton.DpadLeft, false); await Frames(15);
+                Axis(JoyAxis.TriggerLeft, 1f); await Frames(20);
+                await Throw(0f, -0.3f); await Frames(50); await Shot();
+                Axis(JoyAxis.TriggerLeft, 0f); await Frames(15);
+                Button(JoyButton.DpadDown, true); await Frames(30); Axis(JoyAxis.RightX, 0.7f); Axis(JoyAxis.RightY, -0.7f); await Frames(30); await Shot(); Axis(JoyAxis.RightX, 0f); Axis(JoyAxis.RightY, 1f); await Frames(15); Axis(JoyAxis.RightY, -1f); await Frames(10); Axis(JoyAxis.RightY, 0f); Button(JoyButton.DpadDown, false); await Frames(20);
+                return;
+        }
         await Strike(5); await Strike(5);
         await Aim(1f, 0f); await Strike(5);
         await Aim(-1f, 0f); await Strike(45);

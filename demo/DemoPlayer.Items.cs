@@ -35,7 +35,7 @@ public partial class DemoPlayer
         for (int i = 0; i < _way.Length; i++) _landing.AddChild(_way[i] = new MeshInstance3D { Mesh = dot, MaterialOverride = _ringPaint, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
-    private string ItemLine() => Classes.Shares && Classes.InCombat ? $"\n{Classes.Items.Now.Name} {Classes.Items.Count(Classes.Items.Index)} ({MoveList.ButtonFor(PadLayout.ActionOf(PadSlot.LT), _usingPad)} + {MoveList.ButtonFor(PadLayout.ActionOf(PadSlot.LB), _usingPad)})" : "";
+    private string ItemLine() => Classes.Shares && Classes.InCombat ? $", {Classes.Items.Now.Name.ToLower()} {Classes.Items.Count(Classes.Items.Index)}" : "";
 
     private void ReadItems()
     {
@@ -110,8 +110,8 @@ public partial class CaptureMenu : Node
             if ((_held += (float)delta / (float)Mathf.Max(Engine.TimeScale, 0.01)) < HoldFor) return;
             if (!Wheel.IsOpen)
             {
-                Wheel.Notes = ["Let go for nothing", "A picture without the menus", Tool.IsRecording ? "Ends and saves the video" : "A tap does this too", "The moment something went wrong, in a recording", "A zip of the marked seconds, for a bug report", "Size, frames a second, quality", "Nearer, usual, further", "Everything on the screen off, or on again"];
-                Wheel.Open(["Close", "Photo", Tool.IsRecording ? "Stop video" : "Record video", "Mark", "Bug bundle", "Options", "Camera distance", "Hide the text"], 0);
+                Wheel.Notes = ["Let go for nothing", "A picture without the menus", Tool.IsRecording ? "Ends and saves the video" : "A tap does this too", "The moment something went wrong, in a recording", "A zip of the marked seconds, for a bug report", "Size, frames a second, quality", "Camera further, nearer, as usual", "Everything on the screen off, or on again"];
+                Wheel.Open(["Close", "Photo", Tool.IsRecording ? "Stop video" : "Record video", "Mark", "Bug bundle", "Options", "Distance", "No text"], 0);
             }
             Wheel.Point(Player.Classes.LookStick);
             return;

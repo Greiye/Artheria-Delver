@@ -5,10 +5,11 @@ using ParkourWeapons;
 // The castle yard's props, modelled in Marmor: demo/training/models/*.marmor, made into .glb by tools/gen_weapon_models.mjs.
 public static class YardModel
 {
-    // Textures from Poly Haven, CC0. Laid on by world position, so they run on from one piece to the next without a seam
-    public static readonly StandardMaterial3D Wall = Surface("castle_wall_slates", new(0.86f, 0.88f, 0.92f), 3.2f);
-    public static readonly StandardMaterial3D Block = Surface("castle_wall_slates", new(1.3f, 1.28f, 1.22f), 2.4f);     // paler, so that what one climbs stands out from the walls
-    public static readonly StandardMaterial3D Planks = Surface("wood_planks_dirt", new(0.95f, 1f, 1.05f), 2f);
+    // Drawn by tools/pixel_tiles.py. Laid on by world position, so they run on from one piece to the next without a seam
+    public static readonly ShaderMaterial Wall = Tile("blocks", new(0.8f, 0.84f, 0.92f));
+    public static readonly ShaderMaterial Block = Tile("blocks", new(1.75f, 1.66f, 1.45f));     // paler, so that what one climbs stands out from the walls
+    public static readonly ShaderMaterial Planks = Tile("planks", Vector3.One);
+    private static readonly ShaderMaterial Stone = Tile("blocks", new(1.5f, 1.52f, 1.56f));     // props
 
     // The cobbled walks of both yards, as x, z and size: round the walls, and from place to place. All else is packed earth
     private static readonly Rect2[] Walks =
@@ -38,10 +39,10 @@ public static class YardModel
     private static Material MadeOf(string stuff)
     {
         if (stuff is "wood" or "metal" or "leather") return WeaponModels.MadeOf(stuff);
+        if (stuff == "stone") return Stone;
         if (Stuffs.TryGetValue(stuff, out var made)) return made;
         StandardMaterial3D paint;
-        if (stuff == "stone") { paint = (StandardMaterial3D)Wall.Duplicate(); paint.AlbedoColor = new(1.5f, 1.52f, 1.56f); }
-        else if (stuff is "ember" or "lamp")
+        if (stuff is "ember" or "lamp")
         {
             Color glow = stuff == "ember" ? new(1f, 0.36f, 0.08f) : new(1f, 0.72f, 0.36f);
             paint = new() { AlbedoColor = glow, EmissionEnabled = true, Emission = glow, EmissionEnergyMultiplier = stuff == "ember" ? 2.5f : 0.9f };
@@ -83,12 +84,13 @@ public static class YardModel
         return ground;
     }
 
-    private static StandardMaterial3D Surface(string texture, Color tint, float metres) => new()
+    private static ShaderMaterial Tile(string picture, Vector3 tint)
     {
-        AlbedoTexture = GD.Load<Texture2D>($"res://demo/textures/{texture}_diff_1k.jpg"), AlbedoColor = tint, Roughness = 0.95f,
-        NormalEnabled = true, NormalTexture = GD.Load<Texture2D>($"res://demo/textures/{texture}_nor_gl_1k.jpg"),
-        Uv1Triplanar = true, Uv1WorldTriplanar = true, Uv1Scale = Vector3.One / metres, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
-    };
+        var tile = new ShaderMaterial { Shader = GD.Load<Shader>("res://demo/textures/pixel_tile.gdshader") };
+        tile.SetShaderParameter("picture", GD.Load<Texture2D>($"res://demo/textures/{picture}_px.png"));
+        tile.SetShaderParameter("tint", tint);
+        return tile;
+    }
 
     // The obstacles of the course: what was painted orange is timber, the rest stone. Only how they look
     public static void Dress(Node course)

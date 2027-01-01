@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8o6ixbslqtdk"
-path="res://.godot/imported/wood_planks_dirt_diff_1k.jpg-9952547aa886c8b873ee9c53db38fe1b.ctex"
+uid="uid://bryyj6pdrh0dc"
+path="res://.godot/imported/planks_px.png-111fe098474f3a98961ed0fb60bd12e3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://demo/textures/wood_planks_dirt_diff_1k.jpg"
-dest_files=["res://.godot/imported/wood_planks_dirt_diff_1k.jpg-9952547aa886c8b873ee9c53db38fe1b.ctex"]
+source_file="res://demo/textures/planks_px.png"
+dest_files=["res://.godot/imported/planks_px.png-111fe098474f3a98961ed0fb60bd12e3.ctex"]
 
 [params]
 

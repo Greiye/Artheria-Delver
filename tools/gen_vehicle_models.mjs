@@ -2,7 +2,7 @@
 // Writes a .glb beside each: a node for every beginning of a part's name ("frame_rail" goes to "frame"), one surface with vertex colours in
 // each, turned so that the front, -Y in Marmor, is -Z in Godot. A script that ends in bake() keeps its textures, as .jpg files beside the .glb
 // (needs ffmpeg), and a node whose parts have a pivot() has its origin there.
-// Run: node tools/gen_vehicle_models.mjs [name], then godot --headless --path . --import
+// Run: node tools/gen_vehicle_models.mjs [name], python3 tools/cull_hidden.py <the .glb>, then godot --headless --path . --import
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

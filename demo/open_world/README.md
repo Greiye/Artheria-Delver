@@ -10,7 +10,7 @@ Start menu, Works In Progress. 256 x 256 m in 16 cells, nothing generated: every
 | Beyond the edge | `surround.tscn` |
 | What brings it together | `OpenWorld.cs`: rides (the steam wagon's coal, water, workbench and post are `WagonYard.cs`; the jeep, the dealer and how a vehicle is driven out to the player are `VehicleWorkshop.cs`), light by segment, water, journal |
 
-`OpenWorld.Now.Segment` is the part of the day the story has reached: Morning, Market, Dusk or Night. Nothing counts time. The bell in the market sets it here until the story does, and sleeping in a tent makes it Morning (`WakeTo`).
+`OpenWorld.Now.Segment` is the part of the day the story has reached: Morning, Market, Dusk or Night. Nothing counts time. The bell in the market sets it here until the story does, and sleeping in a tent makes it Morning (`WakeTo`). Each segment that passes fades the weapons not used in it (`WeaponFamiliarity.PassSegment`).
 
 The motorcycle stands by the road at the start, on the left. Roads and squares hold it better than grass: `OpenWorld.GripAt`.
 

@@ -61,7 +61,7 @@ public partial class DemoPlayer
         bool full = mode == UiMode.Full, minimal = mode == UiMode.Minimal;
         if (Hud != null) Hud.Visible = full;
         if (_help != null) _help.Visible = full;
-        if (_debugMark != null) _debugMark.Visible = full && GameMode.Debug;
+        if (Strip != null) (Strip.Allowed, Strip.Debug) = (full, GameMode.Debug);
         if (Animator?.Hints != null) Animator.Hints.Visible = full;
         if (Capture != null) Capture.ChromeVisible = full;
         if (Pad != null)

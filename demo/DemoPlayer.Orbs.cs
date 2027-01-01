@@ -28,10 +28,10 @@ public partial class DemoPlayer
 
     private static readonly WeaponItem[] AllOrbs = [new WeaponItem { Id = "orb_sonar", Name = "Sonar Orb", Slot = Weapon.None }, new WeaponItem { Id = "orb_lidar", Name = "Lidar Orb", Slot = Weapon.None }];
 
-    // Only these on the items page. The last two places are for what is worn: SetUpRope
+    // Only these on the items page. The last three places are for the torch and what is worn: SetUpRope
     private void CarryOrbs(WeaponItem[] orbs)
     {
-        _orbItems = [null, .. orbs, null, null];
+        _orbItems = [null, .. orbs, null, null, null];
         NameGear();
         if (KindOf(_last) != OrbKind.None && !orbs.Contains(_last)) _last = null;
         if (Orbs.Held != OrbKind.None && HeldOrbItem == null) EquipOrb(OrbKind.None);

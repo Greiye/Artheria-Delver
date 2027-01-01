@@ -14,6 +14,7 @@ public partial class SwordArms : Node
     public Skeleton3D Skeleton { get; init; }
     public Func<Vector3> Offset { get; init; } = () => Vector3.Zero;    // of the model from the body
     public bool Owns { get; init; }                                     // nobody else sets this HandIK
+    public System.Func<bool> OffHandBusy { get; set; }                  // the host's, for something of its own in the left hand: the weapon is held in the right alone
     public bool Left { get; init; }                                     // for the left one of a pair (Sword.Left)
     [Export] public float FreeArm { get; set; } = 0.7f;                 // how far the empty hand of a one-handed weapon is taken out for balance, 0..1
 
@@ -193,7 +194,7 @@ public partial class SwordArms : Node
         }
 
         // The left on the end of the grip, or up the shaft of a long one, when it can get there and has nothing of its own
-        if (Left || Sword.Pair is { Drawn: true }) return;
+        if (Left || Sword.Pair is { Drawn: true } || OffHandBusy?.Invoke() == true) return;
         if (Sword.Readied is { } throws) { Ik.Left = Throws(throws); return; }
         float second = Sword.Kind.Second;
         if (second == 0f)

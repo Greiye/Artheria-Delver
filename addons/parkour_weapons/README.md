@@ -14,7 +14,9 @@ a specific weapon handle better). Graph rules:
   models are `models/*.marmor`; `node tools/gen_weapon_models.mjs` makes the
   `.glb` files from them.
 - `CarrySlots` (Node): where each weapon sits on the body when put away.
-- `WeaponFamiliarity`: per-weapon practice score and gain rates. This is
+- `WeaponFamiliarity`: per-weapon practice score and gain rates. The host
+  calls `PassSegment` as each part of the day ends, which fades what wasn't
+  used in it: a quarter of a point a day. This is
   the one type `weapon_crafting` may reference.
 - `ThrownKnife`, `HitSounds`, `AimCircle`, `IDamageable`.
 

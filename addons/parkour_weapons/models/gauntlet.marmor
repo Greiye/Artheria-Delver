@@ -1,0 +1,36 @@
+# A boxer's steel gauntlet, the left one, hanging: the elbow at the origin, the wrist at z = -0.26, the knuckles at -0.356 and the middle
+# of the fingers at -0.388. The back of the hand is toward +X and the thumb toward -Y. Every group is rigid and goes with one bone
+# (PlateArmor.Gauntlets), so the fingers close; the right one is this mirrored.
+def oct(r,y=0,x=0)=[(x+r*0.924,y-r*0.383),(x+r*0.924,y+r*0.383),(x+r*0.383,y+r*0.924),(x-r*0.383,y+r*0.924),(x-r*0.924,y+r*0.383),(x-r*0.924,y-r*0.383),(x-r*0.383,y-r*0.924),(x+r*0.383,y-r*0.924)]
+def back(t,w)=[(0.002,-w),(t*0.6,-w),(t,-w*0.4),(t*1.12,0),(t,w*0.4),(t*0.6,w),(0.002,w)]
+sleeve = loft([(-0.285,oct(0.04)),(-0.235,oct(0.043)),(-0.13,oct(0.047)),(0.005,oct(0.05))]) | mat("hide",color=(0.16,0.15,0.17))
+lamec = loft([(-0.246,oct(0.046)),(-0.238,oct(0.0475)),(-0.165,oct(0.05))]) | mat("plate",color=(0.37,0.385,0.425))
+lameb = loft([(-0.183,oct(0.0555)),(-0.175,oct(0.0565)),(-0.1,oct(0.055))]) | mat("plate",color=(0.42,0.44,0.48))
+lamea = loft([(-0.118,oct(0.0615)),(-0.11,oct(0.0625)),(-0.03,oct(0.066)),(-0.018,oct(0.071))]) | mat("plate",color=(0.47,0.49,0.535))
+# The pointed cuff at the elbow, open where the arm folds
+point = loft([(-0.075,[(0.06,-0.045),(0.072,0),(0.06,0.045),(0.05,0.045),(0.06,0),(0.05,-0.045)]),(-0.01,[(0.068,-0.05),(0.084,0),(0.068,0.05),(0.058,0.05),(0.072,0),(0.058,-0.05)]),(0.055,[(0.082,-0.008),(0.096,0),(0.082,0.008),(0.076,0.008),(0.086,0),(0.076,-0.008)])]) | mat("steel",color=(0.6,0.63,0.68))
+couter = icosphere(0.056,1) | scale(0.95,0.8,0.9) | move(0.004,0.03,0.004) | mat("plate",color=(0.42,0.44,0.48))
+_rivet = icosphere(0.0065,1) | mat("brass",color=(0.75,0.57,0.25))
+inst(_rivet, at=[(0.044,0.048,-0.05),(0.041,0.044,-0.118),(0.037,0.04,-0.185),(0.07,0.032,-0.045),(0.07,-0.032,-0.045)], name="rivet")
+# Straps and buckles down the thumb's side
+_strap = box(0.05,0.008,0.016) | mat("leather",color=(0.2,0.16,0.15))
+inst(_strap, at=[(0,-0.063,-0.065),(0,-0.056,-0.14),(0,-0.0495,-0.207)], name="strap")
+_buckle = box(0.02,0.008,0.023) | mat("brass",color=(0.75,0.57,0.25))
+inst(_buckle, at=[(0.006,-0.067,-0.065),(0.006,-0.06,-0.14),(0.006,-0.0535,-0.207)], name="buckle")
+# The hand: a leather palm under two plates
+palm = box(0.054,0.094,0.11) | bevel(all,0.01) | move(-0.008,0,-0.304) | mat("hide",color=(0.16,0.15,0.17))
+palmthumb = box(0.042,0.04,0.062) | bevel(all,0.008) | rot(28,0,0) | move(-0.012,-0.047,-0.302) | mat("hide",color=(0.16,0.15,0.17))
+backb = loft([(-0.36,back(0.029,0.046)),(-0.31,back(0.031,0.046))]) | mat("plate",color=(0.37,0.385,0.425))
+backa = loft([(-0.325,back(0.0345,0.049)),(-0.246,back(0.041,0.047))]) | mat("plate",color=(0.47,0.49,0.535))
+_stud = cone(0.0125,0.001,0.015,segs=4) | rot(0,90,0) | mat("brass",color=(0.8,0.6,0.26))
+inst(_stud, at=[(0.037,y,-0.352) for y in [-0.033,-0.011,0.011,0.033]], name="knuckle")
+# All four fingers bend together
+_finger = box(0.036,0.021,0.046) | bevel(all,0.004) | mat("plate",color=(0.47,0.49,0.535))
+inst(_finger, at=[(-0.004,y,-0.371) for y in [-0.033,-0.011,0.011,0.033]], name="finger")
+_tip = cone(0.013,0.0165,0.046,segs=6) | mat("plate",color=(0.42,0.44,0.48))
+inst(_tip, at=[(-0.003,y,-0.411) for y in [-0.033,-0.011,0.011,0.033]], name="tip")
+_joint = cone(0.0095,0.001,0.011,segs=4) | rot(0,90,0) | mat("brass",color=(0.8,0.6,0.26))
+inst(_joint, at=[(0.014,y,-0.39) for y in [-0.033,-0.011,0.011,0.033]], name="tipstud")
+# The thumb, by itself beside the hand: from -0.3 to -0.326 and on to its end
+thumb = box(0.036,0.036,0.042) | bevel(all,0.005) | move(0,0,-0.313) | mat("plate",color=(0.47,0.49,0.535))
+thumbend = cone(0.014,0.0185,0.042,segs=6) | move(0,0,-0.345) | mat("plate",color=(0.42,0.44,0.48))

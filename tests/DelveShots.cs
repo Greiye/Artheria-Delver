@@ -12,12 +12,14 @@ public partial class DelveShots : Node
     private Chapter1 _chapter;
     private string _dir, _only;
     private bool _film;
+    private int _ware = 1;          // which answer to what weapon tonight (ware=5: the gauntlets), and until=3: no further than it changing hands
 
     public override async void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
         string Arg(string key) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(key + "="))?[(key.Length + 1)..];
         (_dir, _only) = (Arg("out") ?? "/tmp/delve", Arg("only"));
+        if (Arg("ware") is { } which) _ware = which.ToInt();
         bool film = _film = Arg("film") != null;
         GetViewport().Disable3D = !film;        // nothing much drawn while it waits
         DirAccess.MakeDirRecursiveAbsolute(_dir);
@@ -89,13 +91,14 @@ public partial class DelveShots : Node
         await Tap("interact");
         await Frames(film ? 60 : 30);
         await Shot("3_shop_talk");
-        await Pick(1);
+        await Pick(_ware);
         await Frames(film ? 60 : 40);
         await Shot("3_weapon_in_focus");
         await Pick(0);
         for (int i = 0; i < 40 && _intro.Taking == null; i++) { _intro.Dialogue.Balloon?.CompleteTyping(); if (_intro.Dialogue.IsActive) _intro.Dialogue.Balloon?.Advance(); await Frames(4); }
         await Frames(120);
         await Shot("3_hand_over");
+        if (OS.GetCmdlineUserArgs().Contains("until=3")) return;
         while (_intro.Taking is { Over: false }) await Frames(3);
         await Frames(5);
         Put(new(0f, 0.1f, 57f), Mathf.Pi);

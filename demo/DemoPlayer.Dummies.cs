@@ -14,8 +14,10 @@ public partial class DemoPlayer
         [DummyMode.Idle] = "Stands there", [DummyMode.Guard] = "Guards", [DummyMode.Attack] = "Punches", [DummyMode.Roam] = "Walks about", [DummyMode.Knife] = "Knife",
         [DummyMode.Sword] = "Sword", [DummyMode.SwordAttack] = "Sword, only cuts", [DummyMode.SwordGuard] = "Sword, only guards", [DummyMode.Hammer] = "Hammer",
         [DummyMode.Staff] = "Staff", [DummyMode.Sticks] = "Sticks", [DummyMode.Shield] = "Shield", [DummyMode.Pistol] = "Pistol",
+        [DummyMode.Leather] = "In leather", [DummyMode.Plate] = "In plate", [DummyMode.PlateSword] = "In plate, with a sword",
     };
     private static readonly DummyMode[] Few = [DummyMode.Idle, DummyMode.Guard, DummyMode.Attack, DummyMode.Knife, DummyMode.Roam];
+    private static readonly DummyMode[] Armored = [DummyMode.Leather, DummyMode.Plate, DummyMode.PlateSword];
     private static readonly DummyMode[] Row = [DummyMode.SwordGuard, DummyMode.SwordAttack, DummyMode.Sword, DummyMode.Hammer, DummyMode.Staff, DummyMode.Sticks, DummyMode.Shield, DummyMode.Pistol];
 
     [Export] public bool Enemies
@@ -49,6 +51,7 @@ public partial class DemoPlayer
         if (_dummies.Count > 0) return;
         if (DummyNames.FirstOrDefault(n => n.Value == _lineUp) is { Value: not null } one) { AddDummy(one.Key, Arena + new Vector3(0f, -0.05f, -8f), Mathf.Pi); return; }
         for (int i = 0; i < Few.Length; i++) AddDummy(Few[i], Few[i] == DummyMode.Roam ? Arena + new Vector3(10f, -0.05f, -5f) : Arena + new Vector3(-6f + 4f * i, -0.05f, -8f), Mathf.Pi);
+        for (int i = 0; i < Armored.Length; i++) AddDummy(Armored[i], Arena + new Vector3(-4f + 4f * i, -0.05f, -11.5f), Mathf.Pi, true);
         if (_lineUp == EveryWeapon) for (int i = 0; i < Row.Length; i++) AddDummy(Row[i], Arena + new Vector3((i - (Row.Length - 1) * 0.5f) * 3.4f, -0.05f, 6f), 0f, true);
     }
 

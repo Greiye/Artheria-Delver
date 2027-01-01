@@ -668,6 +668,7 @@ public partial class PauseMenu : CanvasLayer
         Toggle(group, "Enemies have organs", () => Organs.Rules.Enemies, on => Organs.Rules.Enemies = on);
         Toggle(group, "You have organs", () => Organs.Rules.Player, on => Organs.Rules.Player = on);
         Toggle(group, "Fatal organ hits can kill you", () => Organs.Rules.Lethal, on => Organs.Rules.Lethal = on);     // off, gravely wounded
+        Toggle(group, "Blunt hits take stamina first and bruise organs", () => Organs.Rules.Blunt, on => Organs.Rules.Blunt = on);
         Toggle(group, "Slow moment when an organ hit ends a fight", () => Organs.Rules.KillMoment, on => Organs.Rules.KillMoment = on);
         void Rule(string text, int min, int max, System.Func<OrganRules, float> now, System.Action<OrganRules, float> set)
             => Slide(group, () => $"{text}: {now(Organs.Rules) * 100f:0}%", min, max, 10, () => Mathf.Round(now(Organs.Rules) * 100f), v => set(Organs.Rules, (float)v / 100f));

@@ -417,7 +417,7 @@ public partial class Sword : Node
         Reached = touch.Zone;
         float share = Mathf.Lerp(Glancing, 1f, Clean), health = foe.Health;
         var blow = Blow(foe);
-        blow = blow with { At = touch.At, On = [touch.Zone], Touched = true, Cuts = Kind.Cuts, Damage = blow.Damage * share, Knockback = blow.Knockback * share, Poise = blow.Poise * share, BackstabMult = 1f, Unblockable = foe.Limb is { Drawn: true } };     // whoever steers a guard has only that one
+        blow = blow with { At = touch.At, On = [touch.Zone], Touched = true, Cuts = Kind.Cuts, Crush = Kind.Cuts ? 0f : 1f, Damage = blow.Damage * share, Knockback = blow.Knockback * share, Poise = blow.Poise * share, BackstabMult = 1f, Unblockable = foe.Limb is { Drawn: true } };     // whoever steers a guard has only that one
         if (_work.Against is { } against) blow = blow with { Damage = blow.Damage * against(foe) };
         var result = foe.Take(_work.Shape?.Invoke(blow) ?? blow);
         _hurt |= foe.Health < health;
@@ -440,10 +440,11 @@ public partial class Sword : Node
         if (_for is { } part && foe.MarkOn(part, _spot, at) is var mark && mark.DistanceTo(at) < 0.45f) at = mark;
         else if (way == null && foe.HasOrgans) at = On(0.5f);      // a thrust with nothing picked goes where the blade points
         bool open = IsOpen(foe);
-        var result = foe.Take(Blow(foe) with { At = at, Cuts = Kind.Cuts, Along = way, Spot = _for != null ? _spot : null, Path = (at - On(0f)).Normalized(), Depth = way == null ? Depths.Thrust : Depths.Slash });
+        float deep = way == null ? Kind.Point : Kind.Edge;
+        var result = foe.Take(Blow(foe) with { At = at, Cuts = deep > 0f, Crush = deep > 0f ? 0f : Kind.Crush, Along = way, Spot = _for != null ? _spot : null, Path = (at - On(0f)).Normalized(), Depth = deep });
         if (_work.Beats && result != HitResult.Evaded) Beat(foe, open);
         _hurt |= foe.Health < health;
-        CombatFx.Burst(Fighter.Body.GetParent(), at, result == HitResult.Hit ? CombatFx.Blood : CombatFx.Steel, 12, 3f, 0.09f);
+        CombatFx.Burst(Fighter.Body.GetParent(), at, result == HitResult.Hit && !(deep > 0f && foe.Blow is { Cuts: false }) ? CombatFx.Blood : CombatFx.Steel, 12, 3f, 0.09f);
         Cut?.Invoke(foe, result, health - foe.Health);
     }
 

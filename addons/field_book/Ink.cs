@@ -10,7 +10,15 @@ public static class Ink
     public static readonly FontFile Note = GD.Load<FontFile>("res://addons/field_book/fonts/IMFellEnglish-Italic.ttf");
     public static readonly FontFile Plain = GD.Load<FontFile>("res://addons/field_book/fonts/AlegreyaSans-Medium.ttf");
 
-    public const string PaperShader = """
+    public static ShaderMaterial Parchment()
+    {
+        var material = new ShaderMaterial { Shader = new Shader { Code = PaperShader } };
+        material.SetShaderParameter("paper", Paper);
+        material.SetShaderParameter("stain", Stain);
+        return material;
+    }
+
+    private const string PaperShader = """
         shader_type canvas_item;
         uniform vec3 paper : source_color;
         uniform vec3 stain : source_color;
@@ -45,15 +53,15 @@ public static class Ink
         shader_type canvas_item;
         uniform vec3 ink : source_color;
         uniform float strength = 1.0;
-        float lum(sampler2D t, vec2 uv) { return dot(textureLod(t, uv, 1.0).rgb, vec3(0.3, 0.59, 0.11)); }
+        #define LUM(at) dot(textureLod(TEXTURE, at, 1.0).rgb, vec3(0.3, 0.59, 0.11))
         float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
         float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
         void fragment() {
             vec2 s = 1.0 / TEXTURE_PIXEL_SIZE, uv = UV + (vec2(noise(UV * 60.0), noise(UV * 60.0 + 9.0)) - 0.5) * 0.004;
             vec2 d = TEXTURE_PIXEL_SIZE * 1.3;
-            float gx = lum(TEXTURE, uv + vec2(d.x, 0)) - lum(TEXTURE, uv - vec2(d.x, 0)), gy = lum(TEXTURE, uv + vec2(0, d.y)) - lum(TEXTURE, uv - vec2(0, d.y));
-            float l = pow(lum(TEXTURE, uv), 0.6), edge = smoothstep(0.05, 0.22, length(vec2(gx, gy)));
+            float gx = LUM(uv + vec2(d.x, 0)) - LUM(uv - vec2(d.x, 0)), gy = LUM(uv + vec2(0, d.y)) - LUM(uv - vec2(0, d.y));
+            float l = pow(LUM(uv), 0.6), edge = smoothstep(0.05, 0.22, length(vec2(gx, gy)));
             vec2 p = UV * s;
             float one = smoothstep(0.35, 0.9, sin((p.x + p.y) * 1.15 + noise(p * 0.08) * 2.0)), two = smoothstep(0.35, 0.9, sin((p.x - p.y) * 1.25 + noise(p * 0.07) * 2.0));
             float hatch = max(one * smoothstep(0.52, 0.30, l) * 0.62, two * smoothstep(0.34, 0.14, l) * 0.62);

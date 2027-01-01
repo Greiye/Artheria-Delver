@@ -219,7 +219,14 @@ public partial class ButtonMapTest : Node
         await Frames(60);
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.X, Pressed = false });
         await Frames(2);
-        Check("Held, it starts over", _player.GlobalPosition.DistanceTo(Spot) > 3f, $"{_player.GlobalPosition}");
+        // Where there is a pack, as in this hall, the hold opens it, and starting over is in the pause menu
+        var pack = GetTree().Root.GetNodeOrNull<PackScreen>("PackScreen");
+        Check("Held, it opens the pack", _player.HasPack && pack != null && _player.GlobalPosition.DistanceTo(Spot) < 1f, $"{_player.GlobalPosition}, pack {_player.HasPack}");
+        Input.ParseInputEvent(new InputEventAction { Action = "ui_cancel", Pressed = true });
+        for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Input.ParseInputEvent(new InputEventAction { Action = "ui_cancel", Pressed = false });
+        for (int i = 0; i < 6; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Check("And it closes again", GetTree().Root.GetNodeOrNull<PackScreen>("PackScreen") == null && !GetTree().Paused);
         Reset();
     }
 
@@ -249,7 +256,7 @@ public partial class ButtonMapTest : Node
         Reset();
     }
 
-    // Props are picked up and put down with the buttons for attack and aim, whichever those are
+    // Props are swung and put down with the buttons for attack and aim, whichever those are, and picked up with the one to interact
     private async Task Props()
     {
         await Pick("attack", true);
@@ -260,10 +267,13 @@ public partial class ButtonMapTest : Node
         _player.Motor.CancelAll();
         var bottle = Prop.Spawn((Node3D)_player.GetParent(), PropKind.All.First(k => k.Name == "bottle"), Spot + new Vector3(0f, 0f, -0.9f));
         await Frames(10);
-        string near = _player.PropHands.AttackText;
+        string near = _player.InteractPrompt;
         await Pad(JoyButton.RightShoulder);
+        await Frames(10);
+        bool left = _player.PropHands.Held == null;     // the button for attack doesn't pick up, whichever it is: that is the one to interact
+        await Pad(JoyButton.X);
         await Frames(25);
-        Check("Props follow too", near == "Pick up bottle" && _player.PropHands.Held == bottle, $"'{near}', holding {_player.PropHands.Held?.Kind.Name}, {_player.Weapons.Current} in hand, {_player.PropHands.Listening}");
+        Check("Props are picked up with the button to interact, not the one for attack", near.Contains("bottle") && left && _player.PropHands.Held == bottle, $"'{near}', holding {_player.PropHands.Held?.Kind.Name}, {_player.Weapons.Current} in hand, {_player.PropHands.Listening}");
         _player.PropHands.PutDown();
         bottle.QueueFree();
         Reset();

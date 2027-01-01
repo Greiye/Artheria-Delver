@@ -6,6 +6,7 @@ Start menu, Works In Progress. 256 x 256 m in 16 cells, nothing generated: every
 | --- | --- |
 | The cells | `cells/cell_<x>_<z>.tscn`, 64 m each, x east, z south. Edit them in Godot |
 | Their stand-ins | `far/`, made from the cells: `godot --headless --path . -s tools/open_world/far_meshes.gd` after changing one |
+| What is drawn for their small things | `joined/`, made from the cells: `godot --headless --path . -s tools/open_world/join_cells.gd` after changing one, or `world_stream_test` fails |
 | Their shadows | `shadows/`, one mesh for each quarter of a cell, made from the cells: `godot --headless --path . -s tools/open_world/shadow_meshes.gd` after changing one |
 | People's paths and spots | `town.tscn`: `TownWay` corners with the names they lead to, `TownSpot` places with what is done there and in which segments |
 | The dusk woods | cell 0,0 and `forest/`, with `Forest.cs` for its sky, beams and lookouts |
@@ -43,3 +44,11 @@ Houses for phones, `demo/town/`: a house is one mesh with one material (`town.tr
 its LODs. To change one: `tools/town/houses.gd` (the kit to download is named there), then `tools/open_world/far_meshes.gd`. Budget: 8,000 triangles for a closed house, 17,000 for one with rooms.
 
 `TownLife`: 24 people at most within 50 m, let go past 60 m, swapped only out of sight. They step 1.3 m aside, foresee 1.3 s, run from a fight within 15 m and come back 5 s after it.
+
+Draw calls. Each cell's small fixed things, trees and fences included, are drawn as two meshes in one material (`cells.tres`): the ground, which casts no shadow, and the rest, which does. `OpenWorld.Join` puts them in and
+hides what they stand for; bodies and scripts stay where they are. Left out: anything with a script, see-through, or over 600 triangles. A new texture goes into `tools/open_world/sheets.py`.
+Townsfolk are one mesh each (`demo/town/townsfolk.res`, made by `tools/town/people.gd`) with a dark spot underfoot (`BlobShadows`, one draw for all of them) instead of the sun's shadow. Add a `BlobShadows` to a scene that has `Townsfolk`.
+Count them with `--rendering-method mobile` too: phones use it, and it doesn't draw repeated meshes together by itself.
+
+No fighting in town. In a peaceful `TownArea` weapons are put away at the edge and can't be drawn, no blow lands on or from anyone inside (so no organ hits), enemies let go, and nobody goes limp except a player who is knocked out.
+Falls, fire and water still hurt. Outside it all comes back.

@@ -96,6 +96,7 @@ public partial class OpenWorld : Node3D
         WaterWatch.Ensure(this);
         AddChild(GD.Load<PackedScene>(Folder + "/surround.tscn").Instantiate());
         AddChild(Cells = new CellStreamer { Name = "Cells", Folder = Folder + "/cells", FarFolder = Folder + "/far", Follow = () => Player.GlobalPosition, Hold = Held });
+        ReadJoined();
         Cells.Entered += Tune;
         Cells.Entered += Pave;
         Cells.Leaving += (_, _) => CallDeferred(MethodName.KeepCulling);
@@ -146,12 +147,32 @@ public partial class OpenWorld : Node3D
         Player.Dress();
     }
 
+    // What is small and fixed in a cell is drawn as two meshes of one material, made beforehand (tools/open_world/join_cells.gd).
+    // The nodes stay for their bodies and are only hidden
+    private readonly Dictionary<string, Mesh> _joined = new();
+    private void ReadJoined()
+    {
+        foreach (string file in ResourceLoader.ListDirectory(Folder + "/joined")) if (file.GetExtension() == "res") _joined[file.GetBaseName()] = GD.Load<Mesh>($"{Folder}/joined/{file}");
+    }
+    private void Join(Vector2I at, Node3D cell)
+    {
+        if (!SceneTuner.Enabled || !_joined.TryGetValue($"ground_{at.X}_{at.Y}", out var ground)) return;
+        foreach (string path in ground.GetMeta("joins").AsStringArray()) cell.GetNode<Node3D>(path).Visible = false;
+        if (ground.GetSurfaceCount() > 0) cell.AddChild(new MeshInstance3D { Name = "JoinedGround", Mesh = ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        if (_joined.TryGetValue($"things_{at.X}_{at.Y}", out var things)) cell.AddChild(new MeshInstance3D { Name = "JoinedThings", Mesh = things });
+    }
+
     private void Tune(Vector2I at, Node3D cell)
     {
+        Join(at, cell);
         _occluded += SceneTuner.Occlude(cell);
         SceneTuner.HideSmall(cell);
         for (int part = 0; part < 4; part++)
-            if ($"{Folder}/shadows/shadow_{at.X}_{at.Y}_{part}.res" is var shadows && ResourceLoader.Exists(shadows)) SceneTuner.JoinShadows(cell, GD.Load<Mesh>(shadows));
+            if ($"{Folder}/shadows/shadow_{at.X}_{at.Y}_{part}.res" is var shadows && ResourceLoader.Exists(shadows))
+            {
+                SceneTuner.JoinShadows(cell, GD.Load<Mesh>(shadows));
+                if (cell.GetNodeOrNull<MeshInstance3D>("JoinedThings") is { } things) things.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;      // theirs are in there too
+            }
     }
 
     // Each cell's occluders switch it off as they go

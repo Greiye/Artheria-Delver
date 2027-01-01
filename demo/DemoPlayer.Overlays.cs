@@ -73,8 +73,7 @@ public partial class DemoPlayer
         yield return ("forward", Motor.IsRagdolling || Motor.IsLimbClimbing ? "Reach, steer" : Motor.IsOnLedge || Motor.IsHolding ? "Shimmy, climb, swing" : Classes.InCombat ? Classes.Shares ? "Move, aim steps" : "Move, aim dodges" : "Move");
         yield return ("look_up", Wheel.IsOpen ? "Pick a weapon" : ItemWheel.IsOpen || CaptureWheel.IsOpen ? "Pick one" : Classes.Throwing ? "Aim the throw" : Classes.Steering ? Classes.SteersFists ? "Aim the fists" : Classes.SteersFeet ? "Aim the kick" : "Steer the blade" : Classes.Kit is TaekwondoKit { Steers: true } ? "Raise a knee" : boxes ? "Punches, head" : zooms && Input.IsActionPressed(ButtonMap.Id("camera_mod")) ? "Zoom" : !IsOnFloor() && Motor.SpinModifierHeld ? "Turn in the air" : Classes.FacesTarget ? "Body part, flick: target" : "Look");
         bool fights = Classes.Kit is { NonCombat: false };
-        if (InTown) { if (Classes.Kit is not { NonCombat: true }) yield return (ClassController.LockAction, "Draw (hold)"); }
-        else if (fights) yield return (ClassController.LockAction, Classes.LockPutsAway ? "Weapons away" : "Lock on");
+        if (fights && !InTown) yield return (ClassController.LockAction, Classes.LockPutsAway ? "Weapons away" : "Lock on");
         if (!music)
         {
             if (Motor.FreerunAction != ClassController.Unused) yield return ("freerun", "Mode");
@@ -83,7 +82,7 @@ public partial class DemoPlayer
             yield return (HealAction, Kits.Infinite || Kits.Count > 0 ? "Heal (hold)" : "");
             if (Motor.IsRagdolling) yield return ("ragdoll", "Let go: get up");
             else if (NoLimpOnPad) { yield return (Chapter1.PitonAction, "Piton"); yield return (Chapter1.FlareAction, "Flare"); }
-            else if (Motor.RagdollAction != ClassController.Unused) yield return ("ragdoll", "Go limp (hold)");
+            else if (Motor.RagdollAction != ClassController.Unused && !Motor.NoRagdoll) yield return ("ragdoll", "Go limp (hold)");
         }
         if (Classes.Shares && Classes.InCombat) yield return (ClassController.ItemAction, $"{Classes.Items.Now.Name} {Classes.Items.Count(Classes.Items.Index)}. Tap: next, hold: choose");
         if (InTown) { if (Classes.Kit == null || (fights && Classes.Carried.Count > 1)) yield return (Classes.Kit == null ? "weapon_next" : ClassController.SwordAction, "Choose weapon (hold)"); }

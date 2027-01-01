@@ -50,8 +50,8 @@ public partial class DemoPlayer
     // A squad of the player's own side, for someone the story brings along
     public EnemySquad MakeBand(AllyTuning tuning) => new(tuning) { Leader = Classes.Self, Focus = Fighting };
 
-    // For the squads of enemies: allies, while the switch has enemies leave them be
-    public bool OffLimits(Combatant c) => !AllyTuning.DrawFire && c.Body is ClassAlly;
+    // For the squads of enemies: whoever is in town, and allies while the switch has enemies leave them be
+    public bool OffLimits(Combatant c) => (!AllyTuning.DrawFire && c.Body is ClassAlly) || (c.Body is { } body && TownArea.Holds(body.GlobalPosition));
 
     // Whom the player has locked on to, or else who hit them last
     private Combatant Fighting()

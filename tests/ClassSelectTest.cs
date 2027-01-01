@@ -54,7 +54,7 @@ public partial class ClassSelectTest : Node
         // Works In Progress, then down to it with the pad
         await Pad(JoyButton.DpadDown);
         await Pad(JoyButton.A);
-        for (int i = 0; i < 20 && menu.GetViewport().GuiGetFocusOwner()?.Name != "classes"; i++) await Pad(JoyButton.DpadDown);
+        for (int i = 0; i < 20 && menu.GetViewport().GuiGetFocusOwner()?.Name != "arena"; i++) await Pad(JoyButton.DpadDown);
         await Pad(JoyButton.A);
         Check("Class screen opens first", await Until(() => screen.Visible));
         var labels = screen.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text).ToArray();
@@ -80,7 +80,7 @@ public partial class ClassSelectTest : Node
         // Back returns to the menu with its entry still focused.
         await Pad(JoyButton.B);
         Check("Back hides the screen", await Until(() => !screen.Visible));
-        Check("Back goes back to its entry", menu.GetViewport().GuiGetFocusOwner()?.Name == "classes",
+        Check("Back goes back to its entry", menu.GetViewport().GuiGetFocusOwner()?.Name == "arena",
             menu.GetViewport().GuiGetFocusOwner()?.Name);
 
         // Pick again, move to Assassin with the keyboard, select with Enter:

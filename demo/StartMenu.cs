@@ -22,12 +22,11 @@ public partial class StartMenu : Control
         Part(3, "Under the temple: broken causeways, something hunting you, and the guardian."),
         Part(4, "The gold is yours. The way up is coming down."),
         new("tutorial", "Tutorial", "Eight short lessons: moving, the three modes, climbing, fighting and weapons.", Map, map => { Crafted(map); map.AddChild(new Tutorial { Name = "Tutorial", Player = map.GetNode<DemoPlayer>("Player") }); }),
+        new("arena", "Class arena", "Pick one of the classes, then fight as it. The sword yard and the practice posts are beside it.", Map, map => { Crafted(map); GoTo(map, "Class arena"); map.GetNode<DemoPlayer>("Player").UseClass(ArenaClass); }),
         Place("parkour", "Parkour course", "Run, vault, wall-run and flip through the test course. The pause menu has every station.", "Walk, run, sprint"),
         Place("climbing", "Climbing wall", "Move one hand or foot at a time up the wall.", "Limb climbing", player => player.Motor.LimbClimbing = true),
         Place("climbs", "Landmark climbs", "Nine climbs, from an old tree to Stephansdom, with checkpoints and medal times.", "Limb climbing", player => ClimbPicker.Open(player)),
         Place("weapons", "Weapons range", "Pistol, knives, hammer, and whatever you made at the crafting bench.", "Knife", TakeUp),
-        Place("arena", "Class arena", "Fight as the class picked beside it.", "Class arena", player => player.UseClass(ArenaClass)),
-        Place("swords", "Sword yard", "Steer the blade yourself against a swordsman and a practice post, as the class picked for the arena.", "Sword yard", player => { player.UseClass(ArenaClass); player.Classes.ToggleSword(); }),
         new("random", "Random course", "Every obstacle once, in a new order each time.", Map, map => { Crafted(map); map.GetNode<RandomCourse>("RandomCourse").Go(GD.Randi() % 10000); }),
         Place("buildings", "Building yard", "Parkour through buildings from the BuildingModule. Drop a .building.json on the window to load your own.", "Building yard:"),
         Place("rope", "Rope course", "Work in progress: swing between buildings on the Grapple Line, get pulled up to ledges, climb plain walls with the Climbing Gloves.", "Rope course: swing"),
@@ -35,8 +34,6 @@ public partial class StartMenu : Control
         new("sunken-temple", "Sunken Temple", "Work in progress: swim and dive through a flooded temple. A mermaid shows the way, others live in the hall, and one stretch belongs to a shark.", Map, map => { Crafted(map); SunkenTemple.Open(map.GetNode<DemoPlayer>("Player")); }),
         new("speakers", "Speakers' ring", "Work in progress: six peoples, six languages. Talk to them, and choose how many of their words you know.", Map, map => { Crafted(map); SpeakersRing.Open(map.GetNode<DemoPlayer>("Player")); }),
         new("crafting", "Weapon crafting", "Whittle, knap and bind your own knife, club or hammer, then fight with it.", Bench),
-        new("classes", "Class select screen", "Four starting classes on one screen, then the arena with the one you pick.", Map, map => { Crafted(map); GoTo(map, "Class arena"); map.GetNode<DemoPlayer>("Player").UseClass(ArenaClass); }),
-        new("visual-novel", "Visual novel screen", "The old conversation screen, kept for scenes that want it.", Map, map => { Crafted(map); map.AddChild(new VisualNovelSample { Name = "VisualNovelSample" }); }),
         new("skilltree", "Skill tree", "Every class's skills and every parkour move on one wheel to zoom in and out of. Try out what to learn first.", "res://demo/skilltree/skill_tree.tscn"),
     ];
 
@@ -55,6 +52,10 @@ public partial class StartMenu : Control
         if (part > 1) DelveIntro.Equip(player, DelveIntro.WareNamed(Ware));
         Chapter1.Open(player, part);
     });
+    // What is trained in the hall is one entry, with a page of its own
+    private const string HallPage = "Training hall";
+    private static readonly string[] InHall = ["parkour", "climbing", "weapons", "random", "buildings", "rope"];
+    public static string PageFor(Module module) => InCampaign(module) ? "Chapter 1" : Array.IndexOf(InHall, module.Id) >= 0 ? HallPage : "Works In Progress";
     private static bool InCampaign(Module module) => module.Id.StartsWith("chapter1");
 
     // A module only starts when the systems it stands on are on in this run.
@@ -62,7 +63,7 @@ public partial class StartMenu : Control
     {
         ["chapter1-part1"] = ["chapter1"], ["chapter1-part2"] = ["chapter1"],
         ["chapter1-part3"] = ["chapter1"], ["chapter1-part4"] = ["chapter1"],
-        ["arena"] = ["classes"], ["classes"] = ["classes"], ["swords"] = ["classes", "weapons"],
+        ["arena"] = ["classes"],
         ["weapons"] = ["weapons"], ["crafting"] = ["crafting"], ["buildings"] = ["building"], ["speakers"] = ["languages", "dialogue"],
     };
 
@@ -175,17 +176,8 @@ public partial class StartMenu : Control
         {
             var button = Entry(module.Title, module.Blurb, module.Id);
             button.Pressed += () => Pick(module);
-            var page = PageOf(InCampaign(module) ? "Chapter 1" : "Works In Progress");
-            if (module.Id != "arena") { page.AddChild(button); continue; }
-            var row = new HBoxContainer();
-            page.AddChild(row);
-            row.AddChild(button);
-            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            var picker = new OptionButton { Name = "ArenaClass" };
-            foreach (var name in DemoPlayer.ClassNames.Skip(1)) picker.AddItem(DemoPlayer.ListName(name));
-            picker.Select(Math.Max(0, Array.IndexOf(DemoPlayer.ClassNames, ArenaClass) - 1));
-            picker.ItemSelected += i => ArenaClass = DemoPlayer.ClassNames[i + 1];
-            row.AddChild(picker);
+            if (module.Id == InHall[0]) Leads("Works In Progress", HallPage, "TrainingHall", "Parkour, climbing, rope, weapons and buildings, each from its own start.", HallPage);
+            PageOf(PageFor(module)).AddChild(button);
         }
         foreach (var ware in DelveIntro.Wares)
         {
@@ -195,10 +187,10 @@ public partial class StartMenu : Control
         }
         _systemsButton = Entry("Systems", "Turn whole systems on or off: classes, enemies, the chapter, sound. Big systems apply on restart.", "");
         _systemsButton.Pressed += () => _systems.Open();
-        PageOf("Works In Progress").AddChild(_systemsButton);
+        PageOf("Main menu").AddChild(_systemsButton);
         _changesButton = Entry("Version changes", "Merged pull requests in this build.", "");
         _changesButton.Pressed += ShowChanges;
-        PageOf("Works In Progress").AddChild(_changesButton);
+        PageOf("Main menu").AddChild(_changesButton);
         var credits = Entry("Credits", Credits, "");
         credits.Pressed += () => _blurb.Text = Credits;
         PageOf("Main menu").AddChild(credits);
@@ -239,7 +231,7 @@ public partial class StartMenu : Control
         AddChild(_systems);
         _classSelect = new ClassSelectScreen { Name = "ClassSelect", Visible = false };
         _classSelect.Chosen = kit => { ArenaClass = kit; Pick(_pendingModule, chosen: true); };
-        _classSelect.WentBack = () => { _pendingModule = null; ((Button)FindChild("classes", true, false)).GrabFocus(); };
+        _classSelect.WentBack = () => { _pendingModule = null; ((Button)FindChild("arena", true, false)).GrabFocus(); };
         AddChild(_classSelect);
         Show("Main menu");
         var diff = SystemRegistry.ProfileDiff();
@@ -391,7 +383,7 @@ public partial class StartMenu : Control
             SystemRegistry.Log(missing, $"{module.Id} not started: system is off");
             return;
         }
-        if (!chosen && module.Id == "classes")
+        if (!chosen && module.Id == "arena")
         {
             _pendingModule = module;
             _classSelect.Open(ArenaClass);

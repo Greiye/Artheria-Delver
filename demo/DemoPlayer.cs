@@ -689,6 +689,8 @@ public partial class DemoPlayer : CharacterBody3D
         if (Aside) { Classes.UnmuteAll(); return; }     // got on something, or opened a book
         Classes.OnKeys = !_usingPad;
         Classes.ItemTapTaken = DungeonTools;
+        Classes.OfferMore = OrbsToHand.Any();
+        if (Classes.HandTaken) foreach (var slot in Enum.GetValues<PadSlot>()) if (slot is not (PadSlot.RB or PadSlot.A or PadSlot.L3)) Classes.Mute(slot);
         Classes.Tick(dt, wishDir);
         ReadItems();
         FinishInteract();

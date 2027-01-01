@@ -51,7 +51,7 @@ public partial class MenuTest : Node
         string[] Texts() => Now<StartMenu>().FindChildren("*", "Button", true, false).Cast<Button>().Where(b => b.IsVisibleInTree() && b is not OptionButton).Select(b => b.Text.Replace("  ›", "")).ToArray();
         string Lit() => Now<StartMenu>().GetViewport().GuiGetFocusOwner()?.Name;
         await Wait(3);
-        Check("The first screen is four entries", Texts().SequenceEqual(["Campaign", "Works In Progress", "Credits", "Quit"]), string.Join(", ", Texts()));
+        Check("The first screen is six entries", Texts().SequenceEqual(["Campaign", "Works In Progress", "Systems", "Version changes", "Credits", "Quit"]), string.Join(", ", Texts()));
         await Pad(JoyButton.A); await Pad(JoyButton.A);
         Check("Campaign, Chapter 1, and its four parts", Texts().SequenceEqual([.. Chapter1.PartTitles.Skip(1), "Back"]), string.Join(", ", Texts()));
         await Pad(JoyButton.B);
@@ -66,12 +66,17 @@ public partial class MenuTest : Node
         {
             var menu = Now<StartMenu>();
             await Wait(3);
-            bool campaign = module.Id.StartsWith("chapter1");
+            bool campaign = module.Id.StartsWith("chapter1"), hall = StartMenu.PageFor(module) == "Training hall";
             if (!campaign) await Pad(JoyButton.DpadDown);
             await Pad(JoyButton.A);
             if (campaign) await Pad(JoyButton.A);
-            var page = StartMenu.Modules.Where(m => m.Id.StartsWith("chapter1") == campaign).ToList();
-            int n = page.IndexOf(module);
+            if (hall)
+            {
+                for (int i = 0; i < 20 && Lit() != "TrainingHall"; i++) await Pad(JoyButton.DpadDown);
+                await Pad(JoyButton.A);
+            }
+            var page = menu.FindChild(menu.Page.Replace(" ", "") + "Page", true, false).GetChildren().Select(c => (string)c.Name).ToList();
+            int n = page.IndexOf(module.Id);
             for (int i = 0; i < n; i++) await Pad(JoyButton.DpadDown);
             await Until(() => menu.GetViewport().GuiGetFocusOwner()?.Name == module.Id, 60);   // focus can land a frame late under load
             var lit = menu.GetViewport().GuiGetFocusOwner();
@@ -83,7 +88,7 @@ public partial class MenuTest : Node
                 for (int i = 0; i < n; i++) await Pad(JoyButton.DpadDown);
                 await Pad(JoyButton.A);
             }
-            if (module.Id == "classes")
+            if (module.Id == "arena")
             {
                 // The class screen comes first; A again selects the highlighted archetype.
                 var select = menu.GetNode<ClassSelectScreen>("ClassSelect");

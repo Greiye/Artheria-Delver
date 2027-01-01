@@ -57,16 +57,17 @@ public partial class DemoPlayer
     {
         if (orb == Orbs.Held) return;
         if (Orbs.Held == OrbKind.None) _primeWas = Motor.PrimeStanceEnabled;
-        if (orb != OrbKind.None) { Weapons.Draw(Weapon.None); Motor.PrimeStanceEnabled = false; }
+        if (orb != OrbKind.None) { if (Classes.SwordOut) Classes.Hold(null); Weapons.Draw(Weapon.None); Motor.PrimeStanceEnabled = false; }
         else Motor.PrimeStanceEnabled = _primeWas;
         Orbs.Equip(orb);
+        Classes.HandTaken = orb != OrbKind.None;
     }
 
     private void ReadOrbs(float dt)
     {
-        // A class, a death or another weapon in hand puts the orb away
-        if (Orbs.Held != OrbKind.None && (Classes.Kit != null || !Classes.Self.IsAlive || Weapons.Current != Weapon.None)) EquipOrb(OrbKind.None);
-        if (_lbTapped && (Orbs.Held != OrbKind.None || !GrappleInReach)) HolsterOrDraw();
+        // A death or another weapon in hand puts the orb away
+        if (Orbs.Held != OrbKind.None && (!Classes.Self.IsAlive || Weapons.Current != Weapon.None || Classes.SwordOut || Classes.Kit?.HandsFull == true)) EquipOrb(OrbKind.None);
+        if (_lbTapped && Classes.Kit == null && (Orbs.Held != OrbKind.None || !GrappleInReach)) HolsterOrDraw();
         Orbs.Tick(dt, !Wheel.IsOpen && Input.IsActionPressed(UseOrbAction), Camera.GlobalTransform);
     }
 }

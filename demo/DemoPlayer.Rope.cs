@@ -25,7 +25,7 @@ public partial class DemoPlayer
         NameGear();
         AddChild(Line = new RopeLine { Player = this });
         var taken = Classes.Taken;
-        Classes.Taken = slot => (slot == PadSlot.RT && LineHasRight) || (slot == PadSlot.LT && LineHasLeft) || taken?.Invoke(slot) == true;
+        Classes.Taken = slot => (slot == PadSlot.RT && LineHasRight) || (slot == PadSlot.LT && LineHasLeft) || (Classes.HandTaken && slot is PadSlot.LT or PadSlot.RT or PadSlot.X) || taken?.Invoke(slot) == true;
         Motor.RopeCaught += () =>
         {
             Animator.Sounds?.Play("whoosh", -2f, 1.3f);

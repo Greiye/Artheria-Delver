@@ -51,7 +51,7 @@ public partial class TheTrial : Node3D
     {
         _player = player;
         YardSign.Sign(this, new Vector3(0f, 3.6f, 0f),
-            "The Trial — Willpower\nAttack at a brazier stands your ground; aim+attack at the dummy escapes its hold",
+            "The Trial — Willpower\nInteract at a brazier stands your ground, at the dummy escapes its hold",
             40, YardSign.Paint);
         for (int i = 0; i < _braziers.Length; i++)
         {

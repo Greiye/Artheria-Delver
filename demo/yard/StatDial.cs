@@ -26,7 +26,7 @@ public partial class StatDial : Node3D
     {
         _player = player;
         YardSign.Sign(this, new Vector3(0f, 3.1f, 0f),
-            "Stat dial\nAttack steps up, aim+attack steps down\nYard only: your real stats return when you leave", 40, YardSign.Paint);
+            "Stat dial\nInteract steps up, held steps down\nYard only: your real stats return when you leave", 40, YardSign.Paint);
         for (int i = 0; i < Names.Length; i++)
         {
             Vector3 at = PedestalLocal(i);

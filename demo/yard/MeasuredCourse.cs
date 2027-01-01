@@ -47,7 +47,7 @@ public partial class MeasuredCourse : Node3D
     {
         _player = player;
         YardSign.Sign(this, new Vector3(Length * 0.5f, 4.2f, 0f),
-            "The Measured Course — Agility\nAttack at the start post runs the clock; gates are signed with the rating they need",
+            "The Measured Course — Agility\nInteract at the start post runs the clock; gates are signed with the rating they need",
             40, YardSign.Paint);
 
         // Start/finish posts and the painted lane.

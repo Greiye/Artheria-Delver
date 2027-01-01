@@ -66,12 +66,12 @@ public partial class PropTest : Node
             var prop = Prop.Spawn(_scene, kind, Open + new Vector3(0f, 0f, -0.9f));
             await Frames(10);
             bool lit = prop.Skin.MaterialOverlay != null;
-            string label = Hands.AttackText;
-            await Press("attack", 25);
+            string label = _player.InteractPrompt;
+            await Press("interact", 25);
             Vector3 at = Hands.Held?.GlobalPosition ?? default;
             float far = at.DistanceTo(_player.GlobalPosition + Vector3.Up);
             if (!IsInstanceValid(prop)) { Check($"Picks up a {kind.Name}", false, "broke"); continue; }
-            bool held = Hands.Held == prop && lit && label == $"Pick up {kind.Name}" && far < 1.4f;
+            bool held = Hands.Held == prop && lit && label.EndsWith($"Pick up {kind.Name}") && far < 1.4f;
             Input.ActionPress("forward"); await Frames(30); Input.ActionRelease("forward");
             bool along = IsInstanceValid(prop) && Hands.Held == prop && prop.GlobalPosition.DistanceTo(_player.GlobalPosition + Vector3.Up) < 1.6f;
             await Frames(20);
@@ -82,7 +82,7 @@ public partial class PropTest : Node
         await Set();
         var cabinet = Prop.Spawn(_scene, PropKind.Cabinet, Open + new Vector3(0f, 0f, -1f));
         await Frames(10);
-        await Press("attack", 20);
+        await Press("interact", 20);
         Check("A cabinet stays where it is", Hands.Held == null && Hands.Near == null, Hands.AttackText);
         cabinet.QueueFree();
         // A class draws its weapons with the same buttons
@@ -91,10 +91,7 @@ public partial class PropTest : Node
         var chair = Prop.Spawn(_scene, PropKind.Chair, Open + new Vector3(0.3f, 0f, -0.9f));
         await Frames(10);
         _player.Motor.CancelAll();
-        Input.ActionPress("attack"); Input.ActionPress(_player.Classes.Kit.Actions.First(a => a.Slot == PadSlot.RT).Name);
-        await Frames(1);
-        Input.ActionRelease("attack"); Input.ActionRelease(_player.Classes.Kit.Actions.First(a => a.Slot == PadSlot.RT).Name);
-        await Frames(25);
+        await Press("interact", 25);
         bool took = Hands.Held == chair && !_player.Classes.InCombat;
         await Press("attack", 40);
         Check("With a class, a prop comes before its weapons", took && !_player.Classes.InCombat && _foe.Combatant.Health < _foe.Combatant.MaxHealth, $"took {took}, {_foe.Combatant.MaxHealth - _foe.Combatant.Health:0} damage");

@@ -62,18 +62,12 @@ public partial class TestYardTest : Node
 
     private void Books()
     {
-        const string page = "The deep floors breathe slowly and the torches remember every hand that carried them down";
-        string glyphs = BookMask.Mask(page, intellect: 4, difficulty: 12);    // offset -8
-        string keywords = BookMask.Mask(page, intellect: 8, difficulty: 12);  // offset -4
-        string full = BookMask.Mask(page, intellect: 12, difficulty: 12);     // offset 0
-        string annotated = BookMask.Mask(page, intellect: 18, difficulty: 12);// offset +6
-        int Readable(string s) => s.Split(' ').Count(w => w.All(char.IsLetter) && w.Length > 2);
-        Check("Masking readable words monotonic", Readable(glyphs) < Readable(keywords) &&
-            Readable(keywords) < Readable(full) && Readable(full) <= Readable(annotated),
-            $"{Readable(glyphs)} < {Readable(keywords)} < {Readable(full)} <= {Readable(annotated)}");
-        Check("Full text at offset 0", full.Contains("torches remember"), "");
-        Check("Annotated at +6", annotated.Length > full.Length, "");
-        Check("Masking deterministic", BookMask.Mask(page, 8, 12) == keywords, "same stats, same page");
+        foreach (var book in Library.Books)
+        {
+            Check($"{book.Title}: every language has its words", !Vocabulary.Unsayable(book.Body).Any(), string.Join(", ", Vocabulary.Unsayable(book.Body)));
+            var none = Library.Page(book, _ => false); var all = Library.Page(book, _ => true);
+            Check($"{book.Title}: in its own language, in English once learned", none.Known == 0 && none.Pieces.Count(p => p.Foreign) > 10 && all.Known == all.Count && !all.Pieces.Any(p => p.Foreign), $"{none.Plain[..40]}");
+        }
         Check("Insight gated by Wisdom", !BookMask.InsightVisible(wisdom: 4, difficulty: 12) &&
             BookMask.InsightVisible(wisdom: 12, difficulty: 12), "");
     }
@@ -168,6 +162,21 @@ public partial class TestYardTest : Node
         Check("Dial clamps at 1", stats.Strength == 1, $"Str {stats.Strength}");
         stats.Strength = before;
         yard.Dial.Refresh();
+
+        // A book: X opens it, as the Fighter and with no class, and B closes it. RT does neither
+        foreach (string name in new[] { "None", "Fighter", "Boxer" })
+        {
+            _player.UseClass(name);
+            _player.GlobalPosition = yard.Library.BookGlobal(1) + new Vector3(0f, 0.1f, -1.4f); _player.Rotation = new(0f, Mathf.Pi, 0f); _player.Velocity = Vector3.Zero;
+            await Frames(30);
+            async Task Tap(JoyButton b) { Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = true }); await Frames(3); Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = false }); await Frames(3); }
+            Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = 1f }); await Frames(3); Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = 0f }); await Frames(40);
+            bool byTrigger = yard.Library.IsOpen;
+            await Tap(JoyButton.X); bool byX = yard.Library.IsOpen;
+            await Tap(JoyButton.B);
+            Check($"{name}: X opens a book, B closes it, RT does nothing to it", !byTrigger && byX && !yard.Library.IsOpen && !_player.Reading, $"{byTrigger} {byX} {yard.Library.IsOpen}");
+        }
+        _player.UseClass("None");
 
         // New stations behave: Cha 8 taunt yields Sella's neighbour at 15%, not Bram at 50%
         int chaBefore = stats.Charisma, wilBefore = stats.Willpower;

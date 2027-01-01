@@ -32,6 +32,11 @@ public partial class CameraShot : CanvasLayer
         return shot;
     }
 
+    // Follows something: asked every step where the camera is and what it looks at, for the seconds gone. Lasts till End, or a press of any of the buttons
+    public static CameraShot Follow(DemoPlayer player, Node host, Func<float, (Vector3 From, Vector3 Look)> live, Action then)
+        => Start(new CameraShot { _live = live }, player, host, float.MaxValue, then, []);
+    private Func<float, (Vector3 From, Vector3 Look)> _live;
+
     private static CameraShot Start(CameraShot shot, DemoPlayer player, Node host, float seconds, Action then, (Vector3, Vector3)[] marks)
     {
         (shot.Name, shot.Layer, shot._player, shot._seconds, shot._then, shot._marks) = ("CameraShot", 15, player, seconds, then, marks);
@@ -81,6 +86,14 @@ public partial class CameraShot : CanvasLayer
 
     private void Film(float t)
     {
+        if (_live != null)
+        {
+            var (from, look) = _live(_gone);
+            _camera.LookAtFromPosition(from, look);
+            float dark = 0.11f * Mathf.SmoothStep(0f, 0.35f, _gone);
+            (_bars[0].AnchorBottom, _bars[1].AnchorTop) = (dark, 1f - dark);
+            return;
+        }
         var own = _player.Camera.Camera;
         if (EndsOnPlayer)
         {

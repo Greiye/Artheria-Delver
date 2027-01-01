@@ -3,11 +3,17 @@ using SteamPower;
 
 namespace SteamWagon;
 
-// Numbers of a wagon. SI: kilograms, metres, newtons. The wheels' places come from the wagon.
+// Numbers of a wagon. SI: kilograms, metres, newtons. Lengths are from its origin.
 public sealed record WagonTuning
 {
     public BoilerTuning Boiler { get; init; } = new();
     public EngineTuning Engine { get; init; } = new();
+
+    public float AxleAt { get; init; } = 1.7f;                          // in front of the origin and behind it
+    public float TrackFront { get; init; } = 0.78f;                     // a wheel's middle from the middle line
+    public float TrackRear { get; init; } = 0.8f;
+    public float Nose { get; init; } = 2.8f;                            // how far it reaches in front
+    public float Width { get; init; } = 1.7f;
 
     public float Mass { get; init; } = 4200f;
     public float MassHeight { get; init; } = 0.95f;
@@ -32,6 +38,7 @@ public sealed record WagonTuning
     public float Rolls { get; init; } = 0.022f;                         // rolling resistance, share of the load
 
     public float Chain { get; init; } = 2f;                             // turns of the crank to one of the wheels
+    public float FrontDrive { get; init; }                              // share of the pull on the front wheels
     public float DiffLock { get; init; } = 0.5f;
     public float BrakeTorque { get; init; } = 14000f;                   // all four, Nm
     public float FrontBrakes { get; init; } = 0.45f;

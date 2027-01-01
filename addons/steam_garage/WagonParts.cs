@@ -32,7 +32,7 @@ public static class WagonParts
     {
         ["chimney"] = (0.05f, "heat from the fire"), ["smokebox"] = (0.05f, "heat from the fire"), ["tubes"] = (0.15f, "heat from the fire"), ["grate"] = (0.15f, "heat from the fire"),
         ["valves"] = (0.1f, "pull"), ["piston_l"] = (0.15f, "pull on its side"), ["piston_r"] = (0.15f, "pull on its side"), ["engine"] = (0.1f, "pull"), ["crank"] = (0.03f, "pull"), ["chain"] = (0.03f, "pull"),
-        ["pump"] = (0.4f, "water a second"), ["tank"] = (0.5f, "water carried"), ["steering"] = (0.3f, "turning speed"), ["wheel"] = (0.1f, "grip"), ["brake"] = (0.3f, "braking"),
+        ["pump"] = (0.4f, "water a second"), ["tank"] = (0.5f, "water carried"), ["steering"] = (0.3f, "turning speed"), ["gears"] = (0.05f, "pull"), ["springs"] = (0.25f, "damping"), ["lights"] = (0.6f, "light"), ["winch"] = (0.5f, "pull on the rope"), ["wheel"] = (0.1f, "grip"), ["brake"] = (0.3f, "braking"),
     };
     private static (float By, string What) GainOf(string id) => Gains.TryGetValue(id.StartsWith("wheel_") ? "wheel" : id.StartsWith("brake_") ? "brake" : id, out var gain) ? gain : default;
     public static float Gain(string id, int tier) => 1f + GainOf(id).By * PartTier.All[tier].Better;
@@ -94,7 +94,7 @@ public static class WagonParts
 public partial class WagonInsides : Node3D
 {
     public Dictionary<string, List<MeshInstance3D>> Parts { get; } = new();
-    public MeshInstance3D Water { get; private set; }
+    public MeshInstance3D Water { get; protected set; }
     private const float Drum = 0.345f, From = -2.06f, To = -0.84f, Middle = 1.27f, ValveThrow = 0.05f;
     private static readonly Vector3 ValveAt = new(0.15f, 1.72f, -1.76f);
     private readonly MeshInstance3D[] _valves = new MeshInstance3D[2];
@@ -119,13 +119,20 @@ public partial class WagonInsides : Node3D
         for (int i = 0; i < 2; i++) _valves[i] = Put("valves", "valve", this, ValveAt with { X = i == 0 ? -ValveAt.X : ValveAt.X });
         var model = GetParent<WagonModel>();
         for (int i = 0; i < 4; i++) Put($"brake_{WagonParts.Ends[i]}", "brake", model.Wheel(i).Node, new(i % 2 == 0 ? 0.17f : -0.17f, 0f, 0f));
-        AddChild(Water = new MeshInstance3D { Name = "Water", Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new StandardMaterial3D { AlbedoColor = new(0.2f, 0.55f, 0.8f, 0.3f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Disabled } });
+        MakeWater();
     }
 
-    public void Show(Wagon wagon)
+    protected void MakeWater() => AddChild(Water = new MeshInstance3D { Name = "Water", Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new StandardMaterial3D { AlbedoColor = new(0.2f, 0.55f, 0.8f, 0.3f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Disabled } });
+
+    public virtual void Show(Wagon wagon)
     {
         // A quarter turn ahead of its piston
         for (int i = 0; i < 2; i++) _valves[i].Position = _valves[i].Position with { Z = ValveAt.Z + ValveThrow * Mathf.Sin(-wagon.Engine.Turned + (i == 0 ? 0f : Mathf.Pi * 0.5f) + Mathf.Pi * 0.5f) };
+        Fill(wagon);
+    }
+
+    protected void Fill(Wagon wagon)
+    {
         float level = Mathf.Snapped(Mathf.Clamp(wagon.Boiler.Level, 0f, 1f) * 0.86f, 0.01f);
         if (level == _level) return;
         Water.Mesh = level < 0.02f ? null : Filled(_level = level);

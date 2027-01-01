@@ -6,6 +6,7 @@ Start menu, Works In Progress. 256 x 256 m in 16 cells, nothing generated: every
 | --- | --- |
 | The cells | `cells/cell_<x>_<z>.tscn`, 64 m each, x east, z south. Edit them in Godot |
 | Their stand-ins | `far/`, made from the cells: `godot --headless --path . -s tools/open_world/far_meshes.gd` after changing one |
+| Their shadows | `shadows/`, one mesh for each quarter of a cell, made from the cells: `godot --headless --path . -s tools/open_world/shadow_meshes.gd` after changing one |
 | People's paths and spots | `town.tscn`: `TownWay` corners with the names they lead to, `TownSpot` places with what is done there and in which segments |
 | The dusk woods | cell 0,0 and `forest/`, with `Forest.cs` for its sky, beams and lookouts |
 | Beyond the edge | `surround.tscn` |

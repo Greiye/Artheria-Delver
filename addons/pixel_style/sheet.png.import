@@ -2,22 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cf86gu363hlru"
-path.s3tc="res://.godot/imported/jeep_color.jpg-8264b011ee27bcbb1657d9637749a755.s3tc.ctex"
-path.etc2="res://.godot/imported/jeep_color.jpg-8264b011ee27bcbb1657d9637749a755.etc2.ctex"
+uid="uid://b1ka1fhq7kgat"
+path="res://.godot/imported/sheet.png-7d59f28e6662b902629412313e774d32.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://addons/steam_jeep/models/jeep_color.jpg"
-dest_files=["res://.godot/imported/jeep_color.jpg-8264b011ee27bcbb1657d9637749a755.s3tc.ctex", "res://.godot/imported/jeep_color.jpg-8264b011ee27bcbb1657d9637749a755.etc2.ctex"]
+source_file="res://addons/pixel_style/sheet.png"
+dest_files=["res://.godot/imported/sheet.png-7d59f28e6662b902629412313e774d32.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

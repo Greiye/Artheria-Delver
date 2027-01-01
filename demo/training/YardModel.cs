@@ -41,7 +41,7 @@ public static class YardModel
 
     private static Material MadeOf(string stuff)
     {
-        if (stuff is "wood" or "metal" or "leather") return WeaponModels.MadeOf(stuff);
+        if (stuff is "wood" or "metal" or "leather" or "nine") return WeaponModels.Paint(stuff);
         if (stuff == "stone") return Stone;
         if (Stuffs.TryGetValue(stuff, out var made)) return made;
         StandardMaterial3D paint;

@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { measure, shade, stored } from './nine_slice.mjs';
 
 const MARMOR = process.env.MARMOR?.split(' ') ?? ['npx', '-y', 'marmor-3d@0.8.0'];
 const WEAPONS = '../addons/parkour_weapons/models/', YARD = '../demo/training/models/',
@@ -18,6 +19,9 @@ const MADE_OF = { steel: 'metal', iron: 'metal', plate: 'metal', dark: 'metal', 
   rubber: 'leather', coal: 'leather', ember: 'ember', lamp: 'lamp', lamp_back: 'lamp_back', stone: 'stone', straw: 'straw', plaster: 'plaster', shingle: 'shingle' };
 const BRIGHTER = 1 / 0.8;  // the textures average 0.8 of white
 const TILES = 4;           // a metre, 64 texels each
+
+// The pixel look with rims (tools/nine_slice.mjs): one surface for all but what glows, drawn by addons/pixel_style. The others follow once Mike likes it
+const NINE = { longsword: { px: 80, rim: 1 }, barrel: { px: 40, rim: 3 }, 'timber-tower': { px: 20, rim: 4 } };
 
 // Group: the parts in it. A part in no group goes to the first.
 const GROUPS = {
@@ -70,16 +74,19 @@ function convert(name, groups) {
     const group = Object.keys(groups).find(k => groups[k].test(node.name));
     if (!group) throw new Error(`${name}: ${node.name} is in no group`);
     for (const p of g.meshes[node.mesh].primitives) {
-      const paint = g.materials[p.material], kind = MADE_OF[paint.name] ?? 'metal', pos = read(p.attributes.POSITION), nor = read(p.attributes.NORMAL), idx = read(p.indices);
-      const s = (out[group] ??= {})[kind] ??= { pos: [], nor: [], uv: [], col: [], idx: [], seen: new Map() };
-      for (const i of idx) {
-        const q = node.rotation ?? [0, 0, 0, 1], at = add(spin([...pos.slice(i * 3, i * 3 + 3)], q), node.translation ?? [0, 0, 0]), way = spin([...nor.slice(i * 3, i * 3 + 3)], q);
-        const key = [...at, ...way, paint.name].map(v => v.toFixed?.(4) ?? v).join();
+      const paint = g.materials[p.material], stuff = MADE_OF[paint.name] ?? 'metal', pos = read(p.attributes.POSITION), nor = read(p.attributes.NORMAL), idx = [...read(p.indices)];
+      const nine = NINE[name] && !/ember|lamp/.test(stuff), kind = nine ? 'nine' : stuff, q = node.rotation ?? [0, 0, 0, 1], spot = i => add(spin([...pos.slice(i * 3, i * 3 + 3)], q), node.translation ?? [0, 0, 0]);
+      const s = (out[group] ??= {})[kind] ??= { pos: [], nor: [], uv: [], uv2: [], rim: [], col: [], idx: [], seen: new Map() };
+      const faces = nine && measure(idx.flatMap((_, k) => k % 3 ? [] : [idx.slice(k, k + 3).map(spot)]), { mat: paint.name, ...NINE[name] }).flat();
+      for (const [k, i] of idx.entries()) {
+        const at = spot(i), way = spin([...nor.slice(i * 3, i * 3 + 3)], q), face = faces && faces[k];
+        const key = [...at, ...way, paint.name, ...(face ? [...face.uv, ...face.uv2, ...face.rim] : [])].map(v => v.toFixed?.(4) ?? v).join();
         if (!s.seen.has(key)) {
           s.seen.set(key, s.seen.size);
           const grain = Math.abs(way[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], u = unit(cross(grain, way)), v = cross(way, u);
-          s.pos.push(...at); s.nor.push(...way); s.uv.push(dot(at, u) * TILES, dot(at, v) * TILES);
-          s.col.push(...paint.pbrMetallicRoughness.baseColorFactor.slice(0, 3).map(c => Math.min(1, c * BRIGHTER)));
+          s.pos.push(...at); s.nor.push(...way); s.uv.push(...(face ? face.uv : [dot(at, u) * TILES, dot(at, v) * TILES]));
+          if (face) { s.uv2.push(...face.uv2); s.rim.push(...face.rim); }
+          s.col.push(...paint.pbrMetallicRoughness.baseColorFactor.slice(0, 3).map(c => face ? c * shade(paint.name) : Math.min(1, c * BRIGHTER)));
         }
         s.idx.push(s.seen.get(key));
       }
@@ -94,7 +101,7 @@ function convert(name, groups) {
   const f = a => new Float32Array(a), names = Object.keys(out), ends = (a, pick) => [0, 1, 2].map(k => pick(...a.filter((_, i) => i % 3 === k)));
   const meshes = names.map(k => ({ name: k, primitives: Object.entries(out[k]).map(([kind, s]) => {
     tris += s.idx.length / 3; const pos = f(s.pos.map((v, i) => v - (pivots[k]?.[i % 3] ?? 0)));
-    return { material: kinds.indexOf(kind), attributes: { POSITION: put(pos, 'VEC3', 5126, 34962, { min: ends([...pos], Math.min), max: ends([...pos], Math.max) }), NORMAL: put(f(s.nor), 'VEC3', 5126, 34962), TEXCOORD_0: put(f(s.uv), 'VEC2', 5126, 34962), COLOR_0: put(f(s.col), 'VEC3', 5126, 34962) }, indices: put(new Uint16Array(s.idx), 'SCALAR', 5123, 34963) };
+    return { material: kinds.indexOf(kind), attributes: { POSITION: put(pos, 'VEC3', 5126, 34962, { min: ends([...pos], Math.min), max: ends([...pos], Math.max) }), NORMAL: put(f(s.nor), 'VEC3', 5126, 34962), TEXCOORD_0: put(f(s.uv), 'VEC2', 5126, 34962), COLOR_0: put(f(s.col), 'VEC3', 5126, 34962), ...stored(s, put) }, indices: put(new Uint16Array(s.idx), 'SCALAR', 5123, 34963) };
   }) }));
   let json = Buffer.from(JSON.stringify({
     asset: { version: '2.0', generator: 'gen_weapon_models.mjs' }, scene: 0, scenes: [{ nodes: names.map((_, i) => i) }], nodes: names.map((k, i) => ({ mesh: i, name: k, translation: pivots[k] })),

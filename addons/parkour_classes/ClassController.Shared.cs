@@ -43,7 +43,12 @@ public partial class ClassController
     private void TickShared(float dt, Vector3 wishDir)
     {
         TickItems(dt);
-        if (!Shares || !InCombat) { (_hopHeld, _strikeWaits, _lent) = (-1f, 0f, false); return; }
+        if (!Shares || !InCombat)
+        {
+            (_strikeWaits, _lent) = (0f, false);
+            if (LooseFeet) TickFeet(dt, wishDir); else _hopHeld = -1f;
+            return;
+        }
         LendSword();
         LockToSteer();
         TickFeet(dt, wishDir);
@@ -84,7 +89,9 @@ public partial class ClassController
 
     // --- RB
 
-    public bool FeetTake => Shares && KitHasButtons && !Kit.TakesOver(PadSlot.RB);
+    public bool FeetTake => LooseFeet || (Shares && KitHasButtons && !Kit.TakesOver(PadSlot.RB));
+    // Weapons away it ducks and charges a jump all the same, for those to whom the pad's button is no flip. On the keyboard that key crouches
+    private bool LooseFeet => OnlyTrained && !Trained && !InCombat && Shares && !OnKeys && !Kit.NonCombat && Upright;
     public float HopCharge => _hopHeld <= TapFor ? 0f : Mathf.Clamp((_hopHeld - TapFor) / (FullAfter - TapFor), 0f, 1f);
     public const string HopText = "Duck. Hold: charge a jump";
 
@@ -95,7 +102,7 @@ public partial class ClassController
         bool still = StickPush < StillBelow || wishDir.LengthSquared() < 0.01f;
         if (Input.IsActionJustPressed(button) && !Muted(PadSlot.RB))
         {
-            if (!still) { _hopHeld = -1f; Kit.StepAside(wishDir); return; }
+            if (!still) { _hopHeld = -1f; if (InCombat) Kit.StepAside(wishDir); return; }
             _hopHeld = 0f;
         }
         if (_hopHeld < 0f) return;
@@ -111,7 +118,7 @@ public partial class ClassController
     public bool TakeHop(out float speed)
     {
         speed = Mathf.Lerp(1f, PowerJumpMost, Mathf.Max(_hopPower, 0f));
-        bool now = _hopPower >= 0f && InCombat && Self.Body.IsOnFloor();
+        bool now = _hopPower >= 0f && (InCombat || LooseFeet) && Self.Body.IsOnFloor();
         _hopPower = -1f;
         return now;
     }

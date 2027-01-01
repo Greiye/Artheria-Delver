@@ -19,7 +19,7 @@ public partial class DemoPlayer
         InputMap.ActionAddEvent(ReloadAction, new InputEventJoypadButton { ButtonIndex = JoyButton.B, Device = -1 });
     }
 
-    private bool GunOut => Weapons.Current == Weapon.Pistol && Classes.Kit == null;
+    private bool GunOut => Weapons.Current == Weapon.Pistol && (Classes.Kit == null || Classes.HasBelt);
 
     // A tap reloads, and holding it looks how full the magazine is
     private void ReadReload(float dt)

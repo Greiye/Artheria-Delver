@@ -3346,7 +3346,7 @@ public partial class ParkourSmokeTest : Node
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Start, Pressed = true });
         await Frames(32);
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Start, Pressed = false });
-        await Frames(2);
+        await Frames(4);
     }
 
     private async Task Button(JoyButton button)

@@ -29,7 +29,6 @@ public partial class StartMenu : Control
             GoTo(map, TestStations.All[0].Title);
             player.Task = "Take a weapon from the racks on your left, and press the red buttons to call enemies. The pause menu's map goes everywhere else.";
         }),
-        new("tutorial", "Tutorial", "Eight short lessons: moving, the three modes, climbing, fighting and weapons.", Map, map => { Crafted(map); map.AddChild(new Tutorial { Name = "Tutorial", Player = map.GetNode<DemoPlayer>("Player") }); }),
         new("random", RandomCourse.Title, "Every obstacle once, in a new order each time, run as the Parkour class.", Map, map => { Crafted(map); map.GetNode<RandomCourse>("RandomCourse").Go(GD.Randi() % 10000); }),
         new("open-world", "Open World Test", "Work in progress: a town, a river and a cliff without a loading screen. A horse, a rowboat, a ferry, tents to camp in and a paper journal to draw in.", Map, map => { Crafted(map); OpenWorld.Open(map.GetNode<DemoPlayer>("Player")); }),
         new("sunken-temple", SunkenTemple.Title, "Work in progress: swim and dive through a flooded temple. A mermaid shows the way, others live in the hall, and one stretch belongs to a shark.", Map, map => { Crafted(map); SunkenTemple.Open(map.GetNode<DemoPlayer>("Player")); }),
@@ -50,6 +49,13 @@ public partial class StartMenu : Control
         Place("speakers", "Speakers' ring", "Seven peoples, seven languages. Talk to them, and choose how many of their words you know.", "Speakers' ring"),
     ];
 
+    // One for everybody's moves, parkour, climbing and weapons, and one for each class that fights
+    public static readonly Module[] Lessons = [.. Tutorial.All.Select(c => new Module("tutorial-" + c.Id, c.Title, c.Blurb, Map, map =>
+    {
+        Crafted(map);
+        map.AddChild(new Tutorial { Name = "Tutorial", Player = map.GetNode<DemoPlayer>("Player"), Teaches = c.Id });
+    }))];
+
     public static WeaponFamiliarity Practice { get; private set; }     // kept from one module to the next. Null when a scene is run by itself
     public static string ArenaClass = "Fighter";
     public static string InHand;        // the crafted weapon to arrive at the range with
@@ -65,7 +71,9 @@ public partial class StartMenu : Control
         if (part > 1) DelveIntro.Equip(player, DelveIntro.WareNamed(Ware));
         Chapter1.Open(player, part);
     });
-    public static string PageFor(Module module) => InCampaign(module) ? "Chapter 1" : "Works In Progress";
+    public static string PageFor(Module module) => InCampaign(module) ? "Chapter 1" : !module.Id.StartsWith("tutorial-") ? "Works In Progress"
+        : Tutorial.ClassCourses.FirstOrDefault(t => t.Classes.Any(c => "tutorial-" + c.Id == module.Id)).Type is { } type ? LessonsPage + ": " + type : LessonsPage;
+    public const string LessonsPage = "Tutorials";
     private static bool InCampaign(Module module) => module.Id.StartsWith("chapter1");
 
     // A module only starts when the systems it stands on are on in this run.
@@ -110,7 +118,7 @@ public partial class StartMenu : Control
     }
 
     public static void Go(SceneTree tree, string id) => Go(tree, Found(id));
-    private static Module Found(string id) => Array.Find([.. Modules, .. Doors], m => m.Id == Known(id));
+    private static Module Found(string id) => Array.Find([.. Modules, .. Doors, .. Lessons], m => m.Id == Known(id));
 
     public static void Go(SceneTree tree, Module module)
     {
@@ -152,7 +160,7 @@ public partial class StartMenu : Control
     }
 
     // What the chapter was called before it had parts
-    private static string Known(string id) => id is "chapter1" or "chapter1-delve" ? "chapter1-part1" : id;
+    private static string Known(string id) => id is "chapter1" or "chapter1-delve" ? "chapter1-part1" : id == "tutorial" ? "tutorial-moving" : id;
 
     private void Lay()
     {
@@ -185,6 +193,15 @@ public partial class StartMenu : Control
             var button = Entry(module.Title, module.Blurb, module.Id);
             button.Pressed += () => Pick(module);
             PageOf(PageFor(module)).AddChild(button);
+            if (module.Id == Training) Leads("Works In Progress", LessonsPage, "Tutorials", "Short lessons: moving, parkour, climbing, weapons, and one for each class.", LessonsPage);
+        }
+        foreach (var lesson in Lessons)
+        {
+            string page = PageFor(lesson);
+            if (!_pages.ContainsKey(page) && page != LessonsPage) Leads(LessonsPage, page[(LessonsPage.Length + 2)..], page.Replace(" ", "").Replace(":", ""), "A lesson for each class of these.", page);
+            var button = Entry(lesson.Title, lesson.Blurb, lesson.Id);
+            button.Pressed += () => Pick(lesson);
+            PageOf(page).AddChild(button);
         }
         foreach (var ware in DelveIntro.Wares)
         {
@@ -249,7 +266,7 @@ public partial class StartMenu : Control
     private VBoxContainer PageOf(string name)
     {
         if (_pages.TryGetValue(name, out var page)) return page;
-        page = new VBoxContainer { Name = name.Replace(" ", "") + "Page", Visible = false };
+        page = new VBoxContainer { Name = name.Replace(" ", "").Replace(":", "") + "Page", Visible = false };
         page.AddThemeConstantOverride("separation", 4);
         _list.AddChild(page);
         return _pages[name] = page;

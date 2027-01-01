@@ -17,6 +17,7 @@ public partial class ClassController
     public bool SkillsOnLB => Fighting && Shares && KitHasButtons && !BladeHeld && !ContextTakes && Sword.Other == null && !Kit.TakesOver(PadSlot.LB);
     public bool ChoosingSkill => _skillHeld >= HoldForSkills;
     public int SkillPicked { get; set; }                            // the host's wheel sets it
+    public event System.Action<FightMove> SkillUsed;
     public FightMove LastSkill => _lastSkill ?? Skills.FirstOrDefault();
 
     // The four that were put first, then whatever else the class has. None that is a blow just now
@@ -71,6 +72,7 @@ public partial class ClassController
         if (_sent[(int)PadSlot.LB] is { } before) { _sent[(int)PadSlot.LB] = null; LetGoOf(before); }
         _skillFor = TimeFor(move);
         Send(PadSlot.LB, move);
+        SkillUsed?.Invoke(move);
     }
     private float TimeFor(FightMove move) => SkillText(move).Contains("hold", System.StringComparison.OrdinalIgnoreCase) ? KeepFor : PressFor;
 }

@@ -1026,7 +1026,7 @@ public partial class PauseMenu : CanvasLayer
 
         var text = new StringBuilder("[table=3]");
         string group = "";
-        foreach (var move in MoveList.All.Append(SlowMove).Where(m => MoveList.Included(m, motor)).Concat(Player.Classes.Kit == null ? ParkourWeapons.ParkourWeapons.Moves : []))
+        foreach (var move in MoveList.All.Append(SlowMove).Where(m => MoveList.Included(m, motor)).Concat(Player.Classes.Kit == null || Player.Classes.HasBelt ? ParkourWeapons.ParkourWeapons.Moves : []))
         {
             if (move.Group != group)
             {

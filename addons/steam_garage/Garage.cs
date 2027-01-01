@@ -86,6 +86,7 @@ public partial class Garage : Node3D
         _camera.MakeCurrent();
         _camera.GetNode<OmniLight3D>("Lamp").Visible = true;
         PlaceCamera(1f);
+        _panel.List(Parts);
         _panel.Visible = true;
         _panel.Refresh();
         Opened?.Invoke();
@@ -99,7 +100,7 @@ public partial class Garage : Node3D
         bool there = IsInstanceValid(Wagon) && Wagon.IsInsideTree();
         if (there && Parts.WhyNoRoll is { Count: > 0 } missing)
         {
-            if (!force) { _panel.Say($"Fit these before you leave: {Names(missing)}"); return false; }
+            if (!force) { _panel.Say($"Fit these before you leave: {Parts.Names(missing)}"); return false; }
             StopWork(true);
             foreach (string id in Parts.FittingPlan(missing.Contains)) Parts.Fit(id);
         }
@@ -128,8 +129,6 @@ public partial class Garage : Node3D
 
     public override void _ExitTree() => Close(true);
 
-    public static string Names(IEnumerable<string> ids) => string.Join(", ", ids.Select(id => WagonParts.All[id].Label.ToLower()));
-
     // ---------- work ----------
     public void Select(string id)
     {
@@ -149,7 +148,7 @@ public partial class Garage : Node3D
     // The next part down the list, or up it
     public void Step(int by)
     {
-        var ids = WagonParts.All.Keys.ToList();
+        var ids = Parts.All.Keys.ToList();
         int at = Selected == null ? by > 0 ? -1 : 0 : ids.IndexOf(Selected);
         Select(ids[Mathf.PosMod(at + by, ids.Count)]);
     }
@@ -160,8 +159,8 @@ public partial class Garage : Node3D
     public bool PutOn(string id)
     {
         StopWork();
-        if (Parts.BlocksFitting(id) is { Count: > 0 } blocked) _panel.Say($"Take off first: {Names(blocked)}");
-        else if (Parts.MissingMounts(id) is { Count: > 0 } needed) _panel.Say($"Fit first: {Names(needed)}");
+        if (Parts.BlocksFitting(id) is { Count: > 0 } blocked) _panel.Say($"Take off first: {Parts.Names(blocked)}");
+        else if (Parts.MissingMounts(id) is { Count: > 0 } needed) _panel.Say($"Fit first: {Parts.Names(needed)}");
         else _jobs.Add((id, true));
         _panel.Refresh();
         return _jobs.Count > 0;
@@ -170,7 +169,7 @@ public partial class Garage : Node3D
     public void PutAllOn() { StopWork(); foreach (string id in Parts.FittingPlan()) _jobs.Add((id, true)); _panel.Refresh(); }
 
     public bool IsWorking => _jobs.Count > 0;
-    public (string Id, bool Fits, int Left, float Share) Work => IsWorking ? (_jobs[0].Id, _jobs[0].Fits, _jobs.Count, _bolted / WagonParts.All[_jobs[0].Id].Bolts) : default;
+    public (string Id, bool Fits, int Left, float Share) Work => IsWorking ? (_jobs[0].Id, _jobs[0].Fits, _jobs.Count, _bolted / Parts.All[_jobs[0].Id].Bolts) : default;
 
     // Half turned bolts go back. A part on its way arrives, unless there is no time for it
     public void StopWork(bool now = false)
@@ -191,7 +190,7 @@ public partial class Garage : Node3D
         if (_holding || Selected == null || IsWorking) return;
         _holding = true;
         if (!Parts.Fitted(Selected)) _fromHold = PutOn(Selected);
-        else if (Parts.BlocksRemoval(Selected) is { Count: > 0 } blocked) _panel.Say($"Take off first: {Names(blocked)}");
+        else if (Parts.BlocksRemoval(Selected) is { Count: > 0 } blocked) _panel.Say($"Take off first: {Parts.Names(blocked)}");
         else { TakeOff(Selected); _fromHold = true; }
     }
 
@@ -243,7 +242,7 @@ public partial class Garage : Node3D
     {
         if (!IsWorking) return;
         var (id, fits) = _jobs[0];
-        var info = WagonParts.All[id];
+        var info = Parts.All[id];
         // Wheels and what drops out from below need it up in the air
         if (info.NeededToRoll && id != "steering" || info.Out.Y < 0f) { if (!Lifted) Lift(true); if (_height < LiftHeight) return; }
         if (_sliding != null || (fits && Xray.Handling != id)) { SlideOn(id, fits, dt); return; }
@@ -300,14 +299,14 @@ public partial class Garage : Node3D
     // In the wagon's own space. Sideways is away from its middle
     private Vector3 WayOut(string id)
     {
-        Vector3 way = WagonParts.All[id].Out;
+        Vector3 way = Parts.All[id].Out;
         return way.X == 0f ? way : way * (Parts.Middle(id).X < 0f ? -1f : 1f);
     }
 
     // Bolts in a ring on the face the part comes away from, each turned out in its time
     private void ShowBolts(string id, float out_)
     {
-        int count = id == null ? 0 : WagonParts.All[id].Bolts;
+        int count = id == null ? 0 : Parts.All[id].Bolts;
         while (_bolts.Count > count) { _bolts[^1].QueueFree(); _bolts.RemoveAt(_bolts.Count - 1); }
         if (count == 0) return;
         Vector3 way = WayOut(id), middle = Parts.Middle(id), across = Mathf.Abs(way.Y) > 0.5f ? Vector3.Right : Vector3.Up, along = way.Cross(across);
@@ -333,7 +332,7 @@ public partial class Garage : Node3D
     private void MoveLift(float dt)
     {
         float goal = Lifted ? LiftHeight : 0f;
-        if (!Lifted && _height > 0f && Parts.WhyNoRoll.Count > 0) { Lifted = true; _panel.Say($"Fit these before it comes down: {Names(Parts.WhyNoRoll)}"); _panel.Refresh(); return; }
+        if (!Lifted && _height > 0f && Parts.WhyNoRoll.Count > 0) { Lifted = true; _panel.Say($"Fit these before it comes down: {Parts.Names(Parts.WhyNoRoll)}"); _panel.Refresh(); return; }
         if (_height == goal) return;
         _height = Mathf.MoveToward(_height, goal, dt * 0.9f);
         Wagon.GlobalTransform = _home.Translated(Vector3.Up * _height);

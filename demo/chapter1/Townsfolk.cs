@@ -22,6 +22,7 @@ public partial class Townsfolk : Node3D
 
     private static PackedScene _soldier;
     private AnimationPlayer _anim;
+    private StaticBody3D _body;
     private Vector3 _from;
     private float _pace, _pause;
     private bool _back;
@@ -48,7 +49,7 @@ public partial class Townsfolk : Node3D
         AddChild(new SparseAnimation { Player = _anim, Body = this });
         if (To != null) return;
         // Somebody to bump into. In a crowd that is not a wall: enemies and the camera see past it
-        var body = new StaticBody3D { CollisionLayer = Town ? ParkourClasses.Combatant.FighterLayer : 1u };
+        var body = _body = new StaticBody3D { CollisionLayer = Town ? ParkourClasses.Combatant.FighterLayer : 1u };
         body.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = 1.8f * Size }, Position = Vector3.Up * 0.9f * Size });
         AddChild(body);
     }
@@ -58,13 +59,13 @@ public partial class Townsfolk : Node3D
     {
         Skin skin = null;
         foreach (var node in skeleton.GetChildren()) if (node is MeshInstance3D piece) { skin ??= piece.Skin; piece.Free(); }
-        var body = new MeshInstance3D { Name = "Townsfolk", Mesh = _body ??= GD.Load<Mesh>("res://demo/town/townsfolk.res"), Skin = skin, MaterialOverride = _clothes ??= GD.Load<Material>("res://demo/town/townsfolk.tres"), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        var body = new MeshInstance3D { Name = "Townsfolk", Mesh = _figure ??= GD.Load<Mesh>("res://demo/town/townsfolk.res"), Skin = skin, MaterialOverride = _clothes ??= GD.Load<Material>("res://demo/town/townsfolk.tres"), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         skeleton.AddChild(body);
         body.Skeleton = "..";
         body.SetInstanceShaderParameter("shirt", Shirt);
         body.SetInstanceShaderParameter("breeches", Pants);
     }
-    private static Mesh _body;
+    private static Mesh _figure;
     private static Material _clothes;
 
     public Vector3 Ground => Town ? GlobalPosition with { Y = Place.Y } : GlobalPosition;

@@ -684,6 +684,36 @@
 		"speed": 0.9,
 		"text": "You broke my boys."
 	},
+	"dealer/3399726ad5f3.ogg": {
+		"voice": "bm_lewis",
+		"speed": 1.05,
+		"text": "Lean early, brake earlier. And hold on to your hat."
+	},
+	"dealer/421b168af8c3.ogg": {
+		"voice": "bm_lewis",
+		"speed": 1.05,
+		"text": "Look all you like. The door opens when you've made up your mind."
+	},
+	"dealer/99c32c897d16.ogg": {
+		"voice": "bm_lewis",
+		"speed": 1.05,
+		"text": "Back already? Which one shall I have brought round?"
+	},
+	"dealer/9ad7075b6575.ogg": {
+		"voice": "bm_lewis",
+		"speed": 1.05,
+		"text": "Steam jeep, steam wagon, steam motorcycle. All mine, all running, all yours to borrow."
+	},
+	"dealer/a4f728f8e11b.ogg": {
+		"voice": "bm_lewis",
+		"speed": 1.05,
+		"text": "Light, and it pulls with all four wheels. There's a winch on the nose for when that isn't enough."
+	},
+	"dealer/d1f7a6425808.ogg": {
+		"voice": "bm_lewis",
+		"speed": 1.05,
+		"text": "She's slow to turn and slower to stop. Nothing carries more."
+	},
 	"dealmaker/0402f1dbb049.ogg": {
 		"voice": "bm_fable",
 		"speed": 0.95,

@@ -1,0 +1,183 @@
+units("m")
+# The wooden steam jeep. Front -Y, +X its left, ground z = 0, the origin between the axles.
+# Parts are sorted into nodes by the start of their names: see tools/gen_vehicle_models.mjs. What moves has its pivot here and JeepModel.cs turns it.
+def wood(p) = p | smart_mat("oak", color="#B4844F", age=0.5, scale="real")
+def wood2(p) = p | smart_mat("oak", color="#936539", age=0.6, scale="real")
+def iron(p) = p | mat("iron", color="#5B5D60", metallic=0.7, roughness=0.5)
+def dark(p) = p | mat("dark", color="#2B2A29", metallic=0.4, roughness=0.65)
+def steel(p) = p | mat("steel", color="#9EA3A8", metallic=0.7, roughness=0.4)
+def bronze(p) = p | mat("bronze", color="#8A5A36", metallic=0.75, roughness=0.45)
+def brass(p) = p | mat("brass", color="#C49A4A", metallic=0.7, roughness=0.4)
+def cop(p) = p | smart_mat("copper", color="#B86E45", scale="real")
+def pipe_c(p) = p | mat("copperpipe", color="#B86E45", metallic=0.7, roughness=0.4)
+def lthr(p) = p | smart_mat("leather", color="#7A4E2E", scale="real")
+def rope_m(p) = p | mat("rope", color="#B09462", roughness=0.95)
+def glow(p) = p | mat("lamp", color="#FFF1C4", roughness=0.2)
+def seamed(p) = p | mat("seam", color="#3A2616", roughness=0.9)
+def coal_m(p) = p | mat("coal", color="#141416", roughness=0.8)
+def rbox(sx, sy, sz, x, y, z, b=0.02) = box(sx, sy, sz, at=(x, y, z)) | bevel(all, b, 1)
+def bx(sx, sy, sz, x, y, z) = box(sx, sy, sz, at=(x, y, z))
+def side(p, x0, x1) = extrude2d(p, x0, x1) | rot(90, 0, 0) | rot(0, 0, 90)
+def beam(a, b, r=0.055) = tube([a, b], r=r, segs=8, cap="flat")
+def both(p) = p | add(p | scale(-1, 1, 1), material_mode="transfer")
+def plus(p, q) = p | add(q, material_mode="transfer")
+
+# --- the wheel, one for all four: r 0.56, 0.5 wide, 2.46 apart, 3 m between the axles. JeepModel.cs turns it round for the right side
+_tyre = revolve([(0.3,-0.2),(0.45,-0.25),(0.535,-0.19),(0.535,0.19),(0.45,0.25),(0.33,0.2),(0.3,0.2),(0.3,-0.2)], segs=24) | mat("tyre", color="#2A2A2B", roughness=0.92)
+_lug = box(0.07, 0.12, 0.19, at=(0.527, 0, 0.115)) | mat("tyre", color="#2A2A2B", roughness=0.92)
+_lugs = _lug | radial(12, axis=z)
+_lugs2 = _lug | move(0, 0, -0.23) | radial(12, axis=z) | rot(0, 0, 15)
+_rimw = cyl(0.31, 0.1, segs=24) | wood2()
+_ring = pipe(0.345, 0.3, 0.05, segs=24) | move(0, 0, 0.18) | bronze()
+_spokes = box(0.24, 0.065, 0.06, at=(0.19, 0, 0.08)) | radial(8, axis=z) | bronze()
+_hub = cyl(0.12, 0.22, segs=10, at=(0, 0, 0.09)) | iron()
+_cap = cyl(0.06, 0.08, segs=8, at=(0, 0, 0.22)) | iron()
+wheel = _tyre | add(_lugs, material_mode="transfer") | add(_lugs2, material_mode="transfer") | add(_rimw, material_mode="transfer") | add(_ring, material_mode="transfer") | add(_spokes, material_mode="transfer") | add(_hub, material_mode="transfer") | add(_cap, material_mode="transfer") | rot(0, 90, 0) | move(1.23, -1.5, 0.56) | pivot((1.23, -1.5, 0.56))
+
+# --- an axle with its links, used at both ends, and a spring, used at all four corners and hung from its top
+axle_beam = plus(cyl(0.07, 2.2, segs=10, axis=x, at=(0, -1.5, 0.56)), sphere(0.17, segs=12, at=(0, -1.5, 0.56))) | dark() | pivot((0, -1.5, 0.56))
+axle_links = both(beam((0.5,-0.62,0.6),(0.84,-1.5,0.52),0.045)) | dark() | pivot((0, -1.5, 0.56))
+_coil = torus(0.085, 0.02, segs=12, rings=6) | move(0, 0, 0.66) | array(7, (0, 0, 0.075))
+spring_coil = plus(cyl(0.04, 0.56, segs=8, at=(0, 0, 0.9)), _coil) | move(0.66, -1.5, 0) | dark() | pivot((0.66, -1.5, 1.18))
+
+# --- chassis
+frame_rails = both(rbox(0.14, 3.9, 0.16, 0.42, 0.05, 0.7)) | dark()
+frame_cross = plus(plus(bx(1.3, 0.14, 0.12, 0, -1.9, 0.7), bx(1.3, 0.14, 0.12, 0, 0, 0.7)), bx(1.3, 0.14, 0.12, 0, 1.95, 0.7)) | dark()
+_tower = plus(bx(0.3, 0.16, 0.05, 0.64, -1.5, 1.2), bx(0.05, 0.16, 0.46, 0.5, -1.5, 0.98))
+frame_towers = both(plus(_tower, _tower | move(0, 3.0, 0))) | dark()
+frame_exhaust = both(tube([(1.04, -0.55, 0.58), (1.04, 0.75, 0.58)], r=0.085, segs=12, cap="flat")) | bronze()
+
+# --- body tub
+body_tubside = both(side([(-0.85,0.72),(0.95,0.72),(1.12,1.18),(2.08,1.18),(2.08,1.68),(0.62,1.72),(0.42,1.18),(-0.5,1.18),(-0.65,1.72),(-0.85,1.72)], 0.86, 1.0)) | wood()
+body_floor = plus(plus(rbox(1.74, 2.0, 0.08, 0, 0.05, 0.8), rbox(1.74, 0.45, 0.08, 0, 1.83, 1.2)), rbox(1.74, 0.08, 0.5, 0, 2.04, 1.42)) | wood2()
+body_shelf = both(rbox(0.36, 0.56, 0.08, 0.68, 1.32, 1.2)) | wood2()
+body_firewall = rbox(1.74, 0.08, 0.95, 0, -0.77, 1.22) | wood2()
+body_boards = both(rbox(0.24, 1.75, 0.09, 1.08, 0.02, 0.72)) | wood()
+_strap = plus(plus(plus(plus(bx(0.05, 0.1, 0.62, 1.01, -0.72, 1.28), bx(0.05, 0.1, 0.55, 1.01, 1.2, 1.44)), bx(0.05, 0.1, 0.55, 1.01, 2.0, 1.44)), bx(0.05, 0.85, 0.08, 1.01, 1.6, 1.68)), bx(0.05, 1.5, 0.08, 1.01, 0.05, 0.76))
+body_straps = both(_strap) | iron()
+body_seams = both(plus(plus(bx(0.012, 0.9, 0.012, 1.002, 1.55, 1.34), bx(0.012, 0.9, 0.012, 1.002, 1.55, 1.51)), bx(0.012, 1.4, 0.012, 1.002, 0.05, 0.94))) | seamed()
+
+# --- hood, hollow over the engine. It lifts off in one
+_outer = side([(-1.9,0.95),(-0.8,0.95),(-0.8,1.74),(-1.9,1.53)], -1.1, 1.1) | intersect(extrude2d([(-0.75,-1.9),(0.75,-1.9),(0.98,-0.8),(-0.98,-0.8)], 0.9, 1.8))
+_inner = side([(-1.84,0.8),(-0.7,0.8),(-0.7,1.68),(-1.84,1.47)], -1.1, 1.1) | intersect(extrude2d([(-0.69,-1.84),(0.69,-1.84),(0.94,-0.7),(-0.94,-0.7)], 0.7, 1.8))
+hood_shell = _outer | cut(_inner) | wood()
+_hb = beam((0.46,-1.88,1.54),(0.6,-0.82,1.74),0.022)
+hood_strap = both(_hb) | iron()
+hood_hatch = rbox(0.5, 0.46, 0.05, 0, -1.3, 1.665) | wood2()
+hood_trim = plus(bx(0.56, 0.05, 0.04, 0, -1.55, 1.64), bx(0.56, 0.05, 0.04, 0, -1.05, 1.72)) | bronze()
+_hs = [beam((x*0.8,-1.88,1.538), (x,-0.82,1.736), 0.009) for x in [-0.4,-0.14,0.14,0.4]]
+hood_seams = _hs[0] | add(_hs[1]) | add(_hs[2]) | add(_hs[3]) | seamed()
+
+# --- nose
+body_grille = rbox(1.3, 0.14, 0.62, 0, -1.97, 1.25, 0.03) | cut(box(1.0, 0.4, 0.4, at=(0, -1.97, 1.25))) | iron()
+body_slats = box(0.08, 0.06, 0.44, at=(-0.375, -1.95, 1.25)) | array(6, (0.15, 0, 0)) | iron()
+body_bumper = rbox(1.9, 0.2, 0.22, 0, -2.08, 0.88, 0.04) | add(rbox(0.7, 0.24, 0.34, 0, -2.16, 0.86, 0.04)) | iron()
+body_shackles = both(torus(0.085, 0.028, segs=14, rings=6) | rot(90, 0, 0) | move(0.62, -2.21, 0.82)) | iron()
+body_tow = torus(0.1, 0.035, segs=14, rings=6) | rot(0, 90, 0) | move(0, 2.16, 0.72) | iron()
+_fender = side([(-2.08,1.1),(-1.9,1.33),(-1.1,1.33),(-0.88,1.0),(-1.0,0.96),(-1.18,1.22),(-1.84,1.22),(-2.0,1.02)], 0.8, 1.3)
+_rfender = side([(0.85,1.02),(1.09,1.34),(1.93,1.34),(2.15,1.08),(2.03,1.02),(1.85,1.23),(1.15,1.23),(0.97,0.96)], 0.9, 1.3)
+body_fenders = both(plus(_fender, _rfender)) | wood()
+
+# --- lamps
+lights_heads = both(cyl(0.17, 0.2, segs=20, axis=y, at=(0.78, -1.92, 1.3)) | cut(cyl(0.12, 0.1, segs=20, axis=y, at=(0.78, -2.02, 1.3)))) | iron()
+lamp_heads = both(sphere(0.118, segs=14, rings=8) | scale(1, 0.5, 1) | move(0.78, -1.98, 1.3)) | glow()
+_lant = plus(plus(plus(bx(0.19,0.19,0.04, 1.08,-1.35,1.44), bx(0.21,0.21,0.04,1.08,-1.35,1.72)), cone(0.12,0.02,0.1, segs=12, at=(1.08,-1.35,1.79))), torus(0.045, 0.012, segs=12, rings=6) | rot(90,0,0) | move(1.08,-1.35,1.87))
+_post = plus(plus(plus(plus(bx(0.022,0.022,0.26,1.01,-1.42,1.58), bx(0.022,0.022,0.26,1.15,-1.42,1.58)), bx(0.022,0.022,0.26,1.01,-1.28,1.58)), bx(0.022,0.022,0.26,1.15,-1.28,1.58)), bx(0.08,0.08,0.12,1.08,-1.35,1.37))
+lights_lanterns = both(plus(_lant, _post)) | dark()
+lamp_lanterns = both(box(0.11,0.11,0.22, at=(1.08,-1.35,1.57))) | glow()
+
+# --- roll cage
+_p0=(0.9,-0.75,1.66)
+_p1=(0.9,-0.3,2.45)
+_p2=(0.9,1.05,2.5)
+_p3=(0.9,1.9,1.72)
+_pm=(0.9,0.5,2.48)
+body_cagel = both(plus(plus(plus(beam(_p0,_p1), beam(_p1,_p2)), beam(_p2,_p3)), beam(_pm,(0.9,0.5,1.4)))) | wood()
+body_cagex = plus(plus(beam((-0.9,-0.3,2.45),(0.9,-0.3,2.45)), beam((-0.9,0.5,2.48),(0.9,0.5,2.48))), beam((-0.9,1.05,2.5),(0.9,1.05,2.5))) | wood()
+def knot(p) = box(0.16,0.16,0.14, at=p) | bevel(all,0.03,1)
+body_knots = both(plus(plus(plus(plus(knot(_p1), knot(_p2)), knot(_pm)), knot(_p0)), knot(_p3))) | iron()
+body_ropes = both(tube([(0.98,-0.62,1.68),(0.99,-0.05,1.45),(0.98,0.48,1.72)], r=0.028, segs=6, cap="flat")) | rope_m()
+
+# --- cabin
+body_seats = both(plus(rbox(0.62,0.6,0.22, 0.46,0.22,1.08,0.06), rbox(0.62,0.16,0.78, 0.46,0.6,1.5,0.06))) | lthr()
+body_dash = rbox(1.72,0.24,0.28, 0,-0.68,1.6,0.04) | wood2()
+body_console = rbox(0.24,0.6,0.3, 0,0.0,0.98) | iron()
+body_dial = cyl(0.1, 0.05, segs=20, axis=y, at=(0.2,-0.55,1.62)) | brass()
+body_face = cyl(0.085, 0.054, segs=20, axis=y, at=(0.2,-0.548,1.62)) | mat("dial", color="#E0DBC7", roughness=0.5)
+body_column = beam((0.46,-0.6,1.42),(0.46,-0.215,1.7),0.025) | iron()
+needle_arm = bx(0.012, 0.01, 0.085, 0.2, -0.515, 1.65) | mat("needle", color="#80140D", roughness=0.6) | pivot((0.2,-0.515,1.62))
+# flat here; it leans on its column in the game
+steering_rim = plus(plus(torus(0.2, 0.022, segs=20, rings=8), box(0.4,0.035,0.018)), cyl(0.05,0.05,segs=12)) | move(0.46,-0.2,1.71) | wood2() | pivot((0.46,-0.2,1.71))
+regulator_arm = plus(bx(0.022, 0.03, 0.34, 0.06, -0.08, 1.28), sphere(0.035, segs=10, rings=6, at=(0.06, -0.08, 1.46))) | brass() | pivot((0.06,-0.08,1.12))
+reverser_arm = plus(bx(0.022, 0.03, 0.3, -0.06, -0.08, 1.26), sphere(0.035, segs=10, rings=6, at=(-0.06, -0.08, 1.42))) | steel() | pivot((-0.06,-0.08,1.12))
+
+# --- boiler across the back. The third of it under the chimney is where the smoke gathers
+boiler_drum = cyl(0.34, 0.72, segs=28, axis=x, at=(0.17, 1.3, 1.78)) | cop()
+boiler_bands = pipe(0.36, 0.33, 0.07, segs=28) | rot(0,90,0) | move(0.02,1.3,1.78) | array(2, (0.38,0,0)) | iron()
+boiler_cradle = bx(0.66,0.6,0.1, 0.2,1.3,1.4) | wood2()
+smokebox_drum = cyl(0.34, 0.33, segs=28, axis=x, at=(-0.36, 1.3, 1.78)) | cop()
+smokebox_band = pipe(0.36, 0.33, 0.07, segs=28) | rot(0,90,0) | move(-0.38,1.3,1.78) | iron()
+smokebox_door = plus(cyl(0.24, 0.03, segs=20, axis=x, at=(-0.54,1.3,1.78)), bx(0.04,0.3,0.035,-0.56,1.3,1.78)) | dark()
+chimney_pipe = tube([(-0.32,1.25,2.05),(-0.32,1.25,2.55),(-0.32,1.34,2.7),(-0.32,1.46,2.76)], r=0.085, segs=12, cap="flat") | iron()
+chimney_collar = cyl(0.115, 0.09, segs=16, at=(-0.32,1.25,2.18)) | dark()
+safety_dome = plus(cyl(0.17, 0.16, segs=18, at=(0.08, 1.36, 2.13)), sphere(0.17, segs=18, rings=10) | scale(1,1,0.5) | move(0.08,1.36,2.21)) | cop()
+safety_valve = plus(cyl(0.03, 0.1, segs=10, at=(0.08,1.36,2.33)), cyl(0.05,0.025,segs=10, at=(0.08,1.36,2.39))) | brass()
+body_whistle = plus(cyl(0.018, 0.2, segs=8, at=(0.36,1.3,2.18)), cyl(0.038, 0.13, segs=10, at=(0.36,1.3,2.33))) | brass()
+firebox_shell = bx(0.66,0.48,0.56, 0.2,1.26,1.08) | dark()
+firebox_ring = pipe(0.15,0.11,0.05, segs=16) | rot(90,0,0) | move(0.2,1.01,1.06) | brass()
+fire = cyl(0.115, 0.03, segs=16, axis=y, at=(0.2,1.012,1.06)) | mat("fire", color="#FF6B1A")
+# inside, for the garage
+tubes_pipes = cyl(0.03, 0.68, segs=8, axis=x, at=(0.17, 1.12, 1.66)) | array(5, (0, 0.09, 0)) | pipe_c()
+tubes_pipes2 = cyl(0.03, 0.68, segs=8, axis=x, at=(0.17, 1.165, 1.75)) | array(4, (0, 0.09, 0)) | pipe_c()
+tubes_plates = plus(cyl(0.31, 0.025, segs=20, axis=x, at=(-0.17,1.3,1.78)), cyl(0.31, 0.025, segs=20, axis=x, at=(0.5,1.3,1.78))) | iron()
+grate_bars = bx(0.035, 0.4, 0.05, -0.04, 1.26, 0.94) | array(7, (0.08, 0, 0)) | iron()
+grate_ends = plus(bx(0.58, 0.04, 0.06, 0.2, 1.06, 0.94), bx(0.58, 0.04, 0.06, 0.2, 1.46, 0.94)) | iron()
+
+# --- water under the seats and in the keg, coal in the saddlebags
+tank_box = both(bx(0.66, 0.56, 0.12, 0.47, 0.22, 0.905)) | cop()
+tank_keg = cyl(0.17,0.42, segs=18, at=(0.5,2.26,1.5)) | wood2()
+tank_hoops = plus(cyl(0.18,0.05, segs=18, at=(0.5,2.26,1.38)), cyl(0.18,0.05, segs=18, at=(0.5,2.26,1.62))) | iron()
+pump_barrel = cyl(0.065, 0.26, segs=12, axis=y, at=(-0.3,0.84,0.95)) | brass()
+pump_dome = plus(sphere(0.06, segs=12, rings=8, at=(-0.3,0.84,1.05)), tube([(-0.3,0.72,0.95),(-0.3,0.52,0.92)], r=0.022, segs=8)) | pipe_c()
+pump_push = tube([(-0.3,0.96,0.95),(-0.3,1.06,1.05),(-0.24,1.12,1.35),(-0.05,1.16,1.5)], r=0.022, segs=8) | pipe_c()
+bunker_bags = both(rbox(0.24,0.52,0.34, 1.12,1.62,1.5,0.05) | cut(box(0.17,0.44,0.3, at=(1.12,1.62,1.62)))) | lthr()
+bunker_flaps = both(bx(0.03,0.5,0.24, 1.26,1.62,1.57)) | lthr()
+_lump = icosphere(0.075, 1)
+coal_heap = both(plus(plus(plus(plus(bx(0.16,0.42,0.1,1.12,1.62,1.52), _lump | move(1.1,1.48,1.57)), _lump | move(1.14,1.6,1.58)), _lump | move(1.09,1.7,1.57)), _lump | move(1.14,1.78,1.56))) | coal_m() | pivot((0,1.62,1.47))
+
+# --- the engine under the hood: two cylinders in front, the crank behind them
+engine_block = rbox(0.56,0.36,0.24, 0,-1.6,1.13,0.02) | iron()
+_cylr = cyl(0.105, 0.42, segs=16, axis=y, at=(0.16,-1.6,1.22))
+engine_barrels = both(_cylr) | cop()
+engine_covers = both(plus(cyl(0.118,0.025,segs=16,axis=y,at=(0.16,-1.815,1.22)), cyl(0.118,0.025,segs=16,axis=y,at=(0.16,-1.385,1.22)))) | brass()
+engine_bearings = both(bx(0.07,0.14,0.5, 0.33,-0.98,1.0)) | iron()
+engine_bed = both(bx(0.08,1.0,0.1, 0.3,-1.35,0.82)) | dark()
+engine_steam = tube([(0.4,1.0,0.9),(0.4,-0.7,0.88),(0.4,-1.3,0.95),(0.3,-1.6,1.1)], r=0.028, segs=8) | pipe_c()
+valve_slide = bx(0.11,0.13,0.05, 0.16,-1.6,1.36) | brass() | pivot((0.16,-1.6,1.36))
+valve_rod = cyl(0.012, 0.5, segs=6, axis=y, at=(0.16,-1.35,1.36)) | steel() | pivot((0.16,-1.6,1.36))
+crank_shaft = cyl(0.032, 0.9, segs=10, axis=x, at=(0,-0.98,1.22)) | steel() | pivot((0,-0.98,1.22))
+crank_webs = plus(plus(plus(bx(0.03,0.08,0.16,0.115,-0.98,1.26), bx(0.03,0.08,0.16,0.205,-0.98,1.26)), bx(0.03,0.16,0.08,-0.115,-0.94,1.22)), bx(0.03,0.16,0.08,-0.205,-0.94,1.22)) | steel() | pivot((0,-0.98,1.22))
+crank_pins = plus(cyl(0.025,0.12,segs=8,axis=x,at=(0.16,-0.98,1.3)), cyl(0.025,0.12,segs=8,axis=x,at=(-0.16,-0.9,1.22))) | brass() | pivot((0,-0.98,1.22))
+crank_fly = plus(pipe(0.19,0.14,0.08,segs=24) | rot(0,90,0), box(0.03,0.04,0.3)) | add(box(0.03,0.3,0.04), material_mode="transfer") | move(0.44,-0.98,1.22) | bronze() | pivot((0,-0.98,1.22))
+rod_bar = plus(bx(0.028,0.26,0.045, 0.16,-1.11,1.3), cyl(0.045,0.045,segs=12,axis=x,at=(0.16,-0.98,1.3))) | steel() | pivot((0.16,-0.98,1.3))
+piston_head = plus(bx(0.055,0.08,0.075, 0.16,-1.24,1.22), cyl(0.018,0.26,segs=8,axis=y,at=(0.16,-1.38,1.22))) | steel() | pivot((0.16,-1.24,1.22))
+piston_crown = cyl(0.092,0.06,segs=16,axis=y,at=(0.16,-1.52,1.22)) | iron() | pivot((0.16,-1.24,1.22))
+
+# --- from the crank to the wheels
+chain_shaft = plus(beam((0,-0.98,0.86),(0,1.5,0.6),0.04), bx(0.16,0.2,0.3,0,-0.98,0.98)) | steel()
+chain_belts = both(plus(plus(beam((1.06,0.56,1.18),(1.06,0.68,1.58),0.016), beam((1.06,0.82,1.02),(1.06,1.04,1.44),0.016)), plus(beam((1.06,0.58,1.04),(1.06,0.8,0.85),0.016), beam((1.06,0.78,1.18),(1.06,0.96,0.94),0.016)))) | dark()
+def cog(r, n, z, y) = both(cyl(r, 0.06, segs=20, axis=x) | add(box(0.06, 0.06, 0.07, at=(0,0,r+0.015)) | radial(n, axis=x)) | add(cyl(r*0.35, 0.12, segs=10, axis=x), material_mode="transfer") | move(1.04, y, z)) | bronze() | pivot((0, y, z))
+coga_big = cog(0.2, 12, 1.5, 0.85)
+cogb_mid = cog(0.14, 9, 1.1, 0.68)
+cogc_small = cog(0.09, 6, 0.9, 0.88)
+
+# --- brake, as it sits in the front left wheel
+brake_drum = plus(pipe(0.2,0.165,0.07,segs=20) | rot(0,90,0), cyl(0.17,0.02,segs=18,axis=x)) | move(1.0,-1.5,0.56) | steel() | pivot((1.23,-1.5,0.56))
+brake_band = plus(pipe(0.222,0.2,0.05,segs=20) | rot(0,90,0), box(0.03,0.05,0.2,at=(0,0.2,0.1))) | move(1.0,-1.5,0.56) | bronze() | pivot((1.23,-1.5,0.56))
+
+# --- winch
+winch_rope = torus(0.12, 0.028, segs=14, rings=6) | rot(0, 90, 0) | array(6, (0.055, 0, 0)) | move(-0.137, -2.31, 0.86) | rope_m() | pivot((0,-2.31,0.86))
+winch_caps = both(cyl(0.17, 0.05, segs=12, axis=x, at=(0.2, -2.31, 0.86))) | dark() | pivot((0,-2.31,0.86))
+winch_crank = plus(bx(0.03,0.04,0.2,0.24,-2.31,0.93), cyl(0.02,0.08,segs=8,axis=x,at=(0.28,-2.31,1.02))) | steel() | pivot((0,-2.31,0.86))
+hook_claw = torus(0.06, 0.02, segs=12, rings=6) | rot(0, 90, 0) | move(0, -2.5, 0.84) | steel() | pivot((0,-2.5,0.84))
+bake(resolution=2048)

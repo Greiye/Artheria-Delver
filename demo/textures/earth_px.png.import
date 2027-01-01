@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bak04dp1twsls"
-path="res://.godot/imported/cobblestone_floor_08_nor_gl_1k.jpg-58cfda76e5cc89c44b420fa85738f8d7.ctex"
+uid="uid://buhxrcfvpyjae"
+path="res://.godot/imported/earth_px.png-1cbc7db3eef25d605c53b006335647b9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://demo/textures/cobblestone_floor_08_nor_gl_1k.jpg"
-dest_files=["res://.godot/imported/cobblestone_floor_08_nor_gl_1k.jpg-58cfda76e5cc89c44b420fa85738f8d7.ctex"]
+source_file="res://demo/textures/earth_px.png"
+dest_files=["res://.godot/imported/earth_px.png-1cbc7db3eef25d605c53b006335647b9.ctex"]
 
 [params]
 
@@ -22,7 +22,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

@@ -180,6 +180,8 @@ public partial class OpenWorldShots : OpenWorldProbe
             await Shot(name + "_play");
             await Shot(name + "_lookout", new(33f, 1.9f, 31f), new(27.5f, 3f, 34f));
         }
+        // Night outside the town's lamps, at the camp
+        if (Wants("t_night_out")) { await Put(214f, 226f, -1.6f); World.Segment = Segment.Night; await Frames(260); Vector3 p = Local(Player.GlobalPosition); await Shot("t_night_out", p + new Vector3(-2.4f, 1.6f, -2.6f), p + new Vector3(0f, 1.1f, 0f)); World.Segment = Segment.Market; }
         foreach (var segment in new[] { Segment.Dusk, Segment.Night, Segment.Morning })
         {
             if (!Wants("s_" + segment.ToString().ToLower())) continue;

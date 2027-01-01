@@ -44,6 +44,7 @@ public partial class DemoPlayer
     private void NameGear()
     {
         if (_orbItems == null) return;
+        _orbItems[^3] = new WeaponItem { Id = TorchId, Name = Torch is { Carried: true } ? "Torch: out" : "Torch", Slot = Weapon.None };
         _orbItems[^2] = new WeaponItem { Id = LineId, Name = WearsLine ? "Grapple Line: on" : "Grapple Line", Slot = Weapon.None };
         _orbItems[^1] = new WeaponItem { Id = GlovesId, Name = WearsGloves ? "Climbing Gloves: on" : "Climbing Gloves", Slot = Weapon.None };
     }
@@ -51,6 +52,7 @@ public partial class DemoPlayer
     // True when it was something to wear, which leaves the hands as they are
     private bool ChooseGear(WeaponItem item)
     {
+        if (ChooseTorch(item)) return true;
         if (item?.Id == LineId) { WearsLine = !WearsLine; Flash(WearsLine ? "Grapple Line on" : "Grapple Line off"); return true; }
         if (item?.Id == GlovesId) { WearsGloves = !WearsGloves; Flash(WearsGloves ? "Climbing Gloves on" : "Climbing Gloves off"); return true; }
         return false;

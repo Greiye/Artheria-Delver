@@ -11,7 +11,7 @@ Start menu, Works In Progress. 256 x 256 m in 16 cells, nothing generated: every
 | Beyond the edge | `surround.tscn` |
 | What brings it together | `OpenWorld.cs`: rides (the steam wagon's coal, water, workbench and post are `WagonYard.cs`; the jeep, the dealer and how a vehicle is driven out to the player are `VehicleWorkshop.cs`), light by segment, water, journal |
 
-`OpenWorld.Now.Segment` is the part of the day the story has reached: Morning, Market, Dusk or Night. Nothing counts time. The bell in the market sets it here until the story does, and sleeping in a tent makes it Morning (`WakeTo`).
+`OpenWorld.Now.Segment` is the part of the day the story has reached: Morning, Market, Dusk or Night. Nothing counts time. The bell in the market sets it here until the story does, and sleeping in a tent makes it Morning (`WakeTo`). Each segment that passes fades the weapons not used in it (`WeaponFamiliarity.PassSegment`).
 
 The woods (cell 0,0) are made by `tools/forest`: `build_forest.py` and, with a screen and not headless, `pack_forest.gd`, which writes the meshes and, given `cell`, the scene again (edits made by
 hand in the scene are lost). Every tree is one node with three levels (about 900, 250 and 55 triangles); its shadow comes from the middle one, drawn in groups. Bushes, ferns and flowers are MultiMeshes too. Leaves and grass are cards of 32 and 16 pixels. Check budgets with `--rendering-method mobile`. The grass is one 16 m MultiMesh used 16 times and cleared by `ground.png`. Three

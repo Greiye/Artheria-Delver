@@ -107,7 +107,7 @@ public partial class DemoPlayer
             _candidates.Add(new Candidate(prop.GlobalPosition + Vector3.Up * 0.5f, 3f, null, prop));
         _spots.Clear();
         foreach (var c in _candidates) _spots.Add((c.At, c.Range, true));
-        int pick = Classes.Self.IsAlive ? InteractPicker.Pick(_spots, GlobalPosition, Classes.Self.Facing) : -1;
+        int pick = Classes.Self.IsAlive && !Classes.BladeHeld ? InteractPicker.Pick(_spots, GlobalPosition, Classes.Self.Facing) : -1;
         if (pick < 0)
         {
             InteractPrompt = _promptText = "";

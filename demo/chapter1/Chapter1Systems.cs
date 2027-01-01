@@ -138,6 +138,7 @@ public partial class Chapter1
         if (_torch != null) TorchTick(dt);
         SightTick(dt);
         Player.NoLimpOnPad = InBelly;
+        Player.DungeonTools = Now is Phase.Floor2 or Phase.Golem or Phase.Floor3;
         if (_sentinelNode != null) MonsterTick(dt);
         PickupTick();
         if (_mapLabel != null) MapTick();

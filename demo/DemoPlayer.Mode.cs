@@ -67,7 +67,7 @@ public partial class DemoPlayer
             for (int i = 0; i < AllStats.Length; i++) self.Stats[AllStats[i]] = own[i] + self.Stats.Rested[AllStats[i]];
             _own = null;
         }
-        self.Endless = Kits.Infinite = Weapons.InfiniteAmmo = Weapons.InfiniteKnives = RangerKit.EndlessArrows = debug;
+        self.Endless = Kits.Infinite = Classes.Items.Infinite = Weapons.InfiniteAmmo = Weapons.InfiniteKnives = RangerKit.EndlessArrows = debug;
         if (!debug) Weapons.Restock();
         Pad.ShowStatus = _debugMark.Visible = debug;
     }
@@ -84,6 +84,7 @@ public partial class DemoPlayer
         bool heal = Input.IsActionPressed(ButtonMap.Id(HealAction)), other = Input.IsActionPressed(ButtonMap.Id("freerun"));
         bool pressed = heal && !_healWas, together = other && !_otherWas;
         (_healWas, _otherWas) = (heal, other);
+        if (Classes.BladeHeld) { _healShared = false; return; }
         if (pressed)
         {
             _healShared = together;

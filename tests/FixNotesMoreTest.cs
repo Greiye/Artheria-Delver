@@ -197,6 +197,7 @@ public partial class FixNotesMoreTest : Node
     private async Task Lessons()
     {
         _player.FoesOn = false;
+        ClassController.SharedControls = true;      // the lessons teach the game's buttons
         var tutorial = new Tutorial { Player = _player };
         _scene.AddChild(tutorial);
         await Frames(10);
@@ -221,20 +222,28 @@ public partial class FixNotesMoreTest : Node
             Input.ActionPress("forward"); Input.ActionPress("sprint"); await Frames(50); await Tap("slide", 20); Input.ActionRelease("forward"); Input.ActionRelease("sprint");
         });
         var foe = Dummy(Vector3.Zero);
-        await Lesson(5, async () => { foe.GlobalPosition = _player.GlobalPosition - _player.GlobalBasis.Z * 3f; await Tap("shared_lock", 10); await Tap("jump", 5); });
+        await Lesson(5, async () =>
+        {
+            foe.GlobalPosition = _player.GlobalPosition - _player.GlobalBasis.Z * 3f;
+            await Tap("shared_lock", 10);
+            await Tap("class_rb", 60);
+            Input.ActionPress("left"); await Frames(3); await Tap("class_rb", 30); Input.ActionRelease("left");
+        });
         await Lesson(6, async () =>
         {
-            await Tap("shared_lock", 10);
-            await Tap(Classes.Kit.ActionOn(PadSlot.X), 60);
-            await Tap("class_a", 60);
-            foe.GlobalPosition = _player.GlobalPosition - _player.GlobalBasis.Z * 2.5f;
-            Classes.StandDown();
-            Input.ActionPress("forward"); Input.ActionPress("sprint"); await Frames(12); await Tap("dash", 48); Input.ActionRelease("forward"); Input.ActionRelease("sprint");
+            if (!Classes.InCombat) await Tap("shared_lock", 10);
+            Input.ActionPress("sword_steer"); await Frames(20);
+            await Tap("sword_strike", 70);
+            Input.ActionPress("look_right"); await Frames(20);
+            await Tap("sword_strike", 70);
+            Input.ActionPress("sword_strike"); await Frames(30); Input.ActionRelease("sword_strike"); await Frames(60);
+            Input.ActionRelease("look_right"); Input.ActionRelease("sword_steer");
         });
         await Lesson(7, async () => { Weapons.Draw(Weapon.Pistol); await Frames(20); await Tap("attack", 30); await Tap("reload", 10); });
         Check("Each lesson waits, and doing it brings the next", stuck == "", stuck == "" ? $"{tutorial.Count} lessons" : stuck);
         await Until(() => !IsInstanceValid(tutorial), 400);
         Check("And then it is gone", !IsInstanceValid(tutorial), "");
+        ClassController.SharedControls = false;
     }
 
     private CombatDummy Dummy(Vector3 at)

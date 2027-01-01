@@ -11,6 +11,7 @@ namespace ParkourClasses;
 // Each move below stands alone: its label, what it costs, its strike and what it does. They share the ginga, Kick and staying low, nothing else.
 public class CapoeiristaKit : MonkKit
 {
+    public override SteeredWeapon SteersBody => TaekwondoKit.Legs;
     // One thing a button does
     public sealed record Move(string Label, float Cost, Action Do);
 
@@ -199,7 +200,7 @@ public class CapoeiristaKit : MonkKit
     public override KitPose Pose => InMotion && !KeepsButtons ? base.Pose : default;
     public override float MoveScale => Ducking ? 0.4f : 1f;
     public override bool KeepsButtons => Motor.IsCartwheel || Motor.IsHandstanding;
-    internal protected override bool TakesOver(PadSlot slot) => Motor.IsCartwheel ? slot is PadSlot.X : Motor.IsHandstanding && slot is PadSlot.X or PadSlot.Y or PadSlot.A or PadSlot.B or PadSlot.LB;
+    internal protected override bool TakesOver(PadSlot slot) => Host.Shares ? base.TakesOver(slot) : Motor.IsCartwheel ? slot is PadSlot.X : Motor.IsHandstanding && slot is PadSlot.X or PadSlot.Y or PadSlot.A or PadSlot.B or PadSlot.LB;
     protected override float Memory => Motor.IsCartwheel || Striker.IsBusy ? 0.4f : base.Memory;    // a press in one move is for the next
     public override KitStance? StandsIn => Ducking ? new($"capoeira_duck_{(_duckRight ? "right" : "left")}", 0f, 0.6f, true) : Ginga.StandsIn;
 

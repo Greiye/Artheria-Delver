@@ -11,6 +11,7 @@ namespace ParkourClasses;
 // All they share is the sticks and Tempo: every blow thrown soon after the last makes the next one faster.
 public class StickFighterKit : ClassKit
 {
+    public override string SteersWith => ParkourWeapons.WeaponFamiliarity.Sticks;
     public override ClassDefinition Definition { get; } = new("Stick Fighter", 12, 1.05f, MoveSet.All, [], 95f, 0.9f)
     {
         Shirt = new(0.74f, 0.64f, 0.94f), LearnsKind = new() { [Sticks] = 1.5f },

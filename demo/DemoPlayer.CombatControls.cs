@@ -114,7 +114,7 @@ public partial class DemoPlayer
 
     private void ReadCombatControls(float dt)
     {
-        bool shared = Classes.Fighting && Classes.InCombat, fullSpectrumBoxer = Classes.Kit is BoxerKit && Classes.InCombat && !shared;     // in the fighting layout the right stick only looks
+        bool shared = (Classes.Fighting || Classes.Shares) && Classes.InCombat, fullSpectrumBoxer = Classes.Kit is BoxerKit && Classes.InCombat && !shared;     // in the fighting layout the right stick only looks
         if (!fullSpectrumBoxer) ReadModeRadial(dt);
         if (Classes.Kit is ParkourSports.BasketballKit) { ReadBoxing(dt); return; }     // the triggers and the stick are for the ball
         if (InTown) ReadBoxing(dt);       // puts its own signs away
@@ -129,11 +129,18 @@ public partial class DemoPlayer
         SoftTarget = Classes.Kit is BoxerKit && !shared ? Classes.Target : SoftLock.Pick(Classes.Self);
         bool r2 = Input.IsActionPressed(ButtonMap.Id("attack")) && !(Motor.PrimeStanceEnabled && Input.IsActionPressed(Motor.PrimeStanceAction));
         // Soft lock: face nearest foe in cone while R2 held / attacking.
-        if ((Classes.Kit is not BoxerKit || shared) && (r2 || Classes.Striker.IsBusy) && SoftTarget != null)
+        if ((Classes.Kit is not BoxerKit || shared || Classes.BladeHeld) && (r2 || Classes.Striker.IsBusy) && SoftTarget != null)
         {
             Vector3 to = (SoftTarget.Body.GlobalPosition - GlobalPosition) with { Y = 0f };
             if (to.LengthSquared() > 0.01f)
                 Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-to.X, -to.Z), 10f * dt), 0f);
+        }
+        if (Classes.BladeHeld)       // nothing but the blade listens
+        {
+            ReadBoxing(dt);
+            _gesturePath.Clear();
+            _prevStick = RightStick;
+            return;
         }
         bool legs = Classes.Kit is TaekwondoKit { Steers: true };       // the stick and RT are its knee and its kick
         if (!fullSpectrumBoxer && !shared && !legs) ReadDirectional(r2);
@@ -150,7 +157,7 @@ public partial class DemoPlayer
     private void ReadModeRadial(float dt)
     {
         bool dpadClaimed = Classes.Kit is ParkourClasses.BardKit { Playing: true };
-        bool mine = !dpadClaimed && Motor.FreerunAction != ClassController.Unused;
+        bool mine = !dpadClaimed && !Classes.BladeHeld && Motor.FreerunAction != ClassController.Unused;
         bool pressed = mine && !_healShared && InputMap.HasAction(Motor.FreerunAction) && Input.IsActionPressed(Motor.FreerunAction);
         bool open = CombatControls.RadialTick(ref _modeHeld, pressed, dt, out bool tapped);
         tapped |= mine && _healTapped;
@@ -186,13 +193,7 @@ public partial class DemoPlayer
         bool tap = Input.IsActionJustPressed(ButtonMap.Id("attack"));
         if (!flick && !tap) return;
         var dir = CombatControls.Directional(stick);
-        if (Classes.Sword.Drawn)
-        {
-            Classes.Sword.Steering = true;
-            Classes.Sword.Steer = new Vector2(stick.X, -stick.Y);
-            if (Classes.Sword.Swing()) LastCombatMove = $"Sword {dir}";
-            return;
-        }
+        if (Classes.Sword.Drawn) return;      // steered with LT or not at all
         if (!flick) return;
         Weapon w = Weapons.Current;
         if (Classes.Striker.IsBusy) return;
@@ -229,8 +230,8 @@ public partial class DemoPlayer
     private void ReadBoxing(float dt)
     {
         TickFlashes(dt);
-        bool boxer = Classes.Kit is BoxerKit && !Classes.Fighting;
-        bool lean = Input.IsActionPressed(ButtonMap.Id("lean_dodge"));
+        bool boxer = Classes.Kit is BoxerKit && !Classes.Fighting && !Classes.Shares;
+        bool lean = !(Classes.Shares && Classes.InCombat) && Input.IsActionPressed(ButtonMap.Id("lean_dodge"));
         _leanHeld = lean ? _leanHeld + dt : 0f;
         Vector2 move = Input.GetVector(ButtonMap.Id("left"), ButtonMap.Id("right"), ButtonMap.Id("forward"), ButtonMap.Id("backward"));
         HeadLean = lean && !boxer ? CombatControls.Lean(move) : Vector2.Zero;

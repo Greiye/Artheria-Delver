@@ -23,6 +23,7 @@ public partial class PadSheetTest : Node
         string file = ProjectSettings.GlobalizePath(PadPages.PrintedAt);
         await Frames(40);      // down on the ground first
         foreach (string name in DemoPlayer.ClassNames.Skip(1)) await Labels(name);
+        ClassController.SharedControls = true;     // the pages are of the game's buttons, the labels above of each class's own
         Pages();
         await Menu();
         string printed = PadPages.Printed();

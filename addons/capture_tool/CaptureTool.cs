@@ -42,6 +42,16 @@ public partial class CaptureTool : CanvasLayer
     [Export] public bool ConvertToMp4 { get; set; } = true;
 
     // Host hooks: file-name tag, replay seed + periodic state checkpoint.
+    // Set by a host that reads the pad's record button itself, for a menu on it. True leaves that press alone; the key still records at once
+    public Func<InputEvent, bool> Defers { get; set; }
+    public void ShowOptions() { ChromeVisible = true; _panel.Visible = !_panel.Visible; RefreshEstimate(); }
+    public void OpenFolder() => OS.ShellOpen(OutputFolder());
+    public void HideText()
+    {
+        Visible = !Visible;
+        if (Hud != null) Hud.Visible = Visible;
+    }
+
     public Func<string> Tag { get; set; }
     public Func<long> Seed { get; set; }
     public Func<string> Checkpoint { get; set; }
@@ -113,8 +123,8 @@ public partial class CaptureTool : CanvasLayer
         _recordButton = AddButton(row, "", ToggleRecording);
         AddButton(row, "Mark [M]", Mark);
         AddButton(row, "Bug bundle [F10]", ExportBugBundle);
-        AddButton(row, "Recorder", () => { _panel.Visible = !_panel.Visible; RefreshEstimate(); });
-        AddButton(row, "Open folder", () => OS.ShellOpen(OutputFolder()));
+        AddButton(row, "Recorder", ShowOptions);
+        AddButton(row, "Open folder", OpenFolder);
         _message = new Label { HorizontalAlignment = HorizontalAlignment.Right };
         box.AddChild(_message);
         BuildPanel(box);
@@ -261,14 +271,10 @@ public partial class CaptureTool : CanvasLayer
     public override void _UnhandledInput(InputEvent e)
     {
         if (Hit(e, PhotoAction)) TakePhoto();
-        else if (Hit(e, RecordAction)) ToggleRecording();
+        else if (Hit(e, RecordAction)) { if (Defers?.Invoke(e) != true) ToggleRecording(); }
         else if (Hit(e, MarkAction)) Mark();
         else if (Hit(e, BundleAction)) ExportBugBundle();
-        else if (Hit(e, HideAction))
-        {
-            Visible = !Visible;
-            if (Hud != null) Hud.Visible = Visible;
-        }
+        else if (Hit(e, HideAction)) HideText();
     }
 
     private static bool Hit(InputEvent e, string action) => e.IsActionPressed(action) && (e is not InputEventJoypadMotion || Input.IsActionJustPressedByEvent(action, e));

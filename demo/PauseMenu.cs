@@ -361,6 +361,7 @@ public partial class PauseMenu : CanvasLayer
         Toggle(screen, "Motion smoothing", () => Player.Smoother.Enabled, on => Player.Smoother.Enabled = on);
         Toggle(screen, "Move hints", () => animator.Hints.Enabled, on => animator.Hints.Enabled = on);
         Toggle(screen, "Gamepad overlay", () => Player.PadShown, on => Player.PadShown = on);
+        Toggle(screen, "Steering guide (punches and kicks)", () => Player.GuideShown, on => Player.GuideShown = on);
         Toggle(screen, "Injury overlay", () => Player.InjuriesShown, on => Player.InjuriesShown = on);
         Toggle(screen, "Status line without a class", () => Player.Pad.AlwaysShown, on => Player.Pad.AlwaysShown = on);
         Toggle(screen, "Pad labels: B at the bottom", () => PadButtons.NintendoStyle, on => PadButtons.NintendoStyle = on);
@@ -415,6 +416,7 @@ public partial class PauseMenu : CanvasLayer
         Slide(practice, () => $"Slow motion speed: {Player.SlowMotion.Scale * 100f:0}%", 10, 90, 5, () => Mathf.Round(Player.SlowMotion.Scale * 100f), v => Player.SlowMotion.Scale = (float)v / 100f);
         Toggle(practice, "Debug mode: top stats, nothing runs out", () => GameMode.Debug, on => { GameMode.Debug = on; Refresh(); });
         Toggle(practice, "Infinite health kits", () => Player.Kits.Infinite, on => Player.Kits.Infinite = on);
+        Toggle(practice, "Infinite nets and smoke grenades", () => Player.Classes.Items.Infinite, on => Player.Classes.Items.Infinite = on);
         Toggle(practice, "Health kits only stop bleeding and splint", () => Player.Kits.Delve, on => Player.Kits.Delve = on);
         Press(practice, "Take a photo", () => { Close(); Player.CreateTween().TweenCallback(Callable.From(Player.Capture.TakePhoto)).SetDelay(0.2); });
         var duelist = Group(left, "Duelist");

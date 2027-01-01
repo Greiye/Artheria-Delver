@@ -20,7 +20,7 @@ public partial class Tutorial : CanvasLayer
     private Label _text;
     private Vector3 _from;
     private float _turned, _yaw, _praise;
-    private bool _vaulted, _jumped, _climbed, _slid, _struck, _dodged, _shoved, _tried, _reloaded, _parkour, _freerun;
+    private bool _vaulted, _jumped, _climbed, _slid, _struck, _dodged, _strong, _thrust, _tried, _reloaded, _parkour, _freerun;
 
     public override void _Ready()
     {
@@ -34,8 +34,7 @@ public partial class Tutorial : CanvasLayer
         var motor = Player.Motor;
         motor.VaultStarted += OnVault; motor.MantleStarted += OnClimb; motor.LedgeGrabbed += OnClimb; motor.SlideStarted += OnSlide;
         Player.Jumped += OnJump;
-        Player.Classes.Striker.Started += OnStrike;
-        Player.Classes.Shover.Shoved += OnShove;
+        Player.Classes.Sword.Swung += OnSwing;
         _lessons =
         [
             new("Move with the left stick and look round with the right", "Walk, run, sprint", "None", () => Player.GlobalPosition.DistanceTo(_from) > 3f && _turned > 0.8f, LocomotionMode.Default),
@@ -43,8 +42,8 @@ public partial class Tutorial : CanvasLayer
             new("{freerun} tap cycles Default, Parkour and Free-running. Hold it for the mode wheel: stick picks a mode, let go to choose", "Walk, run, sprint", "None", () => _parkour && _freerun, LocomotionMode.Default),
             new("In Parkour mode every move is yours to make. {jump} jumps", "Walk, run, sprint", "None", () => _jumped, LocomotionMode.Parkour),
             new("Climb a box with {jump}, then run and slide with {slide}", "Mantle", "None", () => _climbed && _slid),
-            new("{shared_lock} draws your weapons and locks on. Then try {jump}: in a fight nobody jumps", "Class arena", "Fighter", () => _tried),
-            new("Strike, duck with {class_a} or dodge, and time {dash} into them to shoulder-push — sprinting into them alone will not push. Watch stamina, and balance on the yellow line", "Class arena", "Fighter", () => _struck && _dodged && _shoved),
+            new("{shared_lock} draws your weapons and locks on. Now {class_rb} is your feet: with {forward} it sidesteps, standing still it jumps. Keep it down for a roll or a higher jump", "Class arena", "Fighter", () => _tried && _dodged),
+            new("Hold {sword_steer} and push {look_up} to where the cut should start: {sword_strike} swings from there. Keep it down for a slower, harder swing. In the middle it thrusts", "Class arena", "Fighter", () => _struck && _strong && _thrust),
             new("Hold {weapon_next}, point at the pistol and let go. Fire, then {reload} reloads; hold it to look at the magazine", "Pistol", "None", () => _reloaded),
         ];
         Begin(0);
@@ -56,24 +55,27 @@ public partial class Tutorial : CanvasLayer
         motor.VaultStarted -= OnVault; motor.MantleStarted -= OnClimb; motor.LedgeGrabbed -= OnClimb; motor.SlideStarted -= OnSlide;
         Player.Jumped -= OnJump;
         if (!IsInstanceValid(Player.Classes)) return;
-        Player.Classes.Striker.Started -= OnStrike;
-        Player.Classes.Shover.Shoved -= OnShove;
+        Player.Classes.Sword.Swung -= OnSwing;
     }
 
     private void OnVault() => _vaulted = true;
     private void OnClimb() => _climbed = true;
     private void OnSlide() => _slid = true;
-    private void OnJump() => _jumped = true;
-    private void OnStrike(Strike strike) => _struck = true;
-    private void OnShove(Combatant foe) => _shoved = true;
+    private void OnJump() => (_jumped, _tried) = (true, _tried || Player.Classes.InCombat);
+    private void OnSwing(bool thrust)
+    {
+        if (thrust) _thrust = true;
+        else if (Player.Classes.Sword.Work.Strong) _strong = true;
+        else _struck = true;
+    }
 
     // Test hook: mark current lesson's actions done (full-completion test).
     public void SkipPraiseForTest() => _praise = 0.01f;
-    public void MarkDoneForTest() { _vaulted = _jumped = _climbed = _slid = _struck = _dodged = _shoved = _tried = _reloaded = _parkour = _freerun = true; _turned = 9f; }
+    public void MarkDoneForTest() { _vaulted = _jumped = _climbed = _slid = _struck = _dodged = _strong = _thrust = _tried = _reloaded = _parkour = _freerun = true; _turned = 9f; }
     public void Begin(int step)
     {
         Step = step;
-        _vaulted = _jumped = _climbed = _slid = _struck = _dodged = _shoved = _tried = _reloaded = _parkour = _freerun = false;
+        _vaulted = _jumped = _climbed = _slid = _struck = _dodged = _strong = _thrust = _tried = _reloaded = _parkour = _freerun = false;
         _turned = 0f;
         if (Finished) { _text.Text = "That is all of it. The pause menu has the map, every station and every move"; _praise = 5f; Player.UseClass("None"); return; }
         var lesson = _lessons[step];
@@ -94,19 +96,15 @@ public partial class Tutorial : CanvasLayer
             return;
         }
         if (Finished) return;
-        string checklist = Step == 5 ? $"  [{(Player.Classes.InCombat ? "x" : " ")} weapons out] [{(_tried ? "x" : " ")} try jump]"
-            : Step == 6 ? $"  [{(_struck ? "x" : " ")} strike] [{(_dodged ? "x" : " ")} dodge] [{(_shoved ? "x" : " ")} push: time dash into them]" : "";
+        string checklist = Step == 5 ? $"  [{(Player.Classes.InCombat ? "x" : " ")} weapons out] [{(_dodged ? "x" : " ")} sidestep] [{(_tried ? "x" : " ")} jump]"
+            : Step == 6 ? $"  [{(_struck ? "x" : " ")} swing] [{(_strong ? "x" : " ")} power swing] [{(_thrust ? "x" : " ")} thrust]" : "";
         _text.Text = $"{Step + 1} of {Count}: {MoveList.Fill(_lessons[Step].Text, Player.UsingPad)}{checklist}";
         _turned += Mathf.Abs(Mathf.AngleDifference(_yaw, Player.Rotation.Y));
         _yaw = Player.Rotation.Y;
         _parkour |= Player.Motor.Mode == LocomotionMode.Parkour;
         _freerun |= Player.Motor.Mode == LocomotionMode.Freerun;
-        // Broad detection (step 7 stuck): any dodge/lean, any shove/grapple, any swing counts.
         _dodged |= Player.Classes.Avoiding != Avoid.None || Player.Classes.Self.Avoiding != Avoid.None
-            || Input.IsActionPressed(ButtonMap.Id("lean_dodge"));
-        _shoved |= Player.Classes.Shover.IsShoving || Player.LastCombatMove == "Grapple throw";
-        _struck |= Player.Classes.Sword.IsBusy || Player.Weapons.IsSwinging;
-        _tried |= Player.Classes.InCombat && Input.IsActionJustPressed(ButtonMap.Id("jump"));   // not BlocksJump: Fighter/pad never sets it, lesson stuck
+            || (Player.Classes.InCombat && (Player.Motor.IsDashing || Player.Motor.IsRolling));
         _reloaded |= Player.Weapons.IsReloading || (Player.Weapons.Current == Weapon.Pistol && Player.Weapons.Ammo > 0 && Input.IsActionJustReleased(ButtonMap.Id("reload")));
         if (!_lessons[Step].Done()) return;
         _text.Text = "Good";

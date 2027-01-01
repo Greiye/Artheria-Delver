@@ -72,6 +72,11 @@ public abstract partial class ClassKit
     public virtual bool KeepsButtons => false;          // still the class's in the parkour move it is in, rather than the motor's
     protected virtual float Memory => PressMemory;      // seconds a press waits for its chance
     public virtual bool UsesProps => false;             // fights with what it picks up, and gives PropHands its orders in combat
+    public virtual SteeredWeapon SteersBody => null;        // what LT steers for a player with empty hands by choice (ClassController.Shared.cs): fists or feet. Null is a weapon
+    public virtual string SteersWith => null;           // and which of the weapons carried suits it best
+    public virtual bool KicksLow => false;              // fists, and its kicks in the lower half of the stick
+    public virtual bool OwnTrigger => false;            // LT aims, draws or casts, so a weapon has to be drawn before it steers one
+    internal protected virtual bool Strikes(PadSlot home) => false;      // that button is a blow just now, besides those that always are
     public virtual SteeredWeapon OwnBlade => null;     // a steered weapon only this class has. It is carried besides whatever else is
     public virtual bool Fences => false;                // the sword is this class's own weapon, so it is out whenever the class is ready to fight
     public virtual PadSlot? Counter => null;            // the button that answers a blow just stopped, for an enemy of this class
@@ -170,7 +175,7 @@ public abstract partial class ClassKit
     }
     private string Heard(string action)
     {
-        if (SlotOf(action) is not { } home || (!Knows(home) && !TakesOverNow(home))) return null;
+        if (SlotOf(action) is not { } home || (!Knows(home) && !TakesOverNow(home)) || (Host.Shut(this, home) && !TakesOverNow(home))) return null;
         if (Mix == null) return Live(home) ? action : null;
         return Mix.ButtonOf(this, home) is { } slot && Live(slot) && (Listens || home is PadSlot.LT or PadSlot.RT) ? Mix.ActionOn(slot) : null;
     }
@@ -314,6 +319,27 @@ public abstract partial class ClassKit
         Self.Invulnerable = Mathf.Max(Self.Invulnerable, untouchable);
         Cool("dodge", DodgeCooldown);
         Host.JustDodged();
+        return true;
+    }
+
+    // RB toward the stick, for every class of the player's. Out of the way of a blade the style's own way, when it has one
+    internal bool StepAside(Vector3 way)
+    {
+        if (!Host.CanDodge || !Ready("dodge")) return false;
+        bool slipped = Host.DodgeBlade(BladeDodge, way);
+        if (!slipped && !Go(DodgeRules.Step, way)) return false;
+        Self.Using = null;
+        Host.Strain();
+        Striker.Cancel();
+        Host.Sword.Cancel();
+        Host.Limb.Cancel();
+        Host.OffLimb.Cancel();
+        Self.Spend((slipped ? 5f : DodgeCost) * Self.MoveCost);
+        Self.Guarding = false;
+        if (!slipped) { Host.Stepped(way); Self.Invulnerable = Mathf.Max(Self.Invulnerable, 0.2f); }
+        Cool("dodge", DodgeCooldown);
+        Host.JustDodged();
+        Host.Sound("swing", Host.Chest, -14f, 1.5f);
         return true;
     }
 

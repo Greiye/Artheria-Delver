@@ -250,6 +250,9 @@ public partial class ParkourCamera : Node3D
     public float Enclosed { get; private set; }                     // 0 in the open, 1 in a small room
     private float _followDistanceOffset;
 
+    // -1 the nearest, 0 as usual, 1 the furthest
+    public void FollowDistanceTo(float share) => _followDistanceOffset = share * FollowDistanceAdjustLimit;
+
     public void AdjustFollowDistance(float direction, float delta)
     {
         _followDistanceOffset = Mathf.Clamp(_followDistanceOffset + direction * FollowDistanceAdjustSpeed * delta,

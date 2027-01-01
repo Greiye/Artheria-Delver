@@ -82,20 +82,21 @@ public static class PadSheet
     // A class in combat: its own sheet, and what every class shares
     public static PadPage ForClass(ClassKit kit)
     {
-        var layers = kit.Sheet.ToArray();
+        bool steers = ClassController.SharedControls && !kit.NonCombat;
+        var layers = steers ? ClassController.Sheet(kit) : kit.Sheet.ToArray();
         var shared = new List<(PadPart, string)>
         {
-            (PadPart.LeftStick, "Move, aim dodges and throws"), (PadPart.RightStick, "Nudge: body part, flick: target"),
+            (PadPart.LeftStick, steers ? "Move, aim steps and throws" : "Move, aim dodges and throws"), (PadPart.RightStick, "Nudge: body part, flick: target"),
         };
         void Bound(string action, string text) { if (PartOf(action) is { } part) shared.Add((part, text)); }
-        if (!Array.Exists(kit.Actions, a => a.Slot == PadSlot.A)) shared.Add((PartOf(PadSlot.A), "Duck"));
-        if (kit.LeapSlot != null) shared.Add((PartOf(PadSlot.Y), "At a run: leaping attack"));
+        if (!steers && !Array.Exists(kit.Actions, a => a.Slot == PadSlot.A)) shared.Add((PartOf(PadSlot.A), "Duck"));
+        if (kit.LeapSlot != null && !steers) shared.Add((PartOf(PadSlot.Y), "At a run: leaping attack"));
         Bound(ClassController.LockAction, "Lock on, or weapons away");
         if (!kit.ClaimsSprintToggle) Bound("sprint_toggle", "Sprint");
         if (layers.Length > 0) layers[0] = layers[0] with { Lines = [.. layers[0].Lines, .. shared] };
-        if (layers.Length > 0 && FightingLayout.Of(kit.Definition.Name) is { } fighting) layers = [.. layers, .. fighting.Layers(kit)];
+        if (!steers && layers.Length > 0 && FightingLayout.Of(kit.Definition.Name) is { } fighting) layers = [.. layers, .. fighting.Layers(kit)];
         layers = Array.ConvertAll(layers, l => l with { Tag = Live(l.Tag), When = Live(l.When), Lines = Array.ConvertAll(l.Lines, line => (line.Part, Live(line.Text))) });
-        return new(kit.Definition.Label, Live($"LT or RT draws weapons and acts. R3 draws or stows them. Without them, the rest are parkour's.{(kit.SheetNote == "" ? "" : " " + kit.SheetNote)}"), layers);
+        return new(kit.Definition.Label, Live($"LT or RT draws weapons and acts. R3 draws or stows them. Without them, the rest are parkour's.{(kit.SheetNote == "" || steers ? "" : " " + kit.SheetNote)}"), layers);
     }
 
     // --- the drawing, for screen and paper alike

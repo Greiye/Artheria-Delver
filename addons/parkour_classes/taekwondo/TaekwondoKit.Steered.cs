@@ -11,7 +11,7 @@ public partial class TaekwondoKit
     public static float OneLegCosts { get; set; } = 50f;                // balance a second, after that
     private const float Raise = 0.2f, MostStep = 0.8f, PlainStep = 0.25f, MouseRests = 0.5f;
 
-    private static readonly SteeredWeapon Legs = new("leg", "Leg", 0f, KickPath.Foot, false, () => new Node3D())
+    internal static readonly SteeredWeapon Legs = new("leg", "Leg", 0f, KickPath.Foot, false, () => new Node3D())
     {
         Path = KickPath.Leg, Locks = false, Body = new SteeredLimb { Thick = 0.07f, StrikesFrom = 0.45f, AnswersBlows = true, Leg = true },
     };
@@ -99,26 +99,7 @@ public partial class TaekwondoKit
         Host.Sound("swing", Host.Chest, -12f, 1.1f);
     }
 
-    // The numbers of the fixed kicks. Their wind-up is the wind-up and most of the swing here
-    private SwordWork Work(Vector2 from, bool chambered)
-    {
-        var kind = KickPath.KindFrom(from);
-        float height = KickPath.Height(from);
-        bool high = height > 1.35f, low = height < 0.7f;
-        var (damage, poise, pushes, windUp, recover, stamina) = kind switch
-        {
-            LegKick.Axe => (20f, 22f, 2f, 0.38f, 0.6f, 9f),
-            LegKick.Round => (13f, 12f, 3f, 0.22f, 0.38f, 9f),
-            _ => (8f, 6f, 1.5f, 0.14f, 0.25f, 5f),
-        };
-        if (kind != LegKick.Axe) (damage, poise) = (damage * (high ? 1.25f : low ? 0.85f : 1f), poise * (high || low ? 1f : 1.5f));
-        return new()
-        {
-            Deals = damage * (Opening ? 1.3f : 1f), Poise = poise, Pushes = pushes, WindUp = windUp * (chambered ? 0.5f : 1f) * (Opening ? 0.6f : 1f), Swing = 0.2f, Recover = recover, Stamina = stamina,
-            Coming = (high ? StrikeHeight.High : low ? StrikeHeight.Low : StrikeHeight.Middle, kind == LegKick.Round),
-            Shape = blow => blow with { Kick = true, Slow = low ? 1.5f : 0f, LeftHand = LeftLeg },
-        };
-    }
+    private SwordWork Work(Vector2 from, bool chambered) => KickPath.Work(from, LeftLeg, chambered, Opening);
 
     // With the whole body, from clips: back from the middle, a hook from a side, the tornado from above, a sweep from below
     private void Turn()
@@ -132,9 +113,7 @@ public partial class TaekwondoKit
     {
         Vector2 from = From;
         if (turning) return from.Y > 0.5f ? Host.Running ? "540 kick" : "Tornado kick" : from.Y < -0.5f ? "Spinning sweep" : from == Vector2.Zero ? "Spinning back kick" : "Spinning hook kick";
-        float height = KickPath.Height(from);
-        string how = height > 1.35f ? "High " : height < 0.7f ? "Low " : "";
-        return KickPath.KindFrom(from) switch { LegKick.Axe => "Axe kick", LegKick.Round => how == "" ? "Roundhouse" : how + "roundhouse", _ => how == "" ? "Front kick" : how + "front kick" };
+        return KickPath.Name(from);
     }
 
     private string SteeredLabel(PadSlot slot) => slot switch

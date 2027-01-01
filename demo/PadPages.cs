@@ -29,14 +29,13 @@ public static class PadPages
     {
         var plain = PadLayer.Bound("", "Standing, running or in the air",
             ("forward", "Move: tilt to walk or run"), ("look_up", "Look"), ("jump", "Jump, vault, climb"), ("slide", "Crouch, slide at a run. Hold: prone"),
-            ("camera_mod", "Hold D-pad down and move the right stick vertically to zoom"),
             ("hud_controller", "F1: show or hide the gamepad overlay"),
             ("hud_all", "T: show or hide HUD layers"),
             ("dash", "Dash when nothing to use is near. Hold: lunge"), (DemoPlayer.InteractAction, "Context, every class: pick up items, pull levers, press buttons (dojo summons)"), ("freerun", "Tap: next mode, default, parkour or free-running. With weapons out: fighting or specialized buttons"), ("flip", "Flip: back, round-off, cartwheel or aerial. Crouched: handstand"),
             ("ragdoll", "D-pad left: hold to go limp"),
             ("sprint_toggle", "Sprint"), ("camera_view", "Camera view"), ("aim", "Aim. Tap: put a prop down"), ("attack", "RT: shoot, slash, throw. Empty-handed near a prop: pick it up, then swing it"),
             ("weapon_next", "Pistol, knives, hammer, none. Hold: weapon wheel, the right stick picks"), ("slowmo", "Slow motion (keyboard X)"), ("reset", ButtonMap.Of("reset", true).Any(e => e.IsAction("camera_view")) ? "Hold: start over" : "Start over"), ("pause", "Pause menu"),
-            (ClassController.LockAction, "With a class: lock on, draw or put away weapons"), (DemoPlayer.HealAction, "Hold: use a health kit"), ("grapple_throw", "Throw down the foe you are close to"), (DemoPlayer.ReloadAction, "Pistol out: reload. Hold: check the magazine"), (CaptureTool.CaptureTool.RecordAction, "Record"));
+            (ClassController.LockAction, "With a class: lock on, draw or put away weapons"), (DemoPlayer.HealAction, "Hold: use a health kit"), ("grapple_throw", "Throw down the foe you are close to"), (DemoPlayer.ReloadAction, "Pistol out: reload. Hold: check the magazine"), (CaptureTool.CaptureTool.RecordAction, "Tap: start or stop a video. Hold: camera menu, the right stick picks photo, video, mark, bug bundle, options, camera distance"));
         return new("On foot", $"Without a class, or with one before weapons are drawn. A class has no pistol. Its {PadLayout.Name(PadSlot.LT, true)} draws its weapons and acts at once, and {MoveList.ButtonFor(ClassController.LockAction, true)} draws them or puts them away. Ragdoll is disabled while the Bard owns the D-pad.",
         [
             plain,
@@ -57,6 +56,18 @@ public static class PadPages
     private static PadPage FightingButtons()
     {
         string rt = PadLayout.Name(PadSlot.RT, true);
+        if (ClassController.SharedControls)
+        {
+            string lt = PadLayout.Name(PadSlot.LT, true);
+            return new("Fighting", $"The same for every fighting class, once weapons are out. Every blow is aimed: no button strikes by itself. Guns, bows, spells, grabs and throws are on the class's own page.",
+            [
+                PadLayer.Of("", "Weapons out", (PadSlot.LT, "Hold: steer the weapon, fists or kicks. Aim, draw or cast, for whoever does"), (PadSlot.RB, ClassController.FeetText), (PadSlot.A, "Duck. At a sprint: slide"), (PadSlot.LB, "The class's own tool, grab or stance"))
+                    .With(PadPart.Left, "Tap: the other throwable, net or smoke grenade. Hold: choose")
+                    .With(PadPart.LeftStick, "Move, aim steps and throws").With(PadPart.RightStick, "Look. Nudge: body part, flick: target"),
+                PadLayer.Of($"+{lt}", $"while {lt} is held. Nothing else but the feet and a throw", (PadSlot.RT, "Strike from there: a swing, hook or roundhouse. In the middle: thrust, jab or front kick. Held: slower and harder"), (PadSlot.RB, ClassController.FeetText), (PadSlot.LB, "Hold: ready a net or smoke grenade, the right stick aims it. Let go: throw. Let go of " + lt + " first: keep it"))
+                    .With(PadPart.RightStick, "Where the blow starts. Held there it blocks"),
+            ]);
+        }
         return new("Fighting layout", $"The same buttons for every fighting class, once weapons are out. {MoveList.ButtonFor("freerun", true)} tapped changes to the class's own specialized buttons and back, and each class remembers. A class's page says what they do in it.",
         [
             PadLayer.Of("", "Weapons out", (PadSlot.X, "Light attack"), (PadSlot.Y, "Heavy attack"), (PadSlot.B, "Shove or kick: makes space"), (PadSlot.A, "Duck"), (PadSlot.LT, "Guard (hold). Aim or draw, for whoever shoots"),
@@ -68,12 +79,12 @@ public static class PadPages
     private static PadPage Swordplay()
     {
         ClassController.BindSword();
-        return new("Sword", $"For any class, and for every weapon held like it: dagger, twin daggers, axe, mace, hammer, stick, staff, spear, warhammer, halberd. While it is out it has {PadLayout.Name(PadSlot.LT, true)} and {PadLayout.Name(PadSlot.X, true)}, and the class keeps the rest.",
+        return new("Sword", $"For any class, and for every weapon held like it: dagger, twin daggers, axe, mace, hammer, stick, staff, spear, warhammer, halberd, whip, nunchaku, tonfa, kusarigama, ring blade. Hold {PadLayout.Name(PadSlot.LT, true)} to steer it: until you let go, {PadLayout.Name(PadSlot.RT, true)}, {PadLayout.Name(PadSlot.RB, true)} for the feet, {PadLayout.Name(PadSlot.LB, true)} for a throw and the two sticks are the only other controls, in every class. With {PadLayout.Name(PadSlot.LT, true)} up the class has its moves back, except on {PadLayout.Name(PadSlot.RT, true)}.",
         [
             PadLayer.Bound("", "Sword drawn", ("forward", "Move"), ("look_up", "Look"), (ClassController.SwordAction, "Tap: draw the sword, or go back to the class's own weapons. Hold: pick another weapon, steered the same way"),
-                (ClassController.SteerAction, "Hold: steer the blade"), (ClassController.SwingAction, "Swing down from the right")),
-            PadLayer.Bound("Steer", "holding {sword_steer}", ("look_up", "Put the blade anywhere. In the way it blocks, moving into a cut it parries, near the hilt it catches"), (ClassController.SwingAction, "Swing from there. In the middle: thrust")),
-            PadLayer.Bound("Twin", "a dagger in each hand", ("look_up", "Right half: the right dagger. Left half: the left one. The other keeps its guard"), (ClassController.SwingAction, "The steered one cuts. In the middle they thrust in turn")),
+                (ClassController.SteerAction, "Hold: steer the blade"), (ClassController.ItemAction, "Tap: the other throwable, net or smoke grenade. Hold: choose")),
+            PadLayer.Bound("Steer", "holding {sword_steer}", ("look_up", "Put the blade anywhere. In the way it blocks, moving into a cut it parries, near the hilt it catches"), (ClassController.StrikeAction, "Swing from there, held: slower and much harder. In the middle: thrust")),
+            PadLayer.Bound("Twin", "daggers or tonfa, one in each hand", ("look_up", "Right half: the right one. Left half: the left one. The other keeps its guard"), (ClassController.StrikeAction, "The steered one cuts. In the middle they thrust in turn")),
             PadLayer.Bound("Bound", "blades locked or caught", (ClassController.SwingAction, "Mash: push, or pull free"), (ClassController.BreakAction, "Shove free, or disarm a caught blade")),
         ]);
     }

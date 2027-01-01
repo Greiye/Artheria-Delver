@@ -8,6 +8,7 @@
 		"dealbreaker": ["am_onyx", 0.9],
 		"mira": ["af_bella", 1.0],
 		"guide": ["af_heart", 0.95],
+		"dealer": ["bm_lewis", 1.05],
 		"companion": ["am_puck", 1.05],
 		"japanese": ["jf_alpha", 0.85]
 	},

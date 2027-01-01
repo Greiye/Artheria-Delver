@@ -15,7 +15,7 @@ public enum ButtonUse
     ClassFighting = 4, Limbs = 8,
     Trained = 16,           // on the ground as a class that is there for its moves
     Air = 32,               // the same, off the ground
-    Rope = 64, Orb = 128, Wheel = 256, Dungeon = 512, Town = 1024,      // with a line to swing on, an orb in the hand, a wheel open, in the campaign's dungeon, in a town
+    Rope = 64, Orb = 128, Wheel = 256, Dungeon = 512, Town = 1024, Drawn = 2048,      // with a line to swing on, an orb in the hand, a wheel open, in the campaign's dungeon, in a town, as Trained with a pistol, knife or hammer out
     Always = Plain | ClassMoving | ClassFighting | Limbs | Trained | Air,
 }
 

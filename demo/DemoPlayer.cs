@@ -388,7 +388,7 @@ public partial class DemoPlayer : CharacterBody3D
         _ when Motor.IsRagdolling => "",
         _ when RopeText(slot) is { } says => says,
         _ when Classes.Kit is { NonCombat: true } moves && moves.Label(slot) is { Length: > 0 } says => says,
-        PadSlot.LT when Classes.Kit is { NonCombat: true } => "",
+        PadSlot.LT when Classes.Kit is { NonCombat: true } && Weapons.Current == Weapon.None => "",
         PadSlot.X => InteractPrompt == "" ? "" : "Interact",
         PadSlot.LB => Motor.IsProne ? (Motor.IsSupine ? "Roll onto front" : "Roll onto back") : Motor.IsCrouching || !Motor.Allows(Maneuver.Dash) ? "" : "Dash, lunge (hold)",
         PadSlot.Y => Classes.BlocksJump || Weapons.IsAiming ? "" : JumpNow(),
@@ -707,7 +707,7 @@ public partial class DemoPlayer : CharacterBody3D
             ReadOrbs(dt);
             if (Orbs.Held == SpellOrbs.OrbKind.None && !Wheel.IsOpen) ReadCombatControls(dt);
         }
-        Carried.Shown = Classes.Kit == null;
+        Carried.Shown = Classes.Kit == null || Classes.HasBelt;
         KeepHold();
         if (Classes.FlickPull > 0f && HitImpact.Rules.Rumble > 0f) foreach (int pad in Input.GetConnectedJoypads()) Input.StartJoyVibration(pad, Classes.FlickPull * HitImpact.Rules.Rumble, 0f, 0.05f);
         Music.Threatened = _foes.Exists(foe => foe.Combatant.IsAlive && foe.Brain.Fighting);

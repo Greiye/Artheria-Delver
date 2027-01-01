@@ -78,6 +78,7 @@ public partial class DemoPlayer
         if (!music)
         {
             if (Motor.FreerunAction != ClassController.Unused) yield return ("freerun", "Mode");
+            if (Classes.HasBelt) yield return (ClassController.BeltAction, "Next weapon. Hold: pick");
             if (Classes.InCombat && Classes.HasFightingLayout && !Classes.Shares) yield return ("freerun", Classes.Fighting ? "Specialized buttons" : "Fighting buttons");
             if (boxes) yield return ("boxing_stance", "Stance");
             yield return (HealAction, Kits.Infinite || Kits.Count > 0 ? "Heal" : "");

@@ -116,6 +116,7 @@ public partial class ClassController : Node
     public override void _Ready()
     {
         PadLayout.Register(Unused);
+        PadLayout.Register(BeltAction, JoyButton.RightStick, use: ButtonUse.Trained);
         PadLayout.Register(LockAction, JoyButton.RightStick, key: Key.Tab, use: ButtonUse.ClassMoving | ButtonUse.ClassFighting);
         Self.Struck += (_, result, _) => { if (Kit != null && result != HitResult.None) { _quiet = 0f; if (!InCombat && Self.IsAlive && (Kit.UsesProps || Taken?.Invoke(PadSlot.LT) != true)) Draw(); } };
         Striker.Started += _ => _quiet = 0f;
@@ -180,6 +181,7 @@ public partial class ClassController : Node
             Weapons.Draw(ParkourWeapons.Weapon.None);
             Weapons.AttackAction = Weapons.AimAction = Weapons.PistolAction = Weapons.KnifeAction = Weapons.HammerAction = Weapons.NextAction = ButtonMap.Id(Unused);
         }
+        OpenBelt();
         kit.Equip();
     }
 
@@ -201,8 +203,18 @@ public partial class ClassController : Node
     // The classes that are there for their moves: Parkour, and the Gymnast as long as it doesn't fight
     public bool Trained => Kit is ParkourKit or GymnastKit { NonCombat: true };
     // Set by the host: every other class of the player walks, runs, sprints, jumps, crouches and dodges in a fight, and that is all
-    public bool OnlyTrained { get => _onlyTrained; set { _onlyTrained = value; if (Kit != null) ApplyMoves(); } }
+    public bool OnlyTrained { get => _onlyTrained; set { _onlyTrained = value; if (Kit != null) { ApplyMoves(); OpenBelt(); } } }
     private bool _onlyTrained;
+
+    // They fight with nothing of their own, so the pistol, knives and hammer of ParkourWeapons are theirs to draw, as they are without a class. One button goes through them
+    public static readonly StringName BeltAction = "belt_weapon";
+    public bool HasBelt => OnlyTrained && Trained && Pad == null && Weapons != null;
+    private void OpenBelt()
+    {
+        if (!HasBelt) return;
+        (Weapons.AttackAction, Weapons.AimAction, Weapons.PistolAction, Weapons.KnifeAction, Weapons.HammerAction) = (_names.Attack, _names.Aim, _names.Pistol, _names.Knife, _names.Hammer);
+        Weapons.NextAction = ButtonMap.Id(BeltAction);
+    }
 
     private void GiveBack()
     {

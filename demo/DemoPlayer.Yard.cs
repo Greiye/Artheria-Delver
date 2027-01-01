@@ -36,6 +36,29 @@ public partial class DemoPlayer
     public bool Gated => YardRules && !Story && Learning == null && !Bare;
     public bool Story { get; set; }
 
+    // A course is run as the Parkour class, at the agility it is made for: no less than the class has, unless being clumsy is the point of it. After it
+    // the class from before comes back, if the player has not picked another
+    private string _before;
+    public const int Clumsy = 5;
+    public void RunAs(int? rating)
+    {
+        if (rating == null)
+        {
+            if (_before != null && HomeClass == "Parkour") UseClass(_before);
+            _before = null;
+            return;
+        }
+        if (!Classes.Trained)
+        {
+            _before ??= HomeClass;
+            UseClass("Parkour");
+            Flash("Parkour class for the course");
+        }
+        if (GameMode.Debug) return;
+        int own = Classes.Kit.Definition.Agility;
+        Motor.Agility.Rating = rating <= Clumsy ? rating.Value : Mathf.Max(own, rating.Value);
+    }
+
     private void SetUpYard()
     {
         if (!YardRules) return;

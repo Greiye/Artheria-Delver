@@ -8,7 +8,7 @@ using ParkourMovement;
 using ParkourWeapons;
 
 // The training grounds as the game has them (DemoPlayer.YardRules): a class from the start, empty hands, weapons from the racks, and nobody to fight
-// until they are called. Run: godot --headless --fixed-fps 60 --path . res://tests/yard_test.tscn (-- --only=weapons,foes)
+// until they are called. Run: godot --headless --fixed-fps 60 --path . res://tests/yard_test.tscn (-- --only=weapons,foes,buttons,start,moves,landing,areas,course)
 public partial class YardTest : Node
 {
     private static readonly string[] Only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(',');
@@ -31,6 +31,8 @@ public partial class YardTest : Node
             if (Wants("start")) await Start();
             if (Wants("moves")) await Moves();
             if (Wants("landing")) await Landing();
+            if (Wants("areas")) await Areas();
+            if (Wants("course")) await Course();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         foreach (string action in new[] { "a" }) Release();
@@ -75,6 +77,152 @@ public partial class YardTest : Node
         Check("Back opens the pack", GetTree().Paused, $"{pack?.Name}");
         await Press(JoyButton.B, 4, 8);
         Check("And B leaves it", !GetTree().Paused);
+    }
+
+    // What had an entry of its own in the menu is an area of the one map, and the pause menu's map goes there
+    private async Task Areas()
+    {
+        var stations = _player.GetParent().GetNode<TestStations>("Stations");
+        var menu = _player.GetParent().GetNode<PauseMenu>("PauseMenu");
+        async Task<int> Go(string title)
+        {
+            int at = Array.FindIndex(TestStations.All, s => s.Title.StartsWith(title));
+            menu.Map.Chosen(at);
+            await Frames(12);
+            return at;
+        }
+        bool There(int i) => _player.GlobalPosition.DistanceTo(TestStations.All[i].Position) < 2f;
+        string Kit() => Classes.Kit?.Definition.Name;
+        _player.UseClass("Boxer");
+        int at = await Go("Vault");
+        Check("Parkour course: run as the Parkour class", There(at) && Kit() == "Parkour" && _player.Motor.Allows(Maneuver.Vault), Kit());
+        await Go("Clumsy running");
+        int clumsy = _player.Motor.Agility.Rating;
+        await Go("Wall kicks");
+        Check("At the agility each is made for", clumsy == 1 && _player.Motor.Agility.Rating == 18, $"{clumsy}, {_player.Motor.Agility.Rating}");
+        at = await Go("Class arena");
+        Check("Class arena: the class from before is back", There(at) && Kit() == "Boxer", Kit());
+        await Go("Vault"); _player.UseClass("Monk"); await Go("Class arena");
+        Check("But not over one picked meanwhile", Kit() == "Monk", Kit());
+        at = await Go("Limb climbing");
+        bool on = _player.Motor.LimbClimbing;
+        await Go("Vault");
+        Check("Climbing wall: limb by limb there, and only there", on && !_player.Motor.LimbClimbing);
+        ProcessMode = ProcessModeEnum.Always;
+        at = await Go(TestStations.ClimbsTitle);
+        var picker = _player.GetParent().GetNodeOrNull<ClimbPicker>("ClimbPicker");
+        bool listed = picker != null && GetTree().Paused;
+        await Press(JoyButton.B, 4, 8);
+        Check("Landmark climbs: the list, and B closes it", listed && !GetTree().Paused && !IsInstanceValid(picker) && There(at));
+        foreach (var (title, weapon) in new[] { ("Pistol", Weapon.Pistol), ("Knife", Weapon.Knife) })
+        {
+            await Go(title);
+            int tries = 0, used = 0;
+            void Fired() => used++;
+            _player.Weapons.Fired += Fired;
+            for (; tries < 4 && _player.Weapons.Current != weapon; tries++) await Press(JoyButton.RightStick, 4, 30);
+            bool drawn = _player.Weapons.Current == weapon;
+            int knives = _player.Weapons.Knives;
+            Axis(JoyAxis.TriggerLeft, 1f); await Frames(30);
+            Axis(JoyAxis.TriggerRight, 1f); await Frames(8); Axis(JoyAxis.TriggerRight, 0f); await Frames(30);
+            Axis(JoyAxis.TriggerLeft, 0f); await Frames(8);
+            _player.Weapons.Fired -= Fired;
+            Check($"Weapons range: {title} lent, drawn with R3, aimed with LT and used with RT", drawn && Kit() == "Parkour" && (used == 1 || _player.Weapons.Knives < knives) && !_player.Motor.IsPlyoCharging, $"{_player.Weapons.Current} as {Kit()} after {tries}, {used} shots, {knives} to {_player.Weapons.Knives} knives");
+            _player.Weapons.Draw(Weapon.None);
+        }
+        at = await Go("Building yard");
+        Check("Building yard", There(at) && Kit() == "Parkour");
+        at = await Go("Rope course: swing");
+        on = _player.WearsLine && _player.WearsGloves;
+        at = await Go(TestStations.RingTitle);
+        Check("Rope course: the gear is lent there, and taken back", on && !_player.WearsLine && !_player.WearsGloves);
+        var ring = SpeakersRing.Now;
+        Check("Speakers' ring: it is there to talk to", ring != null && There(at) && ring.People.Count == 7 && Kit() == "Monk", $"{ring?.People.Count} as {Kit()}");
+        await Go("Vault"); await Go(TestStations.RingTitle);
+        Check("And only once", SpeakersRing.Now == ring && _player.GetParent().GetChildren().OfType<SpeakersRing>().Count() == 1);
+        var trial = Trial.Begin(_player, 0);
+        await Frames(20);
+        Check("Timed trials count as the Parkour class", trial.Counts && Kit() == "Parkour" && _player.Motor.Agility.Rating == trial.Run.Rating, $"{Kit()} {_player.Motor.Agility.Rating}");
+        trial.QueueFree();
+        await Frames(3);
+        // Classes side by side, from the pause menu
+        await Press(JoyButton.Start, 8);
+        var screen = menu.GetNode<ClassSelectScreen>("ClassSelect");
+        ((Button)menu.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text == "Compare classes")).EmitSignal(BaseButton.SignalName.Pressed);
+        await Press(JoyButton.B, 4);
+        Check("The class screen opens over the menu, and B goes back to it", !screen.Visible && menu.Visible);
+        screen.Open("Fighter");
+        await Press(JoyButton.DpadDown, 4); await Press(JoyButton.DpadDown, 4); await Press(JoyButton.A, 4);
+        Check("And picks a class", !screen.Visible && menu.Visible && Kit() == "Rogue", Kit());
+        await Press(JoyButton.Start, 8);
+    }
+
+    // The obstacles that are built for the procedural course alone: each can be done with what is lent there, and is taken back after it
+    private async Task Course()
+    {
+        var course = _player.GetParent().GetNode<RandomCourse>("RandomCourse");
+        var motor = _player.Motor;
+        course.Go(1);
+        await Frames(20);
+        Check("Run as the Parkour class, with nothing lent yet", Classes.Kit?.Definition.Name == "Parkour" && !_player.WearsLine && !_player.WearsGloves && !motor.LimbClimbing);
+        async Task<Node3D> At(string title)
+        {
+            foreach (string a in new[] { "rope_swing", "rope_pull", "forward", "sprint", "jump" }) Input.ActionRelease(a);
+            var spot = course.Placed[course.Order.ToList().IndexOf(title)];
+            motor.CancelAll();
+            (_player.GlobalPosition, _player.Rotation, _player.Velocity) = (spot.GlobalPosition + Vector3.Up * 0.05f, new(0f, -Mathf.Pi / 2f, 0f), Vector3.Zero);
+            _player.Camera.ResetPitch();
+            await Frames(20);
+            return spot;
+        }
+        float Along(Node3D spot) => _player.GlobalPosition.X - spot.GlobalPosition.X;
+        async Task<bool> Until(Func<bool> done, int most) { for (int i = 0; i < most && !done(); i++) await Frames(1); return done(); }
+
+        var spot = await At("Rope swing");
+        bool lent = _player.WearsLine && !_player.WearsGloves;
+        (_player.GlobalPosition, _player.Velocity) = (spot.GlobalPosition + new Vector3(6f, 4.6f, 0f), Vector3.Zero);
+        await Frames(10);
+        Input.ActionPress("forward"); Input.ActionPress("sprint");
+        await Until(() => !_player.IsOnFloor(), 120);
+        Input.ActionPress("rope_swing");
+        int lines = 0; bool swung = false;
+        float far = 0f;
+        for (int i = 0; i < 500 && Along(spot) < 44f; i++) { await Frames(1); if (motor.IsRopeSwinging && !swung) lines++; swung = motor.IsRopeSwinging; far = Along(spot); if (_player.IsOnFloor()) break; }
+        Check("Rope swing: down the street on the line", lent && lines >= 1 && far > 30f, $"{lines} lines, {far:0.0} m");
+
+        spot = await At("Grapple pull");
+        _player.Camera.AddPitch(0.2f);
+        await Until(() => motor.PullTarget != null, 30);
+        for (float up = 0f; up < 0.5f && motor.PullTarget == null; up += 0.04f) { _player.Camera.AddPitch(0.04f); await Frames(3); }
+        bool ring = motor.PullTarget != null;
+        Input.ActionPress("rope_pull"); await Frames(3); Input.ActionRelease("rope_pull");
+        await Until(() => !motor.IsRopePulling && _player.IsOnFloor(), 200);
+        await Frames(20);
+        Check("Grapple pull: up onto the tower", ring && _player.GlobalPosition.Y > 4.8f, $"ring {ring}, {_player.GlobalPosition.Y:0.0} m up");
+
+        spot = await At("Plain wall");
+        lent = _player.WearsGloves && !_player.WearsLine;
+        Input.ActionPress("forward");
+        await Frames(40); Input.ActionPress("jump"); await Frames(3); Input.ActionRelease("jump");
+        bool over = await Until(() => _player.IsOnFloor() && _player.GlobalPosition.Y > 4.8f, 900);
+        Check("Plain wall: over it with the gloves", lent && over, $"{_player.GlobalPosition.Y:0.0} m up");
+
+        spot = await At("Limb climbing");
+        lent = motor.LimbClimbing && !_player.WearsGloves;
+        _player.GlobalPosition += Vector3.Forward * 2.6f;      // the easy side: straight up the middle is a bare panel
+        Input.ActionPress("forward");
+        await Frames(30); Input.ActionPress("jump"); await Frames(3); Input.ActionRelease("jump");
+        bool held = await Until(() => motor.IsLimbClimbing, 60);
+        for (int i = 0; i < 1500 && !(over = _player.IsOnFloor() && _player.GlobalPosition.Y > 4.3f); i++)
+        {
+            if (i % 30 == 5 && motor.IsOnLedge) { Input.ActionPress("jump"); await Frames(3); Input.ActionRelease("jump"); }     // the top is a ledge: jump climbs it
+            await Frames(1);
+        }
+        Input.ActionRelease("forward");
+        Check("Limb climbing: up the holds", lent && held && over, $"held {held}, {_player.GlobalPosition.Y:0.0} m up");
+        _player.GetParent().GetNode<TestStations>("Stations").Go(0);
+        await Frames(6);
+        Check("All of it is taken back off the course", !_player.WearsLine && !_player.WearsGloves && !motor.LimbClimbing);
     }
 
     // Only Parkour and the Gymnast have parkour. Everybody still dodges in a fight

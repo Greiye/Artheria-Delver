@@ -106,6 +106,12 @@ public partial class PauseMenu : CanvasLayer
         ClassPicker.FocusEntered += () => ShowGroup(-1);
         _sync.Add(() => ClassPicker.Select(Mathf.Max(0, System.Array.IndexOf(DemoPlayer.PickNames, Player.HomeClass))));
         left.AddChild(ClassPicker);
+        var screen = new ClassSelectScreen { Name = "ClassSelect", Visible = false };
+        var pictures = Press(left, "Compare classes", () => screen.Open(Player.HomeClass));
+        pictures.FocusEntered += () => ShowGroup(-1);
+        void Shut() { screen.Visible = false; pictures.GrabFocus(); }
+        screen.Chosen = kit => { Player.UseClass(kit); OptionsStore.Save("class"); Refresh(); Shut(); };
+        screen.WentBack = Shut;
         left.AddChild(new HSeparator());
         _reference = Press(left, "Moves and buttons", () => { });
         _reference.ToggleMode = true;
@@ -117,6 +123,7 @@ public partial class PauseMenu : CanvasLayer
         var systems = new SystemsScreen();
         systems.LiveChanged = () => { SystemRegistry.Enforce(Player, liveFlip: true); Refresh(); };
         AddChild(systems);
+        AddChild(screen);
         Player.KeepLooks();
         var pack = Press(left, "Pack", () => { Close(); PackScreen.Open(Player); });
         _sync.Add(() => pack.Visible = Player.HasPack);
@@ -406,7 +413,7 @@ public partial class PauseMenu : CanvasLayer
         };
         _station.FocusExited += () => _stationPressed = false;
         Press(practice, "Go to this station", GoToStation);
-        Press(practice, "New random course", () => { Close(); Course.Go(GD.Randi() % 10000); });
+        Press(practice, "New procedural course", () => { Close(); Course.Go(GD.Randi() % 10000); });
         Toggle(practice, "Slow motion button", () => Player.SlowMotion.Allowed, on => Player.SlowMotion.Allowed = on);
         Slide(practice, () => $"Slow motion speed: {Player.SlowMotion.Scale * 100f:0}%", 10, 90, 5, () => Mathf.Round(Player.SlowMotion.Scale * 100f), v => Player.SlowMotion.Scale = (float)v / 100f);
         Toggle(practice, "Health kits only stop bleeding and splint", () => Player.Kits.Delve, on => Player.Kits.Delve = on);

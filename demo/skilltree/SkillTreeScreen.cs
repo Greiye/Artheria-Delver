@@ -112,7 +112,7 @@ public partial class SkillTreeScreen : Control
         Add("Zoom in", "+", "RT", () => ZoomAt(Size / 2f, 1.25f));
         Add("Zoom out", "-", "LT", () => ZoomAt(Size / 2f, 0.8f));
         Add("Whole tree", "0", "R3", Fit);
-        if (Player == null) Add("Try in the dojo", "", "", () => { Save(); StartMenu.Go(GetTree(), StartMenu.Modules.First(m => m.Id == "arena")); });
+        if (Player == null) Add("Try in the dojo", "", "", () => { Save(); StartMenu.Go(GetTree(), "arena"); });
         Add("Back", "Esc", "B", Leave);
         NameButtons();
     }

@@ -557,8 +557,8 @@ public partial class ParkourSmokeTest : Node
             if (b.Position.Z < course.Start.Z - course.Width / 2f || b.End.Z > course.Start.Z + course.Width / 2f) bad += $" {course.Order[i]} off the track;";
         }
         // Everything on the map is there but the floors
-        int pieces = GetNode("ParkourTest/Course").GetChildren().Count(n => !n.Name.ToString().StartsWith("Floor")), placed = course.Placed.Sum(g => g.GetChildCount() - 1);
-        Check("Random course has every obstacle once", stands && first.Distinct().Count() == RandomCourse.All.Length && first.Length == RandomCourse.All.Length && placed == pieces, $"{first.Length} obstacles, {placed} of {pieces} pieces, {course.Length:0} m");
+        int pieces = GetNode("ParkourTest/Course").GetChildren().Count(n => !n.Name.ToString().StartsWith("Floor")), placed = course.Placed.Where((_, i) => RandomCourse.All.First(o => o.Title == course.Order[i]).Names != "").Sum(g => g.GetChildCount() - 1);
+        Check("The procedural course has every obstacle once", stands && first.Distinct().Count() == RandomCourse.All.Length && first.Length == RandomCourse.All.Length && placed == pieces, $"{first.Length} obstacles, {placed} of {pieces} pieces, {course.Length:0} m");
         Check("None overlap or leave the track", bad == "", bad == "" ? "clear" : bad);
         // The start of each is free to stand on
         string blocked = "";
@@ -3340,6 +3340,15 @@ public partial class ParkourSmokeTest : Node
 
     private static void Stick(JoyAxis axis, float value) => Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = value });
 
+    // As long as it takes for the next view
+    private async Task HoldStart()
+    {
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Start, Pressed = true });
+        await Frames(32);
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Start, Pressed = false });
+        await Frames(2);
+    }
+
     private async Task Button(JoyButton button)
     {
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = true });
@@ -3380,22 +3389,22 @@ public partial class ParkourSmokeTest : Node
         var motor = _player.Motor;
         motor.FreerunToggle = true;
         motor.Mode = LocomotionMode.Default;
-        await Button(JoyButton.DpadUp);
-        await Button(JoyButton.DpadUp);
+        await Button(JoyButton.DpadRight);
+        await Button(JoyButton.DpadRight);
         await Frames(20);
         bool stays = motor.IsFreerunning;
-        await Button(JoyButton.DpadUp);
+        await Button(JoyButton.DpadRight);
         await Frames(2);
-        Check("D-pad up goes through the modes, free-running among them", stays && !motor.IsFreerunning, "on, then off");
+        _player.Weapons.Draw(Weapon.None);
+        Check("D-pad right goes through the modes, free-running among them", stays && !motor.IsFreerunning, "on, then off");
         // Weapon triggers and stunts together
         await Place(new Vector3(20f, 0.05f, 20f), 14);
         int shots = 0;
         Action onFire = () => shots++;
         _player.Weapons.Restock();
         _player.Weapons.Fired += onFire;
-        await Button(JoyButton.DpadUp);
-        await Button(JoyButton.DpadUp);
-        await Button(JoyButton.DpadRight);      // from here D-pad up reloads
+        motor.Mode = LocomotionMode.Parkour;
+        await Button(JoyButton.DpadRight);      // on to free-running, and without a class the pistol besides
         Stick(JoyAxis.TriggerLeft, 1f);
         await Frames(15);
         await Button(JoyButton.Y);
@@ -3434,10 +3443,10 @@ public partial class ParkourSmokeTest : Node
             return camera.Camera.GlobalPosition.DistanceTo(head);
         }
         float third = await Distance();
-        await Button(JoyButton.Back);
+        await HoldStart();
         float early = camera.Arm.SpringLength;
         float shoulder = await Distance();
-        await Button(JoyButton.Back);
+        await HoldStart();
         float first = await Distance();
         var head = (GeometryInstance3D)_player.Visual.FindChild("KORIHead", true, false);
         var body = (GeometryInstance3D)_player.Visual.FindChild("KORI", true, false);
@@ -3448,43 +3457,38 @@ public partial class ParkourSmokeTest : Node
         Check("First person sinks with the body", camera.Camera.GlobalPosition.Y < eyes - 0.3f && _player.Motor.IsCrouching, $"{eyes:0.0} to {camera.Camera.GlobalPosition.Y:0.0} m");
         await Tap("slide");
         await Frames(20);
-        await Button(JoyButton.Back);
+        await HoldStart();
         float back = await Distance();
         Check("Camera morphs between views", early > 1.7f && early < 4.4f, $"passing {early:0.0} m");
         Check("Camera views", third > 3.5f && shoulder > 1.2f && shoulder < 2f && first < 0.25f && back > 3.5f,
             $"{third:0.0} m, {shoulder:0.0} m, {first:0.00} m, {back:0.0} m");
 
-        // Back is the view with a class too, and R3 never is
+        // The menu button held is the view with a class too, and R3 never is
         var view = camera.View;
         await Button(JoyButton.RightStick);
         bool still = camera.View == view;
         _player.UseClass("Fighter");
         await Button(JoyButton.RightStick);
         still &= camera.View == view;
-        await Button(JoyButton.Back);
-        Check("Back changes the view with a class, R3 only locks on", still && camera.View != view, $"{view} to {camera.View}");
+        await HoldStart();
+        Check("The menu button held changes the view with a class, R3 only locks on", still && camera.View != view, $"{view} to {camera.View}");
 
-        // Held, it starts over and leaves the view alone
+        // Back leaves the view alone. In this hall there is a pack, so it opens that, and starting over is in the pause menu
         view = camera.View;
         Vector3 away = _player.GlobalPosition;
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = true });
-        await Frames(12);
-        bool stayed = _player.GlobalPosition.DistanceTo(away) < 0.5f && GetTree().Root.GetNodeOrNull<PackScreen>("PackScreen") == null;
-        await Frames(38);
-        float moved = _player.GlobalPosition.DistanceTo(away);
+        await Frames(3);
+        bool stayed = _player.GlobalPosition.DistanceTo(away) < 0.5f;
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = false });
         await Frames(2);
-        // In this hall there is a pack, so the hold opens that, and starting over is in the pause menu
-        if (_player.HasPack)
         {
             bool open = GetTree().Root.GetNodeOrNull<PackScreen>("PackScreen") != null;
             Input.ParseInputEvent(new InputEventAction { Action = "ui_cancel", Pressed = true });
             for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Input.ParseInputEvent(new InputEventAction { Action = "ui_cancel", Pressed = false });
             for (int i = 0; i < 6; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Check("Holding Back opens the pack, and B closes it", stayed && open && camera.View == view && GetTree().Root.GetNodeOrNull<PackScreen>("PackScreen") == null && !GetTree().Paused, $"open {open}, still {camera.View}");
+            Check("Back opens the pack, and B closes it", stayed && open && camera.View == view && GetTree().Root.GetNodeOrNull<PackScreen>("PackScreen") == null && !GetTree().Paused, $"open {open}, still {camera.View}");
         }
-        else Check("Holding Back starts over", stayed && moved > 3f && camera.View == view, $"moved {moved:0.0} m, still {camera.View}");
         _player.UseClass("None");
         while (camera.View != CameraView.ThirdPerson) camera.Cycle();
         await Frames(30);

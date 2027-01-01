@@ -78,11 +78,13 @@ public partial class SunkenTemple : Node3D
         Begin();
     }
 
+    public const string Title = "Temple of Olivian Gouarhendt";     // what players read; the code and its tests go on calling it the sunken temple
+
     private void Begin()
     {
         (Done, _reached) = (false, 0);
         Player.GoTo(Site + Start, Mathf.Pi, Player.Motor.Row.Rating);
-        Player.Task = "Sunken temple: talk to the mermaid in the pool, then follow her down. In deep water you swim where you look; {jump} goes up, {slide} down, {sprint} kicks hard, " + (Player.UsingPad ? "{roll}" : "{dash}") + " darts aside.";
+        Player.Task = Title + ": talk to the mermaid in the pool, then follow her down. In deep water you swim where you look; {jump} goes up, {slide} down, {sprint} kicks hard, " + (Player.UsingPad ? "{roll}" : "{dash}") + " darts aside.";
         Guide.Begin();
     }
 
@@ -116,7 +118,7 @@ public partial class SunkenTemple : Node3D
         {
             Done = true;
             Player.Checkpoint(Site + Out, Mathf.Pi);
-            Player.Task = "You are out of the sunken temple. The stone by the wall takes you back to the start.";
+            Player.Task = "You are out of the " + Title + ". The stone by the wall takes you back to the start.";
             Say("Guide", "You swim well, for someone with legs. Come back when you miss the quiet.");
         }
     }
@@ -133,7 +135,7 @@ public partial class SunkenTemple : Node3D
         if (Now == this) Now = null;
         Waters.Remove(Water);
         if (IsInstanceValid(Player) && Player.IsInsideTree()) { Player.HumanOnly = false; Player.Dress(); }
-        if (IsInstanceValid(Player) && Player.Task.StartsWith("Sunken temple")) Player.Task = "";
+        if (IsInstanceValid(Player) && Player.Task.StartsWith(Title)) Player.Task = "";
         if (IsInstanceValid(_camera) && _camera.Environment == _air) _camera.Environment = null;
         if (IsInstanceValid(_sun)) _sun.Visible = true;
     }

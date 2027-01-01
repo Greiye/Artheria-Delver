@@ -23,13 +23,18 @@ public partial class Camp : Node3D
     public CampWork Work => _work;
     public TentModel Tent => _tent;
     public TentDecor Decor { get; private set; }            // what stands in it besides the bed
+    public CampYard Yard { get; private set; }              // and around it
     public DecorScreen Decorating { get; private set; }
+    public CampSeat Sitting { get; private set; }
+    public static float LookReach = 5f;                     // m to the tent from which looking at it opens it. 0: only from inside
 
     private TentModel _tent, _preview;
     private CampWork _work;
     private bool _inside;
     private readonly HashSet<string> _furnished = new();    // tents whose bed goes up with them
-    private readonly Dictionary<string, string> _decor = new();     // what each tent was furnished with last, TentDecor.Text
+    private readonly Dictionary<string, string> _decor = new(), _yards = new();     // what each tent had in and around it last, TentDecor.Text
+    private float _looked;
+    private ulong _rose;                                    // when the player got up, so the same press doesn't sit them down again
     private DemoPlayer Player => World.Player;
     private CharacterStats.Extra Rested => Player.Classes.Self.Stats.Rested;
 
@@ -97,7 +102,7 @@ public partial class Camp : Node3D
     private void Aim()
     {
         Vector3 ahead = (-Player.GlobalBasis.Z with { Y = 0f }).Normalized();
-        Vector3 at = Player.GlobalPosition + ahead * (Gap + Pitching.Floor.Y * 0.5f);
+        Vector3 at = Player.GlobalPosition + ahead * (Gap + Pitching.Out.Y);
         _preview.GlobalTransform = new(new Basis(Vector3.Up, Mathf.Atan2(-ahead.X, -ahead.Z)), at);
         Trouble = WhyNot(Pitching, ref at) ?? "";
         _preview.GlobalPosition = at;
@@ -106,13 +111,13 @@ public partial class Camp : Node3D
 
     private string WhyNot(TentKind kind, ref Vector3 at)
     {
-        if (kind.Pavilion && World.Wagon.GlobalPosition.DistanceTo(at) > WagonReach + kind.Floor.Y * 0.5f) return "too far from the wagon";
+        if (kind.Pavilion && World.Wagon.GlobalPosition.DistanceTo(at) > WagonReach + kind.Out.Y) return "too far from the wagon";
         if (InFight()) return "a fight is near";
         var space = GetWorld3D().DirectSpaceState;
         var turn = _preview.GlobalBasis;
         float low = float.MaxValue, high = float.MinValue;
         bool ground = true;
-        float x = kind.Floor.X * 0.5f, z = kind.Floor.Y * 0.5f;
+        float x = kind.Out.X, z = kind.Out.Y;
         foreach (var corner in new Vector3[] { new(0f, 0f, 0f), new(-x, 0f, -z), new(x, 0f, -z), new(-x, 0f, z), new(x, 0f, z) })
         {
             Vector3 from = at + turn * corner;
@@ -131,7 +136,7 @@ public partial class Camp : Node3D
         if (ground) at.Y = high;
         // From above the unevenness up to the ridge, with room for the ropes
         float tall = kind.Top - Uneven;
-        var box = new PhysicsShapeQueryParameters3D { Shape = new BoxShape3D { Size = new(kind.Floor.X + Room * 2f, tall, kind.Floor.Y + Room * 2f) }, Transform = new(turn, at + Vector3.Up * (Uneven + tall * 0.5f)),
+        var box = new PhysicsShapeQueryParameters3D { Shape = new BoxShape3D { Size = new((kind.Out.X + Room) * 2f, tall, (kind.Out.Y + Room) * 2f) }, Transform = new(turn, at + Vector3.Up * (Uneven + tall * 0.5f)),
             CollisionMask = 1 | Combatant.FighterLayer, Exclude = [Player.GetRid()] };
         if (!ground || space.IntersectShape(box, 1).Count > 0) return "something is in the way";
         return null;
@@ -147,7 +152,7 @@ public partial class Camp : Node3D
         var (kind, at) = (Pitching, _preview.Transform);
         Cancel();
         if (!kind.Pavilion) Player.Discard(kind.Id);
-        Stand(kind, at);
+        Stand(kind, at, false);
         Player.HitSounds.Play("seize", _tent.GlobalPosition, 0f, 0.7f);
         Keep();
         Do(CampWork.Job.Pitch);
@@ -157,42 +162,70 @@ public partial class Camp : Node3D
     private void Do(CampWork.Job job, Action then = null)
     {
         void Over() { _work = null; then?.Invoke(); }
-        AddChild(_work = new CampWork { Name = "Work", Player = Player, Tent = _tent, Decor = Decor, Doing = job, Then = Over, Hurry = InFight, Wagon = World.Wagon });
+        AddChild(_work = new CampWork { Name = "Work", Player = Player, Tent = _tent, Decor = Decor, Yard = Yard, Doing = job, Then = Over, Hurry = InFight, Wagon = World.Wagon });
         if (InFight()) _work.Skip();
     }
 
     // ---------- the tent ----------
-    private void Stand(TentKind kind, Transform3D at)
+    // Known: as it was saved, so the yard is where it was
+    private void Stand(TentKind kind, Transform3D at, bool known)
     {
         AddChild(_tent = new TentModel { Name = "Tent", Kind = kind, Transform = at });
         _tent.HasBed = _furnished.Contains(kind.Id);
         _inside = false;
         _tent.AddChild(Decor = new TentDecor { Name = "Decor", Tent = kind });
         Decor.Read(_decor.GetValueOrDefault(kind.Id, ""));
+        _tent.AddChild(Yard = new CampYard { Name = "Yard", Tent = kind, Player = Player });
+        Yard.Read(_yards.GetValueOrDefault(kind.Id, ""), known);
+        Seats();
+        _tent.AddChild(new Interactable { Name = "Decorate", Position = new(-kind.Out.X + kind.Bevel * 0.5f, 0f, kind.Out.Y - kind.Bevel * 0.5f), AnchorHeight = 1.3f, Range = 1.5f, Prompt = () => "Decorate the camp", Act = Decorate,
+            Enabled = () => !_inside && Free && Pitching == null });
         _tent.AddChild(new Interactable { Name = "Furnish", Position = new(kind.Floor.X * 0.5f - 0.25f, 0f, kind.Floor.Y * 0.5f - 0.3f), AnchorHeight = 1.3f, Range = 1f, Prompt = () => "Furnish the tent", Act = Furnish,
             Enabled = () => _inside && !Busy && !Sleeping && Decorating == null });
         _tent.AddChild(new Interactable { Name = "BedUse", Position = kind.BedAt, AnchorHeight = 0.9f, Range = 2f, Enabled = () => _inside && !Sleeping && !Busy, Act = UseBed,
             Prompt = () => !HasBed ? $"Lay out the {kind.BedName} to sleep here" : InFight() ? "Can't sleep: a fight is near" : "Sleep until morning" });
-        _tent.AddChild(new Interactable { Name = "PackUp", Position = new(kind.Floor.X * 0.5f, 0f, kind.Floor.Y * 0.5f), Range = 1.5f, Enabled = () => !_inside && Pitching == null && !Busy, Act = () => PackUp(),
+        _tent.AddChild(new Interactable { Name = "PackUp", Position = new(kind.Out.X - kind.Bevel * 0.5f, 0f, kind.Out.Y - kind.Bevel * 0.5f), Range = 1.5f, Enabled = () => !_inside && Pitching == null && Free, Act = () => PackUp(),
             Prompt = () => $"Pack up the {Lower(kind)}" });
     }
 
     // ---------- furnishing it ----------
-    public void Furnish()
+    public void Furnish() => Open(Decor);
+    public void Decorate() => Open(Yard);
+    private bool Free => !Busy && !Sleeping && Decorating == null && Sitting == null;
+
+    private void Open(TentDecor what)
     {
-        if (_tent == null || Busy || Sleeping || Decorating != null) return;
+        if (_tent == null || !Free) return;
         if (InFight()) { Player.Flash("Not now: a fight is near"); return; }
-        AddChild(Decorating = new DecorScreen { Name = "DecorScreen", Camp = this, Player = Player });
+        AddChild(Decorating = new DecorScreen { Name = "DecorScreen", Camp = this, Player = Player, Decor = what });
+    }
+
+    // Every log has its own button
+    private void Seats()
+    {
+        foreach (var placed in Yard.All.Where(p => p.Kind.Sits))
+        {
+            var log = Yard.NodeOf(placed);
+            if (!log.HasNode("Sit")) log.AddChild(new Interactable { Name = "Sit", Called = "Log seat", AnchorHeight = 0.8f, Range = 1.5f, Prompt = () => "Sit down", Act = () => Sit(log), Enabled = () => Free && Pitching == null && Engine.GetPhysicsFrames() - _rose > 15 });
+        }
+    }
+
+    public void Sit(Node3D seat)
+    {
+        if (!Free) return;
+        if (InFight()) { Player.Flash("Not now: a fight is near"); return; }
+        AddChild(Sitting = new CampSeat { Name = "CampSeat", Player = Player, Seat = seat, High = DecorKind.SeatAt, Hurry = InFight, Then = () => { Sitting = null; _rose = Engine.GetPhysicsFrames(); } });
     }
 
     public void AddGhost(Node3D ghost) => _tent.AddChild(ghost);
-    public void Furnished() => Keep();
+    public void Furnished() { Seats(); Keep(); }
     public void DecorClosed()
     {
         Decorating = null;
         if (_tent == null || !IsInstanceValid(Player)) return;
         // Something may have been put where the player stood
         Vector3 at = _tent.ToLocal(Player.GlobalPosition);
+        if (Yard.Blocks(new(at.X, at.Z))) Player.GlobalPosition = _tent.ToGlobal(new(0f, at.Y + 0.1f, Standing.Out.Y + 0.7f));
         if (Holds(Player.GlobalPosition) && !Decor.Free(new(at.X, at.Z))) Player.GlobalPosition = _tent.ToGlobal(new(Decor.ByTheDoor.X, at.Y, Decor.ByTheDoor.Y));
     }
 
@@ -217,36 +250,59 @@ public partial class Camp : Node3D
 
     public bool PackUp()
     {
-        if (Busy || Standing is not { } kind) return false;
-        if (kind.Pavilion ? World.Wagon.GlobalPosition.DistanceTo(_tent.GlobalPosition) > WagonReach + kind.Floor.Y * 0.5f : !Player.Pocket(PackKind.Named(kind.Id)))
+        if (!Free || Standing is not { } kind) return false;
+        if (kind.Pavilion ? World.Wagon.GlobalPosition.DistanceTo(_tent.GlobalPosition) > WagonReach + kind.Out.Y : !Player.Pocket(PackKind.Named(kind.Id)))
         {
             Player.Flash(kind.Pavilion ? "Bring the wagon closer" : "No room in the pack");
             return false;
         }
         Unveil(false);
         Player.HitSounds.Play("card_hand", _tent.GlobalPosition, 0f, 0.6f);
-        Do(CampWork.Job.Pack, () => { _decor[_tent.Kind.Id] = Decor.Text; _tent.QueueFree(); _tent = null; Decor = null; Player.Found($"{kind.Name} packed up"); Keep(); });
+        Do(CampWork.Job.Pack, () => { (_decor[_tent.Kind.Id], _yards[_tent.Kind.Id]) = (Decor.Text, Yard.Text); _tent.QueueFree(); _tent = null; (Decor, Yard) = (null, null); Player.Found($"{kind.Name} packed up"); Keep(); });
         return true;
     }
 
     private bool Holds(Vector3 global)
     {
         Vector3 at = _tent.ToLocal(global);
-        return Mathf.Abs(at.X) < Standing.Floor.X * 0.5f && Mathf.Abs(at.Z) < Standing.Floor.Y * 0.5f && at.Y > -0.5f && at.Y < Standing.Wall;
+        return Standing.Covers(new(at.X, at.Z)) && at.Y > -0.5f && at.Y < Standing.Wall;
     }
 
-    private void Unveil(bool on)
+    private static bool CutsAway => SystemRegistry.IsOn("tent-cutaway");
+
+    // Whether the player has looked at the tent from close by, for a moment. It closes as slowly
+    private bool LookedAt(float dt)
     {
-        if (_inside == on) return;
-        _inside = on;
-        _tent.SeeThrough(on);
+        Vector3 at = _tent.ToLocal(Player.GlobalPosition);
+        var camera = Player.Camera.Camera;
+        var (most, kind) = (LookReach, Standing);
+        Vector3 eye = _tent.ToLocal(camera.GlobalPosition), far = _tent.ToLocal(camera.GlobalPosition - camera.GlobalBasis.Z * 30f);
+        bool looks = most > 0f && (new Vector2(Mathf.Abs(at.X), Mathf.Abs(at.Z)) - kind.Out).Max(Vector2.Zero).Length() < most
+            && new Aabb(new(-kind.Out.X, 0f, -kind.Out.Y), new(kind.Out.X * 2f, kind.Top, kind.Out.Y * 2f)).IntersectsSegment(eye, far);
+        _looked = Mathf.Clamp(_looked + (looks ? dt : -dt), 0f, 0.4f);
+        return _tent.Open && !_inside ? _looked > 0f : _looked >= 0.4f;
+    }
+
+    private bool _past;
+    // Inside or not. The camera passes through the canvas only while that is cut away
+    private void Unveil(bool inside)
+    {
+        _inside = inside;
+        bool on = inside && CutsAway;
+        if (_past == on) return;
+        _past = on;
         if (on) Player.Camera.Arm.AddExcludedObject(_tent.Body.GetRid()); else Player.Camera.Arm.RemoveExcludedObject(_tent.Body.GetRid());
     }
 
     public override void _PhysicsProcess(double delta)
     {
         foreach (var (id, roll) in _rolls) roll.Visible = !Player.Has(id) && Standing?.Id != id;
-        if (_tent != null && !Busy && Decorating == null) Unveil(Holds(Player.GlobalPosition));
+        if (_tent != null && !Busy && Decorating == null)
+        {
+            Unveil(Holds(Player.GlobalPosition));
+            bool looked = LookedAt((float)delta);
+            _tent.CutAway(CutsAway && (_inside || looked));
+        }
         if (Pitching == null) return;
         if (Player.Ride != null || !Player.Classes.Self.IsAlive || (!Pitching.Pavilion && !Player.Has(Pitching.Id))) Cancel(); else Aim();
     }
@@ -262,7 +318,7 @@ public partial class Camp : Node3D
     // Health, stamina and wounds are made good, and it is morning. False when it can't be done here
     public bool Sleep()
     {
-        if (Sleeping || Busy || !HasBed) return false;
+        if (!Free || !HasBed) return false;
         if (InFight()) { Player.Flash("Can't sleep: a fight is near"); return false; }
         Sleeping = true;
         GetTree().Paused = true;
@@ -316,10 +372,11 @@ public partial class Camp : Node3D
     // ---------- kept ----------
     private void Keep()
     {
-        if (Decor != null && _tent != null) _decor[Standing.Id] = Decor.Text;
+        if (Decor != null && _tent != null) (_decor[Standing.Id], _yards[Standing.Id]) = (Decor.Text, Yard.Text);
         OptionsStore.WriteSection(Section, new()
         {
             ["decor"] = string.Join("|", _decor.Select(d => $"{d.Key}={d.Value}")),
+            ["yard"] = string.Join("|", _yards.Select(d => $"{d.Key}={d.Value}")),
             ["rested"] = string.Join(",", Enum.GetValues<Stat>().Where(s => Rested[s] != 0).Select(s => $"{s}:{Rested[s]}")),
             ["tent"] = Standing?.Id ?? "", ["at"] = _tent?.Position ?? Vector3.Zero, ["yaw"] = _tent?.Rotation.Y ?? 0f, ["beds"] = string.Join(",", _furnished),
         });
@@ -329,13 +386,14 @@ public partial class Camp : Node3D
     {
         var saved = OptionsStore.ReadSection(Section);
         if (saved.TryGetValue("beds", out var beds)) _furnished.UnionWith(beds.AsString().Split(',').Where(id => TentKind.Named(id) != null));
-        if (saved.TryGetValue("decor", out var decor))
-            foreach (string one in decor.AsString().Split('|'))
-                if (one.Split('=') is [var id, var text] && TentKind.Named(id) != null) _decor[id] = text;
+        foreach (var (key, into) in new[] { ("decor", _decor), ("yard", _yards) })
+            if (saved.TryGetValue(key, out var all))
+                foreach (string one in all.AsString().Split('|'))
+                    if (one.Split('=') is [var id, var text] && TentKind.Named(id) != null) into[id] = text;
         if (saved.TryGetValue("rested", out var rested))
             Rest(rested.AsString().Split(',').Select(one => one.Split(':')).Where(b => b.Length == 2 && Enum.TryParse<Stat>(b[0], out _)).ToDictionary(b => Enum.Parse<Stat>(b[0]), b => Mathf.Clamp(b[1].ToInt(), 0, DecorKind.Most)));
         if (!saved.TryGetValue("tent", out var tent) || TentKind.Named(tent.AsString()) is not { } kind || !saved.TryGetValue("at", out var at) || !saved.TryGetValue("yaw", out var yaw)) return;
-        Stand(kind, new(new Basis(Vector3.Up, yaw.AsSingle()), at.AsVector3()));
+        Stand(kind, new(new Basis(Vector3.Up, yaw.AsSingle()), at.AsVector3()), true);
         // Never both in the pack and standing
         Callable.From(() => { if (IsInsideTree() && Standing == kind && Player.Has(kind.Id)) Player.Discard(kind.Id); }).CallDeferred();
     }
@@ -345,7 +403,7 @@ public partial class Camp : Node3D
         if (Sleeping) GetTree().Paused = false;
         if (!IsInstanceValid(Player)) return;
         Rest(new());        // it counts only here, and is kept for the next visit
-        if (_inside && _tent != null) Player.Camera.Arm.RemoveExcludedObject(_tent.Body.GetRid());
+        if (_past && _tent != null) Player.Camera.Arm.RemoveExcludedObject(_tent.Body.GetRid());
         _place?.QueueFree();
     }
 }

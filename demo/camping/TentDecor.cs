@@ -14,14 +14,18 @@ public partial class TentDecor : Node3D
 
     public TentKind Tent { get; init; }
     public IReadOnlyList<Placed> All => _all;
+    public virtual IEnumerable<DecorKind> Kinds => DecorKind.All.Where(k => !k.PavilionOnly || Tent.Pavilion);
+    public virtual int Turns => 4;                          // steps of Turn in a whole turn
+    public virtual bool Many => false;                      // several of a kind
+    protected float Angle(int turn) => turn * Mathf.Tau / Turns;
     public int StatPlaces => Tent.Pavilion ? 5 : Tent == TentKind.Small ? 1 : 3;
-    public int OtherPlaces => Tent.Pavilion ? 10 : Tent == TentKind.Small ? 2 : 5;
+    public virtual int OtherPlaces => Tent.Pavilion ? 10 : Tent == TentKind.Small ? 2 : 5;
     public int StatsUsed => _all.Count(p => p.Kind.Stat != null);
     public int OthersUsed => _all.Count - StatsUsed;
     public Dictionary<Stat, int> Worth => DecorKind.Worth(_all.Select(p => p.Kind));
 
-    private readonly List<Placed> _all = new();
-    private readonly Dictionary<Placed, Node3D> _nodes = new();
+    protected readonly List<Placed> _all = new();
+    protected readonly Dictionary<Placed, Node3D> _nodes = new();
 
     // ---------- where it may go ----------
     private static Vector2 Turned(Vector2 size, int turn) => turn % 2 == 0 ? size : new(size.Y, size.X);
@@ -29,7 +33,7 @@ public partial class TentDecor : Node3D
     public Rect2 BedArea => new(new Vector2(Tent.BedAt.X, Tent.BedAt.Z) - Tent.BedSize * 0.5f, Tent.BedSize);
 
     // Whether the tent takes this kind at all. Empty when it does
-    public string Refuses(DecorKind kind, Placed moving = null)
+    public virtual string Refuses(DecorKind kind, Placed moving = null)
     {
         if (kind.PavilionOnly && !Tent.Pavilion) return "only for the pavilion";
         if (kind.Bonus > 1 && Tent == TentKind.Small) return "too big for the small tent";
@@ -39,28 +43,35 @@ public partial class TentDecor : Node3D
     }
 
     // To the grid, inside the walls. What hangs on a wall goes to the nearest one, and faces away from it
-    public (Vector2 At, int Turn) Snap(DecorKind kind, Vector2 at, int turn)
+    public virtual (Vector2 At, int Turn) Snap(DecorKind kind, Vector2 at, int turn)
     {
         Vector2 half = Tent.Floor * 0.5f;
         if (kind.Way == DecorWay.Wall)
         {
             float back = at.Y + half.Y, left = at.X + half.X, right = half.X - at.X;
-            turn = back <= left && back <= right ? 0 : left <= right ? 1 : 3;
+            turn = Tent.Look == TentLook.Worn || back <= left && back <= right ? 0 : left <= right ? 1 : 3;     // the sides of the small one slope too much
         }
         Vector2 size = Turned(kind.Size, turn), low = -half + size * 0.5f, high = half - size * 0.5f;
         if (kind.Way == DecorWay.Wall) at = turn switch { 0 => at with { Y = low.Y }, 1 => at with { X = low.X }, _ => at with { X = high.X } };
+        if (kind.Way == DecorWay.Wall)
+        {
+            // Where the cloth behind it is flat
+            float along = Mathf.Max(Tent.Straight(turn == 0) - kind.Size.X * 0.5f, 0f);
+            if (turn == 0) (low.X, high.X) = (Mathf.Max(low.X, -along), Mathf.Min(high.X, along)); else (low.Y, high.Y) = (Mathf.Max(low.Y, -along), Mathf.Min(high.Y, along));
+        }
         // The corner of it goes on the grid, counted from the corner of the tent
         Vector2 steps = ((at - low) / Grid).Round() * Grid + low;
         return (steps.Clamp(low, high), turn);
     }
 
-    public string WhyNot(DecorKind kind, Vector2 at, int turn, Placed moving = null)
+    public virtual string WhyNot(DecorKind kind, Vector2 at, int turn, Placed moving = null)
     {
         if (Refuses(kind, moving) is { Length: > 0 } no) return no;
         var area = Area(kind, at, turn).Grow(-0.02f);
         if (!new Rect2(-Tent.Floor * 0.5f, Tent.Floor).Encloses(area)) return "outside the tent";
         var others = _all.Where(p => p != moving).ToArray();
         bool flat = kind.Way == DecorWay.Flat;
+        if (kind.Way == DecorWay.Floor && new[] { area.Position, area.End, new Vector2(area.Position.X, area.End.Y), new Vector2(area.End.X, area.Position.Y) }.Any(c => RoofAt(c) < kind.Tall * 0.9f)) return "too tall for there";
         if (!flat && area.Intersects(BedArea)) return "the bed is there";
         if (!flat && Tent.Pavilion && area.Grow(0.07f).HasPoint(Vector2.Zero)) return "the pole is there";
         if (others.FirstOrDefault(p => (p.Kind.Way == DecorWay.Flat) == flat && Area(p.Kind, p.At, p.Turn).Intersects(area)) is { } taken) return $"the {taken.Kind.Name.ToLower()} is there";
@@ -98,7 +109,7 @@ public partial class TentDecor : Node3D
     }
 
     // A place where it fits, near here
-    public (Vector2 At, int Turn)? FreePlace(DecorKind kind, Vector2 near)
+    public virtual (Vector2 At, int Turn)? FreePlace(DecorKind kind, Vector2 near)
     {
         var half = Tent.Floor * 0.5f;
         var spots = new List<(Vector2 At, int Turn)>();
@@ -108,19 +119,17 @@ public partial class TentDecor : Node3D
     }
 
     // ---------- putting it there ----------
-    public Transform3D Where(DecorKind kind, Vector2 at, int turn)
+    public virtual Transform3D Where(DecorKind kind, Vector2 at, int turn)
     {
         // Against a wall it is a hand off the cloth
         Vector3 spot = new(at.X, 0f, at.Y);
         if (kind.Way == DecorWay.Flat) spot.Y = 0.02f;      // on the groundsheet
         if (kind.Way == DecorWay.Hang) spot.Y = Mathf.Min(RoofAt(at) - 0.03f, Headroom);
-        if (kind.Way == DecorWay.Wall) spot += new Basis(Vector3.Up, turn * Mathf.Pi * 0.5f) * Vector3.Forward * (kind.Size.Y * 0.5f - 0.03f) + Vector3.Up * (Tent.Wall - 0.5f);
+        if (kind.Way == DecorWay.Wall) spot += new Basis(Vector3.Up, turn * Mathf.Pi * 0.5f) * Vector3.Forward * (kind.Size.Y * 0.5f - 0.03f + (turn == 0 ? Tent.Out.Y - Tent.Floor.Y * 0.5f : Tent.Out.X - Tent.Floor.X * 0.5f)) + Vector3.Up * (Tent.Wall - 0.5f);
         return new(new Basis(Vector3.Up, turn * Mathf.Pi * 0.5f), spot);
     }
 
-    public float RoofAt(Vector2 at) => Tent.Pavilion
-        ? Mathf.Lerp(Tent.Top, Tent.Wall, Mathf.Max(Mathf.Abs(at.X) / Tent.Floor.X, Mathf.Abs(at.Y) / Tent.Floor.Y) * 2f)
-        : Tent.HeightAt(at.X);
+    public float RoofAt(Vector2 at) => Tent.RoofAt(at);
 
     public Placed Add(DecorKind kind, Vector2 at, int turn)
     {
@@ -166,10 +175,10 @@ public partial class TentDecor : Node3D
     }
 
     // ---------- kept ----------
-    public string Text => string.Join(";", _all.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.Kind.Id},{p.At.X:0.###},{p.At.Y:0.###},{p.Turn}")));
+    public virtual string Text => string.Join(";", _all.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.Kind.Id},{p.At.X:0.###},{p.At.Y:0.###},{p.Turn}")));
 
     // What no longer fits is left out
-    public void Read(string text)
+    public virtual void Read(string text)
     {
         foreach (string one in text.Split(';', System.StringSplitOptions.RemoveEmptyEntries))
         {
@@ -177,6 +186,7 @@ public partial class TentDecor : Node3D
             if (bits.Length != 4 || DecorKind.Named(bits[0]) is not { } kind) continue;
             Vector2 at = new(bits[1].ToFloat(), bits[2].ToFloat());
             int turn = Mathf.PosMod(bits[3].ToInt(), 4);
+            if (kind.Way == DecorWay.Wall) (at, turn) = Snap(kind, at, turn);      // the walls may have been others when it was saved
             if (WhyNot(kind, at, turn) == "") Add(kind, at, turn);
         }
     }

@@ -1,26 +1,35 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
-// What a tent looks like and what one bumps into. As a preview it has no body and is all one see-through color.
+// What a tent looks like and what one bumps into. The cloth is never see-through: to look in, the cutaway takes the roof and the near wall
+// away. As a preview it has no body and is all green or red.
 public partial class TentModel : Node3D
 {
-    private const float Seen = 0.22f;       // of the canvas, from inside
-    private const float Thick = 0.08f, Eaves = 0.14f;
+    private const float Thick = 0.08f, Eaves = 0.03f, Flare = 0.07f, Sag = 0.05f;     // m; of the distance to the middle; m
+    private const float CutTime = 0.35f;        // s
 
     public TentKind Kind { get; init; }
     public bool Preview { get; init; }
     public StaticBody3D Body { get; private set; }
+    public bool Open { get; private set; }      // the cutaway is on, or on its way
+    public float Cut { get; private set; }      // how far, 0 to 1
 
-    private readonly StandardMaterial3D[] _canvas = new StandardMaterial3D[3];      // the two colors of cloth, and the poles
-    private StandardMaterial3D _glass;
+    private ShaderMaterial _canvas;
+    private StandardMaterial3D _mark;
+    private Material _beam;
     private Node3D _bed;
 
     public override void _Ready()
     {
-        _glass = new() { Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
-        _canvas[0] = Cloth(Kind.Canvas);
-        _canvas[1] = Cloth(Kind.Trim);
-        _canvas[2] = (StandardMaterial3D)GD.Load<StandardMaterial3D>(OpenWorld.Folder + "/textures/beam.tres").Duplicate();
+        _canvas = Cloth(Colors.White, Kind.Worn);
+        _canvas.SetShaderParameter("seams", 1f);
+        _canvas.SetShaderParameter("hem", Kind.Look == TentLook.Worn ? 0.6f : 0.4f);
+        _canvas.SetShaderParameter("top", Kind.Top);
+        _canvas.SetShaderParameter("keep", Kind.Look == TentLook.Worn ? 1.5f : Kind.Wall - 0.03f);
+        _mark = new() { Roughness = 1f };
+        _beam = Wood("beam");
         Canvas();
         Timber();
         if (Preview) return;
@@ -28,25 +37,39 @@ public partial class TentModel : Node3D
         Walls();
     }
 
-    private static StandardMaterial3D Cloth(Color color)
+    public static ShaderMaterial Cloth(Color color, float worn)
     {
-        var cloth = (StandardMaterial3D)GD.Load<StandardMaterial3D>(OpenWorld.Folder + "/textures/cloth_red.tres").Duplicate();
-        (cloth.AlbedoColor, cloth.CullMode) = (color, BaseMaterial3D.CullModeEnum.Disabled);
+        var cloth = new ShaderMaterial { Shader = GD.Load<Shader>("res://demo/camping/canvas/canvas.gdshader") };
+        cloth.SetShaderParameter("cloth", GD.Load<Texture2D>("res://demo/camping/canvas/canvas.png"));
+        cloth.SetShaderParameter("tint", color);
+        cloth.SetShaderParameter("worn", worn);
         return cloth;
     }
 
-    private Material Wood(string name) => Preview ? _glass : GD.Load<Material>($"{OpenWorld.Folder}/textures/{name}.tres");
+    private Material Wood(string name) => Preview ? _mark : GD.Load<Material>($"{OpenWorld.Folder}/textures/{name}.tres");
 
-    public void Tint(bool fits) => _glass.AlbedoColor = fits ? new(0.25f, 1f, 0.45f, 0.4f) : new(1f, 0.25f, 0.2f, 0.4f);
-
-    // With somebody inside the canvas and its poles are see-through, so the camera behind them has something to look at
-    public void SeeThrough(bool on)
+    public void Tint(bool fits)
     {
-        foreach (var cloth in _canvas)
+        Color color = fits ? new(0.3f, 0.9f, 0.4f) : new(0.95f, 0.28f, 0.22f);
+        _mark.AlbedoColor = color;
+        _canvas.SetShaderParameter("mark", color with { A = 0.6f });
+    }
+
+    // ---------- the cutaway ----------
+    // Away with the roof and the wall on the camera's side, or back again
+    public void CutAway(bool on) => Open = on;
+
+    public override void _Process(double delta)
+    {
+        if (!Open && Cut <= 0f) return;
+        Cut = Mathf.MoveToward(Cut, Open ? 1f : 0f, (float)delta / CutTime);
+        if (GetViewport().GetCamera3D() is { } camera)
         {
-            cloth.Transparency = on ? BaseMaterial3D.TransparencyEnum.Alpha : BaseMaterial3D.TransparencyEnum.Disabled;
-            cloth.AlbedoColor = cloth.AlbedoColor with { A = on ? Seen : 1f };
+            Vector3 way = GlobalBasis.Inverse() * camera.GlobalBasis.Z;
+            if (new Vector2(way.X, way.Z) is var flat && flat.LengthSquared() > 0.0001f) _canvas.SetShaderParameter("toward", flat.Normalized());
         }
+        _canvas.SetShaderParameter("cut", Mathf.SmoothStep(0f, 1f, Cut));
+        foreach (var peg in _pegs) foreach (var line in peg.Rope.GetChildren()) ((Node3D)line).Visible = Cut < 0.5f;      // they would hang on nothing
     }
 
     // ---------- setting up and packing ----------
@@ -80,7 +103,7 @@ public partial class TentModel : Node3D
             Spread();
         }
     }
-    public float RollAt => Kind.Floor.Y * (0.5f - _unrolled);
+    public float RollAt => Kind.Out.Y * (1f - 2f * _unrolled);
     public float RollSize => (Kind == TentKind.Small ? 0.24f : 0.3f) * (1f - 0.6f * _unrolled);
 
     // The canvas from flat on the ground to its full height
@@ -89,9 +112,8 @@ public partial class TentModel : Node3D
     private void Spread()
     {
         float deep = Mathf.Max(_unrolled, 0.001f);
-        Vector3 front = Vector3.Back * Kind.Floor.Y * 0.5f * (1f - deep);
-        foreach (string name in new[] { "Canvas0", "Canvas1" })
-            if (GetNodeOrNull<Node3D>(name) is { } cloth) (cloth.Scale, cloth.Position) = (new(1f, Mathf.Lerp(0.02f, 1f, _raised), deep), front + Vector3.Up * 0.03f * (1f - _raised));
+        Vector3 front = Vector3.Back * Kind.Out.Y * (1f - deep);
+        if (GetNodeOrNull<Node3D>("Canvas") is { } cloth) (cloth.Scale, cloth.Position) = (new(1f, Mathf.Lerp(0.02f, 1f, _raised), deep), front + Vector3.Up * 0.03f * (1f - _raised));
         (_floor.Scale, _floor.Position) = (new(1f, 1f, deep), front + Vector3.Up * 0.01f);
         if (_ridge != null) _ridge.Position = _ridge.Position with { Y = Mathf.Lerp(0.08f, Kind.Top, _raised) };
     }
@@ -121,125 +143,180 @@ public partial class TentModel : Node3D
     }
 
     // ---------- the canvas ----------
-    private readonly List<Vector3>[] _faces = [new(), new()];
-    private readonly List<Vector3> _above = new();      // roof and gables, for the body
+    private SurfaceTool _sheets;
+    private readonly List<Vector3> _above = new();      // what slopes, for the body
 
-    private void Quad(int cloth, Vector3 a, Vector3 b, Vector3 c, Vector3 d, bool above = false)
+    // A piece of cloth from seam to seam: u goes across it and v up
+    private void Sheet(Func<float, float, Vector3> at, int across, int up, Color color, bool above = false)
     {
-        Vector3[] both = [a, b, c, a, c, d];
-        _faces[cloth].AddRange(both);
-        if (above) _above.AddRange(both);
+        float wide = at(0f, 0f).DistanceTo(at(1f, 0f)), tall = at(0f, 0f).DistanceTo(at(0f, 1f));
+        _sheets.SetColor(color.SrgbToLinear());
+        for (int i = 0; i < across; i++) for (int j = 0; j < up; j++)
+            foreach (var (a, b) in new[] { (0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1) })
+            {
+                float u = (i + a) / (float)across, v = (j + b) / (float)up;
+                _sheets.SetSmoothGroup(uint.MaxValue);
+                _sheets.SetUV(new(u * wide, v * tall));
+                _sheets.SetUV2(new(u, 0f));
+                _sheets.AddVertex(at(u, v));
+                if (above) _above.Add(at(u, v));
+            }
     }
 
     private void Canvas()
     {
-        float x = Kind.Floor.X * 0.5f, z = Kind.Floor.Y * 0.5f, wall = Kind.Wall, top = Kind.Top, door = Kind.Door * 0.5f;
-        int strips = Kind.Pavilion ? 10 : 1;
-        // Along each wall, in strips of two colors on the pavilion
-        void Side(Vector3 from, Vector3 to)
-        {
-            for (int i = 0; i < strips; i++)
-            {
-                Vector3 a = from.Lerp(to, i / (float)strips), b = from.Lerp(to, (i + 1f) / strips);
-                Quad(i % 2, a, b, b + Vector3.Up * wall, a + Vector3.Up * wall);
-                if (Kind.Pavilion)
-                {
-                    // The roof comes to a point, and hangs over the wall with a scalloped edge
-                    Vector3 Out(Vector3 at) => new(at.X * (1f + Eaves * 0.5f), wall - 0.05f, at.Z * (1f + Eaves * 0.5f));
-                    Vector3 peak = Vector3.Up * top, left = Out(a), right = Out(b), low = (left + right) * 0.5f + Vector3.Down * 0.32f;
-                    Quad(i % 2, left, right, peak, peak, true);
-                    Quad((i + 1) % 2, left, low, right, right);
-                }
-            }
-        }
-        Side(new(-x, 0f, z), new(-x, 0f, -z));
-        Side(new(x, 0f, -z), new(x, 0f, z));
-        if (Kind.Pavilion)
-        {
-            Side(new(-x, 0f, -z), new(x, 0f, -z));
-            strips = 4;     // the front: the same roof over a doorway
-            Front(1);
-        }
-        else
-        {
-            foreach (float side in new[] { -1f, 1f })
-            {
-                Vector3 ridge = Vector3.Up * top, eave = new(side * x, wall, 0f), over = eave + (eave - ridge).Normalized() * Eaves;
-                Vector3 front = Vector3.Back * (z + Eaves), back = Vector3.Forward * (z + Eaves);
-                Quad(0, ridge + front, over + front, over + back, ridge + back, true);
-                // A band of the other color along the edge
-                Quad(1, over + front, over + front + Vector3.Down * 0.12f, over + back + Vector3.Down * 0.12f, over + back);
-            }
-            Quad(0, new(-x, 0f, -z), new(x, 0f, -z), new(x, wall, -z), new(-x, wall, -z));
-            Quad(0, new(-x, wall, -z), new(x, wall, -z), new(0f, top, -z), new(0f, top, -z), true);
-            Front(0);
-        }
+        _sheets = new SurfaceTool();
+        _sheets.Begin(Mesh.PrimitiveType.Triangles);
+        if (Kind.Look == TentLook.Worn) AFrame(); else Round();
+        _sheets.GenerateNormals();
+        AddChild(new MeshInstance3D { Name = "Canvas", Mesh = _sheets.Commit(), MaterialOverride = _canvas });
+        _sheets = null;
+    }
 
-        // The front on both sides of the door, and the flaps tied back
-        void Front(int trim)
-        {
-            foreach (float side in new[] { -1f, 1f })
-            {
-                float inner = side * door;
-                Quad(0, new(side * x, 0f, z), new(inner, 0f, z), new(inner, Kind.HeightAt(inner), z), new(side * x, wall, z));
-                Quad(1, new(inner, 0f, z), new(inner + side * 0.3f, 0f, z + 0.18f), new(inner + side * 0.12f, Kind.HeightAt(inner) * 0.6f, z + 0.1f), new(inner, Kind.HeightAt(inner), z));
-            }
-            if (trim == 0) return;
-            for (int i = 0; i < 10; i++)
-            {
-                Vector3 a = new(Mathf.Lerp(-x, x, i / 10f), 0f, z), b = new(Mathf.Lerp(-x, x, (i + 1f) / 10f), 0f, z);
-                Vector3 Out(Vector3 at) => new(at.X * (1f + Eaves * 0.5f), wall - 0.05f, at.Z * (1f + Eaves * 0.5f));
-                Quad(i % 2, Out(a), Out(b), Vector3.Up * top, Vector3.Up * top, true);
-                Quad((i + 1) % 2, Out(a), (Out(a) + Out(b)) * 0.5f + Vector3.Down * 0.32f, Out(b), Out(b));
-            }
-        }
+    // The corners of the wall, from the left of the door round by the right
+    private Vector3[] Corners()
+    {
+        float x = Kind.Out.X, z = Kind.Out.Y, a = x - Kind.Bevel, b = z - Kind.Bevel;
+        return [new(-a, 0f, z), new(a, 0f, z), new(x, 0f, b), new(x, 0f, -b), new(a, 0f, -z), new(-a, 0f, -z), new(-x, 0f, -b), new(-x, 0f, b)];
+    }
 
-        for (int cloth = 0; cloth < 2; cloth++)
+    // The bell and the striped one: a wall that flares out at the foot, and a roof up to the point or the ridge
+    private void Round()
+    {
+        bool striped = Kind.Look == TentLook.Striped;
+        float wall = Kind.Wall, door = Kind.Door * 0.5f, z = Kind.Out.Y, wide = striped ? 0.6f : 1.7f;
+        var corners = Corners();
+        Vector3 Ridge(Vector3 at)
         {
-            var tool = new SurfaceTool();
-            tool.Begin(Mesh.PrimitiveType.Triangles);
-            foreach (var at in _faces[cloth]) { tool.SetSmoothGroup(uint.MaxValue); tool.AddVertex(at); }
-            tool.GenerateNormals();
-            AddChild(new MeshInstance3D { Name = $"Canvas{cloth}", Mesh = tool.Commit(), MaterialOverride = Preview ? _glass : _canvas[cloth] });
+            float end = Mathf.Clamp(at.Z, -Kind.Ridge, Kind.Ridge), low = Kind.Ridge > 0f ? 0.12f * (1f - Mathf.Pow(end / Kind.Ridge, 2f)) : 0f;
+            return new(0f, Kind.Top - low, end);
         }
+        int n = 0;
+        void Panel(Vector3 from, Vector3 to, bool doorway = false)
+        {
+            Color color = n++ % 2 == 0 ? Kind.Canvas : striped ? Kind.Trim : Kind.Canvas.Lerp(Kind.Trim, 0.35f);
+            Vector3 Low(float u, float more) => from.Lerp(to, u) * (1f + more);
+            if (!doorway) Sheet((u, v) => Low(u, Flare * (1f - v) * (1f - v)) + Vector3.Up * wall * v, 1, 3, color);
+            Sheet((u, v) => (Low(u, Eaves) + Vector3.Up * (wall - 0.02f)).Lerp(Ridge(from.Lerp(to, u)), v) + Vector3.Down * Sag * Mathf.Sin(Mathf.Pi * v), 1, 3, color, true);
+            // What hangs over the wall: arches on the striped one, a plain band on the bell
+            float Hangs(float u) => striped ? 0.08f + 0.24f * Mathf.Pow(Mathf.Abs(2f * u - 1f), 2.5f) : 0.2f;
+            Sheet((u, v) => Low(u, Eaves + 0.008f) + Vector3.Up * (wall - 0.01f - Hangs(u) * (1f - v)), striped ? 8 : 1, 1, striped ? Kind.Canvas : Kind.Trim);
+        }
+        void Edge(Vector3 from, Vector3 to)
+        {
+            int panels = Mathf.Max(1, Mathf.RoundToInt(from.DistanceTo(to) / wide));
+            for (int i = 0; i < panels; i++) Panel(from.Lerp(to, i / (float)panels), from.Lerp(to, (i + 1f) / panels));
+        }
+        Edge(corners[0], new(-door, 0f, z));
+        Panel(new(-door, 0f, z), new(door, 0f, z), true);
+        Edge(new(door, 0f, z), corners[1]);
+        for (int i = 1; i < 8; i++) Edge(corners[i], corners[(i + 1) % 8]);
+        Flaps(wall - 0.12f, z);
+    }
+
+    // Two slopes down to the ground, patched, with an end wall at the back and a slit for a door
+    private void AFrame()
+    {
+        float x = Kind.Out.X, z = Kind.Out.Y, top = Kind.Top, door = Kind.Door * 0.5f, over = z + 0.14f;
+        float High(float along) => top - 0.1f * (1f - Mathf.Pow(along / over, 2f));
+        float Ragged(float along) => 0.05f * Mathf.Sin(along * 7.3f) + 0.03f * Mathf.Sin(along * 17f + 1f);
+        foreach (float side in new[] { -1f, 1f })
+        {
+            Vector3 Slope(float along, float v) => new Vector3(side * (x * (1f - v) + Ragged(along) * (1f - v)), High(along) * v, along)
+                + new Vector3(-side * 0.8f, -0.5f, 0f) * 0.09f * Mathf.Sin(Mathf.Pi * v) * (1f - Mathf.Pow(along / over, 2f));
+            for (int i = 0; i < 3; i++)
+            {
+                float from = Mathf.Lerp(-over, over, i / 3f), to = Mathf.Lerp(-over, over, (i + 1f) / 3f);
+                Sheet((u, v) => Slope(Mathf.Lerp(from, to, u), v), 2, 4, i == 1 ? Kind.Canvas.Lerp(Kind.Trim, 0.25f) : Kind.Canvas, true);
+            }
+            foreach (var (along, high, size) in new[] { (-0.75f * side, 0.3f, 0.34f), (0.55f, 0.56f + 0.06f * side, 0.26f) })
+                Sheet((u, v) => Slope(along + (u - 0.5f) * size, high + (v - 0.5f) * size / top) + new Vector3(side, 0.65f, 0f) * 0.016f, 1, 1, Kind.Trim);
+            // The front, from the slit to the slope
+            float tall = top * (1f - door / x);
+            Sheet((u, v) => new(side * Mathf.Lerp(door, x * (1f - v * tall / top), u), v * tall, z), 2, 3, Kind.Canvas, true);
+        }
+        Sheet((u, v) => new(x * (1f - v) * (2f * u - 1f), v * top, -z), 2, 4, Kind.Canvas, true);
+        Flaps(top * (1f - door / x), z);
+    }
+
+    // The two halves of the door, tied back
+    private void Flaps(float tall, float z)
+    {
+        foreach (float side in new[] { -1f, 1f })
+            Sheet((u, v) =>
+            {
+                float loose = 1f - v, foot = Kind.Look == TentLook.Worn ? 0f : Flare * loose * loose;
+                return new(side * (Kind.Door * 0.5f * (1f + foot) + (u * 0.42f - 0.06f) * loose), v * tall + 0.01f, z * (1f + foot) + 0.03f + 0.22f * Mathf.Sin(u * Mathf.Pi * 0.75f) * loose);
+            }, 3, 3, Kind.Canvas.Lerp(Kind.Trim, 0.5f));
     }
 
     private void Timber()
     {
-        float x = Kind.Floor.X * 0.5f, z = Kind.Floor.Y * 0.5f;
-        Material beam = Preview ? _glass : _canvas[2];
-        void Upright(Vector3 foot, float tall, float thick) => _poles.Add((foot, [Kept(Pole(foot, foot + Vector3.Up * tall, thick, beam))]));
+        float x = Kind.Out.X, z = Kind.Out.Y, door = Kind.Door * 0.5f;
+        void Upright(Vector3 foot, Vector3 head, float thick, Node3D more = null)
+        {
+            var parts = new List<Part> { Kept(Pole(foot, head, thick, _beam)) };
+            if (more != null) { AddChild(more); parts.Add(Kept(more)); }
+            _poles.Add((foot, parts));
+        }
+        MeshInstance3D Knob(Vector3 at, float size) => new() { Mesh = new SphereMesh { Radius = size, Height = size * 2f, RadialSegments = 8, Rings = 4 }, MaterialOverride = _beam, Position = at };
+        foreach (float side in new[] { -1f, 1f }) if (!Kind.Pavilion) Upright(new(side * door, 0f, z - 0.04f), new(side * door, Kind.Look == TentLook.Worn ? Kind.RoofAt(new(door, 0f)) : Kind.Wall, z - 0.04f), 0.03f);
         if (Kind.Pavilion)
         {
-            Upright(Vector3.Zero, Kind.Top + 0.7f, 0.07f);
-            foreach (float side in new[] { -1f, 1f }) foreach (float end in new[] { -1f, 1f }) Upright(new(side * x, 0f, end * z), Kind.Wall, 0.05f);
-            var flag = new MeshInstance3D { Mesh = new PrismMesh { Size = new(0.45f, 0.8f, 0.02f) }, MaterialOverride = Preview ? _glass : _canvas[1], Position = new(0.42f, Kind.Top + 0.45f, 0f), RotationDegrees = new(0f, 0f, -90f) };
-            AddChild(flag);
-            _poles[0].Parts.Add(Kept(flag));
+            Upright(Vector3.Zero, Vector3.Up * (Kind.Top + 0.3f), 0.07f, Knob(Vector3.Up * (Kind.Top + 0.34f), 0.11f));
+            foreach (float side in new[] { -1f, 1f }) foreach (float end in new[] { -1f, 1f })
+            {
+                Vector3 foot = new(side * (x - Kind.Bevel * 0.5f - 0.05f), 0f, end * (z - Kind.Bevel * 0.5f - 0.05f));
+                Upright(foot, foot + Vector3.Up * Kind.Wall, 0.045f);
+            }
         }
         else
         {
-            _ridge = Pole(new(0f, Kind.Top, z + 0.25f), new(0f, Kind.Top, -z - 0.25f), 0.035f, beam);
-            foreach (float side in new[] { -1f, 1f }) Upright(new(side * Kind.Door * 0.5f, 0f, z), Kind.HeightAt(Kind.Door * 0.5f), 0.03f);
-            Upright(new(0f, 0f, -z), Kind.Top, 0.035f);
+            bool worn = Kind.Look == TentLook.Worn;
+            float half = worn ? z + 0.3f : Kind.Ridge + 0.05f;
+            _ridge = Pole(new(0f, Kind.Top, half), new(0f, Kind.Top, -half), 0.035f, _beam);
+            void OnRidge(Node3D node) { AddChild(node); node.Reparent(_ridge); }
+            if (worn) foreach (float side in new[] { -1f, 1f })
+            {
+                // The ends of the two front poles, crossed over the ridge
+                var end = Pole(new(-side * 0.12f, Kind.Top - 0.16f, z + 0.17f), new(side * 0.16f, Kind.Top + 0.27f, z + 0.17f), 0.03f, _beam);
+                end.Reparent(_ridge);
+            }
+            else foreach (float end in new[] { -1f, 1f }) OnRidge(Knob(new(0f, Kind.Top + 0.1f, end * Kind.Ridge), 0.07f));
+            // Behind what can be furnished, leaning in to the end of the ridge
+            Upright(new(0f, 0f, worn ? -z + 0.05f : -z + 0.25f), new(0f, Kind.Top + (worn ? 0.22f : 0f), worn ? -z + 0.05f : -Kind.Ridge), 0.035f);
         }
         // Ropes and pegs, round the tent from the right of the door
         foreach (var (side, end) in new[] { (1f, 1f), (1f, -1f), (-1f, -1f), (-1f, 1f) })
         {
-            Vector3 peg = new(side * (x + 0.7f), 0f, end * (z + 0.3f));
-            var rope = Pole(new(side * x, Kind.Wall, end * z), peg, 0.012f, Wood("cloth_gold"));
-            _pegs.Add(new(peg, rope, Kept(Pole(peg - new Vector3(0f, 0.05f, 0f), peg + new Vector3(side * 0.05f, 0.18f, 0f), 0.025f, beam))));
+            Vector3 In(float a, float high, float b) => new(side * a, high, end * b);
+            Vector3 peg;
+            Vector3[] from;
+            if (Kind.Look == TentLook.Worn) (peg, from) = (In(x + 0.6f, 0f, z + 0.35f), [In(x * 0.42f, Kind.Top * 0.58f, z - 0.05f)]);
+            else
+            {
+                float mid = Kind.Bevel * 0.5f, off = 0.75f;
+                (peg, from) = (In(x - mid + off, 0f, z - mid + off), [In(x, Kind.Wall, z - Kind.Bevel), In(x - Kind.Bevel, Kind.Wall, z)]);
+            }
+            var rope = new MeshInstance3D();
+            AddChild(rope);
+            var hemp = Preview ? _mark : Hemp;
+            foreach (var high in from) Pole(high, peg + Vector3.Up * 0.1f, 0.011f, hemp, rope);
+            _pegs.Add(new(peg, rope, Kept(Pole(peg - new Vector3(0f, 0.05f, 0f), peg + new Vector3(side * 0.05f, 0.18f, 0f), 0.025f, _beam))));
         }
     }
 
+    private static StandardMaterial3D _hemp;
+    public static StandardMaterial3D Hemp => _hemp ??= new() { AlbedoColor = new(0.66f, 0.58f, 0.44f), Roughness = 1f };
+
     private static Part Kept(Node3D node) => new(node, node.Transform);
 
-    private MeshInstance3D Pole(Vector3 from, Vector3 to, float thick, Material of)
+    private MeshInstance3D Pole(Vector3 from, Vector3 to, float thick, Material of, Node3D on = null)
     {
         Vector3 way = to - from;
         var turn = Mathf.Abs(way.Normalized().Dot(Vector3.Up)) > 0.999f ? Basis.Identity : new Basis(new Quaternion(Vector3.Up, way.Normalized()));
         var pole = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = thick, BottomRadius = thick, Height = way.Length(), RadialSegments = 6, Rings = 0 }, MaterialOverride = of, Transform = new(turn, (from + to) * 0.5f) };
-        AddChild(pole);
+        (on ?? this).AddChild(pole);
         return pole;
     }
 
@@ -253,16 +330,27 @@ public partial class TentModel : Node3D
     // ---------- the body ----------
     private void Walls()
     {
-        float x = Kind.Floor.X * 0.5f, z = Kind.Floor.Y * 0.5f, wall = Kind.Wall, front = x - Kind.Door * 0.5f;
+        float wall = Kind.Wall, door = Kind.Door * 0.5f, z = Kind.Out.Y;
         AddChild(Body = new StaticBody3D { Name = "Body" });
         Body.SetMeta("surface", "straw");       // soft: an arrow sticks in it
-        void Solid(Vector3 at, Vector3 size) => Body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size }, Position = at });
-        foreach (float side in new[] { -1f, 1f })
+        void Solid(Vector3 from, Vector3 to)
         {
-            Solid(new(side * x, wall * 0.5f, 0f), new(Thick, wall, z * 2f));
-            Solid(new(side * (x - front * 0.5f), wall * 0.5f, z), new(front, wall, Thick));
+            Vector3 way = to - from;
+            Body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(way.Length(), wall, Thick) }, Position = (from + to) * 0.5f + Vector3.Up * wall * 0.5f, Rotation = new(0f, Mathf.Atan2(-way.Z, way.X), 0f) });
         }
-        Solid(new(0f, wall * 0.5f, -z), new(x * 2f, wall, Thick));
+        if (Kind.Look == TentLook.Worn)
+        {
+            float wide = Kind.Out.X * (1f - wall / Kind.Top);       // as far as the slope lets a wall this high
+            Solid(new(-wide, 0f, -z), new(wide, 0f, -z));
+            foreach (float side in new[] { -1f, 1f }) Solid(new(side * door, 0f, z), new(side * wide, 0f, z));
+        }
+        else
+        {
+            var corners = Corners();
+            Solid(corners[0], new(-door, 0f, z));
+            Solid(new(door, 0f, z), corners[1]);
+            for (int i = 1; i < 8; i++) Solid(corners[i], corners[(i + 1) % 8]);
+        }
         if (Kind.Pavilion) Body.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = 0.07f, Height = wall }, Position = Vector3.Up * wall * 0.5f });
         Body.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = [.. _above], BackfaceCollision = true } });
     }
@@ -290,12 +378,19 @@ public partial class TentModel : Node3D
         }
     }
 
+    // A quilted mat with a leather foot, the blanket folded back at the head, and a rolled one for a pillow
     private void Bedroll()
     {
         var size = Kind.BedSize;
-        Box(new(0f, 0.05f, 0f), new(size.X, 0.07f, size.Y), Wood("cloth_gold"), _bed);
-        Box(new(0f, 0.09f, 0.22f), new(size.X + 0.04f, 0.07f, size.Y * 0.72f), Wood("cloth_blue"), _bed);
-        Box(new(0f, 0.12f, -size.Y * 0.4f), new(size.X * 0.8f, 0.1f, 0.26f), _canvas[0], _bed);
+        Material mat = Cloth(new(0.58f, 0.5f, 0.38f), 0.5f), fold = Cloth(new(0.8f, 0.74f, 0.62f), 0.35f), leather = Cloth(new(0.4f, 0.24f, 0.16f), 0.5f);
+        Box(new(0f, 0.05f, 0f), new(size.X, 0.07f, size.Y), mat, _bed);
+        Box(new(0f, 0.095f, 0.16f), new(size.X + 0.05f, 0.05f, size.Y * 0.62f), mat, _bed);
+        Box(new(0f, 0.105f, -size.Y * 0.14f), new(size.X + 0.06f, 0.06f, 0.3f), fold, _bed);
+        Box(new(0f, 0.1f, size.Y * 0.44f), new(size.X + 0.07f, 0.07f, size.Y * 0.12f), leather, _bed);
+        var roll = new Node3D { Position = new(0f, 0.16f, -size.Y * 0.4f) };
+        _bed.AddChild(roll);
+        foreach (var (thick, wide, at, of) in new[] { (0.09f, size.X * 0.9f, 0f, fold), (0.095f, 0.04f, -0.18f, leather), (0.095f, 0.04f, 0.18f, leather) })
+            roll.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = thick, BottomRadius = thick, Height = wide, RadialSegments = 8, Rings = 0 }, MaterialOverride = of, Position = new(at, 0f, 0f), RotationDegrees = new(0f, 0f, 90f) });
     }
 
     // Rolled up, for the pack and the stall
@@ -305,8 +400,8 @@ public partial class TentModel : Node3D
         var roll = new Node3D();
         void Tube(float radius, float length, float at, Material of)
             => roll.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = length, RadialSegments = 12 }, MaterialOverride = of, Position = new(at, 0f, 0f), RotationDegrees = new(0f, 0f, 90f) });
-        Tube(thick, wide, 0f, Cloth(kind.Canvas));
-        foreach (float side in new[] { -0.3f, 0.3f }) Tube(thick * 1.05f, 0.06f, side * wide, Cloth(kind.Trim));
+        Tube(thick, wide, 0f, Cloth(kind.Canvas, kind.Worn));
+        foreach (float side in new[] { -0.3f, 0.3f }) Tube(thick * 1.05f, 0.06f, side * wide, Cloth(new(0.4f, 0.24f, 0.16f), 0.5f));
         Tube(0.04f, wide * 1.25f, 0f, GD.Load<Material>(OpenWorld.Folder + "/textures/beam.tres"));
         return roll;
     }

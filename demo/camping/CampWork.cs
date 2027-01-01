@@ -14,6 +14,7 @@ public partial class CampWork : Node3D
     public DemoPlayer Player { get; init; }
     public TentModel Tent { get; init; }
     public TentDecor Decor { get; init; }
+    public CampYard Yard { get; init; }
     public Job Doing { get; init; }
     public Action Then { get; init; }
     public Func<bool> Hurry { get; init; }          // a fight came near: no more time for this
@@ -28,7 +29,7 @@ public partial class CampWork : Node3D
     public bool Reached => _weight >= 1f;           // the hands are where they should be
     public float HandsOff => Mathf.Max(_hands.LeftShort.Length(), _hands.RightShort.Length());      // how far too short the arms are, m
 
-    private const float Walk = 1.5f, Deaf = 0.3f;    // m/s; seconds in which the press that began it can't skip it
+    private const float Walk = 1.5f, Deaf = 0.3f, Sunk = 0.05f;    // m/s; seconds in which the press that began it can't skip it; m the body may be off its feet
 
     private sealed record Act(string Name, float Seconds, Vector3 From, Vector3 To, Action<float> Set)
     {
@@ -57,7 +58,7 @@ public partial class CampWork : Node3D
     private uint _solid;
 
     private TentKind Kind => Tent.Kind;
-    private float Deep => Kind.Floor.Y * 0.5f;
+    private float Deep => Kind.Out.Y;
 
     public override void _Ready()
     {
@@ -95,13 +96,13 @@ public partial class CampWork : Node3D
     // ---------- the steps ----------
     private void Plan()
     {
-        float x = Kind.Floor.X * 0.5f, z = Deep;
+        float z = Deep;
         var bed = BedAct();
         if (Doing == Job.Bed) { _acts.Add(bed); _end = new(bed.To.X, 0f, Kind.BedAt.Z); return; }
         _end = new(0f, 0f, z + (Back ? 0.9f : 1.6f));
 
         Vector3 RollHand(float side) => new(side * 0.26f, Tent.RollSize * 1.7f + 0.05f, Tent.RollAt + 0.04f);
-        _acts.Add(new("canvas", Kind.Floor.Y / 0.62f, new(0f, 0f, z + 0.5f), new(0f, 0f, -z + 0.5f), t => Tent.Unrolled = t)
+        _acts.Add(new("canvas", Deep * 2f / 0.62f, new(0f, 0f, z + 0.45f), new(0f, 0f, -z + 0.45f), t => Tent.Unrolled = t)
             { Look = t => new(0f, 0f, -z - 3f), Hands = _ => (RollHand(-1f), RollHand(1f)), Pose = _ => ("crouch_walk", 48f), Sound = "scuffle" });
 
         foreach (int i in Enumerable.Range(0, Tent.Poles).OrderBy(i => Tent.PoleFoot(i).Z))
@@ -148,6 +149,7 @@ public partial class CampWork : Node3D
         }
         if (Tent.HasBed) _acts.Add(bed);
         if (Decor.All.Count > 0) _acts.Add(Furniture(!Tent.HasBed));
+        if (Yard.All.Count > 0) _acts.Add(Around());
     }
 
     private static float Lifted(float t) => t < 0.72f ? Mathf.SmoothStep(0f, 1f, t / 0.72f) : 1f - Mathf.Pow((t - 0.72f) / 0.28f, 2f);
@@ -161,7 +163,7 @@ public partial class CampWork : Node3D
         Vector3 Edge(float t, float more) => new(head.X - 0.1f, high, head.Z + Kind.BedSize.Y * Mathf.Max(t, 0.1f) + more);
         return new("bed", 3.4f, near, far, Tent.SetBed)
         {
-            Via = [new(-Kind.Floor.X * 0.5f - 0.6f, 0f, Deep + 1f), new(aside, 0f, Deep + 0.9f), new(aside, 0f, Deep - 0.4f)],
+            Via = [new(-Kind.Out.X - 0.6f, 0f, Deep + 1f), new(aside, 0f, Deep + 0.9f), new(aside, 0f, Deep - 0.4f)],
             Look = t => Edge(t, 0f) + Vector3.Left * 0.5f, Hands = t => (Edge(t, 0.15f), Edge(t, -0.15f)), Pose = _ => ("crouch_idle", 64f), Sound = "card_hand",
         };
     }
@@ -171,11 +173,22 @@ public partial class CampWork : Node3D
     {
         Vector3 at = new(Decor.ByTheDoor.X, 0f, Decor.ByTheDoor.Y);
         float aside = Kind.Pavilion ? -0.5f : 0f;
-        Vector3[] way = first ? [new(-Kind.Floor.X * 0.5f - 0.6f, 0f, Deep + 1f), new(aside, 0f, Deep + 0.9f)] : [new(aside, 0f, Deep - 0.5f)];
+        Vector3[] way = first ? [new(-Kind.Out.X - 0.6f, 0f, Deep + 1f), new(aside, 0f, Deep + 0.9f)] : [new(aside, 0f, Deep - 0.5f)];
         int n = Decor.All.Count;
         // Each from the chest down to the floor
         Vector3 Hand(float t, float side) => at + new Vector3(side * 0.2f, Mathf.Lerp(1.05f, 0.78f, Mathf.SmoothStep(0f, 1f, Mathf.Min(t, 0.999f) * n % 1f)), -0.36f);
         return new("things", 1.2f * Mathf.Clamp(n, 1, 8), at, at, Decor.Show) { Via = way, Look = _ => at + Vector3.Forward, Hands = t => (Hand(t, -1f), Hand(t, 1f)), Pose = _ => ("idle", 30f), Sound = "bench_put" };
+    }
+
+    // And what stands around it, from before the door. Last, and first to go
+    private Act Around()
+    {
+        Vector3 at = new(0f, 0f, Deep + 1.3f);
+        float aside = Kind.Pavilion ? -0.5f : 0f;
+        int n = Yard.All.Count;
+        Vector3[] way = Tent.HasBed || Decor.All.Count > 0 ? [new(aside, 0f, Deep - 0.4f), new(aside, 0f, Deep + 0.9f)] : [];
+        Vector3 Hand(float t, float side) => at + new Vector3(side * 0.22f, Mathf.Lerp(1.05f, 0.78f, Mathf.SmoothStep(0f, 1f, Mathf.Min(t, 0.999f) * n % 1f)), 0.36f);
+        return new("yard", 1.2f * Mathf.Clamp(n, 1, 8), at, at, Yard.Show) { Via = way, Look = _ => at + Vector3.Back, Hands = t => (Hand(t, 1f), Hand(t, -1f)), Pose = _ => ("idle", 30f), Sound = "bench_put" };
     }
 
     // ---------- going through them ----------
@@ -209,6 +222,7 @@ public partial class CampWork : Node3D
         float dt = (float)delta;
         _gone += dt;
         if ((_check -= dt) < 0f) { _check = 0.5f; if (Hurry?.Invoke() == true) { Skip(); return; } }
+        Player.Visual.Position = Player.Visual.Position.MoveToward(Player.Visual.Position.LimitLength(Sunk), 0.6f * dt);      // it may have begun with a foot on something
         if (_way.Count > 0) Go(dt);
         else if (Now is { } act) Labour(act, dt);
         else { Skip(); return; }
@@ -317,9 +331,9 @@ public partial class CampWork : Node3D
         Vector3 who = Tent.ToLocal(Player.GlobalPosition);
         if ((_look -= dt) < 0f) { _look = 0.5f; Choose(who); }
         _tall = Mathf.Lerp(_tall, _high, 1f - Mathf.Exp(-1.2f * dt));
-        bool inside = Mathf.Abs(who.X) < Kind.Floor.X * 0.5f && Mathf.Abs(who.Z) < Deep;
+        bool inside = Kind.Covers(new(who.X, who.Z));
         if (!inside) _angle = Mathf.LerpAngle(_angle, Mathf.Atan2(who.X, who.Z) + _side, 1f - Mathf.Exp(-0.55f * dt));
-        if (Tent.Raised > 0.5f) Tent.SeeThrough(inside);
+        if (Tent.Raised > 0.5f) Tent.CutAway(inside);
         Vector3 middle = Tent.ToGlobal(new Vector3(who.X, 0f, who.Z) * 0.45f + Vector3.Up * 0.95f);
         Vector3 way = Tent.GlobalBasis * new Vector3(Mathf.Sin(_angle), _tall, Mathf.Cos(_angle)).Normalized();
         var ray = PhysicsRayQueryParameters3D.Create(middle, middle + way * Reach, 1);
@@ -376,7 +390,7 @@ public partial class CampWork : Node3D
         Over = true;
         if (IsInstanceValid(_hands)) _hands.QueueFree();
         if (IsInstanceValid(_bend)) _bend.QueueFree();
-        if (IsInstanceValid(Tent)) { Tent.Body.CollisionLayer = _solid; Tent.SeeThrough(false); }
+        if (IsInstanceValid(Tent)) { Tent.Body.CollisionLayer = _solid; Tent.CutAway(false); }
         if (!IsInstanceValid(Player)) return;
         _body.SpeedScale = 1f;
         Player.HitSounds.ProcessMode = ProcessModeEnum.Inherit;

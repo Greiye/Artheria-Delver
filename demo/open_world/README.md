@@ -18,11 +18,15 @@ Things that stay as they were left are nodes with `ICellState`: `KeptDoor`, `Kep
 
 Camping (`demo/camping/`): two tents lie on the bench by the road at the start and go into the pack, where F or Y pitches one. The pavilion is
 unloaded from the steam wagon. `Camp` says where a tent fits (outside the `TownArea`, flat, dry, clear, no fight within 40 m), keeps one standing,
-and lets the player sleep in it once it has a bed. It is saved in the options file, section `camp`. Sizes are in `TentKind`, looks and walls in `TentModel`.
+and lets the player sleep in it once it has a bed. It is saved in the options file, section `camp`. Sizes are in `TentKind`, looks and walls in `TentModel`
+(a worn A-frame, a striped one with a ridge, a white bell), the cloth in `demo/camping/canvas/`. It is never see-through: the cutaway in its shader takes the roof and the near
+wall away while the player is inside or looks at the tent from within 5 m. That is the live card "Tent cutaway" on the Systems screen, and its distance is a setting there.
 `CampWork` is the cutscene of the player pitching it, packing it or laying the bed: a list of steps, each a function of 0 to 1, run backward for packing. A button, or a fight
 coming near, skips to the end.
 Furnishing: `DecorKind` is the list of props, `TentDecor` what stands in the tent and where more fits (0.25 m grid, a way from the door to the bed), `DecorScreen` the view from above.
 A night beside props with a stat puts their worth in `CharacterStats.Rested` until the next morning. It counts only out here, and is saved with the camp.
+Around the tent: `CampYard`, a `TentDecor` of free places up to 8 m away (3, 8 or 15 props), for looks only. `CampProps` makes the fire, lanterns, banners and flags in code, and
+`CampSeat` is sitting on a log. What doesn't fit where the tent is pitched next is kept for the place after.
 Test: `tests/camping_test.tscn`. Pictures: `tests/camp_shots.tscn`.
 
 `TownLife`: 24 people at most within 50 m, let go past 60 m, swapped only out of sight. They step 1.3 m aside, foresee 1.3 s, run from a fight within 15 m and come back 5 s after it.

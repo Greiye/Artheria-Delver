@@ -3,7 +3,7 @@ using System.Linq;
 using Godot;
 using ParkourMovement;
 
-// Furnishing the tent, seen from above: a list of props on the left, and the one picked moves about the floor, green where it fits. The
+// Furnishing the tent or the ground around it, seen from above: a list of props on the left, and the one picked moves about, green where it fits. The
 // world goes on, so a fight that comes near ends it.
 public partial class DecorScreen : CanvasLayer
 {
@@ -17,7 +17,8 @@ public partial class DecorScreen : CanvasLayer
 
     private const float Again = 0.14f, First = 0.3f;     // s between steps while a direction is held
 
-    private TentDecor Decor => Camp.Decor;
+    public TentDecor Decor { get; init; }
+    private bool Outside => Decor.Many;
     private TentDecor.Placed _was;                       // where it stood, when it is being moved
     private readonly Dictionary<string, Button> _rows = new();
     private VBoxContainer _list;
@@ -40,7 +41,8 @@ public partial class DecorScreen : CanvasLayer
         _still = Stillness.Of(Player);
         (_seen, Player.Visual.Visible) = (Player.Visual.Visible, false);      // or they stand in the way of it
         var tent = Camp.Tent;
-        float size = Mathf.Max(tent.Kind.Floor.X, tent.Kind.Floor.Y);
+        tent.CutAway(true);
+        float size = Outside ? Mathf.Max(tent.Kind.Out.X, tent.Kind.Out.Y) * 2f + CampYard.Reach : Mathf.Max(tent.Kind.Out.X, tent.Kind.Out.Y) * 2f;
         AddChild(_camera = new Camera3D { Fov = 45f, Far = Player.Camera.Camera.Far, Environment = Player.Camera.Camera.Environment });
         // The tent is right of the list
         Vector3 look = new(-size * 0.28f, 0f, 0f);
@@ -66,16 +68,15 @@ public partial class DecorScreen : CanvasLayer
             column.AddChild(label);
             return label;
         }
-        Line($"Furnish the {tent.Kind.Name.ToLower()}", 24);
+        Line(Outside ? "Decorate the camp" : $"Furnish the {tent.Kind.Name.ToLower()}", 24);
         _places = Line("", 15);
         _morning = Line("", 15, new(1f, 0.85f, 0.45f));
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         column.AddChild(scroll);
         scroll.AddChild(_list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
         _list.AddThemeConstantOverride("separation", 2);
-        foreach (var kind in DecorKind.All)
+        foreach (var kind in Decor.Kinds)
         {
-            if (kind.PavilionOnly && !tent.Kind.Pavilion) continue;
             var row = new Button { Name = kind.Id, Alignment = HorizontalAlignment.Left };
             row.AddThemeFontSizeOverride("font_size", 16);
             row.Pressed += () => Pick(kind);
@@ -92,39 +93,45 @@ public partial class DecorScreen : CanvasLayer
     }
 
     private static bool OnPad => Input.GetConnectedJoypads().Count > 0;
-    private TentDecor.Placed Standing(DecorKind kind) => Decor.All.LastOrDefault(p => p.Kind == kind);
+    private TentDecor.Placed Standing(DecorKind kind) => Decor.All.FirstOrDefault(p => p.Kind == kind);
 
-    private string Hint(DecorKind kind) => Standing(kind) != null ? "Stands in the tent. Pick it to move it or put it away."
+    private string Hint(DecorKind kind) => Outside ? Decor.Refuses(kind) is { Length: > 0 } full ? char.ToUpper(full[0]) + full[1..] + "." : kind.Sits ? "To sit on." : kind.Light != 0f ? "Gives light." : "For looks."
+        : Standing(kind) != null ? "Stands in the tent. Pick it to move it or put it away."
         : Decor.Refuses(kind) is { Length: > 0 } no ? char.ToUpper(no[0]) + no[1..] + "." : kind.Stat != null ? $"{kind.Gives} for the day after sleeping here." : "For looks.";
 
     private void Say(string what) => _say.Text = what;
 
     private void Write()
     {
-        _places.Text = $"Places for stat props: {Decor.StatsUsed} of {Decor.StatPlaces}   Others: {Decor.OthersUsed} of {Decor.OtherPlaces}";
+        _places.Text = Outside ? $"Places: {Decor.OthersUsed} of {Decor.OtherPlaces}   Up to {CampYard.Reach:0} m from the tent" : $"Places for stat props: {Decor.StatsUsed} of {Decor.StatPlaces}   Others: {Decor.OthersUsed} of {Decor.OtherPlaces}";
+        _morning.Visible = !Outside;
         _morning.Text = "Next morning: " + (Decor.Worth.Count == 0 ? "nothing yet" : Camp.Told(Decor.Worth));
         foreach (var (id, row) in _rows)
         {
             var kind = DecorKind.Named(id);
             bool stands = Standing(kind) != null;
-            row.Text = $"{(stands ? "✓ " : "   ")}{kind.Name}{(kind.Stat != null ? $"   {kind.Gives}" : "")}";
+            int many = Decor.All.Count(p => p.Kind == kind);
+            row.Text = Outside ? $"{(stands ? "✓ " : "   ")}{kind.Name}{(many > 1 ? $"   {many}" : "")}" : $"{(stands ? "✓ " : "   ")}{kind.Name}{(kind.Stat != null ? $"   {kind.Gives}" : "")}";
             row.Modulate = stands || Decor.Refuses(kind) == "" ? Colors.White : new(1f, 1f, 1f, 0.45f);
             row.FocusMode = Holding == null ? Control.FocusModeEnum.All : Control.FocusModeEnum.None;
         }
         _keys.Text = (Holding, OnPad) switch
         {
-            (null, true) => "A: pick   B: done",
-            (null, false) => "Enter or click: pick   Backspace or Esc: done",
+            (null, true) => Outside ? "A: another one   X: move one that stands   B: done" : "A: pick   B: done",
+            (null, false) => Outside ? "Enter or click: another one   M, or click it on the ground: move one that stands   Backspace or Esc: done" : "Enter or click: pick   Backspace or Esc: done",
             (_, true) => "Stick: move   X: turn   A: put down   Y: put away   B: back",
             _ => "Arrows or mouse: move   R: turn   Enter or click: put down   F: put away   Esc: back",
         };
     }
 
     // ---------- one in the hands ----------
-    public void Pick(DecorKind kind)
+    public void Pick(DecorKind kind) => Pick(kind, Outside ? null : Standing(kind));
+
+    // Move: one that stands already, or null for another one
+    public void Pick(DecorKind kind, TentDecor.Placed move)
     {
         if (Holding != null) return;
-        _was = Standing(kind);
+        _was = move;
         if (_was == null && Decor.Refuses(kind) is { Length: > 0 }) { Say(Hint(kind)); return; }
         if (_was != null) { (At, Turn) = (_was.At, _was.Turn); Decor.NodeOf(_was).Visible = false; }
         else if (Decor.FreePlace(kind, Vector2.Zero) is { } spot) (At, Turn) = spot;
@@ -151,7 +158,7 @@ public partial class DecorScreen : CanvasLayer
         Say(Trouble == "" ? Holding.Name : $"{Holding.Name}: {Trouble}.");
     }
 
-    public void TurnIt() { Turn = (Turn + 1) % 4; Put(At); }
+    public void TurnIt() { Turn = (Turn + 1) % Decor.Turns; Put(At); }
 
     public bool PutDown()
     {
@@ -202,7 +209,15 @@ public partial class DecorScreen : CanvasLayer
         bool Key(Key key) => e is InputEventKey { Pressed: true, Echo: false } k && k.PhysicalKeycode == key;
         bool Pad(JoyButton button) => e is InputEventJoypadButton { Pressed: true } b && b.ButtonIndex == button;
         if (e.IsActionPressed("ui_cancel") || e.IsActionPressed("pause") || Key(Godot.Key.Backspace)) { if (Holding != null) LetGo(); else _leaving = true; }
-        else if (Holding == null) return;                                               // the list's own
+        else if (Holding == null)
+        {
+            // The rest is the list's own. Outside, what stands is picked up where it stands or by its row
+            if (!Outside) return;
+            var on = e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } press && press.Position.X > 400f && Floor(press.Position) is { } spot ? ((CampYard)Decor).StandingAt(spot)
+                : (Key(Godot.Key.M) || Pad(JoyButton.X)) && _rows.FirstOrDefault(r => r.Value.HasFocus()).Key is { } id ? Standing(DecorKind.Named(id)) : null;
+            if (on == null) return;
+            Pick(on.Kind, on);
+        }
         else if (e.IsActionPressed("ui_accept")) PutDown();
         else if (Key(Godot.Key.R) || Pad(JoyButton.X)) TurnIt();
         else if (Key(Godot.Key.F) || Pad(JoyButton.Y)) PutAway();

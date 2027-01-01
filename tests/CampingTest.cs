@@ -35,6 +35,7 @@ public partial class CampingTest : OpenWorldProbe
         await Places();
         await Bed();
         await Furnishing();
+        await Around();
         await Kept();
         await Packing();
         await ByHand();
@@ -125,7 +126,12 @@ public partial class CampingTest : OpenWorldProbe
         bool walked = await GoBy([back], false, 0.35f, 6f);
         await Frames(20);
         Check("one walks in by the door", walked && StandsFree(out _), $"{Camp.Tent.ToLocal(Player.GlobalPosition)}");
-        Check("the canvas is see-through from inside", Camp.Tent.GetNode<MeshInstance3D>("Canvas0").MaterialOverride is StandardMaterial3D { Transparency: BaseMaterial3D.TransparencyEnum.Alpha });
+        await Frames(30);
+        Check("from inside the cutaway is open", Camp.Tent.Cut == 1f, $"{Camp.Tent.Cut}");
+        SystemRegistry.SetPending("tent-cutaway", false);
+        await Frames(40);
+        Check("unless it is switched off", Camp.Tent.Cut == 0f, $"{Camp.Tent.Cut}");
+        SystemRegistry.SetPending("tent-cutaway", true);
         Check("the walls hold", !await GoBy([Local(Camp.Tent.ToGlobal(new(3f, 0f, -0.2f)))], false, 0.5f, 2f) && Camp.Tent.ToLocal(Player.GlobalPosition).X < 1f);
 
         var use = Camp.Tent.GetNode<Interactable>("BedUse");
@@ -214,6 +220,61 @@ public partial class CampingTest : OpenWorldProbe
         big.Free(); again.Free();
     }
 
+    // What stands around the tent, and looking at it from there
+    private async Task Around()
+    {
+        async Task Before(float far, float yaw = 0f)
+        {
+            Vector3 at = Local(Camp.Tent.ToGlobal(new(0f, 0f, Camp.Tent.Kind.Out.Y + far)));
+            await Put(at.X, at.Z, Camp.Tent.Rotation.Y + yaw, at.Y + 0.1f);
+            await Frames(50);
+        }
+        await Before(3f);
+        Check("looked at from close by, the tent opens", Camp.Tent.Cut == 1f, $"{Camp.Tent.Cut}");
+        await Before(3f, Mathf.Pi);
+        Check("looked away from, it closes", Camp.Tent.Cut == 0f, $"{Camp.Tent.Cut}");
+        await Before(8f);
+        Check("and from far off it stays whole", Camp.Tent.Cut == 0f, $"{Camp.Tent.Cut}");
+
+        await By(Camp.Tent.GetNode<Interactable>("Decorate"), Camp.Tent.GlobalBasis * new Vector3(-0.3f, 0f, 1f));
+        Check("outside one can decorate the camp", Player.InteractPrompt.Contains("Decorate the camp"), Player.InteractPrompt);
+        await Tap("interact");
+        var screen = Camp.Decorating;
+        if (screen == null) { Check("which shows its own list", false); return; }
+        float z = Camp.Tent.Kind.Out.Y;
+        screen.PickNamed("campfire");
+        Check("the fire finds a place", screen.Holding != null && screen.Trouble == "", screen.Trouble);
+        void To(float x, float y) => screen.Shift(new Vector2(x, y) - screen.At);
+        To(0f, 0f); Check("not in the tent", screen.Trouble == "the tent is there" && !screen.PutDown(), screen.Trouble);
+        To(0f, z + 1f); Check("not before the door", screen.Trouble == "that blocks the door", screen.Trouble);
+        To(0f, z + 9f); Check("not too far off", screen.Trouble == "too far from the tent", screen.Trouble);
+        To(0.5f, z + 3.2f); Check("but by the camp", screen.PutDown(), screen.Trouble);
+        screen.PickNamed("log");
+        To(0.5f, z + 3.3f); Check("not in the fire", screen.Trouble == "the campfire is there", screen.Trouble);
+        for (int i = 0; i < 6; i++) screen.TurnIt();
+        To(-1.2f, z + 3.2f); Check("a log beside it, turned", screen.PutDown(), screen.Trouble);
+        screen.PickNamed("log");
+        To(2.2f, z + 3.2f); Check("and another one", screen.PutDown() && Camp.Yard.All.Count == 3, screen.Trouble);
+        screen.PickNamed("flag_red");
+        Check("the small camp has three places", screen.Holding == null);
+        screen.Pick(DecorKind.Named("log"), Camp.Yard.All[2]);
+        screen.PutAway();
+        Check("what stands can be put away", Camp.Yard.All.Count == 2);
+        screen.Close();
+        await Frames(10);
+
+        var seat = Camp.Yard.NodeOf(Camp.Yard.All[1]).GetNode<Interactable>("Sit");
+        await By(seat, seat.GlobalBasis.Z * 0.9f);
+        Vector3 stood = Player.GlobalPosition;
+        Check("one can sit down on a log", Player.InteractPrompt.Contains("Sit down"), Player.InteractPrompt);
+        await Tap("interact");
+        await Frames(30);
+        Check("and does", Camp.Sitting != null && Player.ProcessMode == ProcessModeEnum.Disabled && !Camp.PackUp());
+        Press("interact");
+        await Frames(5);
+        Check("and gets up again", Camp.Sitting == null && Player.ProcessMode == ProcessModeEnum.Inherit && Player.GlobalPosition.DistanceTo(stood) < 0.3f && Player.Camera.Camera.Current, $"{Camp.Sitting != null} {Player.ProcessMode} {Player.GlobalPosition.DistanceTo(stood):0.00} {Player.Camera.Camera.Current}");
+    }
+
     private void Worth(string name, string ids, string told)
         => Check(name, Camp.Told(DecorKind.Worth(ids.Split(' ').Select(DecorKind.Named))) == told, Camp.Told(DecorKind.Worth(ids.Split(' ').Select(DecorKind.Named))));
     private static void ParseCancel(bool down) => Input.ParseInputEvent(new InputEventAction { Action = "ui_cancel", Pressed = down });
@@ -225,7 +286,7 @@ public partial class CampingTest : OpenWorldProbe
     private async Task Kept()
     {
         var was = Camp.Tent.Transform;
-        string decor = Camp.Decor.Text;
+        string decor = Camp.Decor.Text, yard = Camp.Yard.Text;
         int strong = Stats.Strength;
         World.QueueFree();
         await Frames(10);
@@ -234,6 +295,7 @@ public partial class CampingTest : OpenWorldProbe
         await Frames(20);
         Check("the camp is there after quitting, with its bed", Camp.Standing == TentKind.Small && Camp.HasBed && Camp.Tent.Transform.IsEqualApprox(was));
         Check("furnished as it was, and the night still counts", Camp.Decor.Text == decor && decor != "" && Stats.Strength == strong, $"{decor} / {Camp.Decor.Text}, {Stats.Strength}");
+        Check("and so is what stands around it", Camp.Yard.Text == yard && Camp.Yard.All.Count == 2, $"{yard} / {Camp.Yard.Text}");
         Check("and the tent is not in the pack as well", !Player.Has("tent_small"));
     }
 
@@ -293,8 +355,8 @@ public partial class CampingTest : OpenWorldProbe
         async Task Through() { seen.Clear(); off = 0f; for (int i = 0; i < 60 * 80 && Camp.Busy; i++) { Look(); await Frames(1); } }
         await Through();
         await Frames(2);
-        string[] steps = ["canvas", "pole", "pole", "pole", "raise", "peg", "peg", "peg", "peg", "bed", "things"];
-        Check("canvas, poles, raising, pegs and bed, one after the other", seen.Where(s => s is not ("walk" or "")).SequenceEqual(steps), string.Join(" ", seen));
+        string[] steps = ["canvas", "pole", "pole", "pole", "raise", "peg", "peg", "peg", "peg", "bed", "things", .. Camp.Yard.All.Count > 0 ? new[] { "yard" } : []];
+        Check("canvas, poles, raising, pegs, bed and the rest, one after the other", seen.Where(s => s is not ("walk" or "")).SequenceEqual(steps), string.Join(" ", seen));
         Check("with the hands on them", off < 0.2f, $"{off:0.00} m off, {worst}");
         Check("it ends as it does when skipped", Pose() == skipped, string.Join(" | ", Pose().Split(" True").Zip(skipped.Split(" True")).Where(p => p.First != p.Second)));
         Check("and the player can walk", await GoBy([Me + Vector3.Back * 2f], false, 0.5f, 4f), $"{Me}");

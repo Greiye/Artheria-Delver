@@ -243,7 +243,7 @@ public partial class ClassController
         null => null,
         PadSlot.LT => Sword.Kind == SteeredWeapon.Sword ? "Hold: steer the Spectrum Blade" : $"Hold: steer the {Sword.Kind.Name.ToLower()}",
         PadSlot.B => Sword.IsCaught ? "" : Sword.HasCaught ? "Disarm" : "Shove free",
-        _ => Sword.IsLocked ? "Mash: push" : Sword.IsCaught ? "Mash: pull free" : Shares ? "" : "Swing",
+        _ => Sword.IsLocked ? "Mash: push" : Sword.IsCaught ? "Mash: pull free" : Shares ? "" : Sword.Steering ? "Swing from there" : "Swing",
     };
 
     public string SwordStatus => Sword.IsLocked ? $"Blades locked, {(Sword.Lean >= 0f ? "winning" : "losing")}" : Sword.IsCaught ? "Your blade is caught" : Sword.HasCaught ? "Their blade is caught" : null;

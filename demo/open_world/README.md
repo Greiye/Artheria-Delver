@@ -21,6 +21,8 @@ unloaded from the steam wagon. `Camp` says where a tent fits (outside the `TownA
 and lets the player sleep in it once it has a bed. It is saved in the options file, section `camp`. Sizes are in `TentKind`, looks and walls in `TentModel`.
 `CampWork` is the cutscene of the player pitching it, packing it or laying the bed: a list of steps, each a function of 0 to 1, run backward for packing. A button, or a fight
 coming near, skips to the end.
+Furnishing: `DecorKind` is the list of props, `TentDecor` what stands in the tent and where more fits (0.25 m grid, a way from the door to the bed), `DecorScreen` the view from above.
+A night beside props with a stat puts their worth in `CharacterStats.Rested` until the next morning. It counts only out here, and is saved with the camp.
 Test: `tests/camping_test.tscn`. Pictures: `tests/camp_shots.tscn`.
 
 `TownLife`: 24 people at most within 50 m, let go past 60 m, swapped only out of sight. They step 1.3 m aside, foresee 1.3 s, run from a fight within 15 m and come back 5 s after it.

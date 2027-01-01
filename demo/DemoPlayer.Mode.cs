@@ -57,14 +57,14 @@ public partial class DemoPlayer
         var self = Classes.Self;
         if (debug)
         {
-            _own ??= AllStats.Select(s => self.Stats[s]).ToArray();
+            _own ??= AllStats.Select(s => self.Stats[s] - self.Stats.Rested[s]).ToArray();      // a night's rest can run out meanwhile
             self.Wounds.Reset();
             self.HealInside();
             foreach (var stat in AllStats) self.Stats[stat] = CharacterStats.Max;
         }
         else if (_own is { } own)
         {
-            for (int i = 0; i < AllStats.Length; i++) self.Stats[AllStats[i]] = own[i];
+            for (int i = 0; i < AllStats.Length; i++) self.Stats[AllStats[i]] = own[i] + self.Stats.Rested[AllStats[i]];
             _own = null;
         }
         self.Endless = Kits.Infinite = Weapons.InfiniteAmmo = Weapons.InfiniteKnives = RangerKit.EndlessArrows = debug;

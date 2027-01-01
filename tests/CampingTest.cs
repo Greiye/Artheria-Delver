@@ -34,6 +34,7 @@ public partial class CampingTest : OpenWorldProbe
         await Stall();
         await Places();
         await Bed();
+        await Furnishing();
         await Kept();
         await Packing();
         await ByHand();
@@ -147,14 +148,92 @@ public partial class CampingTest : OpenWorldProbe
         await Until(() => !Camp.Sleeping, 6f);
     }
 
+    private CharacterStats Stats => Player.Classes.Self.Stats;
+    private async Task Night() { Camp.Sleep(); await Until(() => !Camp.Sleeping, 6f); }
+
+    // In the small tent, which has its bed by now: one place for a prop with a stat, two for others
+    private async Task Furnishing()
+    {
+        Vector3 in_ = Local(Camp.Tent.ToGlobal(new(0.2f, 0f, 0.9f)));
+        await Put(in_.X, in_.Z, Camp.Tent.Rotation.Y, in_.Y + 0.1f);
+        Check("inside the door one can furnish it", Player.InteractPrompt.Contains("Furnish the tent"), Player.InteractPrompt);
+        await Tap("interact");
+        var screen = Camp.Decorating;
+        Check("which shows the list", screen != null && Player.ProcessMode == ProcessModeEnum.Disabled);
+        if (screen == null) return;
+        await Frames(5);
+        screen.Pick(DecorKind.Named("fire"));
+        Check("the small tent takes nothing big", screen.Holding == null);
+        // By its buttons: meat is the first of the list
+        await Press2("ui_accept");
+        Check("picked, it is where it fits", screen.Holding?.Id == "meat" && screen.Trouble == "", $"{screen.Holding?.Id} {screen.Trouble}");
+        var was = screen.At;
+        Input.ActionPress("ui_down"); await Frames(4); Input.ActionRelease("ui_down"); await Frames(4);
+        Check("the stick moves it a step", Mathf.IsEqualApprox(screen.At.DistanceTo(was), TentDecor.Grid), $"{was} {screen.At}");
+        screen.Shift(new Vector2(Camp.Tent.Kind.BedAt.X, Camp.Tent.Kind.BedAt.Z) - screen.At);
+        Check("not on the bed", screen.Trouble == "the bed is there" && !screen.PutDown(), screen.Trouble);
+        screen.Shift(new Vector2(0.75f, -1f) - screen.At);
+        await Press2("ui_accept");
+        Check("put down", screen.Holding == null && Camp.Decor.All.Count == 1 && Camp.Decor.StatsUsed == 1);
+        screen.Pick(DecorKind.Named("candles"));
+        Check("and its one place for stats is taken", screen.Holding == null);
+        screen.Pick(DecorKind.Named("table"));
+        bool crowded = false;
+        foreach (float x in new[] { 0f, 0.25f, 0.5f }) { screen.Shift(new Vector2(x, 0.7f) - screen.At); crowded |= screen.Trouble == "no way to the bed"; }
+        Check("the way to the bed stays open", crowded, screen.Trouble);
+        screen.PutAway();
+        screen.Pick(DecorKind.Named("stool"));
+        screen.Shift(new Vector2(0.75f, 0.2f) - screen.At);
+        Check("a stool beside it is fine", screen.PutDown(), screen.Trouble);
+        Input.ActionPress("ui_cancel"); ParseCancel(true); await Frames(3); Input.ActionRelease("ui_cancel"); ParseCancel(false);
+        await Frames(20);
+        string why = "";
+        Check("back to the game", Camp.Decorating == null && Player.ProcessMode == ProcessModeEnum.Inherit && StandsFree(out why), $"{Camp.Decorating} {Player.ProcessMode} {why}");
+
+        int strength = Stats.Strength, other = Stats.Wisdom;
+        await Night();
+        Check("the night beside it makes one stronger for the day", Stats.Strength == strength + 1 && Stats.Wisdom == other && Camp.HasNode("MorningCard"), $"{strength} {Stats.Strength}");
+        GameMode.Debug = true; GameMode.Debug = false;
+        World.Segment = Segment.Dusk;
+        Check("all day", Stats.Strength == strength + 1, $"{Stats.Strength}");
+        World.Segment = Segment.Morning;
+        Check("until the next morning", Stats.Strength == strength, $"{Stats.Strength}");
+        await Night();
+
+        // The rules, without the screen
+        Worth("two of a kind count once", "rug rug", "Endurance +1");
+        Worth("a small and a big one add up to three", "meat rack basin", "Strength +3, Charisma +1");
+        var big = new TentDecor { Tent = TentKind.Great };
+        int placed = 0, no = 0;
+        foreach (var kind in DecorKind.All) { if (big.FreePlace(kind, Vector2.Zero) is { } at) { big.Add(kind, at.At, at.Turn); placed++; } else no++; }
+        Check("the pavilion takes 5 with a stat and 9 others, and still has a way in", big.StatsUsed == 5 && big.OthersUsed == 9 && big.Free(big.ByTheDoor), $"{big.StatsUsed} {big.OthersUsed}, {no} left out");
+        string text = big.Text;
+        var again = new TentDecor { Tent = TentKind.Great };
+        again.Read(text);
+        Check("and is read back the same", again.Text == text && text.Length > 0);
+        big.Free(); again.Free();
+    }
+
+    private void Worth(string name, string ids, string told)
+        => Check(name, Camp.Told(DecorKind.Worth(ids.Split(' ').Select(DecorKind.Named))) == told, Camp.Told(DecorKind.Worth(ids.Split(' ').Select(DecorKind.Named))));
+    private static void ParseCancel(bool down) => Input.ParseInputEvent(new InputEventAction { Action = "ui_cancel", Pressed = down });
+    private async Task Press2(string action)
+    {
+        foreach (bool down in new[] { true, false }) { Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = down }); await Frames(3); }
+    }
+
     private async Task Kept()
     {
         var was = Camp.Tent.Transform;
+        string decor = Camp.Decor.Text;
+        int strong = Stats.Strength;
         World.QueueFree();
         await Frames(10);
+        Check("what a night gave counts only out here", Stats.Strength == strong - 1, $"{strong} {Stats.Strength}");
         World = OpenWorld.Open(Player);
         await Frames(20);
         Check("the camp is there after quitting, with its bed", Camp.Standing == TentKind.Small && Camp.HasBed && Camp.Tent.Transform.IsEqualApprox(was));
+        Check("furnished as it was, and the night still counts", Camp.Decor.Text == decor && decor != "" && Stats.Strength == strong, $"{decor} / {Camp.Decor.Text}, {Stats.Strength}");
         Check("and the tent is not in the pack as well", !Player.Has("tent_small"));
     }
 
@@ -214,7 +293,7 @@ public partial class CampingTest : OpenWorldProbe
         async Task Through() { seen.Clear(); off = 0f; for (int i = 0; i < 60 * 80 && Camp.Busy; i++) { Look(); await Frames(1); } }
         await Through();
         await Frames(2);
-        string[] steps = ["canvas", "pole", "pole", "pole", "raise", "peg", "peg", "peg", "peg", "bed"];
+        string[] steps = ["canvas", "pole", "pole", "pole", "raise", "peg", "peg", "peg", "peg", "bed", "things"];
         Check("canvas, poles, raising, pegs and bed, one after the other", seen.Where(s => s is not ("walk" or "")).SequenceEqual(steps), string.Join(" ", seen));
         Check("with the hands on them", off < 0.2f, $"{off:0.00} m off, {worst}");
         Check("it ends as it does when skipped", Pose() == skipped, string.Join(" | ", Pose().Split(" True").Zip(skipped.Split(" True")).Where(p => p.First != p.Second)));

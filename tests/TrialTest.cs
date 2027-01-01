@@ -108,29 +108,29 @@ public partial class TrialTest : Node
 
     private async Task Roofs(int gate)
     {
-        await Go(new(60f, 0f, -34f), Gate(gate), () => At.X > 52.3f);
+        await Go(new(55f, 0f, -34f), Gate(gate), () => At.X > 47.3f);
     }
 
     private async Task TowerZipPipesBlock(int gate)
     {
-        await Go(new(38f, 0f, -18f), () => At.X < 39f);
-        await Go(new(41f, 0f, -18f), () => Standing && At.Y > 1.9f, () => At.X > 39.2f, false);
-        await Go(new(44f, 0f, -18f), Gate(gate), () => true, false);
-        await Go(new(60f, 0f, -18f), () => Motor.IsOnZip, () => At.X > 45f, false);
+        await Go(new(33f, 0f, -18f), () => At.X < 34f);
+        await Go(new(36f, 0f, -18f), () => Standing && At.Y > 1.9f, () => At.X > 34.2f, false);
+        await Go(new(39f, 0f, -18f), Gate(gate), () => true, false);
+        await Go(new(55f, 0f, -18f), () => Motor.IsOnZip, () => At.X > 40f, false);
         await Tap("slide");
         await Until(Gate(gate + 1), 500);
         await Until(() => Standing, 60);
-        await Go(new(48f, 0f, -14f), () => At.X < 49f);
-        await Go(new(45f, 0f, -10f), Gate(gate + 2), () => At.DistanceTo(new(45f, At.Y, -10f)) < 2.6f, false);
-        await Go(new(50f, 0f, -6f), () => At.Z > -7f && Standing && At.Y < 0.3f);
-        await Go(new(51f, 0f, 0f), Gate(gate + 3), () => At.Z > -4f, false);
+        await Go(new(43f, 0f, -14f), () => At.X < 44f);
+        await Go(new(40f, 0f, -10f), Gate(gate + 2), () => At.DistanceTo(new(40f, At.Y, -10f)) < 2.6f, false);
+        await Go(new(45f, 0f, -6f), () => At.Z > -7f && Standing && At.Y < 0.3f);
+        await Go(new(46f, 0f, 0f), Gate(gate + 3), () => At.Z > -4f, false);
     }
 
     private async Task Rooftops()
     {
         await Roofs(0);
         await Frames(20);
-        await Go(new(54f, 0f, -30.3f), Gate(1), () => At.X < 58.5f, false);
+        await Go(new(49f, 0f, -30.3f), Gate(1), () => At.X < 53.5f, false);
         await TowerZipPipesBlock(2);
     }
 
@@ -199,15 +199,15 @@ public partial class TrialTest : Node
         _player.Rotation = new Vector3(0f, -Mathf.Pi / 2f, 0f);
         await Bars(4);
         await Pole(5);
-        await Go(new(38f, 0f, -34f), () => At.X > 37f, null, false);
-        await Go(new(42f, 0f, -34f), () => Standing && At.Y > 0.9f, () => At.X > 40.4f, false);
-        await Go(new(44.5f, 0f, -34f), () => Standing && At.Y > 1.9f, () => true, false);
+        await Go(new(33f, 0f, -34f), () => At.X > 32f, null, false);
+        await Go(new(37f, 0f, -34f), () => Standing && At.Y > 0.9f, () => At.X > 35.4f, false);
+        await Go(new(39.5f, 0f, -34f), () => Standing && At.Y > 1.9f, () => true, false);
         await Roofs(6);
         await Frames(20);
         await TowerZipPipesBlock(7);
-        await Go(new(46f, 0f, 13f), () => At.X < 47f && At.Z > 11f);
-        await Go(new(46f, 0f, 14f), () => At.X < 47.5f && At.Z > 13.5f, null, false);
-        await Go(new(52f, 0f, 14f), Gate(11), () => At.X > 48.7f, false);
+        await Go(new(41f, 0f, 13f), () => At.X < 42f && At.Z > 11f);
+        await Go(new(41f, 0f, 14f), () => At.X < 42.5f && At.Z > 13.5f, null, false);
+        await Go(new(47f, 0f, 14f), Gate(11), () => At.X > 43.7f, false);
     }
 
     private async Task Rules()

@@ -197,7 +197,7 @@ public partial class SoundTest : Node
     private async Task Climbing()
     {
         Motor.LimbClimbing = true;
-        await Place(new Vector3(70f, 0.1f, 24.7f));
+        await Place(new Vector3(17.5f, 0.1f, -11.3f));
         _moves.Clear();
         Input.ActionPress("forward");
         await Frames(20);
@@ -211,10 +211,10 @@ public partial class SoundTest : Node
 
     private async Task Zip()
     {
-        await Place(new Vector3(43f, 4.05f, -18f));
+        await Place(new Vector3(38f, 4.05f, -18f));
         _player.Rotation = new Vector3(0f, -Mathf.Pi / 2f, 0f);
         Input.ActionPress("forward");
-        for (int i = 0; i < 120 && _player.GlobalPosition.X < 45f; i++) await Frames(1);
+        for (int i = 0; i < 120 && _player.GlobalPosition.X < 40f; i++) await Frames(1);
         await Tap("jump");
         for (int i = 0; i < 40 && !Motor.IsOnZip; i++) await Frames(1);
         Input.ActionRelease("forward");
@@ -280,7 +280,7 @@ public partial class SoundTest : Node
         Input.ActionRelease("left");
         Check("Hands shift along a ledge", hangs && Moved("shimmy"), $"hangs {hangs}: {Moves()}");
 
-        await Place(new Vector3(46f, 0.1f, 8f), -Mathf.Pi / 2f);
+        await Place(new Vector3(41f, 0.1f, 8f), -Mathf.Pi / 2f);
         await Frames(5);
         _moves.Clear();
         Input.ActionPress("forward");

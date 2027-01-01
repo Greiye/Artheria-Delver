@@ -1,0 +1,7 @@
+# Two posts and a plank board, 2 m wide, with a small shingle roof. The words go on the front, -Y.
+_post = box(0.12,0.12,2.15) | bevel(vertical,0.015) | mat("oak",color=(0.33,0.22,0.13))
+inst(_post, at=[(-0.98,0.02,1.07),(0.98,0.02,1.07)], name="post")
+_plank = box(1.92,0.05,0.27) | mat("wood",color=(0.3,0.2,0.12))
+inst(_plank, at=[(0,-0.02,1.38),(0,-0.02,1.66),(0,-0.02,1.94)], name="plank")
+_eave = box(2.4,0.26,0.05) | mat("oak",color=(0.4,0.27,0.16))
+inst(_eave, at=[(0,-0.08,2.2),(0,0.12,2.2)], rot=[(28,0,0),(-28,0,0)], name="eave")

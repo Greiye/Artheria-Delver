@@ -13,7 +13,7 @@ using ParkourClasses;
 public partial class Dojo : Node3D
 {
     public DemoPlayer Player { get; init; }
-    public static readonly Vector3 Center = new(42f, 0.1f, 28f);   // open floor by the foe arena; buttons/sign south of the mat
+    public static readonly Vector3 Center = new(46f, 0.1f, 29f);   // the south-east corner of the yard; buttons/sign south of the mat
     public const int Cap = 8;
     public const float Lifetime = 600f;         // 10 minutes each
     public const float DeathDespawn = 2f;       // death anim, then fade out
@@ -62,7 +62,7 @@ public partial class Dojo : Node3D
 
     private void BuildMat()
     {
-        var mat = new Color(0.32f, 0.36f, 0.42f);
+        var mat = new Color(0.56f, 0.48f, 0.3f);
         YardSign.Box(this, new Vector3(0f, 0.03f, 0f), new Vector3(18f, 0.06f, 18f), mat);
         YardSign.Box(this, new Vector3(0f, 0.07f, 0f), new Vector3(18.4f, 0.03f, 0.5f), YardSign.Paint);
         YardSign.Box(this, new Vector3(0f, 0.07f, -9f), new Vector3(18.4f, 0.03f, 0.5f), YardSign.Paint);
@@ -91,12 +91,7 @@ public partial class Dojo : Node3D
         YardSign.Box(root, new Vector3(-1.1f, 0.8f, 0f), new Vector3(0.12f, 1.6f, 0.12f), YardSign.WoodDark, collide: true);
         YardSign.Box(root, new Vector3(1.1f, 0.8f, 0f), new Vector3(0.12f, 1.6f, 0.12f), YardSign.WoodDark, collide: true);
         YardSign.Box(root, new Vector3(0f, 1.75f, 0f), new Vector3(2.9f, 1.35f, 0.08f), YardSign.WoodDark, collide: true);
-        root.AddChild(new Label3D
-        {
-            Text = text, Position = new Vector3(0f, 1.75f, 0.06f), PixelSize = 0.0035f, FontSize = 40,
-            Width = 760f, AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            HorizontalAlignment = HorizontalAlignment.Center, Modulate = new Color(0.98f, 0.94f, 0.86f),
-        });
+        root.AddChild(YardModel.Words(text, 2.66f, 1.2f, 1.75f));
     }
 
     private Interactable Button(Vector3 at, string label, Color color, bool ally)

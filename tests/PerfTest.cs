@@ -20,7 +20,7 @@ using WeaponCrafting;
 // compare scenarios against each other, and branch against branch on one machine.
 public partial class PerfTest : Node
 {
-    private static readonly Vector3 Open = new(50f, 0.05f, 36f);    // empty floor, as in EnemyTest
+    private static readonly Vector3 Open = new(20f, 0.05f, 28f);    // empty floor, as in EnemyTest
 
     private Node3D _map;
     private DemoPlayer _player;

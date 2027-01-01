@@ -1,0 +1,11 @@
+# A training man hewn from beams: foot, post, body, arms, head.
+foot = box(0.74,0.74,0.1) | bevel(all,0.02) | move(0,0,0.05) | mat("oak",color=(0.33,0.23,0.14))
+step = box(0.56,0.56,0.1) | bevel(all,0.02) | move(0,0,0.15) | mat("oak",color=(0.38,0.26,0.16))
+post = box(0.26,0.26,0.78) | bevel(vertical,0.025) | move(0,0,0.58) | mat("wood",color=(0.46,0.31,0.19))
+belt = box(0.31,0.31,0.05) | bevel(all,0.01) | move(0,0,0.95) | mat("leather",color=(0.3,0.19,0.1))
+body = box(0.4,0.3,0.62) | bevel(all,0.03) | move(0,0,1.26) | mat("wood",color=(0.52,0.35,0.21))
+arms = box(0.86,0.14,0.14) | bevel(all,0.02) | move(0,-0.02,1.44) | mat("oak",color=(0.42,0.28,0.17))
+neck = box(0.13,0.13,0.08) | move(0,0,1.6) | mat("oak",color=(0.36,0.24,0.15))
+head = box(0.25,0.25,0.26) | bevel(all,0.035) | move(0,0,1.75) | mat("wood",color=(0.55,0.37,0.22))
+_nick = box(0.16,0.01,0.018) | mat("dark",color=(0.2,0.13,0.08))
+inst(_nick, at=[(0.04,-0.151,1.32),(-0.06,-0.151,1.18),(0.05,-0.151,1.1)], rot=[(0,24,0),(0,-18,0),(0,38,0)], name="nick")

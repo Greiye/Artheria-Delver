@@ -41,7 +41,7 @@ public partial class BuildingYard : Node3D
 
     public override void _Ready()
     {
-        AddChild(new Warehouse { Name = "YardHall", Size = new(72f, 12f, 50f), Position = Yard + Vector3.Down * 0.01f, OpenSouth = true });   // joins the main one
+        AddChild(new CastleYard { Name = "YardHall", Size = new(72f, 9f, 50f), Position = Yard + Vector3.Down * 0.01f, OpenSouth = true });   // joins the main one
         var yard = new Building { Name = "Yard", File = YardFile, Position = Yard, MakeBody = BuildingWall.Of };
         AddChild(yard);
         HangLines(yard);

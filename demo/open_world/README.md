@@ -29,4 +29,11 @@ Around the tent: `CampYard`, a `TentDecor` of free places up to 8 m away (3, 8 o
 `CampSeat` is sitting on a log. What doesn't fit where the tent is pitched next is kept for the place after.
 Test: `tests/camping_test.tscn`. Pictures: `tests/camp_shots.tscn`.
 
+The coffee shop ("The Long Way Up") is the corner house west of the market: `CoffeeShop.cs` has its keeper, ordering (counter and the hatch on the lane), chairs, door and lights, `dialogue/open_world/coffeekeeper.dialogue`
+what is said. A cup drunk in a chair for 3 s is Endurance +1 (`CharacterStats.Rested`) until the next segment; more cups add nothing. Open Morning to Dusk. Guests are `TownLife`'s own, at the `Coffee_*` spots in `town.tscn`;
+a chair, its spot there and `seats()` in `houses.gd` belong together. Test: `tests/coffee_shop_test.tscn`.
+
+Houses for phones, `demo/town/`: a house is one mesh with one material (`town.tres`), so one draw call, and the whole town shares one texture array of ten 512 px sheets. No see-through glass, no cut-out leaves, no normal maps; every mesh has
+its LODs. To change one: `tools/town/houses.gd` (the kit to download is named there), then `tools/open_world/far_meshes.gd`. Budget: 8,000 triangles for a closed house, 17,000 for one with rooms.
+
 `TownLife`: 24 people at most within 50 m, let go past 60 m, swapped only out of sight. They step 1.3 m aside, foresee 1.3 s, run from a fight within 15 m and come back 5 s after it.

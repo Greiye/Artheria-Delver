@@ -25,6 +25,7 @@ public static class SpeakerRegistry
         ["giant"] = new("Old giant", new Color(0.62f, 0.77f, 1f)),
         ["catfolk"] = new("Felidae toll keeper", new Color(0.95f, 0.75f, 0.47f)),
         ["elf"] = new("Elven pilgrim", new Color(0.56f, 0.94f, 0.77f)),
+        ["coffeekeeper"] = new("Coffee maker", new Color(0.55f, 0.72f, 0.95f)),
         ["patron"] = new("Patron", new Color(0.7f, 0.75f, 0.8f)),
     };
 

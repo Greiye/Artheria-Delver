@@ -33,7 +33,7 @@ public partial class CaptureTest : Node
     private void Defaults()
     {
         var tool = Make();
-        Check(tool.PhotoKey == Key.P && tool.RecordKey == Key.V && tool.HideKey == Key.H, "default keys P/V/H");
+        Check(tool.PhotoKey == Key.P && tool.RecordKey == Key.F9 && tool.HideKey == Key.H, "default keys P/F9/H");
         Check(tool.Fps == 30 && tool.MaxWidth == 1280 && tool.MaxSeconds == 120f && tool.ConvertToMp4, "clip defaults 30fps/1280/120s/mp4");
         Check(tool.Options.Height == 720 && tool.Options.MaxFileMb == 23 && tool.Options.AutoSplit && tool.Options.InputOverlay, "recorder defaults 720p/23MB/split/overlay");
         Check(tool.Prefix == "capture" && tool.Folder == "" && !tool.IsRecording && tool.Layer == 100, "prefix/folder/idle/layer defaults");

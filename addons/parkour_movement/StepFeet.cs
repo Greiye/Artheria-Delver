@@ -16,18 +16,23 @@ public partial class StepFeet : Node
     [Export] public bool FitGround { get; set; } = true;
     [Export] public float FitRange { get; set; } = 0.4f;        // the most a foot is raised or lowered, metres
 
-    public float HipDrop { get; private set; }  // lower the model by this, so the lower foot can reach
+    public float HipDrop => _fitDrop + _reach;  // lower the model by this, so the lower foot can reach, and one that stays behind
+    [Export] public float MostReach { get; set; } = 0.1f;       // the most of it for a foot that stays behind, metres
     public Vector3 Ahead { get; set; }          // and moved it, in the body's space, while the feet stay
     public float Dropped { get; set; }          // how far the host has lowered the model altogether, landings included
 
     [Export] public bool LockFeet { get; set; } = true;         // a foot that is down stays put until it lifts
+    [Export] public float LockFrom { get; set; } = 0.15f;       // from this speed on, m/s
     [Export] public float LockSlack { get; set; } = 0.3f;      // how far the body may leave it behind, metres
+    private const float WalksTo = 2.4f;                         // m/s. Faster is a run, with both off the ground now and then
     public float ClimbPhase { get; set; } = -1f;                // set by the host while running up a wall: 0..1 through two steps
     public bool Suspended { get; set; }                         // host's clip owns the feet (WIP sword stance): no planting or ground fit
 
     private readonly Vector3[] _down = new Vector3[2], _behind = new Vector3[2], _was = new Vector3[2];
     private readonly float[] _hold = new float[2];
     private readonly bool[] _planted = new bool[2];
+    private bool _went, _setsOff;
+    private float _fitDrop, _reach;
 
     public bool IsPlanted(int foot) => _planted[foot];
 
@@ -38,26 +43,54 @@ public partial class StepFeet : Node
     private void Lock(float dt)
     {
         Vector3 v = Motor.Body.Velocity with { Y = 0f };
-        bool on = LockFeet && CanFit && Inertia is not { IsSettled: false } && v.Length() > 0.6f && dt > 0f;
+        bool on = LockFeet && CanFit && v.Length() > LockFrom && dt > 0f;
+        // Setting off, both feet are down where they stood. One takes the first step and the other waits for it to come down
+        bool first = on && !_went;
+        _went = on;
+        _setsOff = on && (first || _setsOff);
         for (int i = 0; i < 2; i++)
         {
-            Vector3 ankle = Ankle(i == 0 ? "LeftFoot" : "RightFoot"), local = ankle - Motor.Body.GlobalPosition;
+            Vector3 ankle = Shown(i), local = ankle - Motor.Body.GlobalPosition;
             float drift = (local - _was[i]).Dot(v) / Mathf.Max(v.Length() * dt, 0.0001f);    // speed over the body, along the way it goes
+            Vector3 over = (local - _was[i]) with { Y = 0f } + v * dt;      // and over the ground
             _was[i] = local;
-            // Easier to stay down than to come down, so a stride is one contact
-            bool low = on && ankle.Y - Ik.GetSkeleton().GlobalPosition.Y < AnkleHeight + (_planted[i] ? 0.1f : 0.08f) && drift < (_planted[i] ? 0f : -0.15f * v.Length());
-            if (low && !_planted[i] && _hold[i] < 0.3f) (_planted[i], _down[i]) = (true, ankle);
-            else if (_planted[i] && (!low || (ankle - _down[i] with { Y = ankle.Y }).Length() > LockSlack)) (_planted[i], _behind[i]) = (false, (_down[i] - Ik.GetSkeleton().GlobalTransform * (i == 0 ? Ik.LeftWas : Ik.RightWas)) with { Y = 0f });
+            if (first) (_planted[i], _down[i], _hold[i]) = (true, At(i), 1f);
+            // Easier to stay down than to come down, so a stride is one contact. One is always down
+            bool low = on && ankle.Y - Ik.GetSkeleton().GlobalPosition.Y < AnkleHeight + (_planted[i] ? 0.1f : 0.08f) && drift < (_planted[i] ? _planted[1 - i] ? 0f : float.MaxValue : -0.15f * v.Length());
+            // While one clip turns into another there is always one on the ground, whatever they make of it between them
+            bool left = _planted[i] && (ankle - _down[i] with { Y = ankle.Y }).Length() > (_setsOff ? 2.3f : 1f) * LockSlack;      // turning round to go, a foot is soon on the other side of the body
+            if (on && (_setsOff || Inertia is { IsSettled: false }) && _planted[i] && !_planted[1 - i] && v.Length() < WalksTo && !left) continue;
+            if (low && !_planted[i] && _hold[i] < 0.3f && (v.Length() > WalksTo || over.Length() < 0.8f * dt)) (_setsOff, _planted[i], _down[i]) = (false, true, At(i));
+            else if (_planted[i] && (!low || left)) (_planted[i], _behind[i]) = (false, (_down[i] - Ik.GetSkeleton().GlobalTransform * (i == 0 ? Ik.LeftWas : Ik.RightWas)) with { Y = 0f });
             _hold[i] = Mathf.MoveToward(_hold[i], _planted[i] ? 1f : 0f, dt * (_planted[i] ? 40f : 7f));
         }
     }
+
+    // A leg is only so long: the hips come down for a foot that is left behind
+    private void Reach(float dt)
+    {
+        float more = -_reach;
+        for (int i = 0; i < 2; i++)
+        {
+            if (!_planted[i] || Ik.Length <= 0f) continue;
+            Vector3 leg = (i == 0 ? Ik.LeftRoot : Ik.RightRoot) - At(i);
+            float flat = Mathf.Min((leg with { Y = 0f }).Length(), Ik.Length * 0.9f);
+            more = Mathf.Max(more, leg.Y - Mathf.Sqrt(Ik.Length * Ik.Length - flat * flat));
+        }
+        _reach = Mathf.Clamp(_reach + more * (1f - Mathf.Exp(-(more > 0f ? 30f : 8f) * dt)), 0f, MostReach);
+    }
+
+    // Where the clips have a foot, one still turning into the other: as it was drawn last, before it was put anywhere
+    private Vector3 Shown(int i) => Ik.GetSkeleton().GlobalTransform * (i == 0 ? Ik.LeftWas : Ik.RightWas);
+
+    private Vector3 At(int i) => i == 0 ? Ik.LeftAt : Ik.RightAt;
 
     // Once let go, a foot catches up with the animation from where it was beside the body, not from the spot on the ground, which is soon far behind
     private HandIK.Hand Held(int i)
     {
         if (_hold[i] <= 0f) return default;
         if (!_planted[i]) return new HandIK.Hand { Shift = _behind[i] * _hold[i] };
-        return new HandIK.Hand { Target = _down[i] with { Y = Ankle(i == 0 ? "LeftFoot" : "RightFoot").Y }, Weight = _hold[i] };
+        return new HandIK.Hand { Target = _down[i] with { Y = Mathf.Min(Shown(i).Y, Ik.GetSkeleton().GlobalPosition.Y + AnkleHeight + 0.1f) }, Weight = _hold[i] };
     }
 
     // The pushing foot is flat on the wall, the other comes up clear of it
@@ -72,9 +105,8 @@ public partial class StepFeet : Node
         return new HandIK.Hand { Target = hit[RayHit.Position].AsVector3() + wall * Mathf.Lerp(0.22f, AnkleHeight, push), Weight = 1f };
     }
 
-    private float _fitLeft, _fitRight, _push;
+    private float _fitLeft, _fitRight;
     private Quaternion _tiltLeft = Quaternion.Identity, _tiltRight = Quaternion.Identity;
-    private Vector3 _pushFrom;
     private PhysicsRayQueryParameters3D _ray;
 
     private bool CanFit => FitGround && Motor.Body.IsOnFloor() && !(Motor.IsCrawling || Motor.IsSliding || Motor.IsRolling || Motor.IsFlipping || Motor.IsHandstanding || Motor.IsVaulting || Motor.IsRagdolling
@@ -116,8 +148,8 @@ public partial class StepFeet : Node
         float quick = 1f - Mathf.Exp(-(on ? 18f : 30f) * dt);
         (_fitLeft, _fitRight) = (Mathf.Lerp(_fitLeft, left, quick), Mathf.Lerp(_fitRight, right, quick));
         (_tiltLeft, _tiltRight) = (_tiltLeft.Slerp(tiltLeft, quick).Normalized(), _tiltRight.Slerp(tiltRight, quick).Normalized()); // rounding adds up, and Slerp then throws
-        HipDrop = Mathf.Lerp(HipDrop, Mathf.Clamp(-Mathf.Min(left, right), 0f, FitRange), 1f - Mathf.Exp(-12f * dt));
-        if (!on && HipDrop < 0.001f) HipDrop = 0f;
+        _fitDrop = Mathf.Lerp(_fitDrop, Mathf.Clamp(-Mathf.Min(left, right), 0f, FitRange), 1f - Mathf.Exp(-12f * dt));
+        if (!on && _fitDrop < 0.001f) _fitDrop = 0f;
     }
 
     // Moves the animated foot with the ground, and back down by what the hips have dropped
@@ -197,7 +229,6 @@ public partial class StepFeet : Node
     public override void _Ready()
     {
         Motor.SteppedUp += Lead;
-        Motor.PushedOff += () => (_pushFrom, _push) = (Ankle("RightFoot"), 1f);
     }
 
     private void Lead()
@@ -216,13 +247,14 @@ public partial class StepFeet : Node
             (Ik.Left, Ik.Right) = (default, default);
             _planted[0] = _planted[1] = false;
             _hold[0] = _hold[1] = 0f;
-            HipDrop = 0f;
+            _fitDrop = _reach = 0f;
             return;
         }
         Ik.Floor = Motor.Body.IsOnFloor() && !(Motor.IsRagdolling || Motor.IsOnLedge || Motor.IsHolding || Motor.IsLimbClimbing || Motor.IsMantling || Motor.IsVaulting
             || Motor.IsFlipping || Motor.IsHandstanding || Motor.IsWallClimbing || Motor.IsWallRunning) ? 0.07f : 0f;
         Fit((float)delta);
         Lock((float)delta);
+        Reach((float)delta);
         _climb = Mathf.MoveToward(_climb, Motor.IsLimbClimbing ? 1f : 0f, (float)delta * 6f);
         if (Motor.IsLimbClimbing)
         {
@@ -271,15 +303,6 @@ public partial class StepFeet : Node
             float first = _turn / 0.55f, second = (_turn - 0.45f) / 0.55f;
             Ik.Left = Fitted(Stepping(_leftFrom, "LeftFoot", _leftFirst ? first : second), _fitLeft, _tiltLeft);
             Ik.Right = Fitted(Stepping(_rightFrom, "RightFoot", _leftFirst ? second : first), _fitRight, _tiltRight);
-            return;
-        }
-        if (_push > 0f && weight <= 0f)
-        {
-            // The back foot stays down a moment and shoves off
-            float gone = (Motor.Body.GlobalPosition - _pushFrom).Length();
-            _push = Motor.IsStarting && Motor.Body.IsOnFloor() ? Mathf.Min(_push, 1f - Mathf.SmoothStep(0.25f, 0.55f, gone)) : Mathf.MoveToward(_push, 0f, (float)delta * 10f);
-            Ik.Left = Fitted(default, _fitLeft, _tiltLeft);
-            Ik.Right = Fitted(new HandIK.Hand { Target = _pushFrom, Weight = _push }, _fitRight, _tiltRight);
             return;
         }
         if (weight <= 0f)

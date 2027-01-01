@@ -141,6 +141,14 @@ public partial class AngleFilm : Node
             case "run":
                 await At(Open + Vector3.Back * 14f); Start();
                 Input.ActionPress("forward"); await Frames(80); await Still(); Input.ActionPress("sprint"); await Frames(80); await Still(); break;
+            case "creep":       // the left stick barely pushed: to the right, back and to the left, then to the side with a sword out, slowly and faster
+                void Push(float x, float y) { Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = x }); Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = y }); }
+                _p.UseClass("Fighter"); _p.CarrySteered(ParkourWeapons.WeaponFamiliarity.Sword);
+                await At(Open); Start(1.9f);
+                foreach (var (x, y) in new[] { (0.25f, 0f), (0f, 0.25f), (-0.25f, 0f) }) { Push(x, y); await Frames(75); await Still(); Push(0f, 0f); await Frames(25); }
+                _p.Classes.Engage(null); await Frames(30);
+                foreach (float x in new[] { 0.35f, -0.6f }) { Push(x, 0f); await Frames(75); await Still(); Push(0f, 0f); await Frames(25); }
+                break;
             case "jump":
                 await At(Open + Vector3.Back * 14f); Start(3f);
                 Input.ActionPress("forward"); await Frames(50); await Tap("jump"); await Frames(14); await Still(); await Frames(60); break;

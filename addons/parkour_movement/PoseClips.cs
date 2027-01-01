@@ -561,8 +561,9 @@ public static partial class PoseClips
 
     // The ground speed a walk or run clip was made for, in skeleton units per second at normal rate: how fast its feet go
     // back while they are down. Play it at speed / (this * the skeleton's scale) and the feet don't skate.
-    // way: +1 for a clip that goes forward, -1 for one that goes backward.
-    public static float GaitSpeed(AnimationPlayer player, Skeleton3D sk, string name, float way = 1f)
+    // way: +1 for a clip that goes forward, -1 for one that goes backward, or the way one to the side goes, +X being the left.
+    public static float GaitSpeed(AnimationPlayer player, Skeleton3D sk, string name, float way = 1f) => GaitSpeed(player, sk, name, new Vector3(0f, 0f, way));
+    public static float GaitSpeed(AnimationPlayer player, Skeleton3D sk, string name, Vector3 way)
     {
         const int samples = 48;
         float length = (float)player.GetAnimation(name).Length, step = length / samples;
@@ -584,7 +585,7 @@ public static partial class PoseClips
             for (int i = 0; i < samples; i++)
             {
                 Vector3 next = at[(i + 1) % samples];
-                float back = (at[i].Z - next.Z) / step * way;
+                float back = (at[i] - next).Dot(way) / step;
                 if (at[i].Y < low + 0.05f && next.Y < low + 0.05f && back > 0f) speeds.Add(back);
             }
         }

@@ -125,7 +125,7 @@ public partial class TestStations : Node3D
         if (GetParent()?.GetNodeOrNull("Course") is { } course) BuildingModule.DeltaTextures.Restyle(course);
         if (GetParent() is { } scene) BuildingModule.DeltaTextures.Fog(scene, new Color(0.62f, 0.70f, 0.78f), 45f, 98f);
         if (BuildingModule.DeltaTextures.Enabled && SceneTuner.Enabled) Player.Camera.Camera.Far = 100f;       // past the end of that fog everything is its colour
-        if (GetParent()?.GetNodeOrNull("Course") is { } obstacles) YardModel.Dress(obstacles);
+        if (GetParent()?.GetNodeOrNull("Course") is Node3D obstacles) { YardModel.Dress(obstacles); SceneTuner.JoinShadows(obstacles); }
         GetParent()?.CallDeferred(Node.MethodName.AddChild, new YardProps { Name = "YardProps" });      // beside the signs: those go with the HUD
         SceneTuner.Sun(GetParent()?.GetNodeOrNull<DirectionalLight3D>("Sun"));
 

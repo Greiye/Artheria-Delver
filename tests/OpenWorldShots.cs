@@ -5,7 +5,7 @@ using Godot;
 using ParkourMovement;
 
 // Stills of the open-world area, and with --write-movie a clip of it. Needs a window (xvfb-run and Vulkan).
-//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|motorcycle|wagon|boat|ferry|lift|town|journal|garage]
+//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|motorcycle|wagon|boat|ferry|lift|town|journal|garage|coffee]
 public partial class OpenWorldShots : OpenWorldProbe
 {
     private string _dir, _only;
@@ -42,6 +42,7 @@ public partial class OpenWorldShots : OpenWorldProbe
         GetViewport().Disable3D = false;
         for (int i = 0; i < 6; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         GetViewport().GetTexture().GetImage().SavePng($"{_dir}/{name}.png");
+        if (name.StartsWith("c_")) GD.Print($"{name}: {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draw calls, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} triangles");
         GetViewport().Disable3D = true;
         if (camera != null) { was.MakeCurrent(); camera.QueueFree(); }
     }
@@ -59,6 +60,11 @@ public partial class OpenWorldShots : OpenWorldProbe
         if (Wants("1_start")) { await Put(96f, 122f, 0f); await Shot("1_start"); }
         if (Wants("2_market")) { await Put(96f, 101f, 0.3f); await Shot("2_market", new(99.5f, 2.6f, 101f), new(88f, 1f, 84f)); }
         if (Wants("2_stalls")) { await Put(96f, 101f, 0.3f); await Shot("2_stalls", new(86.5f, 1.8f, 89f), new(83f, 1.1f, 82f)); }
+        // The corner of the market with the coffee shop, and its rooms
+        if (Wants("c_corner")) { await Put(96f, 101f, 0.9f); await Shot("c_corner", new(88.5f, 2.3f, 96.3f), new(73f, 4.2f, 87.5f)); }
+        if (Wants("c_square")) { await Put(96f, 101f, 0.9f); await Shot("c_square", new(97f, 3f, 99f), new(75f, 4f, 87f)); }
+        if (Wants("c_lane")) { await Put(66f, 96f, -1.5f); await Shot("c_lane", new(63f, 1.9f, 97f), new(75f, 2.6f, 92.5f)); }
+        if (Wants("c_room")) { await Put(74f, 89.3f, 1.5f); await Shot("c_room_down", new(75.6f, 1.75f, 89f), new(68.5f, 1.1f, 90.4f)); await Shot("c_room_up", new(75f, 4.75f, 88.2f), new(68f, 3.8f, 90.5f)); }
         if (Wants("2_sit")) { await Put(96f, 101f, 0.3f); await Shot("2_sit", new(87f, 1.6f, 102.4f), new(84.3f, 0.7f, 105f)); await Shot("2_sittalk", new(94.5f, 1.8f, 94.4f), new(92.6f, 1f, 90f)); }
         if (Wants("3_horse"))
         {
@@ -284,6 +290,43 @@ public partial class OpenWorldShots : OpenWorldProbe
                 Player.Rotation = new(0f, 1.2f, 0f);
                 await Until(() => World.Lift.At != null, 20f);
                 await Roll(1f);
+                break;
+            // Across the terrace, in, a coffee, a chair; then the same house at dusk and at night
+            case "coffee":
+                var shop = World.Coffee;
+                Vector3 In(float x, float z) => Local(shop.ToGlobal(new(x, 0f, z)));
+                await Put(84.5f, 88.9f, Mathf.Pi * 0.5f, 0.1f, 90);
+                ulong first = Engine.GetProcessFrames();
+                foreach (var to in new[] { In(0.3f, 7f), In(0.1f, 3f), In(0.1f, 0.5f) })
+                    for (int i = 0; i < 500 && ((Me - to) with { Y = 0f }).Length() > 0.45f; i++)
+                    {
+                        Vector3 way = to - Me;
+                        Player.Rotation = new(0f, Mathf.LerpAngle(Player.Rotation.Y, Mathf.Atan2(-way.X, -way.Z), 0.06f), 0f);
+                        Steer(to, false, 0.6f);
+                        await Frames(1);
+                    }
+                Loose();
+                await Roll(0.6f);
+                await Tap(DemoPlayer.InteractAction);
+                for (int i = 0, pick = 1; i < 2400 && shop.GetNodeOrNull<Conversation>("Conversation") is { } talk; i++)
+                {
+                    await Frames(1);
+                    if (!IsInstanceValid(talk) || talk.Balloon is not { Typing: false } balloon) continue;
+                    await Roll(1.2f);
+                    if (!IsInstanceValid(talk)) break;
+                    if (balloon.ResponseCount > 0) { balloon.ChooseResponse(pick); pick = 0; } else balloon.Advance();
+                }
+                await Roll(0.8f);
+                shop.Sit(Enumerable.Range(10, 5).First(i => shop.Seats[i].GetChildren().OfType<Interactable>().First().Enabled()));
+                await Roll(5f);
+                shop.Sitting.StandUp();
+                See(new(88.5f, 2.3f, 96.3f), new(73f, 4.2f, 87.5f));
+                await Roll(2f);
+                World.Segment = Segment.Dusk;
+                await Roll(4f);
+                World.Segment = Segment.Night;
+                await Roll(4f);
+                GD.Print($"FILM {first} {Engine.GetProcessFrames()}");
                 break;
             case "town":
                 await Put(96f, 121f, 0f, 0.1f, 60);

@@ -579,6 +579,41 @@
 		"text": "the trees, and you",
 		"said": "the trees, and you"
 	},
+	"coffeekeeper/00fef1e3b304.ogg": {
+		"voice": "bm_daniel",
+		"speed": 0.95,
+		"text": "Back again. What will it be?"
+	},
+	"coffeekeeper/1b3834c7c986.ogg": {
+		"voice": "bm_daniel",
+		"speed": 0.95,
+		"text": "Welcome to the Long Way Up. You look like you took it."
+	},
+	"coffeekeeper/87ca7900d829.ogg": {
+		"voice": "bm_daniel",
+		"speed": 0.95,
+		"text": "Then mind the step."
+	},
+	"coffeekeeper/a4c25ca12615.ogg": {
+		"voice": "bm_daniel",
+		"speed": 0.95,
+		"text": "Sit anywhere you like. It does more for you sitting down."
+	},
+	"coffeekeeper/a787ab326793.ogg": {
+		"voice": "bm_daniel",
+		"speed": 0.95,
+		"text": "You have one in your hand. Sit down with it, any chair that's free."
+	},
+	"coffeekeeper/a8eccb4143f3.ogg": {
+		"voice": "bm_daniel",
+		"speed": 0.95,
+		"text": "The boiler is out of a wrecked steam wagon. It makes better coffee than it ever made speed."
+	},
+	"coffeekeeper/dfc59d2393ce.ogg": {
+		"voice": "bm_daniel",
+		"speed": 0.95,
+		"text": "I went down into the dark for a living, thirty years of it. Coming back up was the only part I liked."
+	},
 	"companion/190874e71603.ogg": {
 		"voice": "am_puck",
 		"speed": 1.05,

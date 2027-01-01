@@ -311,6 +311,81 @@ transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 121,
 script = ExtResource("2_0ksui")
 When = "Morning Market"
 
+[node name="Terrace" type="Marker3D" parent="." unique_id=898420159]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 82.7, 0, 88.9)
+script = ExtResource("1_lt5mo")
+To = "StallsW WestSide Coffee"
+
+[node name="Coffee" type="Marker3D" parent="." unique_id=1107318097]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 77.9, 0, 89.2)
+script = ExtResource("1_lt5mo")
+To = "CoffeeIn"
+
+[node name="CoffeeIn" type="Marker3D" parent="." unique_id=1964972416]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 73.6, 0, 89.3)
+script = ExtResource("1_lt5mo")
+To = ""
+
+[node name="Lane" type="Marker3D" parent="." unique_id=629511124]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 74, 0, 95.8)
+script = ExtResource("1_lt5mo")
+To = "WestSide"
+
+[node name="Coffee_1_sit" type="Marker3D" parent="." unique_id=917671399]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 79, 0.05, 91.8)
+script = ExtResource("2_0ksui")
+Does = "sit"
+When = "Morning Market"
+Seat = 0.49
+
+[node name="Coffee_2_sit" type="Marker3D" parent="." unique_id=1267717556]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 78.2, 0.05, 92.55)
+script = ExtResource("2_0ksui")
+Does = "sit"
+When = "Market"
+Seat = 0.49
+
+[node name="Coffee_3_sit" type="Marker3D" parent="." unique_id=318988355]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 78.1, 0.05, 86.85)
+script = ExtResource("2_0ksui")
+Does = "sit"
+When = "Morning Market Dusk"
+Seat = 0.49
+
+[node name="Coffee_4_sit" type="Marker3D" parent="." unique_id=1332529314]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 80.7, 0.05, 90)
+script = ExtResource("2_0ksui")
+Does = "sit"
+When = "Market Dusk"
+Seat = 0.49
+
+[node name="Coffee_5_sit" type="Marker3D" parent="." unique_id=635433644]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 80.4, 0.05, 86.45)
+script = ExtResource("2_0ksui")
+Does = "sit"
+When = "Market Dusk"
+Seat = 0.49
+
+[node name="Coffee_6_sit" type="Marker3D" parent="." unique_id=128162508]
+transform = Transform3D(-0, 0, -1, 0, 1, 0, 1, 0, -0, 73.6, 0.07, 91.25)
+script = ExtResource("2_0ksui")
+Does = "sit"
+When = "Market Dusk"
+Seat = 0.49
+
+[node name="Coffee_7_sit" type="Marker3D" parent="." unique_id=1670205072]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 72.55, 0.07, 87.05)
+script = ExtResource("2_0ksui")
+Does = "sit"
+When = "Morning Dusk"
+Seat = 0.49
+
+[node name="Coffee_8_stand" type="Marker3D" parent="." unique_id=565423697]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 70.5, 0.05, 93.55)
+script = ExtResource("2_0ksui")
+Does = "stand"
+When = "Morning Market"
+
 [node name="LampN" type="Marker3D" parent="." unique_id=1608967661]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 91.2, 0, 78.4)
 

@@ -82,6 +82,7 @@ public partial class TownLifeTest : OpenWorldProbe
         Player.ThrowOff();
 
         // A fight in the square
+        World.Horse.GlobalPosition = World.At(103f, 0.05f, 146f);      // it runs on by itself, and would stand between the two
         Player.GoTo(World.At(96f, 0.1f, 100f), 0f, 8);
         await Frames(90);
         var close = town.About.Where(p => p.Body.Place.DistanceTo(Player.GlobalPosition) < 14f).ToArray();

@@ -110,6 +110,7 @@ public partial class Sword : Node
     private Transform3D Body => new(Left ? Fighter.Body.GlobalBasis.Orthonormalized() * Mirror : Fighter.Body.GlobalBasis.Orthonormalized(), Fighter.Body.GlobalPosition);
     private bool _slipped;
     public bool Slipped => _slipped && State == SwordState.Recover;       // a fist or foot that someone got their head out of the way of: until it is back it stops nothing
+    public bool Blocks { get; set; } = true;        // off, it stops no blow by being there
     private bool InTheWay => Usable && !Slipped && (Steering || IsBusy) && (Kind.Body == null || State is SwordState.Ready or SwordState.Recover);        // held loosely it stops nothing, and nor does a fist on its way
     private SteerPath Path => _work.Path ?? Kind.Path;
     public Vector3 On(float along) => Body * Along(Pose, along);
@@ -546,7 +547,7 @@ public partial class Sword : Node
 
     private (bool Blocks, bool Parries) Own(HitInfo hit)
     {
-        if (!InTheWay || State is SwordState.Swing or SwordState.Bounce or SwordState.Bound) return default;
+        if (!Blocks || !InTheWay || State is SwordState.Swing or SwordState.Bounce or SwordState.Bound) return default;
         if (Kind.Body is { Leg: true })
         {
             // A shin at the height the kick comes in at

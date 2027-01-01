@@ -106,7 +106,8 @@ public partial class ButtonRulesTest : Node
             // What the class's own sheet calls the buttons that strike: none of them may be on the screen
             var strikes = Enum.GetValues<PadSlot>().Where(s => ClassController.AlwaysStrikes(who, s)).Select(s => ((Classes.Kit as MixKit)?.Kits.First(k => k.Definition.Name == who) ?? Classes.Kit).TextFor(s)).Where(t => t != "").ToHashSet();
             string says = _player.Pad.TextFor(slot);
-            if (strikes.Contains(says)) wrong.Add($"{name} says '{says}'");
+            bool punches = slot == PadSlot.RT && Classes.QuickHands;        // a boxer who is locked on, and nobody else
+            if (!punches && strikes.Contains(says)) wrong.Add($"{name} says '{says}'");
             // A tap, and if that is nothing, held: some skills are the one and some the other
             bool acted = false;
             foreach (int held in new[] { 6, 30 })
@@ -122,6 +123,7 @@ public partial class ButtonRulesTest : Node
             if (slot is PadSlot.X or PadSlot.Y or PadSlot.B && says != "") wrong.Add($"{name} says '{says}': skills are on the wheel");
             if (!drawn) named.Add($"{name} {says}");
             if (Holds.Any(h => says.Contains(h, StringComparison.OrdinalIgnoreCase))) _blows.Clear();      // a grab or a takedown is a skill
+            if (punches && says != "") _blows.RemoveAll(b => b == "steered gloves");
             if (_blows.Count > 0) wrong.Add($"{name} ('{says}') strikes: {string.Join('/', _blows.Distinct())}");
             int inHand = (Classes.Sword.Drawn ? 1 : 0) + (Classes.HandTaken ? 1 : 0) + (_player.Weapons.IsRaised ? 1 : 0);
             if (inHand > 1) wrong.Add($"{name}: {inHand} things in the hands");

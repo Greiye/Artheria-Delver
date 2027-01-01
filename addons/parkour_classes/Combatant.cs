@@ -61,6 +61,7 @@ public partial class Combatant : Node3D
     public float Invulnerable { get; set; }
     public bool Ducking { get; set; }               // blows pass overhead, but not one at the legs, a shot or a blade that reaches down
 
+    public float Opened { get; set; } = 1f;         // times the damage taken, for as long as something leaves them open
     public float Exposed { get; set; }              // off balance after a shove: blows hurt far more
     public float Floored { get; set; }              // on their back after a throw. For the body's owner to show and to get up from
     public bool FaceDown { get; set; }              // on their front instead
@@ -240,6 +241,7 @@ public partial class Combatant : Node3D
         if (hit.Source is { Might: not 1f }) damage = Mathf.Round(damage * hit.Source.Might);
         bool iced = Frozen > 0f;
         if (Exposed > 0f || iced) damage = Mathf.Round(damage * CombatRules.ExposedMult);
+        if (Opened != 1f) damage = Mathf.Round(damage * Opened);
         if (iced && hit.Poise >= ShatterPoise) Thaw();
         // A guard is held up with the arms, so they take what gets through
         var on = hit.Boxing ? [hit.BodyShot ? BodyZone.Torso : BodyZone.Head] : blocked ? Wounds.Arms : hit.On ?? [BodyZone.Torso];

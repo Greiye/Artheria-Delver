@@ -176,7 +176,7 @@ public partial class ClassController
     // What a button does at this moment, for the screen
     public string FightText(PadSlot slot)
     {
-        if (FeetTake && slot == PadSlot.RB) return SwordLabel(slot);
+        if ((FeetTake && slot == PadSlot.RB) || (QuickHands && slot == PadSlot.RT)) return SwordLabel(slot);
         // LT steers for everyone whose own trigger it isn't, whatever the class had there
         if (Shares && slot == PadSlot.LT && !AimsOwn && !Kit.TakesOver(slot) && KitHasButtons) return SwordLabel(slot) ?? "";
         if (On(slot, SkillsHeld) is { } move)

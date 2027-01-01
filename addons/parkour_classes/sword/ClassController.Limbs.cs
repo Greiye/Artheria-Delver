@@ -59,7 +59,7 @@ public partial class ClassController
         bool went = hand.Do(GlovePath.From(kind), new SwordWork
         {
             Path = GlovePath.Of(kind, strike.BodyShot), StartsAt = drawn, Pace = pace, Stamina = 0f, Poise = strike.Poise, Grows = true,
-            Deals = strike.Damage * (Striker.Familiarity?.Damage(fists) ?? 1f), WindUp = all - swing, Swing = swing, Recover = CombatTempo.HeavierAfter(strike.Recover), Pushes = strike.Knockback,
+            Deals = strike.Damage * (Striker.Familiarity?.Damage(fists) ?? 1f), WindUp = (all - swing) * (_quick ? QuickWindUp : 1f), Swing = swing, Recover = CombatTempo.HeavierAfter(strike.Recover), Pushes = strike.Knockback,
             Coming = (strike.BodyShot ? StrikeHeight.Middle : StrikeHeight.High, kind == PunchKind.Hook), Against = Striker.Bonus,
             Shape = hit => hit with { Boxing = true, BodyShot = hit.On is not [BodyZone.Head], LeftHand = strike.Left, Drain = hit.On is [BodyZone.Head] ? 0f : strike.Drain, Floor = strike.Floor, Stun = strike.Stun },
         });
@@ -79,6 +79,7 @@ public partial class ClassController
     private void DropLimbs()
     {
         _limbLean = default;
+        (Self.Opened, _quick) = (1f, false);
         if (!Limb.Drawn && !OffLimb.Drawn) return;
         Limb.Drawn = Limb.Steering = OffLimb.Drawn = OffLimb.Steering = false;
     }

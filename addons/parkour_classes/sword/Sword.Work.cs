@@ -10,6 +10,8 @@ public sealed record SwordWork
     public float Knockback { get; init; } = 1f;
     public float Stamina { get; init; } = 6f;
     public float Poise { get; init; } = 14f;
+    public bool Grows { get; init; }                // kept down, its button makes a strong one of it, as of a plain cut
+    public bool Strong { get; init; }               // and has
     public bool Beats { get; init; }                // knocks a guard aside, or the weapon from the hand of someone already open
 
     // In place of the sword's own, when set. Seconds are as they pass, before how quick its holder is
@@ -29,6 +31,27 @@ public sealed record SwordWork
 public partial class Sword
 {
     private static readonly SwordWork Plain = new();
+    // A cut whose button is still down this long after it began is a strong one. A thrust has only one strength
+    public static readonly SwordWork Power = new() { Strong = true, Damage = 1.6f, Pace = 1.5f, Knockback = 1.5f, Stamina = 12f, Poise = 26f };
+    public const float PowerAfter = 0.18f;          // seconds
+    public bool Pressing { get; set; }              // the host: that button is down
+    private bool _mayGrow;
+    public float Waiting => State == SwordState.WindUp && _mayGrow ? Mathf.Clamp(_time / PowerAfter, 0f, 0.95f) : 0f;      // for a button kept down to count, 0 to 1
+
+    // Draws further back, from where it has got to. A quick blow waits at the top of its wind-up until it is clear whether the button stays down
+    private void Grow(float dt)
+    {
+        if (!_mayGrow) return;
+        if (!Pressing) { _mayGrow = false; return; }
+        if (_time < PowerAfter) { _length = Mathf.Max(_length, _time + dt * 1.01f); return; }
+        _mayGrow = false;
+        if (!Fighter.Spend(Power.Stamina - Plain.Stamina, true)) return;
+        float left = Mathf.Max(WindUpNow * _pace, PowerAfter) * Power.Pace - _time;
+        _work = _work == Plain ? Power : _work with { Damage = Power.Damage, Knockback = Power.Knockback, Poise = _work.Poise * Power.Poise / Plain.Poise, Strong = true };
+        (_pace, _start) = (_pace * Power.Pace, Pose);
+        Enter(SwordState.WindUp, left);
+    }
+
     private SwordWork _work = Plain;
     private bool _feint;
 

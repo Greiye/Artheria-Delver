@@ -19,6 +19,74 @@ public partial class AngleFilm : Node
     private int _from, _still;
 
     private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+    // The player's own view with all that is on the screen, on a pad's own buttons: LT held, RT from the middle, both sides, above and below, tapped
+    // and then kept down, and RB with the left stick and without
+    private async Task Steer(Node map, string who)
+    {
+        typeof(ClassController).GetProperty("SharedControls")?.SetValue(null, true);      // as the game has it, not the suites
+        GetViewport().Disable3D = false;
+        DemoPlayer.FightingFirst = true;
+        _p.BodyParts = false;
+        _p.UseClass(who switch { "boxer" => "Boxer", "taekwondo" => "Taekwondo", "karate" => "Karate", _ => "Fighter" });
+        if (who == "sword") _p.CarrySteered(ParkourWeapons.WeaponFamiliarity.Sword);
+        // The newer weapons by name: a version without them shows its sword
+        string[] kinds = who == "weapons" ? [.. new[] { "whip", "nunchaku", "tonfa", "kusarigama", "ring_blade" }.Select(id => SteeredWeapon.Named(id) != null ? id : "sword").Distinct()] : null;
+        if (kinds != null) _p.CarrySteered(kinds);
+        var dummy = new CombatDummy { Mode = DummyMode.Idle, Position = Open + Vector3.Forward * (who == "items" ? 5f : 1.2f), Rotation = new(0f, Mathf.Pi, 0f) };
+        map.AddChild(dummy);
+        void Axis(JoyAxis axis, float value) => Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = value });
+        void Button(JoyButton button, bool down) => Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = down });
+        async Task Aim(float x, float up) { Axis(JoyAxis.RightX, x); Axis(JoyAxis.RightY, -up); await Frames(28); }
+        async Task Strike(int held) { Axis(JoyAxis.TriggerRight, 1f); await Frames(Mathf.Min(held, 14)); await Shot(); await Frames(Mathf.Max(held - 14, 1)); Axis(JoyAxis.TriggerRight, 0f); await Frames(36); }
+        async Task Shot() { _still++; if (!OS.GetCmdlineUserArgs().Contains("shots")) return; await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng($"{_out}/{_film}-{_still}.png"); }
+        async Task Feet(float left, int held) { Axis(JoyAxis.LeftX, left); await Frames(2); Button(JoyButton.RightShoulder, true); await Frames(held); Button(JoyButton.RightShoulder, false); await Frames(8); Axis(JoyAxis.LeftX, 0f); await Frames(50); }
+        await At(Open);
+        if (!_p.Classes.InCombat) { Button(JoyButton.RightStick, true); await Frames(3); Button(JoyButton.RightStick, false); }
+        await Frames(50);
+        _from = Engine.GetFramesDrawn();
+        await Shot(); await Frames(30);
+        Axis(JoyAxis.TriggerLeft, 1f); await Frames(30);
+        await Shot();
+        switch (who)
+        {
+            case "karate":      // the lower half of the stick, then the upper
+                foreach (var (x, up) in new[] { (0.7f, -0.7f), (-0.7f, -0.7f), (0f, -1f), (1f, 0f), (0f, 1f) }) { await Aim(x, up); await Strike(5); await Aim(0f, 0f); }
+                return;
+            case "lock":        // somebody walks all the way round whoever steers, is struck from behind them, and the blade goes round slowly
+                for (int i = 0; i < 150; i++) { float a = i / 150f * Mathf.Pi * 1.5f; dummy.GlobalPosition = Open + new Vector3(Mathf.Sin(a), 0f, -Mathf.Cos(a)) * 1.3f; await Frames(1); }
+                await Shot(); await Aim(1f, 0f); await Strike(5); await Aim(-1f, 0f); await Strike(5);
+                for (int i = 0; i < 300; i++) { float a = i / 150f * Mathf.Tau; Axis(JoyAxis.RightX, Mathf.Cos(a)); Axis(JoyAxis.RightY, -Mathf.Sin(a)); await Frames(1); }
+                return;
+            case "weapons":
+                foreach (var item in _p.Classes.Carried.ToArray())
+                {
+                    _p.Classes.Hold(item); dummy.Combatant.Restore(); dummy.GlobalPosition = Open + Vector3.Forward * (item.Id is "whip" or "kusarigama" ? 1.9f : 1.2f);
+                    await Aim(1f, 0f); await Strike(5);
+                    await Aim(-1f, 0f); await Strike(45); await Frames(15);
+                    await Aim(0f, 0f); await Strike(5);
+                }
+                return;
+            case "items":       // LT stays down: the net, the next one, the smoke. Then the camera's menu
+                async Task Throw(float x, float up) { Button(JoyButton.LeftShoulder, true); await Frames(12); Axis(JoyAxis.RightX, x); Axis(JoyAxis.RightY, -up); await Frames(35); await Shot(); Button(JoyButton.LeftShoulder, false); await Frames(10); await Aim(0f, 0f); await Frames(35); await Shot(); }
+                await Throw(0f, 0f); await Frames(50);
+                Axis(JoyAxis.TriggerLeft, 0f); await Frames(15);
+                Button(JoyButton.DpadLeft, true); await Frames(30); Axis(JoyAxis.RightY, 1f); await Frames(20); await Shot(); Axis(JoyAxis.RightY, 0f); Button(JoyButton.DpadLeft, false); await Frames(15);
+                Axis(JoyAxis.TriggerLeft, 1f); await Frames(20);
+                await Throw(0f, -0.3f); await Frames(50); await Shot();
+                Axis(JoyAxis.TriggerLeft, 0f); await Frames(15);
+                Button(JoyButton.DpadDown, true); await Frames(30); Axis(JoyAxis.RightX, 0.7f); Axis(JoyAxis.RightY, -0.7f); await Frames(30); await Shot(); Axis(JoyAxis.RightX, 0f); Axis(JoyAxis.RightY, 1f); await Frames(15); Axis(JoyAxis.RightY, -1f); await Frames(10); Axis(JoyAxis.RightY, 0f); Button(JoyButton.DpadDown, false); await Frames(20);
+                return;
+        }
+        await Strike(5); await Strike(5);
+        await Aim(1f, 0f); await Strike(5);
+        await Aim(-1f, 0f); await Strike(45);
+        await Aim(0f, 1f); await Strike(5);
+        await Aim(0f, -1f); await Strike(45);
+        await Aim(0f, 0f);
+        await Feet(1f, 4); await Feet(-1f, 30); await Feet(0f, 4); await Feet(0f, 45);
+        Axis(JoyAxis.TriggerLeft, 0f); await Frames(30);
+    }
+
     private async Task Tap(string a, int n = 3) { Input.ActionPress(a); await Frames(n); Input.ActionRelease(a); }
     private async Task At(Vector3 at, float yaw = 0f)
     {
@@ -59,8 +127,9 @@ public partial class AngleFilm : Node
         floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(60f, 1f, 60f) } });
         floor.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(60f, 1f, 60f) }, MaterialOverride = new StandardMaterial3D { AlbedoColor = new("454a52") } });
         AddChild(floor);
-        foreach (CanvasLayer l in GetTree().Root.FindChildren("*", "CanvasLayer", true, false)) l.Visible = false;
+        if (!_film.StartsWith("steer_")) foreach (CanvasLayer l in GetTree().Root.FindChildren("*", "CanvasLayer", true, false)) l.Visible = false;
 
+        if (_film.StartsWith("steer_")) { await Steer(map, _film[6..]); GD.Print($"FILM {_from} {Engine.GetFramesDrawn()}"); GetTree().Quit(); return; }
         switch (_film)
         {
             case "stand": await At(Open); Start(2.1f); await Frames(30); await Still(); await Frames(60); break;

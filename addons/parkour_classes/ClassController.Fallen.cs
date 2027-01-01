@@ -23,7 +23,7 @@ public partial class ClassController
     public void LookForFallen()
     {
         var was = Fallen;
-        Fallen = Kit != null && Self.IsAlive && Able && !Limp && Motor.FreeToAct && Self.Body.IsOnFloor() && Striker is not { IsBusy: true, HasLanded: false }
+        Fallen = Kit != null && !BladeHeld && Self.IsAlive && Able && !Limp && Motor.FreeToAct && Self.Body.IsOnFloor() && Striker is not { IsBusy: true, HasLanded: false }
             && (Self.Body.Velocity with { Y = 0f }).Length() < EndPace ? FindFallen() : null;
         if (Fallen != was) (Ending, _endHeld) = (null, 0f);
     }

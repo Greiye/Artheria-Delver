@@ -25,8 +25,10 @@ public partial class SteeredShots : Node
         var camera = new Camera3D { Fov = 42f };
         map.AddChild(camera);
         var classes = player.Classes;
+        string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("only="))?[5..];
         foreach (var item in classes.Carried.ToArray())
         {
+            if (only != null && !only.Split(',').Contains(item.Id)) continue;
             classes.Hold(item);
             Input.ActionPress(ClassController.SteerAction);
             Input.ActionPress("look_right", 0.7f);
@@ -40,6 +42,17 @@ public partial class SteeredShots : Node
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
             GetViewport().GetTexture().GetImage().SavePng($"{dir}/{classes.Sword.Kind.Name.ToLower().Replace(' ', '-')}.png");
+            if (only == null) continue;
+            // And in the middle of a power swing, with the stick still held
+            Input.ActionPress(ClassController.SwingAction);
+            for (int i = 0; i < 200 && !(classes.Sword.State == SwordState.Swing || classes.Off.State == SwordState.Swing); i++) await Frames(1);
+            Input.ActionRelease(ClassController.SwingAction);
+            await Frames(5);
+            camera.LookAtFromPosition(Open + new Vector3(-1.5f, 2.2f, -5.2f), Open + new Vector3(0f, 1.1f, 0f));
+            camera.MakeCurrent();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            GetViewport().GetTexture().GetImage().SavePng($"{dir}/{classes.Sword.Kind.Id}-swing.png");
+            await Frames(60);
         }
         GetTree().Quit();
     }

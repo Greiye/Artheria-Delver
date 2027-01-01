@@ -19,6 +19,7 @@ public partial class DemoPlayer
     private void RecallLayout()
     {
         if (!Classes.HasFightingLayout) return;
+        if (Classes.Shares) { Classes.UseFighting(true); return; }
         _layouts ??= OptionsStore.ReadSection(LayoutSection);
         Classes.UseFighting(_layouts.TryGetValue(LayoutKey, out var kept) ? kept.AsBool() : FightingFirst);
     }
@@ -28,13 +29,13 @@ public partial class DemoPlayer
     // Before the class hears its buttons. On a keyboard it is the mode's key
     private void ReadLayout()
     {
-        if (!Classes.InCombat || !Classes.HasFightingLayout || !Classes.Self.IsAlive) return;
+        if (Classes.Shares || !Classes.InCombat || !Classes.HasFightingLayout || !Classes.Self.IsAlive) return;
         if (_healTapped || (!_healShared && Input.IsActionJustPressed(ButtonMap.Id("freerun")))) SwapLayout();
     }
 
     public void SwapLayout()
     {
-        if (!Classes.HasFightingLayout || Classes.Kit is BardKit { Playing: true }) return;
+        if (Classes.Shares || !Classes.HasFightingLayout || Classes.Kit is BardKit { Playing: true }) return;
         Classes.UseFighting(!Classes.Fighting);
         if (Classes.Kit is BoxerKit boxer)
         {

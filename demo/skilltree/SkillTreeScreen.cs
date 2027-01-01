@@ -410,7 +410,7 @@ public partial class SkillTreeScreen : Control
         }
         yield return (n.Name, 21, new Color(0.92f, 0.85f, 0.6f));
         yield return (d == SkillTreeData.Attributes ? "Attribute, for every class" : $"{SkillTreeData.Label(d)}, {d.Type.ToLower()}", 14, ColorOf(d.Type));
-        if (n.Slot is { } slot) yield return ($"Button: {PadLayout.Name(slot, _pad)}" + (Player?.Classes.Fighting == true && Player.Loadout?.Class == n.Discipline ? " in the specialized layout" : ""), 15, Colors.White);
+        if (n.Slot is { } slot && !(ClassController.SharedControls && ClassController.BlowOf(n.Discipline, slot) != null)) yield return ($"Button: {ClassController.SharedButton(n.Discipline, slot, _pad)}" + (!ClassController.SharedControls && Player?.Classes.Fighting == true && Player.Loadout?.Class == n.Discipline ? " in the specialized layout" : ""), 15, Colors.White);
         if (n.Text != "") yield return (MoveList.Fill(n.Text, _pad), 15, Colors.White);
         if (n.Agility > 0) yield return ($"Agility {n.Agility}", 14, n.Agility > State.Agility ? Bad : Pale);
         if (State.Has(n)) { yield return (State.Open && !n.IsSkill ? "Counts in the campaign, not here" : State.Open ? "Open" : n == SkillTreeData.Core.Root ? "Known from the start, never locked" : "Learned", 15, Good); yield break; }

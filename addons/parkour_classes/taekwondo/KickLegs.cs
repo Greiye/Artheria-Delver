@@ -43,7 +43,7 @@ public partial class KickLegs : SkeletonModifier3D
     {
         if (Classes == null) return;
         float dt = (float)delta;
-        bool on = Classes.LimbsOut && Classes.Kit is TaekwondoKit && (Raised(Classes.Limb) || Raised(Classes.OffLimb));
+        bool on = Classes.LimbsOut && Classes.Limb.Kind.Path is KickPath && (Raised(Classes.Limb) || Raised(Classes.OffLimb));
         if (on && _up <= 0.3f) _side = Raised(Classes.OffLimb) && !Classes.Limb.IsBusy ? 0 : 1;
         var leg = Classes.LimbOn(_side == 0);
         _up = Mathf.MoveToward(_up, on && Raised(leg) ? 1f : 0f, dt * 9f);

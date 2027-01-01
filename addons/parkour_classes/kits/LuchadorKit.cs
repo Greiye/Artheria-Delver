@@ -8,6 +8,7 @@ namespace ParkourClasses;
 // finds nobody leaves it on the floor. What each move does is in LuchadorKit.Moves.cs, one after another.
 public partial class LuchadorKit : ClassKit
 {
+    public override SteeredWeapon SteersBody => GlovePath.Kind;
     public override ClassDefinition Definition { get; } = new("Luchador", 13, 1f, MoveSet.All, [], 95f, 0.9f)
     {
         Shirt = new(0.85f, 0f, 0.45f), Learns = new() { [WeaponFamily.Unarmed] = 1.3f },

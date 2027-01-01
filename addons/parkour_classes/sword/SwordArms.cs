@@ -26,12 +26,15 @@ public partial class SwordArms : Node
     private SteeredWeapon _shown;
     private Node _holder;
     private SwordBody _body;
+    private WeaponLine _line;
+    public WeaponLine Hanging => _line;                     // the part of it that is not stiff, if it has one
     private Vector3 _hilt, _hiltSpeed, _end, _endSpeed;     // where the weapon is shown, in the body's space: it trails where it is steered
     private bool _trailing;
     private float _grip;                                    // metres along a long one from the hand that steers it to the other
 
     private Vector3 _sway, _swaySpeed, _was;                // the slow swing of its end, body space
     private float _loose, _breath;
+    private const float SpringRate = 120f;                  // steps a second, at the least
 
     [Export] public float SwayTime { get; set; } = 3f;      // seconds a swing of it takes to die down
     [Export] public float SwayScale { get; set; } = 1f;     // 0 holds it as still as it is steered
@@ -61,6 +64,8 @@ public partial class SwordArms : Node
         _shown = Sword.Kind;
         Mesh = WeaponModels.InHand(Skeleton, _shown.Model(), Left ? "Left" : "Right");
         _holder = Mesh.GetParent();
+        _line = null;
+        foreach (var part in Mesh.GetChildren()) if (part is WeaponLine line) _line = line;
         _inHand = Mesh.Transform;
         _body ??= SwordBody.On(Skeleton, Ik);
     }
@@ -76,8 +81,12 @@ public partial class SwordArms : Node
         static void Spring(ref Vector3 at, ref Vector3 speed, Vector3 to, float hertz, float most, float dt)
         {
             float w = Mathf.Tau * hertz;
-            speed += (w * w * (to - at) - 2f * 0.5f * w * speed) * dt;
-            at += speed * dt;
+            int parts = Mathf.CeilToInt(dt * SpringRate);       // one long step of a stiff spring overshoots by more than it was off, and it shakes: below 40 frames a second
+            for (float step = dt / parts; parts > 0; parts--)
+            {
+                speed += (w * w * (to - at) - 2f * 0.5f * w * speed) * step;
+                at += speed * step;
+            }
             if ((at - to).Length() > most) at = to + (at - to).Normalized() * most;
         }
         Spring(ref _hilt, ref _hiltSpeed, pose.Origin, Mathf.Lerp(9f, 5f, heft), Mathf.Lerp(0.02f, 0.06f, heft), dt);
@@ -145,6 +154,7 @@ public partial class SwordArms : Node
         if (_up <= 0f)
         {
             Mesh.Transform = _inHand;
+            _line?.Drop();
             (_body.Asks[Left ? 0 : 1], _trailing, Trail, _grip) = (default, false, Vector3.Zero, 0f);
             if (Owns) Ik.Left = Ik.Right = default;
             return;
@@ -172,11 +182,19 @@ public partial class SwordArms : Node
         up = up.LengthSquared() > 0.01f ? up.Normalized() : aim.Cross(blade.Basis.X).Normalized();
         var hand = new Basis(aim.Cross(up), up, -aim);
         var held = new HandIK.Hand { Target = blade.Origin - aim * 0.09f, Weight = weight, Aim = aim, Up = up, AimWeight = weight, Reach = 0.22f, Joint = Vector3.Down + body.GlobalBasis.X * (Left ? -0.7f : 0.7f) };
-        if (Left) Ik.Left = held; else Ik.Right = held;
+        if (Left && Sword.Readied is { } ready) Ik.Left = Throws(ready); else if (Left) Ik.Left = held; else Ik.Right = held;
         Mesh.Transform = _inHand * new Transform3D(Basis.Identity.Slerp(hand.Transposed() * blade.Basis, weight), Vector3.Zero);
+        if (_line != null)
+        {
+            // Straight where it strikes or has to stop something, and hanging otherwise. Steered, it is led along
+            bool flies = Sword.Kind.Far > 0f, strikes = flies ? Sword.Flung : Sword.State == SwordState.Swing || Sword.Threatened && Sword.Steering;
+            float taut = strikes && Sword.State != SwordState.WindUp ? 1f : flies ? 0f : Sword.State == SwordState.WindUp ? 0.02f : Sword.Steering ? 0.0004f : 0f;
+            _line.Drive(blade, blade.Origin + way * (flies ? Sword.Kind.Far : Sword.Kind.Tip), taut, flies && strikes, body.GlobalPosition.Y + 0.012f, (float)delta);
+        }
 
         // The left on the end of the grip, or up the shaft of a long one, when it can get there and has nothing of its own
         if (Left || Sword.Pair is { Drawn: true }) return;
+        if (Sword.Readied is { } throws) { Ik.Left = Throws(throws); return; }
         float second = Sword.Kind.Second;
         if (second == 0f)
         {
@@ -205,6 +223,16 @@ public partial class SwordArms : Node
         float near = weight * (1f - Mathf.SmoothStep(0.52f + far, 0.66f + far, pommel.DistanceTo(Shoulder(0))));
         if (near > 0.01f || Owns) Ik.Left = new HandIK.Hand { Target = pommel - aim * 0.09f, Weight = near, Aim = aim, Up = up, AimWeight = near, Reach = far * 2f, Joint = Vector3.Down - body.GlobalBasis.X * 0.7f };
     }
+
+    private HandIK.Hand Throws(Vector3 place)
+    {
+        var body = Sword.Fighter.Body;
+        _throws = _threw == Engine.GetProcessFrames() - 1 ? _throws.Lerp(place, 1f - Mathf.Exp(-16f * (float)GetProcessDeltaTime())) : place;
+        _threw = Engine.GetProcessFrames();
+        return new() { Target = new Transform3D(body.GlobalBasis.Orthonormalized(), body.GlobalPosition + Offset()) * _throws, Weight = 1f, Joint = Vector3.Down - body.GlobalBasis.X * 0.9f };
+    }
+    private Vector3 _throws;
+    private ulong _threw;
 
     // Knocked out of the hand, it spins away
     private void Fling()

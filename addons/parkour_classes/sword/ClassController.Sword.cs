@@ -5,11 +5,12 @@ using ParkourWeapons;
 
 namespace ParkourClasses;
 
-// The sword any class can draw in its combat stance. Holding LT gives the right stick, or the mouse, to the blade; X swings from where it is.
-// While it is out it has those two buttons, and B when blades are locked. The class keeps the rest.
+// The sword any class can draw in its combat stance. Holding LT gives the right stick, or the mouse, to the blade, and RT swings from where it is,
+// harder when it is kept down. While LT is down a player has nothing else but the feet (BladeHeld). Let go of, X swings, B breaks a lock, RT
+// does nothing and the class has the rest. Whoever has a Pad swings with X.
 public partial class ClassController
 {
-    public const string SwordAction = "shared_sword", SteerAction = "sword_steer", SwingAction = "sword_swing", BreakAction = "sword_break";
+    public const string SwordAction = "shared_sword", SteerAction = "sword_steer", SwingAction = "sword_swing", StrikeAction = "sword_strike", BreakAction = "sword_break";
     public const float MouseSteer = 0.006f;     // of the way from the middle to the edge, for each pixel
 
     [Export] public StringName LookUpAction { get; set; } = "look_up";
@@ -25,12 +26,19 @@ public partial class ClassController
     private float _drawHeld = -1f;
     public bool SwordOut { get; private set; }                      // chosen over the class's own weapons
     public float SwordGone { get; private set; }                    // seconds
-    public bool Steering => Sword.Drawn && Sword.Steering;          // the look belongs to the blade
-    public bool SwordTakes(PadSlot slot) => VerbOn(slot) != null;
+    public bool Steering => BladeHeld || (Sword.Drawn && Sword.Steering);          // the look belongs to the blade
+    public bool SwordTakes(PadSlot slot) => BladeHeld || (slot == PadSlot.RT && BladeOut) || VerbOn(slot) != null;
+    private bool BladeOut => Shares && Sword.Drawn && KitHasButtons && !Kit.HandsFull;
+    private static bool SteerHeld => Input.IsActionPressed(IdOf(PadSlot.LT)) || (InputMap.HasAction(SteerAction) && Input.IsActionPressed(SteerAction));
+    // The player has LT down with something to steer, a weapon or the fists or feet: LT, RT and the two sticks are all there is. Not for whoever is held, or has the blades bound
+    public bool BladeHeld => ((BladeOut && Bound == null) || FistsReady) && Self.HeldBy == null && SteerHeld;
+    public bool OnKeys { get; set; }            // mouse and keyboard: the swing stays on X's left button as well, which is free there
+    // A player's LT steers whatever a mix has there
+    private PadSlot? SwordOn(PadSlot verb) => Shares && verb == PadSlot.LT ? verb : Kit.SwordOn(verb);
     private PadSlot? VerbOn(PadSlot slot)
     {
         if (!Sword.Drawn || !KitHasButtons || Kit.HandsFull) return null;
-        foreach (var verb in Verbs) if (Kit.SwordOn(verb) == slot && Claims(verb)) return verb;
+        foreach (var verb in Verbs) if (SwordOn(verb) == slot && Claims(verb)) return verb;
         return null;
     }
     private static readonly PadSlot[] Verbs = [PadSlot.LT, PadSlot.B, PadSlot.X];
@@ -43,7 +51,7 @@ public partial class ClassController
     };
 
     // What to listen to for one of them, wherever the class has it
-    private string ListensTo(PadSlot verb, string action) => Kit.SwordOn(verb) is not { } slot ? Unused : slot == verb ? action : Kit.ActionOn(slot);
+    private string ListensTo(PadSlot verb, string action) => SwordOn(verb) is not { } slot ? Unused : slot == verb ? action : Kit.ActionOn(slot);
 
     // In or out of the hand without a word, for a class whose own weapon it is
     internal void WearSword(bool on)
@@ -58,9 +66,11 @@ public partial class ClassController
 
     public static void BindSword()
     {
+        BindItems();
         PadLayout.Register(SwordAction, JoyButton.DpadRight, key: Key.Key4, use: ParkourMovement.ButtonUse.ClassMoving | ParkourMovement.ButtonUse.ClassFighting);
         PadLayout.Register(SteerAction, PadSlot.LT);
         PadLayout.Register(SwingAction, PadSlot.X);
+        PadLayout.Register(StrikeAction, PadSlot.RT);
         PadLayout.Register(BreakAction, PadSlot.B);
     }
 
@@ -134,7 +144,7 @@ public partial class ClassController
     private void ReadDraw(float dt)
     {
         var action = ButtonMap.Id(SwordAction);
-        if (Pad != null || Kit.NonCombat || !InputMap.HasAction(action)) { (Choosing, _drawHeld) = (false, -1f); return; }
+        if (Pad != null || Kit.NonCombat || BladeHeld || !InputMap.HasAction(action)) { (Choosing, _drawHeld) = (false, -1f); return; }
         if (Input.IsActionJustPressed(action)) _drawHeld = 0f;
         if (_drawHeld < 0f) return;
         if (Input.IsActionPressed(action))
@@ -170,17 +180,21 @@ public partial class ClassController
 
         Sword.Able = KitHasButtons && (Motor.FreeToAct || (Kit.Fences && Motor.IsDashing)) && !Striker.IsBusy && _recover <= 0f && !Kit.HandsFull && Shover is not { IsShoving: true };
         bool was = Sword.Steering;
-        Sword.Steering = Sword.Able && (Buttons?.IsHeld(PadSlot.LT) ?? Input.IsActionPressed(ListensTo(PadSlot.LT, SteerAction)));
+        Sword.Steering = Sword.Able && (Shares ? SteerHeld : Buttons?.IsHeld(PadSlot.LT) ?? Input.IsActionPressed(ListensTo(PadSlot.LT, SteerAction)));
         if (Sword.Steering)
         {
             StayInCombat();
             if (!was) _mouseSpot = Sword.Spot;
             Vector2 stick = Pad != null ? Pad.Look : InputMap.HasAction(LookUpAction) && InputMap.HasAction(LookLeftAction) ? Input.GetVector(LookLeftAction, LookRightAction, LookDownAction, LookUpAction) : Vector2.Zero;
             if (Pad != null || stick.Length() > 0.15f) _byMouse = false;
-            Sword.Steer = _byMouse ? _mouseSpot : stick;
+            Sword.Steer = Throwing ? Vector2.Zero : _byMouse ? _mouseSpot : stick;
         }
         var swings = Twins(dt);
-        if (Sword.Able && Claims(PadSlot.X) && (Buttons?.IsPressed(PadSlot.X) ?? Input.IsActionJustPressed(ListensTo(PadSlot.X, SwingAction)))) { StayInCombat(); swings.Swing(); _offNext = swings != Off; }
+        Sword.Readied = Off.Readied = Throwing ? new(-0.42f, 1.62f, 0.12f) : Threw > 0f ? new(-0.16f, 1.42f, -0.6f) : null;
+        Sword.Pressing = Off.Pressing = Sword.Steering && Shares && !Throwing && (Input.IsActionPressed(StrikeAction) || (OnKeys && Input.IsActionPressed(ListensTo(PadSlot.X, SwingAction))));
+        bool swing = (Shares && (Sword.Steering || Bound != null) && (Input.IsActionJustPressed(StrikeAction) || (OnKeys && Input.IsActionJustPressed(ListensTo(PadSlot.X, SwingAction)))))
+            || (!BladeHeld && (!Shares || Bound != null) && Claims(PadSlot.X) && (Buttons?.IsPressed(PadSlot.X) ?? Input.IsActionJustPressed(ListensTo(PadSlot.X, SwingAction))));
+        if (Sword.Able && swing && !Throwing) { StayInCombat(); swings.Swing(); _offNext = swings != Off; }
         if (Sword.Able && Claims(PadSlot.B) && (Buttons?.IsPressed(PadSlot.B) ?? Input.IsActionJustPressed(ListensTo(PadSlot.B, BreakAction)))) (Sword.Other == null && Off.Other != null ? Off : Sword).Break();
         if (Sword.Other != null || Off.Other != null) StayInCombat();
         Self.Guarding = false;
@@ -224,12 +238,14 @@ public partial class ClassController
     private float SwordPace => !Sword.Drawn ? 1f : Sword.Other != null ? 0.15f : Sword.IsBusy ? CombatControls.RootScale : Sword.Steering ? 0.35f : 1f;
 
     // What the sword has a button for, or null when it hasn't
-    public string SwordLabel(PadSlot slot) => VerbOn(slot) switch
+    public string SwordLabel(PadSlot slot) => slot == PadSlot.LB && BladeHeld && Items is { HasAny: true } ? Throwing ? "Let go: throw" : $"Hold: throw a {Items.Now.Name.ToLower()}" : FeetTake && slot == PadSlot.RB ? StickPush < StillBelow ? HopText : FightingLayout.StepText : BladeHeld && !Sword.Drawn ? slot == PadSlot.LT ? null : slot == PadSlot.RT || (OnKeys && slot == PadSlot.X) ? LimbStrike(LimbSpot) + (LimbSpot.Length() > 0.35f ? ". Hold: power" : "") : ""
+        : FistsReady && slot == PadSlot.LT ? Bare.Path is KickPath ? "Hold: steer your kicks" : "Hold: steer your fists" : BladeHeld && (slot == PadSlot.RT || (OnKeys && slot == PadSlot.X)) ? Sword.Steer.Length() > 0.35f ? "Swing. Hold: power swing" : "Thrust"
+        : BladeOut && slot == PadSlot.RT ? Bound != null ? SwordLabel(PadSlot.X) : "" : BladeHeld && slot != PadSlot.LT ? "" : VerbOn(slot) switch
     {
         null => null,
         PadSlot.LT => Sword.Kind == SteeredWeapon.Sword ? "Hold: steer the Spectrum Blade" : $"Hold: steer the {Sword.Kind.Name.ToLower()}",
         PadSlot.B => Sword.IsCaught ? "" : Sword.HasCaught ? "Disarm" : "Shove free",
-        _ => Sword.IsLocked ? "Mash: push" : Sword.IsCaught ? "Mash: pull free" : Sword.Steering ? "Swing from there" : "Swing",
+        _ => Sword.IsLocked ? "Mash: push" : Sword.IsCaught ? "Mash: pull free" : Shares ? "" : Sword.Steering ? "Swing from there" : "Swing",
     };
 
     public string SwordStatus => Sword.IsLocked ? $"Blades locked, {(Sword.Lean >= 0f ? "winning" : "losing")}" : Sword.IsCaught ? "Your blade is caught" : Sword.HasCaught ? "Their blade is caught" : null;

@@ -26,7 +26,7 @@ public partial class ClassController
 
     // Who presses the class's buttons, when it isn't the player directly
     private VirtualPad Buttons => Pad ?? (Fighting ? _turned : null);
-    public bool SteersByStick => Kit is { SteersLimbs: true } && !Fighting;    // the right stick is this class's limbs, never the camera or the target
+    public bool SteersByStick => Kit is { SteersLimbs: true } && !Fighting && !Shares;    // the right stick is this class's limbs, never the camera or the target
 
     public void UseFighting(bool on)
     {
@@ -52,7 +52,7 @@ public partial class ClassController
     private static bool Down(PadSlot slot) => Input.IsActionPressed(IdOf(slot));
     // RT with LT held is a shooter's trigger
     private bool Triggered => _layout.Shoots && Down(PadSlot.LT);
-    private bool SkillsHeld => Fighting && KitHasButtons && Down(PadSlot.RT) && !Triggered && Sword.Other == null && !Kit.TakesOver(PadSlot.RT);
+    private bool SkillsHeld => Fighting && KitHasButtons && Down(PadSlot.RT) && !BladeOut && !Triggered && Sword.Other == null && !Kit.TakesOver(PadSlot.RT);
 
     private void ReadFighting()
     {
@@ -65,7 +65,7 @@ public partial class ClassController
         _powered = power;
         foreach (var slot in Slots)
         {
-            bool pressed = Input.IsActionJustPressed(IdOf(slot)), closed = Muted(slot) || (slot == ContextSlot && ContextTakes);
+            bool pressed = Input.IsActionJustPressed(IdOf(slot)), closed = Muted(slot) || BladeHeld || (slot == PadSlot.RB && FeetTake) || (slot == ContextSlot && ContextTakes);
             if (_sent[(int)slot] is { } was && (pressed || closed || !Down(slot))) { _sent[(int)slot] = null; LetGoOf(was); }
             if (pressed && !closed) Send(slot);
         }
@@ -93,11 +93,14 @@ public partial class ClassController
     private static readonly FightMove[] Same = Array.ConvertAll(Slots, s => new FightMove(s));
 
     // What a button is just now. Its own self in the middle of a parkour move, in a hold or a list to pick from, with the blades bound, and for a drawn sword
-    private FightMove On(PadSlot slot, bool skills)
+    private FightMove On(PadSlot slot, bool skills) => Meant(slot, skills) is { } move && !(Shares && !Kit.TakesOver(slot) && (move.Own == OwnMove.Shove || (move.Own == OwnMove.Guard && !Kit.OwnTrigger) || (move != Same[(int)slot] && move.Home is { } home && Shut(Kit, home)))) ? move : null;
+    private FightMove Meant(PadSlot slot, bool skills)
     {
         var same = Same[(int)slot];
+        if (BladeHeld && SwordLabel(slot) is "" or null) return null;
         if (!KitHasButtons || Sword.Other != null || Kit.TakesOver(slot)) return same;
         if (skills && Array.IndexOf(FightingLayout.SkillSlots, slot) >= 0) return _layout.Skills.TryGetValue(slot, out var skill) ? skill : null;
+        if (slot == PadSlot.RB && FeetTake) return null;
         if (slot == PadSlot.RB || SwordTakes(slot)) return same;
         if (slot == PadSlot.RT) return Triggered ? same : null;
         return _layout.Plain.TryGetValue(slot, out var plain) ? plain : null;
@@ -109,6 +112,7 @@ public partial class ClassController
     // What a button does at this moment, for the screen
     public string FightText(PadSlot slot)
     {
+        if (FeetTake && slot == PadSlot.RB) return SwordLabel(slot);
         if (On(slot, SkillsHeld) is { } move)
         {
             if (IsLocked(slot, move)) return Unlearned;
@@ -116,14 +120,14 @@ public partial class ClassController
             if (slot == PadSlot.RB && !Kit.TakesOver(slot) && Kit is not BoxerKit) return FightingLayout.StepText;
             return (move.Pick >= 0 ? Kit.QuickText(move.Pick) : null) ?? move.Text ?? Kit.TextFor(move.Home.Value);
         }
-        return slot switch { PadSlot.A => "Duck", PadSlot.RT when _layout.Skills.Count > 0 => "Skills (hold)", _ => "" };
+        return slot switch { PadSlot.A => "Duck", PadSlot.RT when Array.Exists(FightingLayout.SkillSlots, s => On(s, true) != null) => "Skills (hold)", _ => "" };
     }
 
     // The moves some classes have none of their own for, after the class has had its turn
     private void TickOwnMoves(float dt)
     {
-        if (!Fighting || !InCombat) return;
-        if (_layout.Plain[PadSlot.LT].Own == OwnMove.Guard) Self.Guarding = _sent[(int)PadSlot.LT]?.Own == OwnMove.Guard && CanAct;
+        if (!InCombat || (!Fighting && !Shares)) return;
+        if (Fighting && _layout.Plain[PadSlot.LT].Own == OwnMove.Guard) Self.Guarding = _sent[(int)PadSlot.LT]?.Own == OwnMove.Guard && CanAct;
         if (_shoveWaits > 0f)
         {
             _shoveWaits -= dt;
@@ -138,5 +142,5 @@ public partial class ClassController
     }
 
     // A step has begun, which goes on into a roll if the button stays down
-    internal void Stepped(Vector3 way) { if (Fighting) (_stepHeld, _stepWay) = (0f, way); }
+    internal void Stepped(Vector3 way) { if (Fighting || Shares) (_stepHeld, _stepWay) = (0f, way); }
 }

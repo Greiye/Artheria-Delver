@@ -15,7 +15,7 @@ public partial class ClassController
 
     // The bottom button has no move of the class's own
     public bool Ducks => Kit != null && (Fighting ? !Kit.TakesOver(PadSlot.A) : Kit.ActionOn(PadSlot.A) == null || IsLocked(PadSlot.A) || (Kit is MixKit && Kit.TextFor(PadSlot.A) == ""));
-    public bool CanLeap => Pad == null && Kit?.LeapSlot != null && KitHasButtons && Running && Self.Body.IsOnFloor() && CanAct;
+    public bool CanLeap => Pad == null && Kit?.LeapSlot != null && KitHasButtons && !BladeHeld && !Shut(Kit, PadSlot.Y) && Running && Self.Body.IsOnFloor() && CanAct;
 
     // The host asks once a frame, and takes off when it is so
     public bool TakeLeap()
@@ -27,7 +27,7 @@ public partial class ClassController
 
     private bool Duck()
     {
-        if (Pad != null || !Ducks || !CanDodge || Avoiding != Avoid.None || !Input.IsActionJustPressed(ButtonMap.Id(PadLayout.ActionOf(PadSlot.A)))) return false;
+        if (Pad != null || BladeHeld || !Ducks || !CanDodge || Avoiding != Avoid.None || !Input.IsActionJustPressed(ButtonMap.Id(PadLayout.ActionOf(PadSlot.A)))) return false;
         return Kit.TryDuck();
     }
 

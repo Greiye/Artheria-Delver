@@ -23,9 +23,16 @@ public partial class DemoPlayer
 
     // What the class can do so far, for a task line. Null where nothing has to be learned
     public string LearnedTip() => _learning == null || Loadout == null ? null
-        : $"{{{ClassController.SwordAction}}} draws it to steer: hold {{{ClassController.SteerAction}}} and push the right stick, {{{ClassController.SwingAction}}} swings from there. Or "
+        : Classes.Shares ? SharedTip() : $"{{{ClassController.SwordAction}}} draws it to steer: hold {{{ClassController.SteerAction}}} and push the right stick, {{{ClassController.StrikeAction}}} swings from there. Or "
             + string.Join(", ", new[] { PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.LT }.Where(s => _learning.Skills.Contains((Loadout.Class, s)))
             .Select(s => $"{{class_{s.ToString().ToLower()}}} {SkillTree.SkillTreeData.Node($"{Loadout.Class}.{s}").Name.ToLower()}"));
+
+    public string SharedTip()
+    {
+        string body = Classes.Kit?.SteersBody != null ? $"Hold {{{ClassController.SteerAction}}} to aim your fists with {{look_up}}, or draw the weapon with {{{ClassController.SwordAction}}} and aim that" : $"Hold {{{ClassController.SteerAction}}} and aim your weapon with {{look_up}}";
+        if (Classes.Kit is { OwnTrigger: true }) body = string.Join(", ", new[] { PadSlot.X, PadSlot.Y, PadSlot.B }.Select(s => (s, Text: Classes.FightText(s))).Where(m => m.Text is not ("" or ClassController.Unlearned)).Select(m => $"{{class_{m.s.ToString().ToLower()}}} {m.Text.ToLower()}")) + $". Weapon drawn with {{{ClassController.SwordAction}}}: hold {{{ClassController.SteerAction}}} and aim it with {{look_up}}";
+        return $"{body}, {{{ClassController.StrikeAction}}} strikes from there. {{class_rb}} sidesteps, or jumps when you stand still";
+    }
 
     public void Reach(string milestone)
     {

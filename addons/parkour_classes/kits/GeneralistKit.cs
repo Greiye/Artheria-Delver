@@ -7,6 +7,8 @@ namespace ParkourClasses;
 // A bit of everyone: a bow, a blade, a bolt and a snare, each a lighter version of a specialist's. Using one tool right after another is what pays.
 public class GeneralistKit : ClassKit
 {
+    internal protected override bool Strikes(PadSlot home) => Now == Tool.Blade && home is PadSlot.X or PadSlot.Y or PadSlot.RT;
+    public override string SteersWith => ParkourWeapons.WeaponFamiliarity.Axe;
     public override bool Pierces => true;
     public override ClassDefinition Definition { get; } = new("Generalist", 9, 1f, MoveSet.All, [], 105f) { Shirt = new(0.5f, 0.5f, 0.52f) };
 
@@ -68,7 +70,7 @@ public class GeneralistKit : ClassKit
 
     // Changes tools and uses the new one as soon as it is in the hand
     private float _useSoon;
-    internal protected override bool QuickPick(int which) { Swap(which); _useSoon = SwapTime + Memory; return true; }
+    internal protected override bool QuickPick(int which) { Swap(which); _useSoon = Host.Shares && which == (int)Tool.Blade ? 0f : SwapTime + Memory; return true; }
 
     public override void Tick(float dt, Vector3 wishDir)
     {

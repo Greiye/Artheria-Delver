@@ -8,6 +8,7 @@ namespace ParkourClasses;
 // Every move is a method with its own state, cooldown, label and reason not to, so each can stand alone. All they share is the staff.
 public class StaffFighterKit : ClassKit, IStaffUser
 {
+    public override string SteersWith => ParkourWeapons.WeaponFamiliarity.Staff;
     public override ClassDefinition Definition { get; } = new("Staff Fighter", 12, 1f, MoveSet.All, [], 105f)
         { Shirt = new(0.94f, 0.82f, 0.6f), Learns = new() { [WeaponFamily.Staffs] = 1.5f } };
 

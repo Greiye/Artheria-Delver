@@ -122,6 +122,7 @@ public partial class DemoPlayer : CharacterBody3D
         Motor.AutoVault = GetTree().CurrentScene?.SceneFilePath.StartsWith("res://tests/") != true;
         AddReload();
         SetUpClasses();
+        SetUpItems();
         SetUpMode();
         ApplyMeters();   // meters off by default: breathing, posture and shaking hands say it
         Hud.GetParent().AddChild(ModeLight = new ModeLight { Player = this });
@@ -310,7 +311,7 @@ public partial class DemoPlayer : CharacterBody3D
             Classes = Classes, Camera = Camera.Camera,
             TextNow = ButtonNow, JumpText = JumpNow, Note = StateNow,
             ActionNow = ActionNow,
-            Extra = () => Kits.IsUsing ? $"Patching up {Kits.Progress * 100f:0}%" : $"Health kits {(Kits.Infinite ? "∞" : $"{Kits.Count}/{Kits.Most}")} ({MoveList.ButtonFor(HealAction, _usingPad)})",
+            Extra = () => Kits.IsUsing ? $"Patching up {Kits.Progress * 100f:0}%" : $"Health kits {(Kits.Infinite ? "∞" : $"{Kits.Count}/{Kits.Most}")} ({MoveList.ButtonFor(HealAction, _usingPad)})" + ItemLine(),
         });
     }
 
@@ -630,7 +631,7 @@ public partial class DemoPlayer : CharacterBody3D
         }
         else if (ButtonMap.Hit(e, "camera_view")) NextView();
         else if (ButtonMap.Hit(e, "reset")) Respawn();
-        if (ButtonMap.Hit(e, "sprint_toggle") && !Classes.ClaimsSprint) _sprintToggled = !_sprintToggled;
+        if (ButtonMap.Hit(e, "sprint_toggle") && !Classes.ClaimsSprint && !Classes.BladeHeld) _sprintToggled = !_sprintToggled;
     }
 
     private void NextView()
@@ -686,7 +687,10 @@ public partial class DemoPlayer : CharacterBody3D
         Classes.StickPush = input.Length();
         TickInteract();
         if (Aside) { Classes.UnmuteAll(); return; }     // got on something, or opened a book
+        Classes.OnKeys = !_usingPad;
+        Classes.ItemTapTaken = DungeonTools;
         Classes.Tick(dt, wishDir);
+        ReadItems();
         FinishInteract();
         Motor.MustCrawl = Classes.Self.Crawling;
         HoldMode();
@@ -764,12 +768,12 @@ public partial class DemoPlayer : CharacterBody3D
         if (!step.TookOver)
         {
             v = step.Velocity;
-            bool classLeap = WipVelocity == null && Classes.TakeLeap();
+            bool classLeap = WipVelocity == null && Classes.TakeLeap(), hop = Classes.TakeHop(out float hopSpeed) && WipVelocity == null;
             bool plyo = WipVelocity == null && step.PlyoJump && !classLeap && !Classes.BlocksJump && !(Weapons.IsAiming && IsOnFloor());
             if (plyo) v += step.PlyoForwardImpulse;
-            if (WipVelocity == null && (plyo || classLeap || (step.Jump && !Classes.BlocksJump && !(Weapons.IsAiming && IsOnFloor()))))
+            if (WipVelocity == null && (plyo || classLeap || hop || (step.Jump && !Classes.BlocksJump && !(Weapons.IsAiming && IsOnFloor()))))
             {
-                v.Y = JumpVelocity * (plyo ? step.PlyoChargeScale : Motor.JumpScale());
+                v.Y = JumpVelocity * (plyo ? step.PlyoChargeScale : Motor.JumpScale() * (hop ? hopSpeed : 1f));
                 Jumped?.Invoke();
             }
             Velocity = v;
@@ -792,17 +796,18 @@ public partial class DemoPlayer : CharacterBody3D
     [Export] public float LedgeTurnSpeed { get; set; } = 5f;        // radians a second the view turns to the wall on a drop to hang
     private bool _turnToLedge;
 
+    private const float SteerTurnSpeed = 1.8f;      // rad/s
     private void Look(float dt)
     {
         // Boxer in combat: the right stick is punches/head/guard, never
         // the camera (Michael, 2026-12-26). Locked on, the camera stays
         // framed on the enemy; RS up/down must not pitch it away.
-        bool boxerCombat = Classes.InCombat && Classes.Kit is ParkourClasses.BoxerKit;
+        bool boxerCombat = Classes.InCombat && Classes.Kit is ParkourClasses.BoxerKit && !Classes.Shares;
         Camera.LevelHorizon = Classes.FacesTarget;
-        bool stickAvailable = !Classes.TakesLook && !Classes.Steering && !Wheel.IsOpen && !boxerCombat && !WipSuppressLook;
+        bool stickAvailable = !Classes.TakesLook && !Classes.Steering && !Wheel.IsOpen && !ItemWheel.IsOpen && !CaptureWheel.IsOpen && !boxerCombat && !WipSuppressLook;
         bool dpadClaimed = Classes.Kit is ParkourClasses.BardKit { Playing: true };
         bool cameraMod = (Classes.Kit == null || Classes.Kit is ParkourKit) && !dpadClaimed
-            && InputMap.HasAction(ButtonMap.Id("camera_mod")) && Input.IsActionPressed(ButtonMap.Id("camera_mod"));
+            && !CaptureWheel.IsOpen && InputMap.HasAction(ButtonMap.Id("camera_mod")) && Input.IsActionPressed(ButtonMap.Id("camera_mod"));
         Vector2 rawStick = Classes.LookStick;
         if (cameraMod && stickAvailable) Camera.AdjustFollowDistance(rawStick.Y, dt);
         bool airSpin = stickAvailable && !IsOnFloor() && Motor.SpinModifierHeld && Motor.FreeToAct;     // else it is the camera's, on a ledge too
@@ -818,6 +823,7 @@ public partial class DemoPlayer : CharacterBody3D
             if (Classes.Swinging && Classes.Striker.TurnRate > LockTurnSpeed) Rotation = new Vector3(0f, Classes.SwingYaw(dt), 0f);
             else Rotation = new Vector3(0f, Mathf.RotateToward(Rotation.Y, Mathf.Atan2(-aim.X, -aim.Z), Mathf.Min(LockTurnSpeed, Classes.Striker.TurnRate) * dt), 0f);
         }
+        else if (Classes.BladeHeld) RotateY(-Input.GetAxis(ButtonMap.Id("left"), ButtonMap.Id("right")) * SteerTurnSpeed * dt);      // nobody to face: the other stick turns
         else if (!Motor.IsWallJumping && !Classes.Calling) RotateY(-stick.X * StickLookSpeed.X * dt);
         // Climbing down over an edge turns the body to the wall. The view comes along, or the wall is right in front of the
         // camera and hides the body. Looking round takes it back.
@@ -984,6 +990,7 @@ public partial class DemoPlayer : CharacterBody3D
         WipClip = null;
         Classes.Self.Restore();
         Kits.Refill();
+        Classes.Items.Refill();
         _push = Vector3.Zero;
     }
 
@@ -1128,7 +1135,7 @@ public partial class DemoPlayer : CharacterBody3D
         string walk = string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)));
         string camera = !ButtonMap.Of("reset", _usingPad).Any(e => e.IsAction("camera_view")) ? "{camera_view} camera, {reset} start over" : "{camera_view} camera, hold it to start over";
         return MoveList.Fill(_usingPad
-            ? $"{{weapon_next}} weapon or sword, hold for the wheel, {{slowmo}} slow motion\n{{heal}} health kit, {{capture_record}} record\n{camera}, {{pause}} pause, moves and test stations"
+            ? $"{{weapon_next}} weapon or sword, hold for the wheel, {{slowmo}} slow motion\n{{heal}} health kit, {{capture_record}} record, hold for the camera menu\n{camera}, {{pause}} pause, moves and test stations"
             : (Classes.Kit == null ? $"{(walk.Length == 10 ? walk.Replace(", ", "") : walk)} move, {{walk}} walk, {{prone}} prone, {{pistol}} pistol, {{knife}} knife, {{hammer}} hammer, {{heal}} health kit, {{slowmo}} slow motion, {{agility_down}} / {{agility_up}} agility\n" : "{shared_sword} sword or the class's own weapons\n")
                 + $"{camera}, {{pause}} pause, moves and test stations\n{{capture_photo}} photo, {{capture_record}} record, {{capture_hide}} hide this", _usingPad);
     }

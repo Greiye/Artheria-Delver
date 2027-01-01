@@ -26,6 +26,34 @@ public sealed class KickPath : SteerPath
         _ => spot.Y < -0.35f ? 0.5f : 1.08f,
     };
 
+    public static string Name(Vector2 spot)
+    {
+        float height = Height(spot);
+        string how = height > 1.35f ? "High " : height < 0.7f ? "Low " : "";
+        return KindFrom(spot) switch { LegKick.Axe => "Axe kick", LegKick.Round => how == "" ? "Roundhouse" : how + "roundhouse", _ => how == "" ? "Front kick" : how + "front kick" };
+    }
+
+    // The numbers of the Taekwondo fighter's fixed kicks. Their wind-up is the wind-up and most of the swing here. opening: on someone who has just left themselves open
+    public static SwordWork Work(Vector2 from, bool left, bool chambered, bool opening = false)
+    {
+        var kind = KindFrom(from);
+        float height = Height(from);
+        bool high = height > 1.35f, low = height < 0.7f;
+        var (damage, poise, pushes, windUp, recover, stamina) = kind switch
+        {
+            LegKick.Axe => (20f, 22f, 2f, 0.38f, 0.6f, 9f),
+            LegKick.Round => (13f, 12f, 3f, 0.22f, 0.38f, 9f),
+            _ => (8f, 6f, 1.5f, 0.14f, 0.25f, 5f),
+        };
+        if (kind != LegKick.Axe) (damage, poise) = (damage * (high ? 1.25f : low ? 0.85f : 1f), poise * (high || low ? 1f : 1.5f));
+        return new()
+        {
+            Deals = damage * (opening ? 1.3f : 1f), Poise = poise, Pushes = pushes, WindUp = windUp * (chambered ? 0.5f : 1f) * (opening ? 0.6f : 1f), Swing = 0.2f, Recover = recover, Stamina = stamina, Grows = true,
+            Coming = (high ? StrikeHeight.High : low ? StrikeHeight.Low : StrikeHeight.Middle, kind == LegKick.Round),
+            Shape = blow => blow with { Kick = true, Slow = low ? 1.5f : 0f, LeftHand = left },
+        };
+    }
+
     // Metres between two bodies at which it lands at its best
     public static float Best(Vector2 spot) => KindFrom(spot) == LegKick.Axe ? 0.9f : Captured ? KickCapture.Reach(KindFrom(spot), Height(spot)) + (Height(spot) > 1.35f ? 0.16f : Height(spot) < 0.7f ? 0.03f : 0.12f) : HipsGoIn + Across(Height(spot)) + (Height(spot) is < 0.7f or > 1.35f ? 0.03f : 0.12f);      // a leg and a head are thinner than a trunk
 

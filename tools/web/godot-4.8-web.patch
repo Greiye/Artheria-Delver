@@ -126,3 +126,29 @@ index 22d5018..8ecf224 100644
      <LangVersion>14</LangVersion>
      <OutputPath>bin/$(Configuration)</OutputPath>
      <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+diff --git a/drivers/gles3/shaders/scene.glsl b/drivers/gles3/shaders/scene.glsl
+index d47da57a42..5b44697bcc 100644
+--- a/drivers/gles3/shaders/scene.glsl
++++ b/drivers/gles3/shaders/scene.glsl
+@@ -2996,6 +2996,8 @@ void main() {
+ 	frag_color.rgb = mix(frag_color.rgb, fog.rgb, fog.a);
+ #endif // !FOG_DISABLED
+ 
++	vec3 base_light_color = frag_color.rgb; // kept linear, so that the first shadowed light can be added before tonemapping
++
+ 	// Tonemap before writing as we are writing to an sRGB framebuffer
+ 	frag_color.rgb *= exposure;
+ #ifdef APPLY_TONEMAPPING
+@@ -3269,6 +3271,12 @@ void main() {
+ 	additive_light_color *= (1.0 - fog.a);
+ #endif // !FOG_DISABLED
+ 
++#ifdef BASE_PASS
++	// The first shadowed light is drawn together with the base. Adding the two in sRGB would make everything it lights too bright
++	additive_light_color += base_light_color;
++	frag_color.rgb = vec3(0.0);
++#endif // BASE_PASS
++
+ 	// Tonemap before writing as we are writing to an sRGB framebuffer
+ 	additive_light_color *= exposure;
+ #ifdef APPLY_TONEMAPPING

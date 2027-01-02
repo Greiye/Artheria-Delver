@@ -22,7 +22,7 @@ public partial class ClassSelectScreen : Control
             A("Dodge Roll", "dodge-roll", "Quickly roll in the direction you are moving."),
             [
                 A("Guard", "guard", "Hold the blade in the way of a blow."),
-                A("War Cry", "war-cry", "A shout that knocks foes back and steadies you."),
+                A("Focus", "war-cry", "Three seconds of slow motion, and your next hit staggers."),
                 A("Skills", "skills", "Throw a knife. More from the skill tree."),
             ]),
         new("Hunter", "Ranger", "res://demo/class_select/icons/hunter.svg", "res://demo/class_select/portraits/hunter.png",
@@ -59,7 +59,7 @@ public partial class ClassSelectScreen : Control
         kit.Discard();
         var skills = ClassController.FirstBar(name).Values.Select(m => m.Text ?? Array.Find(DemoPlayer.Skills.Value, k => k.Class == name && k.Home == m.Home)?.Name).Where(t => t != null);
         return new(ClassDefinition.LabelOf(name), name, first.Icon, first.Portrait, A(SkillBook.TypeOf(name), "skills", $"LT steers {steers}, RT strikes from there."),
-            [.. skills.Select(t => A(t, "skills", "On one of the four skill buttons."))]);
+            [.. skills.Select(t => A(t, "skills", "On the skills wheel: hold LB."))]);
     }
     private Archetype Shown(int index) => index < Archetypes.Length ? Archetypes[index] : Made(Others[Other]);
     private void Turn(int by)

@@ -260,13 +260,13 @@ public partial class PackTest : Node
         Check("A weapon's reach is told beside that of the one in the hand", mace.StartsWith("Reach") && mace.Contains("blunt") && mace.Contains("In your hand: sword") && sword.EndsWith("In your hand"), $"{mace} | {sword}");
         Check("Nets, smoke and health kits are counted there", _player.Supplies.Contains("Nets") && _player.Supplies.Contains("Smoke grenades") && _player.Supplies.Contains("Health kits"), _player.Supplies);
 
-        // The pad's button for starting over, held
+        // The pad's Back button
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = true });
-        await Frames(Mathf.CeilToInt(DemoPlayer.HoldForPack * 60f) + 8);
+        await Frames(4);
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = false });
         await Process(4);
         var open = GetTree().Root.GetNodeOrNull<PackScreen>("PackScreen");
-        Check("Held, the start-over button opens the pack", open != null && GetTree().Paused);
+        Check("The Back button opens the pack", open != null && GetTree().Paused);
         await Picture("pack-tidy");
         await Press(JoyButton.RightShoulder);
         Check("RB tidies from there", open != null && had.SequenceEqual(_player.Pack.All.Select(l => l.Id).Order()));

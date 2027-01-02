@@ -22,8 +22,8 @@ public partial class DemoPlayer
         Orbs.Lidar.Exclude = [GetRid()];
         Orbs.Lidar.IsFoe = what => what is CombatDummy { Combatant: { IsAlive: true, Team: not 0 } };
         Orbs.Foes = FoesInEarshot;
-        PadLayout.Register(UseOrbAction, axis: JoyAxis.TriggerRight, mouse: MouseButton.Left);
-        PadLayout.Register(WheelPageAction, JoyButton.RightShoulder, key: Key.R);
+        PadLayout.Register(UseOrbAction, axis: JoyAxis.TriggerRight, mouse: MouseButton.Left, use: ParkourMovement.ButtonUse.Orb);
+        PadLayout.Register(WheelPageAction, JoyButton.RightShoulder, key: Key.R, use: ParkourMovement.ButtonUse.Wheel);
     }
 
     private static readonly WeaponItem[] AllOrbs = [new WeaponItem { Id = "orb_sonar", Name = "Sonar Orb", Slot = Weapon.None }, new WeaponItem { Id = "orb_lidar", Name = "Lidar Orb", Slot = Weapon.None }];

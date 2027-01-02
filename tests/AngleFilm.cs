@@ -27,12 +27,12 @@ public partial class AngleFilm : Node
         GetViewport().Disable3D = false;
         DemoPlayer.FightingFirst = true;
         _p.BodyParts = false;
-        _p.UseClass(who switch { "boxer" or "buttons" => "Boxer", "taekwondo" => "Taekwondo", "karate" => "Karate", _ => "Fighter" });
+        _p.UseClass(who switch { "boxer" or "buttons" or "quick" => "Boxer", "taekwondo" => "Taekwondo", "karate" => "Karate", _ => "Fighter" });
         if (who == "sword") _p.CarrySteered(ParkourWeapons.WeaponFamiliarity.Sword);
         // The newer weapons by name: a version without them shows its sword
         string[] kinds = who == "weapons" ? [.. new[] { "whip", "nunchaku", "tonfa", "kusarigama", "ring_blade" }.Select(id => SteeredWeapon.Named(id) != null ? id : "sword").Distinct()] : null;
         if (kinds != null) _p.CarrySteered(kinds);
-        var dummy = new CombatDummy { Mode = DummyMode.Idle, Position = Open + Vector3.Forward * (who == "items" ? 5f : 1.2f), Rotation = new(0f, Mathf.Pi, 0f) };
+        CombatDummy dummy = new() { Mode = DummyMode.Idle, Position = Open + Vector3.Forward * (who == "items" ? 5f : 1.2f), Rotation = new(0f, Mathf.Pi, 0f) };
         map.AddChild(dummy);
         void Axis(JoyAxis axis, float value) => Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = value });
         void Button(JoyButton button, bool down) => Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = down });
@@ -54,6 +54,11 @@ public partial class AngleFilm : Node
                 foreach (var button in new[] { JoyButton.X, JoyButton.Y, JoyButton.B, JoyButton.LeftShoulder }) { Button(button, true); await Frames(8); Button(button, false); await Frames(45); }
                 Axis(JoyAxis.TriggerLeft, 1f); await Frames(25); await Aim(1f, 0f); await Strike(5);
                 return;
+            case "quick":       // LT let go: the right stick and RT alone. Then RB: tapped with the left stick at rest, held, and pressed a little long with a sidestep
+                Axis(JoyAxis.TriggerLeft, 0f); await Frames(30);
+                foreach (var (x, up) in new[] { (1f, 0f), (-1f, 0f), (0f, 0f), (1f, 0f) }) { await Aim(x, up); await Strike(5); }
+                await Aim(0f, 0f); await Feet(0f, 5); await Feet(0f, 50); await Feet(1f, 12); await Feet(-1f, 12);
+                return;
             case "karate":      // the lower half of the stick, then the upper
                 foreach (var (x, up) in new[] { (0.7f, -0.7f), (-0.7f, -0.7f), (0f, -1f), (1f, 0f), (0f, 1f) }) { await Aim(x, up); await Strike(5); await Aim(0f, 0f); }
                 return;
@@ -61,6 +66,21 @@ public partial class AngleFilm : Node
                 for (int i = 0; i < 150; i++) { float a = i / 150f * Mathf.Pi * 1.5f; dummy.GlobalPosition = Open + new Vector3(Mathf.Sin(a), 0f, -Mathf.Cos(a)) * 1.3f; await Frames(1); }
                 await Shot(); await Aim(1f, 0f); await Strike(5); await Aim(-1f, 0f); await Strike(5);
                 for (int i = 0; i < 300; i++) { float a = i / 150f * Mathf.Tau; Axis(JoyAxis.RightX, Mathf.Cos(a)); Axis(JoyAxis.RightY, -Mathf.Sin(a)); await Frames(1); }
+                return;
+            case "armor":       // a sword thrust and cut into plate, the same into cloth, then a mace to the body of each. Armor is put on here, so older versions can film it
+                foreach (string id in new[] { ParkourWeapons.WeaponFamiliarity.Sword, "mace" })
+                {
+                    _p.CarrySteered(id); _p.Classes.Hold(_p.Classes.Carried.Find(i => i.Id == id)); await Frames(30);
+                    foreach (bool plate in new[] { true, false })
+                    {
+                        dummy.QueueFree();
+                        map.AddChild(dummy = new CombatDummy { Mode = DummyMode.Idle, Position = Open + Vector3.Forward * 1.2f, Rotation = new(0f, Mathf.Pi, 0f) });
+                        if (plate) PlateArmor.Wear((Skeleton3D)dummy.FindChildren("*", "Skeleton3D", true, false)[0], dummy.Combatant.Worn = Armor.All.Where(a => a.Id is "plate_suit" or "plate_helmet").ToArray());
+                        await Aim(0f, 0f); await Strike(5); await Shot();
+                        await Aim(1f, 0f); await Strike(5); await Shot(); await Aim(0f, 0f); await Frames(20);
+                        GD.Print($"{id} {(plate ? "plate" : "cloth")}: health {dummy.Combatant.Health:0}, stamina {dummy.Combatant.Stamina:0}, {dummy.Combatant.Summary()}");
+                    }
+                }
                 return;
             case "weapons":
                 foreach (var item in _p.Classes.Carried.ToArray())
@@ -141,6 +161,14 @@ public partial class AngleFilm : Node
             case "run":
                 await At(Open + Vector3.Back * 14f); Start();
                 Input.ActionPress("forward"); await Frames(80); await Still(); Input.ActionPress("sprint"); await Frames(80); await Still(); break;
+            case "creep":       // the left stick barely pushed: to the right, back and to the left, then to the side with a sword out, slowly and faster
+                void Push(float x, float y) { Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = x }); Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = y }); }
+                _p.UseClass("Fighter"); _p.CarrySteered(ParkourWeapons.WeaponFamiliarity.Sword);
+                await At(Open); Start(1.9f);
+                foreach (var (x, y) in new[] { (0.25f, 0f), (0f, 0.25f), (-0.25f, 0f) }) { Push(x, y); await Frames(75); await Still(); Push(0f, 0f); await Frames(25); }
+                _p.Classes.Engage(null); await Frames(30);
+                foreach (float x in new[] { 0.35f, -0.6f }) { Push(x, 0f); await Frames(75); await Still(); Push(0f, 0f); await Frames(25); }
+                break;
             case "jump":
                 await At(Open + Vector3.Back * 14f); Start(3f);
                 Input.ActionPress("forward"); await Frames(50); await Tap("jump"); await Frames(14); await Still(); await Frames(60); break;

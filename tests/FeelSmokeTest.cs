@@ -58,7 +58,7 @@ public partial class FeelSmokeTest : Node
     private async Task Enemies()
     {
         var foes = _scene.GetChildren().OfType<CombatDummy>().ToArray();
-        Check("Enemies are there without a class", foes.Length == 5 && Classes.Kit == null, $"{foes.Length}");
+        Check("Enemies are there without a class", foes.Length == 8 && Classes.Kit == null, $"{foes.Length}");
         static MeshInstance3D Piece(Node of, string name) => of.FindChildren(name, "MeshInstance3D", true, false).OfType<MeshInstance3D>().FirstOrDefault();
         MeshInstance3D mine = Piece(_player.Visual, "KORI"), theirs = Piece(foes[0], "body_Cube");
         static Color? Coat(MeshInstance3D of) => BodyLook.Under(of) is StandardMaterial3D { DetailEnabled: true } paint ? paint.DetailAlbedo.GetImage().GetPixel(0, 0) : null;
@@ -87,7 +87,7 @@ public partial class FeelSmokeTest : Node
         Vector3 spot = idler.GlobalPosition;
         for (int i = 0; i < 360; i++) { await Frames(1); far = Mathf.Max(far, Flat(roamer.GlobalPosition - home)); still = Mathf.Max(still, Flat(idler.GlobalPosition - spot)); }
         Check("One walks about", far is > 1f and < 5f && still < 0.05f, $"up to {far:0.0} m from home");
-        Check("One has a knife", foes.Count(f => f.Combatant.Armed) == 1 && foes.Single(f => f.Combatant.Armed).Mode == DummyMode.Knife, "armed");
+        Check("One has a knife, and the one in plate a sword", foes.Where(f => f.Combatant.Armed).Select(f => f.Mode).Order().SequenceEqual([DummyMode.Knife, DummyMode.PlateSword]), "armed");
     }
 
     private async Task Hurting()
@@ -897,7 +897,7 @@ public partial class FeelSmokeTest : Node
         string standing = pad.TextFor(PadSlot.A);
         await Tap("prone");
         await Frames(40);
-        Check("The panel follows what the player is doing", pad.Visible && standing.StartsWith("Crouch") && pad.TextFor(PadSlot.X) == "Roll onto back" && pad.JumpText() == "Stand up", $"{standing}; {pad.TextFor(PadSlot.X)}");
+        Check("The panel follows what the player is doing", pad.Visible && standing.StartsWith("Crouch") && pad.TextFor(PadSlot.LB) == "Roll onto back" && pad.JumpText() == "Stand up", $"{standing}; {pad.TextFor(PadSlot.LB)}");
     }
 
     // --- helpers

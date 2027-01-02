@@ -121,7 +121,7 @@ SOFTWARE.
 
 The weapons and the armor in `addons/parkour_weapons/models` and the motorcycle in `addons/steam_motorcycle/models` and the training yard's props in `demo/training/models` (`*.glb`) were generated with [Marmor](https://github.com/AndreaDev3D/Marmor) (GPL-3.0) from our own `.marmor` files beside them, by `tools/gen_weapon_models.mjs`. Only the output is in the game; none of Marmor's code is.
 
-The steam wagon (`addons/steam_wagon/models/steam-wagon.glb`) was made the same way from `steam-wagon.marmor`, by `tools/gen_vehicle_models.mjs`, and so were the steam jeep and its textures (`addons/steam_jeep/models/jeep*`) from `jeep.marmor`.
+The steam wagon (`addons/steam_wagon/models/steam-wagon.glb`) was made the same way from `steam-wagon.marmor`, by `tools/gen_vehicle_models.mjs`, and so was the steam jeep (`addons/steam_jeep/models/jeep.glb`) from `jeep.marmor`.
 
 ## Manhattan
 

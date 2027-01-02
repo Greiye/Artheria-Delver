@@ -61,6 +61,7 @@ public partial class Combatant : Node3D
     public float Invulnerable { get; set; }
     public bool Ducking { get; set; }               // blows pass overhead, but not one at the legs, a shot or a blade that reaches down
 
+    public float Opened { get; set; } = 1f;         // times the damage taken, for as long as something leaves them open
     public float Exposed { get; set; }              // off balance after a shove: blows hurt far more
     public float Floored { get; set; }              // on their back after a throw. For the body's owner to show and to get up from
     public bool FaceDown { get; set; }              // on their front instead
@@ -131,6 +132,7 @@ public partial class Combatant : Node3D
     public bool Submerged { get; set; }             // and with the head under. Blows from there or to there: see CombatRules.UnderWater
     public int SongLevel { get; set; } = 1;         // 1 to 3: how strong the song is that hastes, emboldens or slows it
     public float MoveCost => LightFooted <= 0f ? 1f : SongLevel switch { 1 => 0.5f, 2 => 0.25f, _ => 0f };
+    public bool Staggers { get; set; }          // the next blow of theirs that gets through has whoever it hits reeling
     public void EndSong() => Hasted = Buffed = Slowed = Rallied = LightFooted = Firm = 0f;
     public float Quicken => (Hasted > 0f ? CombatRules.HasteBlows + CombatRules.PerLevel * (SongLevel - 1) : 1f) * Statuses.Tempo;     // how much sooner its own attacks are done
     public float Lured { get; set; }                // drawn to a noise. Players needn't mind it
@@ -244,6 +246,7 @@ public partial class Combatant : Node3D
         if (hit.Source is { Might: not 1f }) damage = Mathf.Round(damage * hit.Source.Might);
         bool iced = Frozen > 0f;
         if (Exposed > 0f || iced) damage = Mathf.Round(damage * CombatRules.ExposedMult);
+        if (Opened != 1f) damage = Mathf.Round(damage * Opened);
         if (iced && hit.Poise >= ShatterPoise) Thaw();
         // A guard is held up with the arms, so they take what gets through
         var on = hit.Boxing ? [hit.BodyShot ? BodyZone.Torso : BodyZone.Head] : blocked ? Wounds.Arms : hit.On ?? [BodyZone.Torso];
@@ -256,7 +259,11 @@ public partial class Combatant : Node3D
             (on, costs) = ([end], Wounds.Costs(end) * (small.Weapon ? 0.2f : 1f));
         }
         var (hurts, shakes) = blocked ? (1f, 1f) : Build?.Invoke(hit, on) ?? (1f, 1f);
-        damage = Mathf.Round(damage * costs * hurts * (blocked ? 1f : ThroughArmor(on)));
+        if (!blocked) hit = PastArmor(hit, on);
+        bool blunt = !blocked && hit.Crush > 0f && Organs.Rules.Blunt;
+        float force = blunt ? Force(hit, damage, on) : 0f;
+        bool winds = force > 0f && !hit.Boxing && on is [BodyZone.Torso] && Stamina > 0f && !Endless;
+        damage = Mathf.Round(damage * costs * hurts * (blocked ? 1f : ThroughArmor(on, blunt)) * (winds ? WindedShare : 1f));
         float poise = hit.Poise * shakes, armour = Mathf.Max(Armour, Bulk);
         float soaked = Mathf.Min(Shield, damage);
         (Shield, damage) = (Shield - soaked, damage - soaked);
@@ -303,14 +310,16 @@ public partial class Combatant : Node3D
             Stunned = Mathf.Max(Stunned, stun);
             // With nothing left to take, the next one has them reeling
             if (spent) Unbalance(Poise, 0f); else if (poise >= armour) Unbalance(poise, 0f);
+            if (hit.Source is { Staggers: true } && hit.Source != this) { hit.Source.Staggers = false; if (Staggered <= 0f) Unbalance(Poise, 0f); }
             Afflict(hit);
             if (hit.Floor > 0f) (Floored, Stunned) = (Mathf.Max(Floored, hit.Floor), Mathf.Max(Stunned, hit.Floor));
             if (stun > 0f) Guarding = false;
         }
         if (!blocked && damage > 0f && !small.Weapon && on is [BodyZone.Head or BodyZone.Torso]) Pierce(hit);
+        if (force > 0f && damage > 0f && IsAlive && !small.Weapon) Batter(hit, force, on);
         // A punch that puts someone on their back carries them clear of the puncher's feet
         if (hit.Boxing && stood && Floored > 0f && _knocked.Length() < CombatRules.KnockdownCarry) _knocked = new Vector3(hit.Direction.X, 0f, hit.Direction.Z).Normalized() * CombatRules.KnockdownCarry;
-        if (hit.Drain > 0f) Wind(hit.Drain * (blocked ? 0.5f : 1f));
+        if (hit.Drain > 0f) Wind(hit.Drain * (blocked ? 0.5f : 1f)); else if (winds && damage > 0f) Wind(force * WindPerForce);
         var result = blocked ? HitResult.Blocked : HitResult.Hit;
         Struck?.Invoke(hit, result, damage);
         if (hit.Source is { } by) (_sinceBlow, by._sinceBlow) = (0f, 0f);
@@ -504,6 +513,7 @@ public partial class Combatant : Node3D
         Parrying = Mathf.Max(0f, Parrying - dt);
         Lured = Mathf.Max(0f, Lured - dt);
         Breathless = Mathf.Max(0f, Breathless - dt);
+        Dazed = Mathf.Max(0f, Dazed - dt);
         Fooled = Mathf.Max(0f, Fooled - dt);
         _wary = Mathf.Max(0f, _wary - dt);
         if (Stamina >= FullStamina * DodgeRules.TiredBelow) Tired = false;
@@ -537,7 +547,7 @@ public partial class Combatant : Node3D
         Stunned = Invulnerable = Exposed = Floored = Rising = Yielded = BlowIn = 0f;
         FaceDown = Tired = Downed = KnockedOut = false;
         (Avoiding, Lunge) = (Avoid.None, Vector3.Zero);
-        Parrying = Lured = Staggered = Shield = _iceproof = _shockproof = Fear = 0f;
+        Dazed = Parrying = Lured = Staggered = Shield = _iceproof = _shockproof = Fear = 0f;
         Statuses.Clear();
         (Routed, Left, _sinceBlow) = (false, false, 100f);
         Poise = MostPoise;

@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://addons/pixel_style/pixel_rim.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://addons/pixel_style/sheet.png" id="2"]
+
+[resource]
+resource_name = "nine"
+shader = ExtResource("1")
+shader_parameter/picture = ExtResource("2")
+shader_parameter/stored = true
+shader_parameter/tint = Vector3(1.8, 1.8, 1.8)

@@ -109,6 +109,9 @@ public static class MoveList
 
 	private static IEnumerable<string> Actions(string text) => text.Split('{').Skip(1).Select(s => s[..s.IndexOf('}')]).Distinct();
 
+    private static string _belt = "";
+    public static string Belt { get => _belt; set { if (value == _belt) return; _belt = value; _buttons.Clear(); _filled.Clear(); } }      // the button that goes through the weapons, where it is another
+
     // The button currently bound to an action, so rebinding shows up in the list
     public static string ButtonFor(string action, bool gamepad)
     {
@@ -116,6 +119,7 @@ public static class MoveList
         if (_buttons.TryGetValue(key, out string name)) return name;
         bool None() => InputMap.HasAction(action) && ButtonMap.Of(action, gamepad).Length == 0;
         if (gamepad && action == "sprint" && None() && InputMap.HasAction("sprint_toggle")) action = "sprint_toggle";
+        if (gamepad && Belt != "" && action is "pistol" or "knife" or "hammer" or "weapon_next") action = Belt;
         // A gamepad steps through the weapons with one button
         if (gamepad && action is ("pistol" or "knife" or "hammer") && None() && InputMap.HasAction("weapon_next")) action = "weapon_next";
         var events = ButtonMap.Of(action, gamepad);

@@ -83,7 +83,7 @@ public partial class ClassController : Node
 
     private bool Able => Self.IsAlive && Self.Stunned <= 0f && Self.HeldBy == null;
     public bool CanAct => KitHasButtons && Able && Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && !Sword.IsBusy && !Off.IsBusy && !LimbsBusy && Disarmed <= 0f;
-    public bool CanDodge => KitHasButtons && Able && !Self.Crawling && Sword.State is not (SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded || CombatTempo.Cancellable(Striker.Current));   // a dodge gives up a melee wind-up, or the sword's, before it lands
+    public bool CanDodge => (KitHasButtons || LooseFeet) && Able && !Self.Crawling && Sword.State is not (SwordState.Swing or SwordState.Bounce or SwordState.Bound) && Motor.FreeToAct && _recover <= 0f && (!Striker.IsBusy || Striker.HasLanded || CombatTempo.Cancellable(Striker.Current));   // a dodge gives up a melee wind-up, or the sword's, before it lands
 
     // An attack out of a wall run, a slide, a hang
     public bool CanActMoving => TriggersLive && !Motor.FreeToAct && !Striker.IsBusy && _recover <= 0f && Disarmed <= 0f;
@@ -116,6 +116,7 @@ public partial class ClassController : Node
     public override void _Ready()
     {
         PadLayout.Register(Unused);
+        PadLayout.Register(BeltAction, JoyButton.RightStick, use: ButtonUse.Trained);
         PadLayout.Register(LockAction, JoyButton.RightStick, key: Key.Tab, use: ButtonUse.ClassMoving | ButtonUse.ClassFighting);
         Self.Struck += (_, result, _) => { if (Kit != null && result != HitResult.None) { _quiet = 0f; if (!InCombat && Self.IsAlive && (Kit.UsesProps || Taken?.Invoke(PadSlot.LT) != true)) Draw(); } };
         Striker.Started += _ => _quiet = 0f;
@@ -180,6 +181,7 @@ public partial class ClassController : Node
             Weapons.Draw(ParkourWeapons.Weapon.None);
             Weapons.AttackAction = Weapons.AimAction = Weapons.PistolAction = Weapons.KnifeAction = Weapons.HammerAction = Weapons.NextAction = ButtonMap.Id(Unused);
         }
+        OpenBelt();
         kit.Equip();
     }
 
@@ -193,8 +195,25 @@ public partial class ClassController : Node
     // The class's own moves, for a kit that has taken some away for a while
     public void ApplyMoves()
     {
-        Motor.Moves = Kit.Definition.Moves;
-        Motor.AlsoAllow = new Godot.Collections.Array<Maneuver>(Kit.Definition.AlsoAllow);
+        bool may = !OnlyTrained || Pad != null || Trained;
+        Motor.Moves = may ? Kit.Definition.Moves : MoveSet.Movement;
+        Motor.AlsoAllow = may ? new Godot.Collections.Array<Maneuver>(Kit.Definition.AlsoAllow) : [];
+    }
+
+    // The classes that are there for their moves: Parkour, and the Gymnast as long as it doesn't fight
+    public bool Trained => Kit is ParkourKit or GymnastKit { NonCombat: true };
+    // Set by the host: every other class of the player walks, runs, sprints, jumps, crouches and dodges in a fight, and that is all
+    public bool OnlyTrained { get => _onlyTrained; set { _onlyTrained = value; if (Kit != null) { ApplyMoves(); OpenBelt(); } } }
+    private bool _onlyTrained;
+
+    // They fight with nothing of their own, so the pistol, knives and hammer of ParkourWeapons are theirs to draw, as they are without a class. One button goes through them
+    public static readonly StringName BeltAction = "belt_weapon";
+    public bool HasBelt => OnlyTrained && Trained && Pad == null && Weapons != null;
+    private void OpenBelt()
+    {
+        if (!HasBelt) return;
+        (Weapons.AttackAction, Weapons.AimAction, Weapons.PistolAction, Weapons.KnifeAction, Weapons.HammerAction) = (_names.Attack, _names.Aim, _names.Pistol, _names.Knife, _names.Hammer);
+        Weapons.NextAction = ButtonMap.Id(BeltAction);
     }
 
     private void GiveBack()
@@ -222,6 +241,8 @@ public partial class ClassController : Node
     }
 
     // How fast this character learns a weapon, for WeaponFamiliarity.SkillSpeed: strength for the heavy ones, agility for the light, 1 at 8
+    public Action<float> SlowTime { get; set; }        // the host's: the whole game slow for this many real seconds
+
     public float SkillSpeed(string weapon)
         => ParkourWeapons.WeaponFamiliarity.FamilyOf(weapon) == ParkourWeapons.WeaponFamily.Unarmed ? 1f
             : CharacterStats.Scale(ParkourWeapons.WeaponFamiliarity.IsHeavy(weapon) ? Self.Stats.Strength : Motor.Agility.Rating, 0.6f, 1.8f);
@@ -231,7 +252,7 @@ public partial class ClassController : Node
     {
         Self.Tick(dt);
         Motor.Effort = Self.MoveCost;
-        (_recover, _noticeLeft, Disarmed) = (Mathf.Max(0f, _recover - dt), _noticeLeft - dt, Self.MissesWeapon ? Disarmed : Mathf.Max(0f, Disarmed - dt));
+        (_recover, _noticeLeft, Disarmed) = (Mathf.Max(0f, _recover - dt), _noticeLeft - dt, Self.MissesWeapon ? _disarmed : Mathf.Max(0f, _disarmed - dt));
         TickMarks(dt);
         TickFists();
         TickLean(dt);
@@ -264,7 +285,7 @@ public partial class ClassController : Node
         TickBlade(dt);
         TickContext(dt);
         TickShared(dt, wishDir);
-        ReadFighting();
+        ReadFighting(dt);
         Kit.Advance(dt);
         string slide = SlideButton();
         if (slide != null) { ForgetButton(PadSlot.RB); Striker.Cancel(); Self.Guarding = false; }
@@ -280,6 +301,7 @@ public partial class ClassController : Node
         // Last, so the motor's step this frame sees the right buttons
         ParkourButtons();
         if (Kit is { NonCombat: true, ClaimsDash: true }) Motor.DashAction = ButtonMap.Id(Unused);
+        if (SharedControls && Pad == null && !Trained) Motor.FreerunAction = ButtonMap.Id(Unused);
         if (KitListens) Motor.DashAction = Motor.SlideAction = Motor.FlipAction = Motor.FreerunAction = Motor.ProneAction = Motor.RagdollAction = ButtonMap.Id(Unused);
         if (ContextTakes) Motor.RagdollAction = ButtonMap.Id(Unused);
         if (BlocksJump) Motor.JumpAction = ButtonMap.Id(Unused);
@@ -410,7 +432,7 @@ public partial class ClassController : Node
     {
         InCombat = true;
         _grown = 0f;
-        if (Kit.Fences && SwordGone <= 0f) SwordOut = true;
+        if (Kit.Fences && SwordGone <= 0f && Lacks == null) SwordOut = true;
         Sword.Drawn = SwordOut;      // or the press that draws goes to the class
         _quiet = 0f;
         Kit.ForgetPresses();

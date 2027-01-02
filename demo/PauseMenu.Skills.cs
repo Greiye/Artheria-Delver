@@ -25,7 +25,7 @@ public partial class PauseMenu
         SkillTypes = Choice(page, () => "Show skills of", [.. types.Select(t => t.Key)], () => type, i => type = i, persist: false);   // which page of the list, not an option
         foreach (var slot in SkillSlots)
         {
-            var picker = Row(page, () => PadLayout.Name(slot, _usingPad), new OptionButton { FitToLongestItem = false, ClipText = true });
+            var picker = Row(page, () => ClassController.SharedControls ? $"Skills wheel {System.Array.IndexOf(SkillSlots, slot) + 1}" : PadLayout.Name(slot, _usingPad), new OptionButton { FitToLongestItem = false, ClipText = true });
             SkillPickers[slot] = picker;
             picker.ItemSelected += i => { PutSkill(slot, _offered[slot][(int)i]); Refresh(); };
             picker.FocusEntered += () => { _asked = slot; Refresh(); };
@@ -34,7 +34,7 @@ public partial class PauseMenu
         var about = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(PageWidth, 80f) };
         _sync.Add(() => about.Text = About(_asked));
         page.AddChild(about);
-        var plain = Press(page, "", () => { Player.UseClass(Player.Loadout?.Class ?? "None"); if (Player.Classes.Fighting) Player.Classes.FirstSkills(); Refresh(); });
+        var plain = Press(page, "", () => { Player.UseClass(Player.Loadout?.Class ?? DemoPlayer.FirstClass); if (Player.Classes.Fighting) Player.Classes.FirstSkills(); Refresh(); });
         _sync.Add(() => (plain.Text, plain.Disabled) = Player.Loadout is { } loadout ? ($"Back to the plain {ClassDefinition.LabelOf(loadout.Class)}", loadout.IsPlain && !ClassController.SharedControls) : ("Pick a class first, on the left", true));
     }
 

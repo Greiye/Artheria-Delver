@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 
-// A castle courtyard round part of the test map: cobbles, stone walls with battlements, open sky, and Gothic arches where it joins
+// A castle courtyard round part of the test map: packed earth with cobbled walks, stone walls with battlements, open sky, and Gothic arches where it joins
 // another yard. The node stands in the middle of the floor. Nobody gets over the walls: they go on, unseen, above the battlements.
 [GlobalClass]
 public partial class CastleYard : Node3D
@@ -11,7 +11,7 @@ public partial class CastleYard : Node3D
     [Export] public bool OpenSouth { get; set; }                        // no wall on the +Z side, to join onto another yard
     [Export] public Vector3 NorthDoor { get; set; }                     // a row of arches in the -Z wall: x from, x to, height. 8 m each
     [Export] public bool Cloister { get; set; }                         // a covered walk behind arches along the -X wall
-    [Export] public Godot.Collections.Array<NodePath> Floors { get; set; } = new();  // floors of the scene to give the same cobbles. Paths, not nodes: a list of nodes is lost when the scene is saved before a build
+    [Export] public Godot.Collections.Array<NodePath> Floors { get; set; } = new();  // floors of the scene to give the same ground. Paths, not nodes: a list of nodes is lost when the scene is saved before a build
 
     public const float Bay = 8f, Walk = 4f;     // an arch, and how deep the covered walk is
     private const float Thick = 1f, Unseen = 26f;
@@ -23,11 +23,11 @@ public partial class CastleYard : Node3D
 
     public override void _Ready()
     {
-        foreach (var floor in Floors) GetNode<CsgBox3D>(floor).Material = YardModel.Cobbles;
+        foreach (var floor in Floors) GetNode<CsgBox3D>(floor).Material = YardModel.Ground;
         _stone = new StaticBody3D { CollisionMask = 0 };
         _stone.SetMeta("surface", "stone");     // for footsteps
         AddChild(_stone);
-        Solid(YardModel.Cobbles, new(0f, -0.5f, 0f), new(Size.X, 1f, Size.Z));
+        Solid(YardModel.Ground, new(0f, -0.5f, 0f), new(Size.X, 1f, Size.Z));
         Walls();
         if (Cloister) Covered();
         foreach (var (material, tool) in _looks) AddChild(new MeshInstance3D { Mesh = tool.Commit(), MaterialOverride = material });

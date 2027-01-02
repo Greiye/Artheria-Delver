@@ -59,6 +59,7 @@ public partial class OpenWorld : Node3D
 
     public static OpenWorld Open(DemoPlayer player)
     {
+        player.LeaveYard();
         var world = new OpenWorld { Name = "OpenWorld", Player = player, Position = Site };
         player.GetParent().AddChild(world);
         return world;

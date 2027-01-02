@@ -283,8 +283,8 @@ public partial class Chapter1
 
     public static void BindTools()
     {
-        ParkourClasses.PadLayout.Register(PitonAction, JoyButton.DpadLeft, key: Key.F);
-        ParkourClasses.PadLayout.Register(FlareAction, JoyButton.DpadDown, key: Key.G);
+        ParkourClasses.PadLayout.Register(PitonAction, JoyButton.DpadLeft, key: Key.F, use: ParkourMovement.ButtonUse.Dungeon);
+        ParkourClasses.PadLayout.Register(FlareAction, JoyButton.DpadDown, key: Key.G, use: ParkourMovement.ButtonUse.Dungeon);
     }
 
     private void Piton()

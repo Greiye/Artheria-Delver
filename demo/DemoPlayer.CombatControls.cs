@@ -97,6 +97,7 @@ public partial class DemoPlayer
         _qteLabel.OffsetTop = 140f;
         _qteLabel.AddThemeFontSizeOverride("font_size", 30);
         Motor.SlideStarted += () => { _slideTime = 0f; _slideQte = SlideQte.None; };
+        Motor.RollJudged += press => Flash(press switch { ParkourMotor.RollPress.Perfect => "Perfect roll", ParkourMotor.RollPress.Good => "Good roll", ParkourMotor.RollPress.Early => "Too early to roll", _ => "No roll" });
         Motor.WallRunStarted += () => StartQte(QteKind.WallRunBoost);
         Motor.LedgeGrabbed += () => StartQte(QteKind.LedgeMantle);
         Motor.VaultStarted += () => { if (SoftTarget != null) StartQte(QteKind.VaultThrow); };
@@ -519,7 +520,7 @@ public partial class DemoPlayer
     // Crimson basic: grapple simple throw, no wall slam yet.
     private void ReadGrapple()
     {
-        if (_clinchedThisFrame || Classes.Kit is BoxerKit || (Classes.InCombat && Classes.Kit?.ActionOn(PadSlot.LB) != null) || !(Classes.Kit == null ? _lbTapped : Input.IsActionJustPressed(ButtonMap.Id("grapple_throw"))) || SoftTarget == null) return;   // LB is a move of the class's own
+        if (Classes.Shares || _clinchedThisFrame || Classes.Kit is BoxerKit || (Classes.InCombat && Classes.Kit?.ActionOn(PadSlot.LB) != null) || !(Classes.Kit == null ? _lbTapped : Input.IsActionJustPressed(ButtonMap.Id("grapple_throw"))) || SoftTarget == null) return;   // LB is a move of the class's own
         Vector3 to = SoftTarget.Body.GlobalPosition - GlobalPosition;
         if ((to with { Y = 0f }).Length() > 1.8f) return;
         if (!Classes.Self.Spend(12f)) return;
@@ -597,6 +598,14 @@ public partial class DemoPlayer
     // fall roll, grapple release, slide rise strike (slide window + attack).
     private void ReadParkourQte(float dt)
     {
+        if (Motor.RollByHand && _qteTime < 0f)
+        {
+            if (Motor.LandingCue <= 0f || Motor.IsFlipping) return;
+            _qteLabel.Visible = true;
+            string press = Motor.IsLandingWindow ? "{roll}: roll" : "Wait...";
+            _qteLabel.Text = MoveList.Fill(press, _usingPad);
+            return;
+        }
         if (_qteTime < 0f)
         {
             if (!IsOnFloor() && Velocity.Y < -6f && Motor.RollAction != "") StartQte(QteKind.FallRoll);

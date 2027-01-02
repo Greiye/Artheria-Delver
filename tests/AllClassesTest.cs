@@ -31,6 +31,7 @@ public partial class AllClassesTest : Node
         _player.UseFamiliarity = false;
         Motor.ClumsyMovement = false;
         _player.Enemies = false;
+        Organs.Rules.Blunt = false; // damage as it is written. What blunt blows do is in organ_test
         Wounds.Roll = () => 0.95f; // nothing bleeds, so damage is to the point
         Wounds.Rules.BloodLoss = 0f; // and a cut from a pierced organ costs nothing either: the sway of the aim decides which one an arrow meets
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--class="))?[8..] ?? "";

@@ -197,7 +197,7 @@ public partial class TrainingTest : Node
         _player.DummyDrive = 1f;
         foreach (var dummy in all)
         {
-            if (dummy.Mode is DummyMode.Idle or DummyMode.Guard or DummyMode.Roam or DummyMode.SwordGuard) continue;
+            if (dummy.Mode is DummyMode.Idle or DummyMode.Guard or DummyMode.Roam or DummyMode.SwordGuard or DummyMode.Leather or DummyMode.Plate) continue;
             Self.Restore();
             dummy.Combatant.Restore();
             _player.GlobalPosition = dummy.GlobalPosition + dummy.Combatant.Facing * (dummy.Mode == DummyMode.Pistol ? 4f : 1.4f);
@@ -210,7 +210,7 @@ public partial class TrainingTest : Node
         }
         _player.GlobalPosition = Open;
         _player.DummyDrive = 0f;
-        await Frames(30);
+        await Frames(150);      // what they had begun they still finish
         var hammer = all.Single(d => d.Mode == DummyMode.Hammer);
         _player.GlobalPosition = hammer.GlobalPosition + hammer.Combatant.Facing * 1.4f;
         Self.Restore();

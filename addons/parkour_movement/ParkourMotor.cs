@@ -158,6 +158,7 @@ public partial class ParkourMotor : Node
         }
         UpdateMomentum(dt, onFloor);
         if (JudgeLanding(onFloor, wishDir, ref result)) return result;
+        TimeRoll(onFloor);
         HandleLanding(onFloor, result.Velocity, wishDir, row);
 
         if (IsFallen)
@@ -275,8 +276,9 @@ public partial class ParkourMotor : Node
             AirFacing = Flat(velocity).Length() > 1.5f ? Flat(velocity).Normalized() : Flat(-Body.GlobalBasis.Z).Normalized();
         if (onFloor && !_wasOnFloor)
         {
+            bool rolls = !RollByHand || TakeRollPress();
             if (ClumsyLanding(velocity) || (!IsFlipping && !IsDashing && StumbleIfDue(velocity))) { }
-            else if (row.Has(Maneuver.Roll) && !StaysUp && !(ManualPower && StrictLandings) && _lastFallSpeed >= RollMinFallSpeed) TryStartRoll(velocity, wishDir, row);
+            else if (rolls && row.Has(Maneuver.Roll) && !StaysUp && (RollByHand || !(ManualPower && StrictLandings)) && _lastFallSpeed >= RollMinFallSpeed) TryStartRoll(velocity, wishDir, row);
             TouchDown(_lastFallSpeed);
             ResetAirCounters();
         }

@@ -34,6 +34,7 @@ public partial class DemoPlayer
     // Only these on the items page. The last three places are for the torch and what is worn: SetUpRope
     private void CarryOrbs(WeaponItem[] orbs)
     {
+        orbs = [.. orbs.Where(o => !StaysInYard(o.Id))];
         _orbItems = [null, .. orbs, null, null, null];
         NameGear();
         if (KindOf(_last) != OrbKind.None && !orbs.Contains(_last)) _last = null;
@@ -74,6 +75,9 @@ public partial class DemoPlayer
             Landed = (shot, at, normal, _) => CombatFx.Burst(shot.GetParent(), at, spell.Color, 14, 3f, 0.1f, normal),
         }, from, CombatFx.Ball(spell.Color, spell.Size));
     }
+
+    // The missile is for the training grounds only (Mike, 2027-01-02): one still in the pack does nothing anywhere else
+    private bool StaysInYard(string id) => _leftYard && id == "orb_missile";
 
     private OrbKind KindOf(WeaponItem item) => item?.Id switch { "orb_sonar" => OrbKind.Sonar, "orb_lidar" => OrbKind.Lidar, "orb_missile" => OrbKind.Missile, _ => OrbKind.None };
 

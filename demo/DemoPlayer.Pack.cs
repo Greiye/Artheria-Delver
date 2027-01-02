@@ -184,7 +184,7 @@ public partial class DemoPlayer
     }
 
     // What hangs outside, and the thing in each slot
-    public IEnumerable<(PackPlace Place, PackKind Kind)> Outside => Pack.All.Select(l => (Place: PlaceAt(l.At), Kind: PackKind.Named(l.Id))).Where(o => o.Place is { Slot: true });
+    public IEnumerable<(PackPlace Place, PackKind Kind)> Outside => Pack.All.Select(l => (Place: PlaceAt(l.At), Kind: PackKind.Named(l.Id))).Where(o => o.Place is { Slot: true } && !StaysInYard(o.Kind.Id));
 
     // Makes the wheels, the body and its toughness fit what is in the pack
     private void UsePack()

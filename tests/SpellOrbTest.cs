@@ -72,6 +72,7 @@ public partial class SpellOrbTest : Node
         await Frames((int)(LidarCast.Life * 60f) + 10);
         Check("Dots are gone after their life", Orbs.Lidar.Alive == 0, $"{Orbs.Lidar.Alive}");
         await Missile();
+        Elsewhere();
     }
 
     private async Task Missile()
@@ -120,6 +121,19 @@ public partial class SpellOrbTest : Node
             await Frames(30);
             Check($"A {name} casts, and the orb stays in hand as the fight begins", shots == 1 && Orbs.Held == OrbKind.Missile && _player.Classes.InCombat, $"{shots} cast, holds {Orbs.Held}, {_player.Weapons.Current}");
         }
+    }
+
+    // A story or the open world on the same map, with the orb still in the pack
+    private void Elsewhere()
+    {
+        bool rules = DemoPlayer.YardRules;
+        DemoPlayer.YardRules = true;
+        _player.LeaveYard();
+        DemoPlayer.YardRules = rules;
+        Check("Away from the training grounds the missile is put away", Orbs.Held == OrbKind.None && _player.Has("orb_missile"), $"{Orbs.Held}");
+        var has = (System.Collections.Generic.IEnumerable<WeaponItem>)typeof(DemoPlayer).GetProperty("OrbsToHand", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(_player);
+        string left = string.Join(", ", System.Linq.Enumerable.Select(has, i => i.Id));
+        Check("It is not on the wheel there, and the other orbs still are", left == "orb_sonar, orb_lidar", left);
     }
 
     // The stick at the middle of a slot, clockwise from the top

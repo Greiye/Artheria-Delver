@@ -113,6 +113,7 @@ public partial class BuildingTest : Node
     {
         "pixel_style/sheet",                                    // stays: sixteen such tiles in one
         "ground_noise",                                         // stays: it has no pixels to see
+        "marks/body_marks",                                     // stays: a mask of 32 pixel cells for the marks on bodies, not a picture
         "open_world/textures/planks", "open_world/textures/dirt",   // poles and floors of tents
         "delta_atlas", "furniturebits", "prototypebits",        // building pieces and props
         "models/kori", "models/soldier",                        // people

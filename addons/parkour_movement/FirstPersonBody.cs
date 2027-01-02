@@ -130,7 +130,8 @@ public sealed class FirstPersonBody
             List<int> keep = new(), take = new();
             for (int t = 0; t + 2 < indices.Length; t += 3)
                 (Moved(indices[t]) && Moved(indices[t + 1]) && Moved(indices[t + 2]) ? take : keep).AddRange(new[] { indices[t], indices[t + 1], indices[t + 2] });
-            var flags = per == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0;
+            // With whatever else each vertex carries
+            var flags = (per == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0) | (Mesh.ArrayFormat)((long)mesh.SurfaceGetFormat(s) & 0xFFFL << (int)Mesh.ArrayFormat.FormatCustomBase);
             foreach (var (part, target, materials) in new[] { (keep, rest, restWore), (take, cut, partWore) })
             {
                 if (part.Count == 0) continue;

@@ -216,7 +216,7 @@ public partial class WoundMarks : Node
             float shy = 0.06f * Map.Metre * Map.Metre;
             foreach (int n in Map.Used)
             {
-                if (Map.Near[n] != (int)bone) continue;
+                if (Map.Near[n] != (int)bone || Map.Zone[n] != (int)zone) continue;
                 float far = Map.At[n].DistanceSquaredTo(point) + (Map.Normal[n].Dot(side) < 0.25f ? shy : 0f);
                 if (Map.Hair[n]) hair = Mathf.Min(hair, far);
                 else if (far < least) (least, spot, back) = (far, n, here);

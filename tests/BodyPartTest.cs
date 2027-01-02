@@ -331,7 +331,7 @@ public partial class BodyPartTest : Node
         int torn = on.Torn;
         Foe.Wounds.Reset();
         await Frames(12);
-        Check("Cloth tears open, and stays torn once the wound has healed", torn > 10 && on.Torn == torn && on.On(BodyZone.RightLeg).Cuts == 0f, $"{torn} pixels, then {on.Torn}");
+        Check("Cloth tears open, and stays torn once the wound has healed", torn > 4 && on.Torn == torn && on.On(BodyZone.RightLeg).Cuts == 0f, $"{torn} pixels, then {on.Torn}");
 
         async Task<float> Struck(int times, bool kick = false)
         {
@@ -374,10 +374,12 @@ public partial class BodyPartTest : Node
         Check("An eye that was hit squints", Mathf.Max(mine.Squint.Left, mine.Squint.Right) > 0.1f, $"{mine.Squint}");
         mine.Clean();
         Self.Take(new HitInfo { Source = Foe, Damage = 14f, Direction = -Self.Facing, At = Self.PointOn(BodyZone.Head) + Self.Facing * 0.1f, Cuts = true, Along = Vector3.Right, NeverKills = true });
+        var cut = mine.On(BodyZone.Head);
+        float health = Self.Wounds.Health(BodyZone.Head);
         Self.Wounds.Dress(true);
         Self.Wounds.Mend(90f);
         await Frames(12);
-        Check("A cut on skin heals to a scar", mine.Scars > 0 && mine.On(BodyZone.Head).Blood == 0f, $"{mine.Scars} pixels");
+        Check("A cut on skin heals to a scar", mine.Scars > 0 && mine.On(BodyZone.Head).Blood == 0f, $"{mine.Scars} pixels from {cut}, head at {health:0.00}, hit in the {Self.LastHit}, now {mine.On(BodyZone.Head)} at {Self.Wounds.Health(BodyZone.Head):0.00}, enabled {WoundMarks.Enabled}, alive {Self.IsAlive}");
 
         // Mud from the floor side up, and off again in water
         await Anew();

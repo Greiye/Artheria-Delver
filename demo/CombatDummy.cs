@@ -303,7 +303,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (IsOnFloor() && !_floored && !IsCrawling && (_walked += metres) > StepLength)
         {
             _walked = 0f;
-            string on = GetLastSlideCollision() is { } floor ? HitSounds.SurfaceOf(floor.GetCollider()) : "";
+            string on = "";
+            for (int i = 0; i < GetSlideCollisionCount(); i++) if (GetSlideCollision(i) is { } touched && touched.GetNormal().Y > 0.7f) on = HitSounds.SurfaceOf(touched.GetCollider());     // the floor, not what it brushes past
             Stepped?.Invoke(on == "" ? "stone" : on);
         }
     }

@@ -2,29 +2,27 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bak04dp1twsls"
-path.s3tc="res://.godot/imported/cobblestone_floor_08_nor_gl_1k.jpg-58cfda76e5cc89c44b420fa85738f8d7.s3tc.ctex"
-path.etc2="res://.godot/imported/cobblestone_floor_08_nor_gl_1k.jpg-58cfda76e5cc89c44b420fa85738f8d7.etc2.ctex"
+uid="uid://ctdvk6uxm5q5m"
+path="res://.godot/imported/ground_noise.png-6c55ec4eff3bbe0ab46229f354702c0a.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://demo/textures/cobblestone_floor_08_nor_gl_1k.jpg"
-dest_files=["res://.godot/imported/cobblestone_floor_08_nor_gl_1k.jpg-58cfda76e5cc89c44b420fa85738f8d7.s3tc.ctex", "res://.godot/imported/cobblestone_floor_08_nor_gl_1k.jpg-58cfda76e5cc89c44b420fa85738f8d7.etc2.ctex"]
+source_file="res://demo/textures/ground_noise.png"
+dest_files=["res://.godot/imported/ground_noise.png-6c55ec4eff3bbe0ab46229f354702c0a.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

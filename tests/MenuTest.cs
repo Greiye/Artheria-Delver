@@ -15,6 +15,8 @@ public partial class MenuTest : Node
     private async Task Wait(int frames) { for (int i = 0; i < frames; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
     private T Now<T>() where T : Node => GetTree().CurrentScene as T;
 
+    // How high the menu's column has to be, to stay on a window of the usual 648 under the margin of 40
+    private float High() => ((Control)Now<StartMenu>().FindChild("Heading", true, false).GetParent()).GetCombinedMinimumSize().Y;
     private static void Send(InputEvent e) => Input.ParseInputEvent(e);
     private async Task Pad(JoyButton b, int held = 2)
     {
@@ -45,6 +47,7 @@ public partial class MenuTest : Node
         async Task Down(string to) { for (int i = 0; i < 12 && Now<StartMenu>().GetViewport().GuiGetFocusOwner()?.Name != to; i++) await Pad(JoyButton.DpadDown); await Pad(JoyButton.A); await Wait(2); }
         await Down("WorksInProgress"); await Down("Tutorials");
         Check("The lessons have a page", Now<StartMenu>().Page == StartMenu.LessonsPage, Now<StartMenu>().Page);
+        Check("The long list has room, without the symbol", High() <= 608f, $"{High()} of 608");
         await Down("Tutorials-Weapons"); await Down("tutorial-Fighter");
         await Until(() => GetTree().CurrentScene?.GetNodeOrNull<Tutorial>("Tutorial") != null);
         await Wait(20);
@@ -75,6 +78,10 @@ public partial class MenuTest : Node
         Send(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true }); await Wait(2);
         Send(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false }); await Wait(2);
         Check("So does Esc", Now<StartMenu>().Page == "Main menu" && Lit() == "Campaign", $"{Now<StartMenu>().Page} {Lit()}");
+        Check("The symbol is over the title, and there is room for all of it", Now<StartMenu>().FindChild("Symbol", true, false) is TextureRect { Visible: true } && High() <= 608f, $"{High()} of 608");
+        foreach (var button in Now<StartMenu>().FindChildren("*", "Button", true, false).Cast<Button>().Where(b => b.Text == "Credits")) button.EmitSignal(BaseButton.SignalName.Pressed);
+        await Wait(2);
+        Check("For the credits too", High() <= 608f, $"{High()} of 608");
         Check("The version is the newest merged pull request", BuildHistory.LatestPr > 0 && BuildHistory.Changes.Contains("#" + BuildHistory.LatestPr)
             && Now<StartMenu>().GetNode<Label>("VersionLabel").Text.EndsWith("PR #" + BuildHistory.LatestPr), $"{BuildHistory.LatestPr}");
 

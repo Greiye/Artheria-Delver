@@ -78,7 +78,7 @@ public partial class OpenWorld : Node3D
         set
         {
             if (_segment == value) return;
-            for (var at = _segment; at != value; at = Next(at)) Player.Familiarity.PassSegment();
+            for (var at = _segment; at != value; at = Next(at)) { Player.Familiarity.PassSegment(); Player.PassSegment(); }
             _segment = value;
             Town.Set(value);
             Coffee.Set(value, false);
@@ -110,7 +110,7 @@ public partial class OpenWorld : Node3D
         AddChild(map);
         foreach (var mark in map.FindChildren("*", "Marker3D", true, false).Cast<Marker3D>()) mark.Position = On(mark.Position.X, mark.Position.Y, mark.Position.Z);      // they are put down on a flat map
         foreach (var post in map.FindChildren("Lamp*", "Marker3D", true, false).Cast<Marker3D>()) Lamp(post);
-        AddChild(Town = new TownLife { Name = "TownLife", Map = map, Floor = Floor, Around = () => Player.GlobalPosition, Movers = Movers, Fights = Fights });
+        AddChild(Town = new TownLife { Name = "TownLife", Map = map, Floor = Floor, Around = () => Player.GlobalPosition, Movers = Movers, Fights = Fights, Shunned = () => Player.Filthy });
         AddChild(new TownArea { Name = "TownArea", Position = new(99f, 0f, 81f), Size = new(58f, 38f, 142f) });      // from the church to the tavern, west side to dock
         AddChild(Coffee = new CoffeeShop { Name = "CoffeeShop", World = this });
         AddChild(new SoundArea { Name = "CountrySound", Position = new(128f, 0f, 64f), Size = new(340f, 90f, 468f), Below = 20f, Sounds = () => SoundPlaces.Country(_segment) });

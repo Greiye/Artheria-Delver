@@ -775,7 +775,7 @@ public partial class CaptureTool : CanvasLayer
         if (_recordButton == null) return;
         _shownSecond = (int)_elapsed;
         string time = $"{_shownSecond / 60}:{_shownSecond % 60:00}";
-        _recordButton.Text = IsRecording ? $"■ Stop {time}{KeyOf(RecordAction)}" : $"● Record{KeyOf(RecordAction)}";
+        _recordButton.Text = (OS.HasFeature("web") ? "" : IsRecording ? "■ " : "● ") + (IsRecording ? $"Stop {time}" : "Record") + KeyOf(RecordAction);   // a browser lends no font for the signs
         _photoButton.Text = $"Photo{KeyOf(PhotoAction)}";
         _recordButton.Modulate = IsRecording ? new Color(1f, 0.4f, 0.4f) : Colors.White;
         GetWindow().Title = IsRecording ? $"● REC {time} - {_title}" : _title;

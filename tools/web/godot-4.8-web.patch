@@ -1,0 +1,154 @@
+diff --git a/modules/mono/glue/GodotSharp/GodotSharp/Core/Array.cs b/modules/mono/glue/GodotSharp/GodotSharp/Core/Array.cs
+index fc91393..b5b083b 100644
+--- a/modules/mono/glue/GodotSharp/GodotSharp/Core/Array.cs
++++ b/modules/mono/glue/GodotSharp/GodotSharp/Core/Array.cs
+@@ -338,7 +338,7 @@ namespace Godot.Collections
+             ThrowIfReadOnly();
+ 
+             var self = (godot_array)NativeValue;
+-            return NativeFuncs.godotsharp_array_resize(ref self, newSize);
++            return (Error)NativeFuncs.godotsharp_array_resize(ref self, newSize);
+         }
+ 
+         /// <summary>
+diff --git a/modules/mono/glue/GodotSharp/GodotSharp/Core/DebuggingUtils.cs b/modules/mono/glue/GodotSharp/GodotSharp/Core/DebuggingUtils.cs
+index d52b1f4..64b1e92 100644
+--- a/modules/mono/glue/GodotSharp/GodotSharp/Core/DebuggingUtils.cs
++++ b/modules/mono/glue/GodotSharp/GodotSharp/Core/DebuggingUtils.cs
+@@ -89,7 +89,7 @@ namespace Godot
+             {
+                 ArgumentOutOfRangeException.ThrowIfNegative(size);
+ 
+-                var err = NativeFuncs.godotsharp_stack_info_vector_resize(ref this, size);
++                var err = (Error)NativeFuncs.godotsharp_stack_info_vector_resize(ref this, size);
+                 if (err != Error.Ok)
+                     throw new InvalidOperationException("Failed to resize vector. Error code is: " + err.ToString());
+             }
+@@ -135,6 +135,7 @@ namespace Godot
+         [StackTraceHidden]
+         internal static unsafe void GetCurrentStackInfo(void* destVector)
+         {
++            if (OperatingSystem.IsBrowser()) return;    // runs on every error message, under a lock that must be let go of
+             try
+             {
+                 var vector = (godot_stack_info_vector*)destVector;
+diff --git a/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs b/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs
+index 9c66b0d..ebec6ad 100644
+--- a/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs
++++ b/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs
+@@ -434,7 +434,7 @@ namespace Godot
+         /// <returns>A random <see langword="float"/> number.</returns>
+         public static float Randf()
+         {
+-            return NativeFuncs.godotsharp_randf();
++            return (float)NativeFuncs.godotsharp_randf_range(0.0, 1.0);
+         }
+ 
+         /// <summary>
+diff --git a/modules/mono/glue/GodotSharp/GodotSharp/Core/GodotObject.base.cs b/modules/mono/glue/GodotSharp/GodotSharp/Core/GodotObject.base.cs
+index 08aea77..8e72a51 100644
+--- a/modules/mono/glue/GodotSharp/GodotSharp/Core/GodotObject.base.cs
++++ b/modules/mono/glue/GodotSharp/GodotSharp/Core/GodotObject.base.cs
+@@ -298,7 +298,8 @@ namespace Godot
+             IntPtr methodBind = NativeFuncs.godotsharp_method_bind_get_method(typeSelf, methodSelf);
+ 
+             if (methodBind == IntPtr.Zero)
+-                throw new NativeMethodBindNotFoundException(type + "." + method);
++                // The web engine is built without some classes (RenderingDevice). One missing method must not take its whole class down
++                return OperatingSystem.IsBrowser() ? IntPtr.Zero : throw new NativeMethodBindNotFoundException(type + "." + method);
+ 
+             return methodBind;
+         }
+@@ -310,7 +311,8 @@ namespace Godot
+             IntPtr methodBind = NativeFuncs.godotsharp_method_bind_get_method_with_compatibility(typeSelf, methodSelf, hash);
+ 
+             if (methodBind == IntPtr.Zero)
+-                throw new NativeMethodBindNotFoundException(type + "." + method);
++                // The web engine is built without some classes (RenderingDevice). One missing method must not take its whole class down
++                return OperatingSystem.IsBrowser() ? IntPtr.Zero : throw new NativeMethodBindNotFoundException(type + "." + method);
+ 
+             return methodBind;
+         }
+diff --git a/modules/mono/glue/GodotSharp/GodotSharp/Core/NativeInterop/NativeFuncs.cs b/modules/mono/glue/GodotSharp/GodotSharp/Core/NativeInterop/NativeFuncs.cs
+index 91cb6f6..744f0a6 100644
+--- a/modules/mono/glue/GodotSharp/GodotSharp/Core/NativeInterop/NativeFuncs.cs
++++ b/modules/mono/glue/GodotSharp/GodotSharp/Core/NativeInterop/NativeFuncs.cs
+@@ -57,7 +57,7 @@ namespace Godot.NativeInterop
+         public static partial IntPtr godotsharp_engine_get_singleton(in godot_string p_name);
+ 
+ 
+-        internal static partial Error godotsharp_stack_info_vector_resize(
++        internal static partial long godotsharp_stack_info_vector_resize(
+             ref DebuggingUtils.godot_stack_info_vector p_stack_info_vector, int p_size);
+ 
+         internal static partial void godotsharp_stack_info_vector_destroy(
+@@ -78,7 +78,7 @@ namespace Godot.NativeInterop
+         internal static partial void godotsharp_internal_refcounted_disposed(IntPtr ptr, IntPtr gcHandleToFree,
+             godot_bool isFinalizer);
+ 
+-        internal static partial Error godotsharp_internal_signal_awaiter_connect(IntPtr source,
++        internal static partial long godotsharp_internal_signal_awaiter_connect(IntPtr source,
+             in godot_string_name signal,
+             IntPtr target, IntPtr awaiterHandlePtr);
+ 
+@@ -424,7 +424,7 @@ namespace Godot.NativeInterop
+ 
+         public static partial void godotsharp_array_remove_at(ref godot_array p_self, int p_index);
+ 
+-        public static partial Error godotsharp_array_resize(ref godot_array p_self, int p_new_size);
++        public static partial long godotsharp_array_resize(ref godot_array p_self, int p_new_size);
+ 
+         public static partial void godotsharp_array_reverse(ref godot_array p_self);
+ 
+diff --git a/modules/mono/glue/GodotSharp/GodotSharp/GodotSharp.csproj b/modules/mono/glue/GodotSharp/GodotSharp/GodotSharp.csproj
+index df110ba..5e83f07 100644
+--- a/modules/mono/glue/GodotSharp/GodotSharp/GodotSharp.csproj
++++ b/modules/mono/glue/GodotSharp/GodotSharp/GodotSharp.csproj
+@@ -2,7 +2,7 @@
+ 
+   <PropertyGroup>
+     <ProjectGuid>{AEBF0036-DA76-4341-B651-A3F2856AB2FA}</ProjectGuid>
+-    <TargetFramework>net10.0</TargetFramework>
++    <TargetFramework>net9.0</TargetFramework>
+     <LangVersion>14</LangVersion>
+     <OutputPath>bin/$(Configuration)</OutputPath>
+     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+diff --git a/modules/mono/glue/GodotSharp/GodotSharpEditor/GodotSharpEditor.csproj b/modules/mono/glue/GodotSharp/GodotSharpEditor/GodotSharpEditor.csproj
+index 22d5018..8ecf224 100644
+--- a/modules/mono/glue/GodotSharp/GodotSharpEditor/GodotSharpEditor.csproj
++++ b/modules/mono/glue/GodotSharp/GodotSharpEditor/GodotSharpEditor.csproj
+@@ -1,7 +1,7 @@
+ ﻿<Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+     <ProjectGuid>{8FBEC238-D944-4074-8548-B3B524305905}</ProjectGuid>
+-    <TargetFramework>net10.0</TargetFramework>
++    <TargetFramework>net9.0</TargetFramework>
+     <LangVersion>14</LangVersion>
+     <OutputPath>bin/$(Configuration)</OutputPath>
+     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+diff --git a/drivers/gles3/shaders/scene.glsl b/drivers/gles3/shaders/scene.glsl
+index d47da57a42..5b44697bcc 100644
+--- a/drivers/gles3/shaders/scene.glsl
++++ b/drivers/gles3/shaders/scene.glsl
+@@ -2996,6 +2996,8 @@ void main() {
+ 	frag_color.rgb = mix(frag_color.rgb, fog.rgb, fog.a);
+ #endif // !FOG_DISABLED
+ 
++	vec3 base_light_color = frag_color.rgb; // kept linear, so that the first shadowed light can be added before tonemapping
++
+ 	// Tonemap before writing as we are writing to an sRGB framebuffer
+ 	frag_color.rgb *= exposure;
+ #ifdef APPLY_TONEMAPPING
+@@ -3269,6 +3271,12 @@ void main() {
+ 	additive_light_color *= (1.0 - fog.a);
+ #endif // !FOG_DISABLED
+ 
++#ifdef BASE_PASS
++	// The first shadowed light is drawn together with the base. Adding the two in sRGB would make everything it lights too bright
++	additive_light_color += base_light_color;
++	frag_color.rgb = vec3(0.0);
++#endif // BASE_PASS
++
+ 	// Tonemap before writing as we are writing to an sRGB framebuffer
+ 	additive_light_color *= exposure;
+ #ifdef APPLY_TONEMAPPING

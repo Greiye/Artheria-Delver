@@ -4,6 +4,7 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>ParkourMovement</RootNamespace>
   </PropertyGroup>
+  <Import Project="tools/web/Web.props" Condition=" '$(GodotTargetPlatform)' == 'web' " />
   <!-- The menu's version label and list of changes come from git with every build (demo/BuildHistory.cs). Without git the build still works -->
   <Target Name="BuildHistory" BeforeTargets="AssignTargetPaths">
     <PropertyGroup>

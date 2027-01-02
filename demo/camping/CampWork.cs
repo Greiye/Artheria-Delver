@@ -202,7 +202,7 @@ public partial class CampWork : Node3D
         if (Now is { } act)
         {
             if (!Back) { if (Doing == Job.Pitch) foreach (var p in act.Via) _way.Enqueue(p); }
-            else if (was != null) foreach (var p in was.Via.Reverse()) _way.Enqueue(p);
+            else if (was != null) foreach (var p in was.Via.AsEnumerable().Reverse()) _way.Enqueue(p);
             else
             {
                 _way.Enqueue(new(Kind.Pavilion ? -0.5f : 0f, 0f, Deep + 1.3f));

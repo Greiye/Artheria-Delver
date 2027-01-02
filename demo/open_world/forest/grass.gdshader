@@ -32,7 +32,7 @@ void vertex() {
 
 void fragment() {
 	vec4 blade = texture(tufts, UV);
-	ALPHA = blade.a * (1.0 + 0.5 * max(0.0, textureQueryLod(tufts, UV).x));
+	ALPHA = blade.a * (1.0 + 0.5 * max(0.0, SMALLER(tufts, UV)));
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	ALBEDO = blade.rgb * paint;

@@ -24,7 +24,7 @@ void vertex() {
 void fragment() {
 	vec4 leaf = texture(sheet, UV);
 	vec3 bark = texture(skin, UV).rgb;
-	float thin = textureQueryLod(sheet, UV).x;
+	float thin = SMALLER(sheet, UV);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ROUGHNESS = 1.0;
 	if (wood > 0.5) {

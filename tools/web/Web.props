@@ -1,0 +1,35 @@
+<Project>
+  <!-- Only for the browser export (tools/web/build.sh). The community web build of Godot carries the .NET 9 runtime, and Godot's editor
+       rewrites any older TargetFramework it finds in the .csproj itself, so the browser's settings live here -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <OutputType>Exe</OutputType>
+    <!-- The same patch version as the runtime inside the web template, or the page stops with "runtime and class libraries are out of sync" -->
+    <RuntimeFrameworkVersion>9.0.23</RuntimeFrameworkVersion>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- Must match the community engine's own runtime settings -->
+    <UseMonoRuntime>true</UseMonoRuntime>
+    <WasmBuildNative>true</WasmBuildNative>
+    <WasmEnableThreads>true</WasmEnableThreads>
+    <WasmEnableExceptionHandling>true</WasmEnableExceptionHandling>
+    <WasmEnableSIMD>true</WasmEnableSIMD>
+    <!-- Compiled ahead of time: the interpreter is too slow for this much C# -->
+    <RunAOTCompilation Condition=" '$(DELVER_WEB_AOT)' == '1' ">true</RunAOTCompilation>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <RestoreConfigFile>$(DELVER_WEB_TOOLS)/nuget.config</RestoreConfigFile>
+    <RestorePackagesPath>$(DELVER_WEB_TOOLS)/packages</RestorePackagesPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Program.cs.txt" />
+    <TrimmerRootAssembly Include="System.Private.CoreLib" />
+    <TrimmerRootAssembly Include="System.Runtime" />
+    <TrimmerRootAssembly Include="GodotSharp" />
+    <TrimmerRootAssembly Include="ParkourMovement" />
+  </ItemGroup>
+  <!-- Build leftovers the browser never reads, 25 MB -->
+  <Target Name="TrimWebPublish" AfterTargets="Publish">
+    <ItemGroup><WebLeftover Include="$(PublishDir)*.a;$(PublishDir)*.dat;$(PublishDir)*.pdb" /></ItemGroup>
+    <Delete Files="@(WebLeftover)" />
+  </Target>
+</Project>

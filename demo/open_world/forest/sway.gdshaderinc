@@ -9,3 +9,10 @@ vec3 blown(vec3 world, vec3 root, float much, float flutter) {
 	return world + vec3(lean.x + shake, shake * 0.5, lean.y) * wind;
 }
 float chance(vec2 at) { return fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453); }
+
+// The browser's renderer has no textureQueryLod
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define SMALLER(sheet, at) (0.5 * log2(max(dot(dFdx(at), dFdx(at)), dot(dFdy(at), dFdy(at))) * pow(float(textureSize(sheet, 0).x), 2.0)))
+#else
+#define SMALLER(sheet, at) textureQueryLod(sheet, at).x
+#endif

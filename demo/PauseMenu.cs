@@ -219,6 +219,9 @@ public partial class PauseMenu : CanvasLayer
         Toggle(combat, "Lean over a ledge to aim down", () => Player.Classes.LeansOut, on => Player.Classes.LeansOut = on);
         Toggle(combat, "Boxer: gloves follow the stick (off: fixed punches)", () => BoxerKit.RealGloves, on => BoxerKit.RealGloves = on);
         Toggle(combat, "Aim sway", () => Player.Camera.AimSway, on => Player.Camera.AimSway = on);
+        Toggle(combat, "Riposte: a blow right after a parry hits harder and a held guard doesn't stop it", () => Sword.Ripostes, on => Sword.Ripostes = on);
+        Toggle(combat, "Flow: cuts from a different side than the last hit harder", () => Sword.Flows, on => Sword.Flows = on);
+        Toggle(combat, "Thrusts find the gaps in plate: under the arm, a closed helmet's slit", () => Combatant.Gaps, on => Combatant.Gaps = on);
         AddFamiliarity(combat);
         Slide(combat, () => $"Combat weight: {(CombatTempo.Weight <= 0f ? "none, as quick as it gets" : $"{CombatTempo.Weight:0.0}")}", 0, 2.5, 0.1, () => CombatTempo.Weight, v => CombatTempo.Weight = (float)v);
         Slide(combat, () => $"Staff vault height: {StaffFighterKit.VaultHeight:0.0} m", 1, 6, 0.25, () => StaffFighterKit.VaultHeight, v => StaffFighterKit.VaultHeight = (float)v);
@@ -340,6 +343,12 @@ public partial class PauseMenu : CanvasLayer
         Toggle(walls, "They fall when nothing holds them up", () => Building.Rules.Collapse, on => Building.Rules.Collapse = on);
         Slide(walls, () => $"Toughness: {Building.Rules.Toughness * 100f:0}%", 25, 500, 25, () => Mathf.Round(Building.Rules.Toughness * 100f), v => Building.Rules.Toughness = (float)v / 100f);
         Press(walls, "Repair them all", () => { foreach (var building in GetTree().GetNodesInGroup(Building.Group).OfType<Building>()) building.Repair(); });
+
+        var upkeep = Group(left, "Upkeep");
+        Toggle(upkeep, "Edges go dull and armor wears", () => Wear.On, on => Wear.On = on);
+        Toggle(upkeep, "Hunger, once a week", () => DemoPlayer.GetsHungry, on => DemoPlayer.GetsHungry = on);
+        Toggle(upkeep, "Blood and dirt put people off", () => DemoPlayer.GrimeCounts, on => DemoPlayer.GrimeCounts = on);
+        Press(upkeep, "Repair edges and armor, and eat", () => { Player.Mend(); Player.Eat(); });
 
         var gunslinger = Group(left, "Gunslinger");
         Toggle(gunslinger, "Slows time in slides, dives and the air", () => GunslingerKit.SlowsTime, on => GunslingerKit.SlowsTime = on);
@@ -562,7 +571,7 @@ public partial class PauseMenu : CanvasLayer
         ["Combat"] = "Combat", ["Body parts"] = "Combat", ["Fear"] = "Combat", ["Organs"] = "Combat", ["Small targets"] = "Combat", ["Dropped weapons"] = "Combat", ["Hit impact"] = "Combat",
         ["Skills"] = "Classes", ["Stats"] = "Classes", ["Shields"] = "Classes", ["Capoeirista"] = "Classes",
         ["Flying moves"] = "Classes", ["Gunslinger"] = "Classes", ["Boxing and clinch"] = "Classes", ["Duelist"] = "Classes",
-        ["Enemies"] = "World", ["Allies"] = "World", ["Props"] = "World", ["Buildings"] = "World", ["Languages"] = "World",
+        ["Enemies"] = "World", ["Allies"] = "World", ["Props"] = "World", ["Buildings"] = "World", ["Upkeep"] = "World", ["Languages"] = "World",
         ["Training map"] = "Practice", ["Practice"] = "Practice", ["Campaign"] = "Practice", ["Timed trials"] = "Practice",
         ["Camera and screen"] = "System", ["Graphics"] = "System", ["Sound"] = "System", ["Buttons"] = "System",
         ["Debugging"] = "Developer", ["Optimization"] = "Developer",
@@ -655,7 +664,7 @@ public partial class PauseMenu : CanvasLayer
         }
         Order("Classes", "Skills", "Stats", "Shields", "Capoeirista", "Flying moves", "Gunslinger", "Boxing and clinch", "Duelist");
         Order("Combat", "Combat", "Body parts", "Fear", "Organs", "Small targets", "Dropped weapons", "Hit impact");
-        Order("World", "Enemies", "Allies", "Props", "Buildings", "Languages");
+        Order("World", "Enemies", "Allies", "Props", "Buildings", "Upkeep", "Languages");
         Order("Practice", "Practice", "Training map", "Campaign", "Timed trials");
         Order("System", "Camera and screen", "Graphics", "Sound", "Buttons");
         Order("Developer", "Debugging", "Optimization");

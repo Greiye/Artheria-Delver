@@ -13,6 +13,7 @@ public sealed record HitInfo
     public float Stun { get; init; }
     public float BackstabMult { get; init; } = 1f;
     public bool Unblockable { get; init; }
+    public bool Riposte { get; init; }              // begun right after a parry: a guard only held in its way doesn't stop it, a parry does
 
     public float Poise { get; init; }               // how much balance it knocks out of them. Out of balance, they stagger
     public bool Ranged { get; init; }               // an arrow or a bolt: parrying it does nothing to whoever sent it

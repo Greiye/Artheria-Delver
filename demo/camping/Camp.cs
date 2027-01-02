@@ -214,6 +214,8 @@ public partial class Camp : Node3D
     {
         if (!Free) return;
         if (InFight()) { Player.Flash("Not now: a fight is near"); return; }
+        Player.Eat();
+        Player.Mend();
         AddChild(Sitting = new CampSeat { Name = "CampSeat", Player = Player, Seat = seat, High = DecorKind.SeatAt, Hurry = InFight, Then = () => { Sitting = null; _rose = Engine.GetPhysicsFrames(); } });
     }
 
@@ -321,6 +323,8 @@ public partial class Camp : Node3D
         if (!Free || !HasBed) return false;
         if (InFight()) { Player.Flash("Can't sleep: a fight is near"); return false; }
         Sleeping = true;
+        Player.Eat();       // supper before bed, and the gear seen to
+        Player.Mend();
         GetTree().Paused = true;
         var night = new CanvasLayer { Name = "Night", Layer = 70, ProcessMode = ProcessModeEnum.Always };
         var black = new ColorRect { Color = Colors.Black, Modulate = Colors.Transparent };

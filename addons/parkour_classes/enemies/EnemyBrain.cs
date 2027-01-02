@@ -271,8 +271,7 @@ public sealed partial class EnemyBrain
         if (far > (foe.Hidden ? EnemyTuning.HiddenSight : Tuning.Sight * (alert ? 1.3f : 1f) * foe.Shows)) return false;
         // Half blind it sees half as far. With neither eye it only hears whoever is close by
         if (Self.Sight < 1f && far > (Self.Sight <= 0f ? EnemyTuning.Blind : Tuning.Sight * Self.Sight)) return false;
-        bool ahead = Self.Facing.AngleTo(Flat(foe.Body.GlobalPosition - Here)) < Mathf.DegToRad(EnemyTuning.Cone);
-        return (alert || ahead || far < EnemyTuning.Nearby) && _host.Striker.CanSee(foe);
+        return (alert || EnemyTuning.Notices(Mathf.RadToDeg(Self.Facing.AngleTo(Flat(foe.Body.GlobalPosition - Here))), far, Self.Visor)) && _host.Striker.CanSee(foe);
     }
 
     private float Pull(Combatant foe) => Mind?.Pull(this, foe) ?? 0f;

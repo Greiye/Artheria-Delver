@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using ParkourWeapons;
 
@@ -7,10 +8,10 @@ public static class YardModel
 {
     // Drawn by tools/pixel_tiles.py. Laid on by world position, so they run on from one piece to the next without a seam
     public static readonly ShaderMaterial Wall = Tile("blocks", new(0.8f, 0.84f, 0.92f));
-    public static readonly ShaderMaterial Block = Tile("blocks", new(1.75f, 1.66f, 1.45f));     // paler, so that what one climbs stands out from the walls
+    public static readonly ShaderMaterial Block = Tile("blocks", new(1.6f, 1.54f, 1.38f));     // paler, so that what one climbs stands out from the walls
     public static readonly ShaderMaterial Planks = Tile("planks", Vector3.One);
     // The same with a rim, for what stands free: see Rim
-    private static readonly ShaderMaterial RimBlock = Tile("blocks_rim", new(1.7f, 1.62f, 1.42f), 8f);
+    private static readonly ShaderMaterial RimBlock = Tile("blocks_rim", new(1.55f, 1.5f, 1.36f), 8f);
     private static readonly ShaderMaterial RimPlanks = Tile("planks_rim", Vector3.One * 1.1f, 4f);
     private static readonly ShaderMaterial Stone = Tile("blocks", new(1.5f, 1.52f, 1.56f));     // props
 
@@ -59,13 +60,40 @@ public static class YardModel
         return Stuffs[stuff] = paint;
     }
 
+    private const float MapStep = 0.5f;    // metres a pixel of the map
+    private static Image _map;
+    private static ImageTexture _mapped;
+    private static Vector2 _mapCorner;
+
+    // What stands on the ground, in metres of the world: weeds and shade gather round it, painted into the map the ground reads anyway
+    public static void Foot(IEnumerable<Aabb> things)
+    {
+        const float reach = 2f;
+        _ = Ground;
+        foreach (var thing in things)
+        {
+            if (thing.Position.Y > 0.15f || thing.End.Y < 0.4f) continue;      // in the air, or flat
+            Rect2 on = new(thing.Position.X, thing.Position.Z, thing.Size.X, thing.Size.Z), near = on.Grow(reach);
+            var (from, to) = ((Vector2I)((near.Position - _mapCorner) / MapStep).Floor(), (Vector2I)((near.End - _mapCorner) / MapStep).Ceil());
+            for (int y = Mathf.Max(from.Y, 0); y < Mathf.Min(to.Y, _map.GetHeight()); y++)
+                for (int x = Mathf.Max(from.X, 0); x < Mathf.Min(to.X, _map.GetWidth()); x++)
+                {
+                    Vector2 at = _mapCorner + new Vector2(x + 0.5f, y + 0.5f) * MapStep;
+                    float away = ((at - on.GetCenter()).Abs() - on.Size * 0.5f).Max(Vector2.Zero).Length();
+                    var was = _map.GetPixel(x, y);
+                    if (1f - away / reach > was.G) _map.SetPixel(x, y, new(was.R, 1f - away / reach, 0f));
+                }
+        }
+        _mapped.Update(_map);
+    }
+
     private static ShaderMaterial PackedEarth()
     {
-        const float step = 0.5f, reach = 4f;    // metres a pixel of the map, and how far from an edge it still tells
+        const float step = MapStep, reach = 4f;    // how far from an edge it still tells
         Rect2 all = Walks[0];
         foreach (var walk in Walks) all = all.Merge(walk);
         all = all.Grow(reach);
-        var map = Image.CreateEmpty((int)(all.Size.X / step), (int)(all.Size.Y / step), false, Image.Format.R8);
+        var map = Image.CreateEmpty((int)(all.Size.X / step), (int)(all.Size.Y / step), false, Image.Format.Rg8);
         for (int y = 0; y < map.GetHeight(); y++)
             for (int x = 0; x < map.GetWidth(); x++)
             {
@@ -81,8 +109,9 @@ public static class YardModel
         var ground = new ShaderMaterial { Shader = GD.Load<Shader>("res://demo/training/yard_ground.gdshader") };
         foreach (var (name, picture) in new[] { ("cobbles", "cobble_px"), ("earth", "earth_px"), ("noise", "ground_noise") })
             ground.SetShaderParameter(name, GD.Load<Texture2D>($"res://demo/textures/{picture}.png"));
-        ground.SetShaderParameter("walks", ImageTexture.CreateFromImage(map));
-        ground.SetShaderParameter("corner", all.Position);
+        ground.SetShaderParameter("walks", _mapped = ImageTexture.CreateFromImage(map));
+        ground.SetShaderParameter("corner", _mapCorner = all.Position);
+        _map = map;
         ground.SetShaderParameter("size", new Vector2(map.GetWidth(), map.GetHeight()) * step);
         return ground;
     }
@@ -93,12 +122,17 @@ public static class YardModel
         if (border > 0f) tile.SetShaderParameter("border", border);
         tile.SetShaderParameter("picture", GD.Load<Texture2D>($"res://{(border > 0f ? "addons/pixel_style" : "demo/textures")}/{picture}_px.png"));
         tile.SetShaderParameter("tint", tint);
+        if (border > 0f) return tile;
+        tile.SetShaderParameter("noise", GD.Load<Texture2D>("res://demo/textures/ground_noise.png"));
+        tile.SetShaderParameter("upright", picture == "planks");
+        if (picture == "blocks") tile.SetShaderParameter("foot", 0f);
         return tile;
     }
 
     // The obstacles of the course: what was painted orange is timber, the rest stone. Only how they look
     public static void Dress(Node course)
     {
+        Foot(course.GetChildren().OfType<CsgBox3D>().Where(b => !b.Name.ToString().StartsWith("Floor")).Select(b => b.GlobalTransform * new Aabb(b.Size * -0.5f, b.Size)));
         foreach (var node in course.GetChildren())
         {
             if (node is CsgBox3D floor && node.Name.ToString().StartsWith("Floor")) floor.MaterialOverride = Ground;

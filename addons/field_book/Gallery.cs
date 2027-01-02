@@ -97,7 +97,7 @@ public abstract partial class Gallery : Leaf
     {
         if (AsRows) { base._Draw(); return; }
         if (Title != "") Write(Ink.Title, Left, 92f, Title, 76, Ink.Dark);
-        if (Picked is { Note: not "" } said) Write(Ink.Note, Right, 88f, said.Note, 42, Ink.Faded, LineWide);
+        if (Picked is { Note: not "" } said) Tell(Right, 88f, said.Note, Ink.Note, 38, Ink.Faded, LineWide - 40f);
         int spread = Mathf.Max(At, 0) / OnSpread;
         for (int i = spread * OnSpread; i < Mathf.Min(Rows.Count, (spread + 1) * OnSpread); i++)
         {

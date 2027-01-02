@@ -39,7 +39,6 @@ public partial class FieldBookShots : Node
             if (!player.Classes.Sword.Drawn) player.Classes.ToggleSword();
         }
         await Frames(90);
-        if (Arg("pictures") != "") OptionsPage.PicturesFrom = Arg("pictures");
         var menu = FieldBookMenu.Of(player);
         menu.Seen.LookAll();
         if (Arg("clip") == "1")

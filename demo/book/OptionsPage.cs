@@ -9,8 +9,9 @@ using Godot;
 public partial class OptionsPage : Gallery
 {
     public DemoPlayer Player { get; init; }
-    public static string PicturesFrom { get; set; } = "res://demo/book/options";
-    public static Action<DemoPlayer> WoundCare { get; set; }       // the wound-care game plugs in here. It is called with the book shut
+    // The wound-care game plugs in here: what to open, called with the book shut, and a picture of it for the page
+    public static Action<DemoPlayer> WoundCare { get; set; }
+    public static string WoundCarePicture { get; set; } = "";
 
     public override string Tab => "Options";
     public override string Title => _open?.Name ?? "Options";
@@ -21,7 +22,8 @@ public partial class OptionsPage : Gallery
 
     private sealed record Section(string Name, string Picture, string Says, Func<IEnumerable<Row>> Rows = null, Action Does = null, bool Sure = false, string Empty = "");
 
-    private static readonly Dictionary<string, Texture2D> Drawn = [];
+    // The main menu's pictures of the places, each made as small as its frame once: all of them together are under 3 MB
+    private static readonly Dictionary<string, Texture2D> Small = [];
     private static readonly string[] Stays = ["Back to", "Reset", "Repair", "Put them", "Graphics back", "Other classes"];     // buttons that leave the page as it is
     private Section[] _sections;
     private Section _open;
@@ -31,37 +33,54 @@ public partial class OptionsPage : Gallery
 
     private PauseMenu Menu => Player.GetParent().GetChildren().OfType<PauseMenu>().First();
 
-    private static Texture2D Picture(string of)
+    private static string File(string picture) => picture.StartsWith("res://") || picture == "" ? picture : $"res://demo/menu/{picture}.jpg";
+
+    private static Texture2D Shrunk(string picture)
     {
-        if (Drawn.TryGetValue(of, out var known)) return known;
-        string at = $"{PicturesFrom}/{of}.jpg";
-        return Drawn[of] = at.StartsWith("res://") ? (ResourceLoader.Exists(at) ? GD.Load<Texture2D>(at) : null) : FileAccess.FileExists(at) ? ImageTexture.CreateFromImage(Image.LoadFromFile(at)) : null;
+        if (!ResourceLoader.Exists(File(picture)) || GD.Load<Texture2D>(File(picture)).GetImage() is not { } image) return null;     // no pictures without a screen
+        if (image.IsCompressed()) image.Decompress();
+        var size = image.GetSize();
+        int wide = Mathf.Min(size.X, size.Y * 5 / 3), high = wide * 3 / 5;
+        image = image.GetRegion(new((size.X - wide) / 2, (size.Y - high) / 2, wide, high));
+        image.Resize((int)CardWide, (int)CardHigh, Image.Interpolation.Lanczos);
+        return ImageTexture.CreateFromImage(image);
     }
+
+    // Two of them a frame, the first time the page is open, so that opening it never waits
+    public override void Tick(float dt)
+    {
+        if (_open != null) return;
+        int made = 0;
+        foreach (string picture in _sections.Select(Shown).Where(p => p != "" && !Small.ContainsKey(p)).Take(2)) { Small[picture] = Shrunk(picture); made++; }
+        if (made > 0) Refill();
+    }
+
+    private static string Shown(Section section) => section.Empty == "" ? section.Picture : WoundCare == null ? "" : WoundCarePicture;
 
     public override void _Ready()
     {
-        _big = Sketch(new(Right, 56f, 800f, 320f));
+        _big = Sketch(new(Right, 50f, 800f, 270f));
         _big.Visible = false;
-        Section Of(string name, string category, string says, params string[] groups) => new(name, name.ToLower().Split(' ')[0], says, () => Settings(category, groups));
+        Section Of(string name, string picture, string category, string says, params string[] groups) => new(name, picture, says, () => Settings(category, groups));
         _sections =
         [
-            new("Wound care", "wounds", "Bandage and wrap what is hurt.", Does: () => Reader.Close(() => WoundCare(Player)), Empty: "to come"),
-            new("Class", "class", "Who you fight as.", Classes),
-            new("Closet", "closet", "What you wear, and its colours.", Does: () => Reader.Close(() => Closet.Open(Player))),
-            new("Moves and buttons", "buttons", "Every move you can do, and the button for it.", MoveRows),
-            Of("Movement", "Movement", "Stamina, falls, climbing, flips and what is automatic."),
-            Of("Combat", "Combat", "Steering, aiming, wounds and fear."),
-            Of("Classes", "Classes", "Skills, stats and the rules of your class."),
-            Of("World", "World", "Enemies, allies, props, buildings and languages."),
-            Of("Practice", "Practice", "Stations, trials, slow motion and the campaign."),
-            Of("Graphics", "System", "Presets, and what each effect costs.", "Graphics"),
-            Of("Sound", "System", "Volumes, music and voices.", "Sound"),
-            Of("Camera and screen", "System", "Shake, overlays, text size and the HUD.", "Camera and screen"),
-            new("System", "system", "Whole systems on or off. Back to defaults.", System),
-            Of("Developer", "Developer", "Counters, draw calls and test cheats."),
-            new("Start over", "restart", "Back to where this place begins.", Does: () => Reader.Close(() => Player.Respawn()), Sure: true),
-            new("Main menu", "menu", "Leave this place.", Does: () => Reader.Close(() => StartMenu.Back(GetTree())), Sure: true),
-            new("Quit", "quit", "Close the game.", Does: () => Reader.Close(() => GetTree().Quit()), Sure: true),
+            new("Wound care", "", "Bandage and wrap what is hurt.", Does: () => Reader.Close(() => WoundCare(Player)), Empty: "to come"),
+            new("Class", "Tutorials-Weapons", "Who you fight as.", Classes),
+            new("Closet", "Tutorials-Strikers", "What you wear, and its colours.", Does: () => Reader.Close(() => Closet.Open(Player))),
+            new("Moves and buttons", "tutorial-moving", "Every move you can do, and the button for it.", MoveRows),
+            Of("Movement", "tutorial-parkour", "Movement", "Stamina, falls, climbing, flips and what is automatic."),
+            Of("Combat", "Tutorials-Grapplers", "Combat", "Steering, aiming, wounds and fear."),
+            Of("Classes", "Tutorials-Magic", "Classes", "Skills, stats and the rules of your class."),
+            Of("World", "open-world", "World", "Enemies, allies, props, buildings and languages."),
+            Of("Practice", "training", "Practice", "Stations, trials, slow motion and the campaign."),
+            Of("Graphics", "chapter1-part3", "System", "Presets, and what each effect costs.", "Graphics"),
+            Of("Sound", "chapter1-part1", "System", "Volumes, music and voices.", "Sound"),
+            Of("Camera and screen", "chapter1-part2", "System", "Shake, overlays, text size and the HUD.", "Camera and screen"),
+            new("System", "crafting", "Whole systems on or off. Back to defaults.", System),
+            Of("Developer", "random", "Developer", "Counters, draw calls and test cheats."),
+            new("Start over", "tutorial-weapons", "Back to where this place begins.", Does: () => Reader.Close(() => Player.Respawn()), Sure: true),
+            new("Main menu", "tutorial-climbing", "Leave this place.", Does: () => Reader.Close(() => StartMenu.Back(GetTree())), Sure: true),
+            new("Quit", "chapter1-part4", "Close the game.", Does: () => Reader.Close(() => GetTree().Quit()), Sure: true),
         ];
     }
 
@@ -75,7 +94,7 @@ public partial class OptionsPage : Gallery
             var section = _sections[i];
             int mine = i;
             bool empty = section.Empty != "" && WoundCare == null;
-            yield return new(section.Name, _sure == i ? $"{Reader.ButtonName("accept")} again: {section.Name.ToLower()}." : section.Says, empty ? null : Picture(section.Picture), empty ? null : () => Open(mine), section.Empty);
+            yield return new(section.Name, _sure == i ? $"{Reader.ButtonName("accept")} again: {section.Name.ToLower()}." : section.Says, Small.GetValueOrDefault(Shown(section)), empty ? null : () => Open(mine), empty ? section.Empty : "");
         }
     }
 
@@ -101,7 +120,9 @@ public partial class OptionsPage : Gallery
         if (_open == null && At != _sure && _sure >= 0) { _sure = -1; Callable.From(Refill).CallDeferred(); }
         base.Changed();
         if (_big == null) return;
-        (_big.Visible, _big.Texture) = (_open != null && Picture(_open.Picture) != null, _open == null ? null : Picture(_open.Picture));
+        // The whole picture only for the page that is open
+        _big.Texture = _open != null && ResourceLoader.Exists(File(Shown(_open))) ? GD.Load<Texture2D>(File(Shown(_open))) : null;
+        _big.Visible = _big.Texture != null;
     }
 
     // --- what the pages hold
@@ -218,7 +239,7 @@ public partial class OptionsPage : Gallery
     protected override void DrawRight()
     {
         if (_open == null || Picked is not { } row) return;
-        float y = 450f;
+        float y = 392f;
         void Say(string words, Font font, int size, Color color) { if (words != "") y += Tell(Right, y, words, font, size, color, 790f) + 18f; }
         switch (row.Of)
         {
@@ -227,7 +248,9 @@ public partial class OptionsPage : Gallery
                 y += 18f;
                 Control(setting, ref y);
                 Say(setting.Says, Ink.Note, 38, Ink.Faded);
-                if (_notes.TryGetValue(setting.Group, out var notes)) foreach (var note in notes) if (note.Text != "") Say(note.Text, Ink.Note, 32, Ink.Faded);
+                // What the menu notes under the whole group, where there is room left for it
+                if (_notes.TryGetValue(setting.Group, out var notes))
+                    foreach (var note in notes) if (note.Text != "" && y + Ink.Note.GetMultilineStringSize(note.Text, HorizontalAlignment.Left, 790f, 32).Y < 1010f) Say(note.Text, Ink.Note, 32, Ink.Faded);
                 break;
             case ValueTuple<string, string> move:
                 Say(move.Item1, Ink.Title, 52, Ink.Dark);

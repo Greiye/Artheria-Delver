@@ -61,7 +61,7 @@ public partial class DemoPlayer
         CombatDummy dummy;
         if (kind == null)
         {
-            dummy = new CombatDummy { Mode = mode, Position = at, Rotation = new Vector3(0f, yaw, 0f) };
+            dummy = new CombatDummy { Mode = mode, StaysDown = YardRules, Position = at, Rotation = new Vector3(0f, yaw, 0f) };
             GetParent().AddChild(dummy);
             Hear(dummy.Striker, dummy.Combatant);
             HearFoe(dummy);
@@ -69,7 +69,7 @@ public partial class DemoPlayer
         else
         {
             // A class's own fighter, who stays at its post and only minds whoever comes to it
-            var post = new EnemySquad(new EnemyTuning { Chase = false, Sight = mode == DummyMode.Pistol ? 7f : 3.3f }) { Spares = OffLimits };
+            var post = new EnemySquad(new EnemyTuning { Chase = false, GetUp = !YardRules, Sight = mode == DummyMode.Pistol ? 7f : 3.3f }) { Spares = OffLimits };
             var foe = MakeFoe(kind, at, post, yaw);
             foe.Classes.KeepsWeaponOut = true;
             dummy = foe;

@@ -1,6 +1,6 @@
-# Sunken Temple
+# Temple of Olivian Gouarhendt (the sunken temple)
 
-Start menu > Works In Progress > Sunken Temple. A test area for `addons/swimming`, built by hand in `SunkenTemple.cs` with the caves' `CaveKit`. Not part of the campaign.
+Start menu > Works In Progress > Temple of Olivian Gouarhendt. A test area for `addons/swimming`, built by hand in `SunkenTemple.cs` with the caves' `CaveKit`. Not part of the campaign.
 
 1. **Pool**: safe, learn to dive and rise. Talk to the guide.
 2. **Tunnel**: no air but one pocket halfway, whose surface is lower than the water outside.

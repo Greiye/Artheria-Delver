@@ -56,14 +56,14 @@ public partial class SteerGuide : Control
     public override void _Draw()
     {
         if (Steers == null) return;
-        bool pad = UsingPad(), held = Classes.BladeHeld, straight = Classes.LimbSpot.Length() <= Middle;
+        bool pad = UsingPad(), quick = Classes.QuickHands, held = Classes.BladeHeld || quick, straight = Classes.LimbSpot.Length() <= Middle;
         Vector2 spot = Classes.LimbSpot;
         float power = Classes.LimbPower;
         string now = held ? Name(straight ? Vector2.Zero : spot) : "", lt = PadOverlay.Short(Key(ClassController.SteerAction, pad)), rt = PadOverlay.Short(Key(pad ? ClassController.StrikeAction : ClassController.SwingAction, pad)), rb = PadOverlay.Short(Key(PadLayout.ActionOf(PadSlot.RB), pad));
         string stick = pad ? "right stick" : "mouse";
         bool feet = Steers.Path is KickPath;
         DrawRect(new(0f, 0f, Wide, High), Under);
-        string head = !held ? $"1. Hold {lt} to raise your {(feet ? "leg" : "fists")}" : power >= 1f ? $"Power {now.ToLower()}!" : straight ? $"2. Aim with the {stick}, or press {rt} for a {(feet ? "front kick" : "jab or cross")}" : $"3. {rt}: {now.ToLower()}. Keep it down for power";
+        string head = quick ? $"{(straight ? "Jab or cross" : now)}: {rt}. Quick, but nothing is blocked. {lt}: fists up" : !held ? $"1. Hold {lt} to raise your {(feet ? "leg" : "fists")}" : power >= 1f ? $"Power {now.ToLower()}!" : straight ? $"2. Aim with the {stick}, or press {rt} for a {(feet ? "front kick" : "jab or cross")}" : $"3. {rt}: {now.ToLower()}. Keep it down for power";
         Text(new(0f, 20f), head, Wide, 14, power >= 1f ? Strong : Colors.White);
 
         var names = Enumerable.Range(0, 8).Select(i => Name(Eighth(i))).ToArray();
@@ -92,9 +92,9 @@ public partial class SteerGuide : Control
         foreach (var (word, line) in middle.Split(' ').Select((w, l) => (w, l))) Text(Center + new Vector2(-40f, -2f + 13f * line), word, 80f, 11, HasThrown(middle) ? Done : Colors.White);
         if (held) { DrawCircle(Center + spot * new Vector2(1f, -1f) * Face, 7f, Colors.Black with { A = 0.6f }); DrawCircle(Center + spot * new Vector2(1f, -1f) * Face, 5f, Colors.White); }
 
-        Key_(new(30f, 46f), lt, "Hold: aim", held, 0f);
+        Key_(new(30f, 46f), lt, "Hold: aim", held && !quick, 0f);
         Key_(new(Wide - 30f, 46f), rt, "Strike", Classes.LimbsBusy, power);
-        Text(new(0f, High - 7f), $"{rb} + left stick: sidestep, held: roll.  {rb} standing still: jump", Wide, 11, Colors.White with { A = 0.75f });
+        Text(new(0f, High - 7f), $"{rb} + left stick: sidestep, held: roll.  {rb} standing still: duck, held: jump", Wide, 11, Colors.White with { A = 0.75f });
 
         void Label(Vector2 from, Vector2 way, string name, bool lit)
         {

@@ -10,7 +10,11 @@ public partial class ClassController
 {
     [Export] public float PickUpTime { get; set; } = 3f;            // seconds before a class's own weapon is back in its hands
 
-    public float Disarmed { get; private set; }                     // seconds left without it
+    public float Disarmed { get => Lacks != null ? Mathf.Max(_disarmed, 1f) : _disarmed; private set => _disarmed = value; }      // seconds left without it
+    private float _disarmed;
+    // The host's: what this class fights with and hasn't picked up yet, by name. Until it has, it is as good as disarmed: fists, feet and whatever is carried to steer
+    public string Lacks { get; set; }
+    public bool AimsOwn => Kit.OwnTrigger && Lacks == null;         // LT is the class's own trigger just now
 
     // Bare fists and spells from the hands are nothing to take
     private bool KitIsArmed => InCombat && Kit != null && Disarmed <= 0f && (Kit.Prop != KitProp.None || WeaponFamiliarity.FamilyOf(Kit.WeaponInHand ?? "") is not (null or WeaponFamily.Unarmed));
@@ -138,7 +142,7 @@ public partial class ClassController
     }
 
     // For the screen: whether to go and get it, or how long until there is another
-    public string WeaponBack(string what, float seconds) => Self.MissesWeapon ? $"Pick up your {Self.Dropped.Kind.Name}" : $"{what} back in {seconds:0.0} s";
+    public string WeaponBack(string what, float seconds) => Lacks != null ? $"Take the {Lacks} from a rack first" : Self.MissesWeapon ? $"Pick up your {Self.Dropped.Kind.Name}" : $"{what} back in {seconds:0.0} s";
 
     private void Rearmed() => (Disarmed, SwordGone, Self.Dropped) = (0f, 0f, null);
 
@@ -160,7 +164,7 @@ public partial class ClassController
     {
         if (!Self.IsAlive) _fell = true;
         else if (_fell) { _fell = false; Rearmed(); }       // up again, with everything back
-        if (Pad != null || Disarmed <= 0f || !CanPunch || Props is { Held: not null } || Kit.ActionOn(PadSlot.RT) is not { } hit || !IsJustPressed(hit)) return;
+        if (Pad != null || (Shares && Lacks != null) || Disarmed <= 0f || !CanPunch || Props is { Held: not null } || Kit.ActionOn(PadSlot.RT) is not { } hit || !IsJustPressed(hit)) return;
         Kit.Forget(PadSlot.RT);
         Punch();
     }

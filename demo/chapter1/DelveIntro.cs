@@ -33,7 +33,7 @@ public partial class DelveIntro : Node3D
         new("boots", "armored boots", "Taekwondo", "{monk_kick} kicks, {monk_slip} slips", "{class_lt} held raises a knee, {class_rt} with it kicks"),
     ];
 
-    public const string Title = "Project Delve", Welcome = "Welcome to Artheria", BossName = "The Dealbreaker", Talks = "res://dialogue/act1/delve_intro.dialogue";
+    public const string Title = "Project Delver", Welcome = "Welcome to Artheria", BossName = "The Dealbreaker", Talks = "res://dialogue/act1/delve_intro.dialogue";
     public const int Purse = 60;
     public static readonly Vector3 Site = new(420f, 0f, 0f);
     public static readonly Vector3 Temple = new(0f, 0f, 204f);      // where the climb starts, from the site
@@ -673,6 +673,8 @@ public partial class DelveIntro : Node3D
     // What the shop's weapon makes of whoever has it, and nothing else to carry
     public static void Equip(DemoPlayer player, Ware ware)
     {
+        player.LeaveYard();
+        player.Story = true;
         player.Bare = false;
         player.UseClass(ware.Class);
         // The longsword goes by the same name as the usual blade, so the hand knows it. A sword is all it looks like so far

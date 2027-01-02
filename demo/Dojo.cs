@@ -40,7 +40,7 @@ public partial class Dojo : Node3D
     public Interactable AllyButton { get; private set; }
 
     public int AliveCount(bool ally) => _entries.FindAll(e => e.Ally == ally && IsInstanceValid(e.Npc) && e.Npc.Combatant.IsAlive).Count;
-    public string SummonKind => Player.Classes.Kit?.Definition.Name ?? "Fighter";
+    public string SummonKind => Player.Classes.Kit is { NonCombat: false } kit ? kit.Definition.Name : DemoPlayer.FirstClass;
 
     public override void _Ready()
     {
@@ -205,7 +205,7 @@ public partial class Dojo : Node3D
 
     public void Clear() { for (int i = _entries.Count - 1; i >= 0; i--) Remove(i); }
 
-    private static void Fade(Node3D npc, float transparency)
+    public static void Fade(Node3D npc, float transparency)
     {
         foreach (var node in npc.FindChildren("*", "GeometryInstance3D", true, false))
             if (node is GeometryInstance3D geo) geo.Transparency = Mathf.Clamp(transparency, 0f, 1f);

@@ -73,7 +73,7 @@ public partial class Shover : Node
             return;
         }
         // No automatic push: contact and sprinting alone never shove. Only a timed press does.
-        if (Classes is { Shares: true, InCombat: true }) _buffer = 0f;      // nor does any button, in a fight (ClassController.Shared.cs)
+        if (Classes is { Shares: true, InCombat: true } or { OnlyTrained: true, Trained: false }) _buffer = 0f;      // nor does any button, in a fight (ClassController.Shared.cs), or for those without a dash
         else if (Input.IsActionJustPressed(ButtonMap.Id(PushAction))) _buffer = Buffer;
         else _buffer -= dt;
         if (!Enabled || _cooldown > 0f || (!Motor.FreeToAct && !Motor.IsDashing && !Motor.IsLunging) || !self.Body.IsOnFloor() || !self.IsAlive || self.Stunned > 0f || self.HeldBy != null) return;

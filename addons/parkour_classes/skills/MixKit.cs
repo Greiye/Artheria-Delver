@@ -127,6 +127,7 @@ public sealed class MixKit : ClassKit
     private bool Works(ClassKit kit, PadSlot home) => Host.KitHasButtons || kit.KeepsButtons || Host.Motor.FreeToAct || (kit.TriggersInMotion && home is PadSlot.LT or PadSlot.RT);
     public override bool TriggersInMotion => _now.Any(n => n.Key is PadSlot.LT or PadSlot.RT && n.Value.Part.Kit.TriggersInMotion && n.Value.Home is PadSlot.LT or PadSlot.RT);
 
+    internal protected override bool TakesOver(PadSlot slot) => _now.TryGetValue(slot, out var owner) && owner.Part.Kit.TakesOver(owner.Home);
     public override string Label(PadSlot slot) => TextFor(slot);
     public override string TextFor(PadSlot slot) => _now.TryGetValue(slot, out var owner) && Works(owner.Part.Kit, owner.Home) ? owner.Part.Kit.TextFor(owner.Home) : "";
     public override PadLayer[] Sheet => [PadLayer.Of("", "In combat", [.. _parts.SelectMany(p => p.Picked.Select(o => (o.Value, p.Kit.Sheet.FirstOrDefault()?.TextOf(o.Key) ?? ""))).OrderBy(l => l.Value)])];

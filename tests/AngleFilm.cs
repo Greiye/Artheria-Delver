@@ -91,6 +91,17 @@ public partial class AngleFilm : Node
                     await Aim(0f, 0f); await Strike(5);
                 }
                 return;
+            case "missile":     // the orb raised and let go three times: at somebody, past them to one side, past them to the other. A version without the orb has Sonar
+                Axis(JoyAxis.TriggerLeft, 0f);
+                _p.Pocket(PackKind.Orbs.FirstOrDefault(o => o.Id == "orb_missile") ?? PackKind.Orbs[0]);     // only one: the belt has room for one
+                var equip = typeof(DemoPlayer).GetMethod("EquipOrb", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                equip.Invoke(_p, [Enum.TryParse(equip.GetParameters()[0].ParameterType, "Missile", out object kind) ? kind : SpellOrbs.OrbKind.Sonar]);
+                foreach (float aside in new[] { 0f, 1.1f, -1.1f })
+                {
+                    dummy.GlobalPosition = Open + new Vector3(aside, 0f, -6f);
+                    await Frames(20); Axis(JoyAxis.TriggerRight, 1f); await Frames(25); await Shot(); Axis(JoyAxis.TriggerRight, 0f); await Frames(9); await Shot(); await Frames(50);
+                }
+                return;
             case "items":       // LT stays down: the net, the next one, the smoke. Then the camera's menu
                 async Task Throw(float x, float up) { Button(JoyButton.LeftShoulder, true); await Frames(12); Axis(JoyAxis.RightX, x); Axis(JoyAxis.RightY, -up); await Frames(35); await Shot(); Button(JoyButton.LeftShoulder, false); await Frames(10); await Aim(0f, 0f); await Frames(35); await Shot(); }
                 await Throw(0f, 0f); await Frames(50);

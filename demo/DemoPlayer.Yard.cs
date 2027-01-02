@@ -30,6 +30,7 @@ public partial class DemoPlayer
         Weapons.Restock();
         if (Classes.OwnBlade is { } blade && !Classes.Carried.Contains(blade)) Classes.Carry([blade, .. Classes.Carried]);
         TakeFirstWeapon();
+        if (_orbItems != null) CarryOrbs(_packedOrbs);
     }
 
     // Parkour is for those who train it, everywhere but in the campaign, where it is learned a move at a time and the temple can't be climbed without

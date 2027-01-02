@@ -46,6 +46,7 @@ public partial class ParkourMotor
     // Something to hang from that isn't a ledge, such as a knife stuck in a wall
     public Handhold HeldHandhold { get; private set; }
     private readonly List<Handhold> _handholds = new();
+    public IReadOnlyList<Handhold> Handholds => _handholds;
 
     // Holds anyone may hang from, such as an arrow in a wall. Taking one out of the list drops whoever hangs from it.
     public static readonly List<Handhold> SharedHandholds = new();

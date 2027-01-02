@@ -33,7 +33,7 @@ public partial class StrategyTest : Node
         _trace = OS.GetCmdlineUserArgs().Contains("--trace");
         try
         {
-            if (arg != "2") { await Tough(); await Endings(); await TapOrHold(); await Balance(); await Pushes(); await Furniture(); await Tables(); Learns(); await Kinds(); await NoTakingBack(); }
+            if (arg != "2") { await Tough(); await Endings(); await TapOrHold(); await FocusAnswers(); await Balance(); await Pushes(); await Furniture(); await Tables(); Learns(); await Kinds(); await NoTakingBack(); }
             if (arg == "2") foreach (var type in EnemyType.All) if (only == null || only == type.Name) await Fights(type);
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
@@ -171,6 +171,53 @@ public partial class StrategyTest : Node
         foe.Combatant.Take(Blow(null, 9999f, 0f));
         Check("A pit is still the end", !foe.Combatant.IsAlive, "");
         Combatant.KneelsDown = false;
+    }
+
+    // In Focus, a blow that comes can now and then be answered on a button. As it lands, it pays
+    private async Task FocusAnswers()
+    {
+        CombatDummy last = null;
+        async Task<CombatDummy> Coming(float blowIn, float chance = 1f, bool focus = true)
+        {
+            if (last != null && IsInstanceValid(last)) { last.Combatant.BlowIn = 0f; last.QueueFree(); }
+            await Stand("Fighter");
+            var foe = last = Dummy(1.4f);
+            foe.DownTime = 30f;
+            await Frames(3);
+            ClassController.FocusQteChance = chance;
+            if (focus) Classes.BeginFocus(3f);
+            foe.Combatant.BlowIn = blowIn;
+            await Frames(3);
+            return foe;
+        }
+        async Task Press(PadSlot slot) { await Tap(PadLayout.ActionOf(slot), 3); }
+
+        var foe = await Coming(0.1f, focus: false);
+        Check("Out of Focus a blow is only a blow", Classes.FocusFoe == null, "");
+        foe = await Coming(0.1f, 0f);
+        Check("And in it, most are", Classes.FocusFoe == null && Classes.Focused > 0f, $"{Classes.Focused}");
+        foe = await Coming(0.1f);
+        Check("Now and then one can be answered", Classes.FocusFoe == foe.Combatant && Classes.FocusInTime, $"in {foe.Combatant.BlowIn}, focus {Classes.Focused}, facing {foe.Combatant.Facing.Dot((Self.Body.GlobalPosition - foe.GlobalPosition).Normalized())}");
+        await Press(PadSlot.LT);
+        Check("Parried as it lands: he reels, wide open", foe.Combatant is { Stunned: > 0.5f, Exposed: > 1f } && Self.Invulnerable > 0f && Classes.FocusFoe == null, $"{foe.Combatant.Stunned} {foe.Combatant.Exposed}");
+        foe = await Coming(0.25f);
+        float had = foe.Combatant.Health;
+        await Press(PadSlot.X);
+        Check("A riposte a little early only turns it aside", foe.Combatant.Health == had && Self.Invulnerable > 0f, $"{foe.Combatant.Health}");
+        foe = await Coming(0.1f);
+        had = foe.Combatant.Health;
+        await Press(PadSlot.X);
+        Check("On the instant it goes through him", had - foe.Combatant.Health >= 20f || !foe.Combatant.IsAlive, $"{had} -> {foe.Combatant.Health}");
+        foe = await Coming(0.1f);
+        (Self.Stamina, Self.Invulnerable) = (5f, 0f);
+        await Press(PadSlot.RB);
+        Check("A dodge on the instant gives the breath back", Self.Stamina > Self.FullStamina - 5f && Self.Invulnerable > 0f, $"{Self.Stamina}");
+        foe = await Coming(0.8f);
+        Self.Invulnerable = 0f;
+        await Press(PadSlot.RB);
+        Check("Too soon, and the chance is gone", Self.Invulnerable <= 0f && Classes.FocusFoe == null, $"{Self.Invulnerable}");
+        ClassController.FocusQteChance = 0.25f;
+        foe.Combatant.BlowIn = 0f;
     }
 
     private async Task Balance()

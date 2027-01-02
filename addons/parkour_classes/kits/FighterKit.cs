@@ -151,6 +151,7 @@ public class FighterKit : ClassKit
         Cool("focus", FocusWait);
         Self.Staggers = true;
         Host.SlowTime?.Invoke(FocusFor);
+        Host.BeginFocus(FocusFor);
         Host.Say("Focus: the next hit staggers");
     }
 

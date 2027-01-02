@@ -75,7 +75,8 @@ public partial class PadPanel : Control
                 Bar(mo + new Vector2(8f, 22f), 118f, me.Health / me.MaxHealth, new Color(0.85f, 0.35f, 0.3f), $"HP {me.Health:0}");
                 Bar(mo + new Vector2(134f, 22f), 118f, me.Stamina / me.MostStamina, new Color(0.45f, 0.75f, 0.4f), $"ST {me.Stamina:0}");
             }
-            if (IsInstanceValid(Classes.Target) && Classes.Target.IsInsideTree() && Camera != null) Marker(Classes.Target);
+            if (Camera != null && Classes.FocusFoe is { } coming && IsInstanceValid(coming) && coming.IsInsideTree()) FocusPrompt(coming);
+        if (IsInstanceValid(Classes.Target) && Classes.Target.IsInsideTree() && Camera != null) Marker(Classes.Target);
             return;
         }
         float high = _bare ? 40f : High;
@@ -108,6 +109,30 @@ public partial class PadPanel : Control
         }
         if (Camera != null) foreach (var foe in Combatant.All) if ((foe.Downed || (foe.Finishable && Classes.Fallen == foe)) && foe.Team != self.Team && foe.IsInsideTree()) EndPrompt(foe);
         if (IsInstanceValid(Classes.Target) && Classes.Target.IsInsideTree() && Camera != null) Marker(Classes.Target);
+    }
+
+    // Over whoever's blow can be answered in Focus: the three answers, and a ring that closes on each as the blow comes. Gold once it is time
+    private void FocusPrompt(Combatant foe)
+    {
+        Vector3 chest = foe.Body.GlobalPosition + Vector3.Up * 1.3f * foe.Size;
+        if (Camera.IsPositionBehind(chest)) return;
+        Vector2 at = Camera.UnprojectPosition(chest);
+        bool now = Classes.FocusInTime;
+        float ring = Mathf.Lerp(46f, EndRing, Classes.FocusClose);
+        for (int i = 0; i < ClassController.FocusAnswers.Length; i++)
+        {
+            var (slot, _, name) = ClassController.FocusAnswers[i];
+            Vector2 middle = at + new Vector2((i - 1) * 84f, -30f);
+            string key = PadOverlay.Short(PadLayout.Name(slot, UsingPad));
+            DrawCircle(middle, EndRing, new Color(0f, 0f, 0f, 0.65f));
+            DrawArc(middle, ring, 0f, Mathf.Tau, 48, now ? Hurt : new Color(1f, 1f, 1f, 0.7f), now ? 5f : 3f, true);
+            int size = key.Length < 3 ? 17 : 12;
+            foreach (var (from, text, big) in new[] { (middle + new Vector2(-60f, size * 0.36f), key, size), (middle + new Vector2(-60f, EndRing + 17f), name, 14) })
+            {
+                DrawStringOutline(_font, from, text, HorizontalAlignment.Center, 120f, big, 5, Colors.Black);
+                DrawString(_font, from, text, HorizontalAlignment.Center, 120f, big, now ? Hurt : Colors.White);
+            }
+        }
     }
 
     private const float EndSeen = 14f, EndRing = 17f;

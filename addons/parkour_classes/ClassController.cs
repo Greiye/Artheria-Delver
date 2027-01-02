@@ -259,6 +259,7 @@ public partial class ClassController : Node
         if (Kit == null) return;
         FeelLanding();
         TickFallen(dt);
+        TickFocusQte(dt);
 
         if (Kit.NonCombat) { if (InCombat) StandDown(); }
         else if (AtPeace && !InCombat) { }

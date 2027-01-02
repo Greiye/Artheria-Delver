@@ -87,7 +87,7 @@ public partial class PaperJournalTest : OpenWorldProbe
         World.Journal.Close();
         await Frames(5);
         World.Journal.Open(); Player.Reading = true;
-        Player.Motor.StartRagdoll(Vector3.Zero);
+        Player.Motor.Tumble(Vector3.Zero);
         await Frames(5);
         Check("falling over closes it", !World.Journal.IsOpen && !Player.Reading);
         Clean();

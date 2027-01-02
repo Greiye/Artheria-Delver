@@ -20,6 +20,14 @@ public partial class WorldStreamTest : OpenWorldProbe
         Check("the player stands on the ground", Player.IsOnFloor() && Mathf.Abs(Me.Y) < 0.2f, $"{Me}");
         Check("tuned: small things have an end to their sight", cells.Root(new(1, 1)).FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Any(m => m.VisibilityRangeEnd > 0f) && cells.Root(new(1, 1)).HasNode("Occluders"));
 
+        // What is small is drawn as two meshes, made of the cells as they are now
+        var old = cells.Cells.Where(c => GD.Load<Mesh>($"{OpenWorld.Folder}/joined/ground_{c.X}_{c.Y}.res").GetMeta("from").AsString() != FileAccess.GetFileAsString($"{OpenWorld.Folder}/cells/cell_{c.X}_{c.Y}.tscn").Replace("\r", "").Md5Text()).ToArray();
+        Check("the joined cells are up to date", old.Length == 0, old.Length == 0 ? "" : $"{string.Join(" ", old)}: run tools/open_world/join_cells.gd");
+        var market = cells.Root(new(1, 1));
+        Check("and stand in for their small things", market.HasNode("JoinedGround") && market.HasNode("JoinedThings") && !market.GetNode<Node3D>("Barrel_6/Mesh").Visible && market.GetNode<Node3D>("CoffeeHouse/coffee_shop").Visible);
+        int drawn = market.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Count(m => m.IsVisibleInTree());
+        Check("fewer than 30 things left to draw in the market", drawn < 30, $"{drawn}");
+
         // One border, 20 times
         Player.GoTo(World.At(96f, 0.1f, 122f), 0f, 8);
         async Task Stand(float z) { Player.GlobalPosition = World.At(93f, 0.1f, z); await Frames(2); await Until(() => cells.Cells.All(c => cells.PhaseOf(c) is CellStreamer.Phase.Here or CellStreamer.Phase.Away), 10f); await Frames(30); }

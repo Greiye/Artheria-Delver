@@ -22,6 +22,9 @@ public partial class Combatant
 {
     public Armor[] Worn { get; set; } = [];
 
+    // Steel to the elbow: a forearm held in the way stops an edge, and blows that nobody steers, as a blade does. Not a shot
+    public bool Bracers { get; set; }
+
     // The share of a blow's damage that gets through what is worn there. Over several parts it is their average
     private float ThroughArmor(BodyZone[] on) => Worn.Length == 0 ? 1f : on.Average(zone => Worn.Where(a => a.Covers(zone)).Aggregate(1f, (all, a) => all * a.Through));
 }

@@ -9,6 +9,7 @@ public partial class ParkourMotor
     [ExportGroup("Ragdoll")]
     [Export] public StringName RagdollAction { get; set; } = "ragdoll";     // hold to go limp, let go to recover; optional
     public bool RagdollInputEnabled { get; set; } = true;
+    public bool NoRagdoll { get; set; }                                     // never limp for now: what would do it ends in an ordinary fall
     [Export] public float RagdollFallSpeed { get; set; } = 12.5f;           // about an 8 m drop, at rating 8
     [Export] public float RagdollFallSpeedPerRating { get; set; } = 0.4f;
 
@@ -41,10 +42,19 @@ public partial class ParkourMotor
         RagdollHeld = held;
     }
 
+    private bool Limps => Ragdoll != null && !NoRagdoll;
+
+    // Knocked off the feet by something outside: limp, or an ordinary fall
+    public void Tumble(Vector3 spin)
+    {
+        StartRagdoll(spin);
+        if (!IsRagdolling && !IsFallen) FallOver(spin.Dot(Vector3.Up.Cross(-Body.GlobalBasis.Z)) >= 0f);
+    }
+
     // spin: radians per second in world space. The body keeps its velocity.
     public void StartRagdoll(Vector3 spin)
     {
-        if (Ragdoll == null || IsRagdolling || IsFallen || Collider == null) return;
+        if (!Limps || IsRagdolling || IsFallen || Collider == null) return;
         Vector3 velocity = Body.Velocity;
         if (IsDashing || IsLunging) velocity = Flat(velocity).LimitLength(Mathf.Max(_dashKeep, DashExitSpeed)) + Vector3.Up * velocity.Y; // the push goes with the legs
         var used = (_wallKicksUsed, _airDashesUsed, _wallRunsUsed, _lastKickNormal, _lastRunNormal);
@@ -62,7 +72,7 @@ public partial class ParkourMotor
 
     private bool CheckRagdoll(Vector3 velocity, bool onFloor)
     {
-        if (Ragdoll == null || IsRagdolling || IsFallen) return false;
+        if (!Limps || IsRagdolling || IsFallen) return false;
         bool asked = RagdollInputEnabled && InputMap.HasAction(RagdollAction) && Input.IsActionJustPressed(RagdollAction);
         bool tooFast = !onFloor && FallsTooFast(velocity) && !RopeCanSave;
         if (!asked && !tooFast) return false;

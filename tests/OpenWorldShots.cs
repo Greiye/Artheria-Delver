@@ -2,10 +2,11 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using ParkourClasses;
 using ParkourMovement;
 
 // Stills of the open-world area, and with --write-movie a clip of it. Needs a window (xvfb-run and Vulkan).
-//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|motorcycle|wagon|dealer|winch|boat|ferry|lift|town|journal|garage|coffee]
+//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|motorcycle|wagon|dealer|winch|boat|ferry|lift|town|journal|garage|coffee|edge]
 public partial class OpenWorldShots : OpenWorldProbe
 {
     private string _dir, _only;
@@ -397,6 +398,21 @@ public partial class OpenWorldShots : OpenWorldProbe
                 World.Segment = Segment.Night;
                 await Roll(4f);
                 GD.Print($"FILM {first} {Engine.GetProcessFrames()}");
+                break;
+            // Into town with the sword out and somebody after the player
+            case "edge":
+                Player.UseClass("Fighter");
+                await Put(96f, 163f, 0f, 0.1f, 60);
+                await Tap(ClassController.SwordAction);
+                await Roll(1f);
+                var after = Player.MakeFoe("Brawler", World.At(96f, 0.1f, 169f), new EnemySquad(Player.FoeTuning) { Spares = Player.OffLimits }, 0f);
+                await Until(() => after.Brain?.Fighting ?? false, 5f);
+                ulong start = Engine.GetProcessFrames();
+                void Along() => See(Me + new Vector3(-4.5f, 2.1f, -4.5f), Me + new Vector3(0f, 1f, 1.5f));
+                await Roll(3.5f, () => { Steer(new(96f, 0f, 120f), false); Along(); });
+                Loose();
+                await Roll(2.5f, Along);
+                GD.Print($"FILM {start} {Engine.GetProcessFrames()}");
                 break;
             case "town":
                 await Put(96f, 121f, 0f, 0.1f, 60);

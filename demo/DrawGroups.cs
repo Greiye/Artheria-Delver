@@ -22,6 +22,8 @@ public static class DrawGroups
     public static int Of(Node drawn)
     {
         if (drawn is GpuParticles3D or CpuParticles3D or Label3D or SpriteBase3D or Decal) return Effects;
+        if (drawn is BlobShadows) return People;
+        if (drawn.Name == "JoinedThings") return Props;        // a cell's small things, its trees and fences among them
         // Not the scene itself or what holds it: a yard is not a wall because it is called one
         var top = drawn.GetTree().Root;
         for (Node at = drawn; at != null && at != top && at.GetParent() != top && at.SceneFilePath != "res://demo/parkour_test.tscn"; at = at.GetParent())

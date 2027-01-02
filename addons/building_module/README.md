@@ -61,15 +61,20 @@ Graph rules: [../../MODULES.md](../../MODULES.md).
   `addons/building_module/textures/delta_atlas.png` if present, else the
   host demo copy at `demo/textures/delta_atlas.png`. Spec:
   `../../docs/delta-texture-style.md`.
-- `BuildingProps` / `BuildingPropDef`: the prop table mirrored from
-  BuildingModule's `core/props.js` — model file, footprint, height,
-  scale 0.5. `PropModels` flag off = placeholder boxes, same collision;
-  a missing model also falls back to a box with a warning, never a crash.
+- `BuildingProps` / `BuildingPropDef`: every furnishing of Artheria-Architect, from
+  `props/props.json`: model, footprint, real size, what of it is solid, and the post
+  or bracket it has on another surface. Files of the old web version have their
+  furniture baked into `fittings`; of those only the `prop...` rows are drawn.
+  `PropModels` off = placeholder boxes, same collision; a missing model also falls
+  back to a box with a warning, never a crash. Lamps and fires give no light yet.
+- `PropCopies`: draws equal meshes together, one MultiMesh for each in every 16 m
+  square. A copy can be hidden by itself, which is how a broken prop goes.
 
 ## Dependencies
 
 - May reference: **no other addon**, except that `BuildingMachines` loads the
-  GDScript in `addons/machines`. Godot + BCL only.
+  GDScript in `addons/machines` and `BuildingProps` its sheet of surfaces. `props.json`
+  also names models in `demo/`: without them those pieces are boxes. Godot + BCL only.
 - Forbidden: every other addon namespace and any `demo/` type. The demo's
   building yard wires zip lines and stations; the reader stays ignorant
   of parkour. Export note: add `*.json` to the export filter or building
@@ -89,5 +94,6 @@ godot --headless --fixed-fps 60 --path . res://tests/liquids_test.tscn
 
 Format changes start in the BuildingModule repo (the exporter), then the
 reader here follows in the same change window — never fork the format.
-Prop-table edits must match `core/props.js` exactly; if the two disagree,
-the sandbox wins and this table is the bug.
+The prop table is never edited by hand: `python3 tools/building_props.py
+<Artheria-Architect>` writes it and copies in the models that aren't here yet. One
+that is, in any folder, is pointed at instead.

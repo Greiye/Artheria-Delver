@@ -326,6 +326,7 @@ public partial class DuelistTest : Node
         Check("It has a foil too", its.Kind == SteeredWeapon.Foil, its.Kind.Name);
         Check("An enemy's sword doesn't hear the player's pad", its.Drawn && !its.Steering && !its.IsBusy, $"drawn {its.Drawn}, {its.State}");
         Free();
+        GD.Seed(7);      // the foe picks its sides at random: the same fight every run
         var states = new HashSet<SwordState>();
         bool steered = false;
         float least = Self.Health;

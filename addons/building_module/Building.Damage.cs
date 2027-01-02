@@ -56,7 +56,16 @@ public partial class Building
     public int Cracked => _worn.Count;
 
     private sealed record Solid(BuildingBox Box, CollisionShape3D Shape);
-    private sealed record Thing(BuildingBox Box, CollisionShape3D Shape, Node3D Model);
+    private sealed record Thing(BuildingBox Box, CollisionShape3D[] Shapes, Transform3D At, IReadOnlyList<PropPart> Parts, PropCopies.Copy[] Copies)
+    {
+        // By itself, for when it falls
+        public Node3D Model()
+        {
+            var model = new Node3D { Transform = At };
+            foreach (var part in Parts) model.AddChild(new MeshInstance3D { Mesh = part.Mesh, MaterialOverride = part.Material, Transform = part.At });
+            return model;
+        }
+    }
     private readonly record struct Block(Vector3I Key, BuildingBox Box);
 
     private const float Reach = 0.08f;      // m a blow may be off the surface
@@ -257,9 +266,9 @@ public partial class Building
             for (int i = 0; i < gone.Length; i++)
                 if (gone[i].Key is { X: Whole, Z: 1 })
                 {
-                    var (_, shape, model) = _things[gone[i].Key.Y];
-                    shape.QueueFree();
-                    if (i < hit) model.QueueFree();
+                    var thing = _things[gone[i].Key.Y];
+                    foreach (var shape in thing.Shapes) shape.QueueFree();
+                    foreach (var copy in thing.Copies) copy.Hide();
                 }
                 else if (gone[i].Key is { X: Whole, Z: 2 })
                 {
@@ -270,7 +279,7 @@ public partial class Building
             if (colors.Count > 0) Draw(Data, colors);
             if (lumps != null)
                 foreach (var lump in lumps)
-                    Drop(lump, lump.Where(part => part.Key is { X: Whole, Z: 1 }).Select(part => _things[part.Key.Y].Model).Select(model => (model, model.Transform)).ToList());
+                    Drop(lump, lump.Where(part => part.Key is { X: Whole, Z: 1 }).Select(part => _things[part.Key.Y].Model()).ToList());
             var news = new BrokenBlock[gone.Length];
             for (int i = 0; i < gone.Length; i++)
             {

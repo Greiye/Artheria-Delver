@@ -60,7 +60,7 @@ public partial class DemoPlayer
 
     private void ReadRope()
     {
-        Motor.RopeAllowed = Weapons.Current == Weapon.None && Orbs.Held == SpellOrbs.OrbKind.None && !Classes.InCombat && Classes.Self.IsAlive && Classes.Self.HeldBy == null
+        Motor.RopeAllowed = Weapons.Current == Weapon.None && !HandHolds && !Classes.InCombat && Classes.Self.IsAlive && Classes.Self.HeldBy == null
             && !Wheel.IsOpen && PropHands.Held == null && WipVelocity == null;
         (Motor.RopeEye, Motor.RopeAim) = (Camera.Camera.GlobalPosition, -Camera.Camera.GlobalBasis.Z);
         if (LineHasRight) Motor.PrimeStanceEnabled = false;

@@ -16,7 +16,7 @@ public partial class DemoPlayer
     private float _calm, _toolFor = -1f, _sinceTown = 99f;
 
     private bool Peaceful => !Bare && !Aside && !Classes.InCombat && Classes.Self.IsAlive && Classes.Self.HeldBy == null && Classes.Fallen == null && !MovesLimbs
-        && Weapons.Current == Weapon.None && Orbs.Held == SpellOrbs.OrbKind.None && PropHands.Held == null && WipVelocity == null
+        && Weapons.Current == Weapon.None && !HandHolds && PropHands.Held == null && WipVelocity == null
         && Classes.Kit is not (ParkourSports.BasketballKit or BardKit { Playing: true }) && TownArea.Holds(GlobalPosition);
 
     private void SetUpTown()
@@ -67,7 +67,7 @@ public partial class DemoPlayer
     private void PutAway()
     {
         if (Classes.InCombat) Classes.StandDown();
-        if (Orbs.Held != SpellOrbs.OrbKind.None) EquipOrb(SpellOrbs.OrbKind.None);
+        if (HandHolds) EquipOrb(SpellOrbs.OrbKind.None);
         if (Weapons.Current == Weapon.None) return;
         _last = InHand ?? _last;        // what a tap brings back outside
         Weapons.Draw(Weapon.None);

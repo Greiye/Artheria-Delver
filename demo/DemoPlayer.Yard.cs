@@ -128,6 +128,10 @@ public partial class DemoPlayer
         HearFoe(_swordsman);
     }
 
+    // Gone some time after they are dead, as the yard's own are
+    private readonly System.Collections.Generic.List<CombatDummy> _watched = new();
+    public void Watch(CombatDummy one) => _watched.Add(one);
+
     private void TickYard(float dt)
     {
         if (!YardRules) return;
@@ -135,13 +139,15 @@ public partial class DemoPlayer
         void Look(CombatDummy foe)
         {
             if (!IsInstanceValid(foe) || foe.IsQueuedForDeletion()) return;
-            if (foe.Combatant.IsAlive) { _dead.Remove(foe); return; }
+            if (foe.Combatant.IsAlive || foe.Holders.Count > 0) { _dead.Remove(foe); return; }
             float lay = _dead[foe] = _dead.GetValueOrDefault(foe) + dt;
             if (lay < DeadLie - DeadFade) return;
             if (lay < DeadLie) { Dojo.Fade(foe, (lay - DeadLie + DeadFade) / DeadFade); return; }
             _dead.Remove(foe);
             foe.QueueFree();
         }
+        foreach (var one in _watched) Look(one);
+        _watched.RemoveAll(d => !IsInstanceValid(d) || d.IsQueuedForDeletion());
         foreach (var dummy in _dummies) Look(dummy);
         if (!FoeTuning.GetUp) foreach (var foe in _foes) Look(foe);
         if (_swordsman != null) Look(_swordsman);

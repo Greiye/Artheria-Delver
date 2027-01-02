@@ -94,7 +94,7 @@ public partial class AngleFilm : Node
             case "missile":     // the orb raised and let go three times: at somebody, past them to one side, past them to the other. A version without the orb has Sonar
                 Axis(JoyAxis.TriggerLeft, 0f);
                 _p.Pocket(PackKind.Orbs.FirstOrDefault(o => o.Id == "orb_missile") ?? PackKind.Orbs[0]);     // only one: the belt has room for one
-                var equip = typeof(DemoPlayer).GetMethod("EquipOrb", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var equip = typeof(DemoPlayer).GetMethod("EquipOrb", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
                 equip.Invoke(_p, [Enum.TryParse(equip.GetParameters()[0].ParameterType, "Missile", out object kind) ? kind : SpellOrbs.OrbKind.Sonar]);
                 foreach (float aside in new[] { 0f, 1.1f, -1.1f })
                 {

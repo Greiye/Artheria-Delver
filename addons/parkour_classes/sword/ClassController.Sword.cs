@@ -28,7 +28,7 @@ public partial class ClassController
     private float _drawHeld = -1f;
     public bool SwordOut { get; private set; }                      // chosen over the class's own weapons
     public float SwordGone { get; private set; }                    // seconds
-    public bool Steering => BladeHeld || (Sword.Drawn && Sword.Steering);          // the look belongs to the blade
+    public bool Steering => BladeHeld || QuickHands || (Sword.Drawn && Sword.Steering);          // the look belongs to the blade
     public bool SwordTakes(PadSlot slot) => BladeHeld || (slot == PadSlot.RT && BladeOut) || VerbOn(slot) != null;
     private bool BladeOut => Shares && Sword.Drawn && KitHasButtons && !Kit.HandsFull;
     private static bool SteerHeld => Input.IsActionPressed(IdOf(PadSlot.LT)) || (InputMap.HasAction(SteerAction) && Input.IsActionPressed(SteerAction));
@@ -135,7 +135,7 @@ public partial class ClassController
     // Only these and the class's own, the first of them in the hand
     public void Carry(params WeaponItem[] items)
     {
-        if (OwnBlade != null && !System.Array.Exists(items, i => i.Id == OwnBlade.Id)) items = [OwnBlade, .. items];
+        if (OwnBlade != null && Lacks == null && !System.Array.Exists(items, i => i.Id == OwnBlade.Id)) items = [OwnBlade, .. items];
         if (SwordOut) { Sword.Cancel(); SwordOut = false; }
         Carried.Clear();
         Carried.AddRange(items);
@@ -151,7 +151,7 @@ public partial class ClassController
         if (_drawHeld < 0f) return;
         if (Input.IsActionPressed(action))
         {
-            Choosing = (_drawHeld += dt) >= HoldToChoose && (Carried.Count > 1 || OfferMore) && Able && SwordGone <= 0f;
+            Choosing = (_drawHeld += dt) >= HoldToChoose && (Carried.Count > 0 || OfferMore) && Able && SwordGone <= 0f;
             return;
         }
         if (!Choosing && !AtPeace) ToggleSword();
@@ -168,7 +168,7 @@ public partial class ClassController
     private void TickSword(float dt)
     {
         if (Kit.Fences && Pad != null) Wear();
-        if (SwordGone > 0f && !Self.MissesWeapon && (SwordGone = Mathf.Max(0f, SwordGone - dt)) <= 0f && (Kit.Fences || Sword.Kind.Tied) && InCombat) SwordOut = true;
+        if (SwordGone > 0f && !Self.MissesWeapon && (SwordGone = Mathf.Max(0f, SwordGone - dt)) <= 0f && (Kit.Fences || Sword.Kind.Tied) && InCombat && Lacks == null) SwordOut = true;
         ReadDraw(dt);
         // A broken sword arm, or crawling, puts it away
         if (SwordOut && (Self.Limp(BodyZone.RightArm) || Self.Crawling || (Self.HasSmall && Self.Parts.Gone(Small.RightHand))))
@@ -240,7 +240,8 @@ public partial class ClassController
     private float SwordPace => !Sword.Drawn ? 1f : Sword.Other != null ? 0.15f : Sword.IsBusy ? CombatControls.RootScale : Sword.Steering ? 0.35f : 1f;
 
     // What the sword has a button for, or null when it hasn't
-    public string SwordLabel(PadSlot slot) => slot == PadSlot.LB && BladeHeld && Items is { HasAny: true } ? Throwing ? "Let go: throw" : $"Hold: throw a {Items.Now.Name.ToLower()}" : FeetTake && slot == PadSlot.RB ? StickPush < StillBelow ? HopText : FightingLayout.StepText : BladeHeld && !Sword.Drawn ? slot == PadSlot.LT ? null : slot == PadSlot.RT || (OnKeys && slot == PadSlot.X) ? LimbStrike(LimbSpot) + (LimbSpot.Length() > 0.35f ? ". Hold: power" : "") : ""
+    public string SwordLabel(PadSlot slot) => slot == PadSlot.LB && BladeHeld && Items is { HasAny: true } ? Throwing ? "Let go: throw" : $"Hold: throw a {Items.Now.Name.ToLower()}" : FeetTake && slot == PadSlot.RB ? StickPush < StillBelow ? HopText : InCombat ? FightingLayout.StepText : "" : BladeHeld && !Sword.Drawn ? slot == PadSlot.LT ? null : slot == PadSlot.RT || (OnKeys && slot == PadSlot.X) ? LimbStrike(LimbSpot) + (LimbSpot.Length() > 0.35f ? ". Hold: power" : "") : ""
+        : QuickHands && (slot == PadSlot.RT || (OnKeys && slot == PadSlot.X)) ? LimbStrike(LimbSpot)
         : FistsReady && slot == PadSlot.LT ? Bare.Path is KickPath ? "Hold: steer your kicks" : "Hold: steer your fists" : BladeHeld && (slot == PadSlot.RT || (OnKeys && slot == PadSlot.X)) ? Sword.Steer.Length() > 0.35f ? "Swing. Hold: power swing" : "Thrust"
         : BladeOut && slot == PadSlot.RT ? Bound != null ? SwordLabel(PadSlot.X) : "" : BladeHeld && slot != PadSlot.LT ? "" : VerbOn(slot) switch
     {

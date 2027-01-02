@@ -9,6 +9,7 @@ public partial class JeepModel : WagonModel
 {
     public const string Source = "res://addons/steam_jeep/models/jeep.glb";
     private const float Throw = 0.08f, Rod = 0.26f, SpringLong = 0.56f, ValveThrow = 0.035f;
+    private static readonly Material Nine = GD.Load<Material>("res://addons/pixel_style/nine_model.tres");      // the pixel look with rims, measured by tools/nine_slice.mjs
     private static readonly string[] Ends = { "fl", "fr", "rl", "rr" };
 
     public override Openings Vents => new(new(0.32f, 2.82f, 1.5f), new(-0.08f, 2.42f, 1.36f), new(-0.36f, 2.42f, 1.3f), new(-0.1f, 2.1f, 1.2f));
@@ -49,7 +50,12 @@ public partial class JeepModel : WagonModel
     {
         if (Parts.Count > 0) return;
         var made = GD.Load<PackedScene>(Source).Instantiate();
-        foreach (var node in made.FindChildren("*", "MeshInstance3D", true, false)) _made[node.Name] = (((MeshInstance3D)node).Mesh, ((MeshInstance3D)node).Position);
+        foreach (var node in made.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            var shape = (MeshInstance3D)node;
+            shape.Mesh.SurfaceSetMaterial(0, Nine);
+            _made[node.Name] = (shape.Mesh, shape.Position);
+        }
         made.Free();
         foreach (string whole in new[] { "body", "frame", "hood", "boiler", "smokebox", "chimney", "safety", "firebox", "fire", "engine", "chain", "tank", "bunker", "lights", "lamp" }) Put(whole);
         for (int i = 0; i < 4; i++)

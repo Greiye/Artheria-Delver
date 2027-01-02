@@ -52,7 +52,7 @@ public partial class Combatant
     }
 
     // The same for HandSway.Grip: shakes, but short of the hands slipping
-    public float Trembles => IsAlive && Frozen <= 0f ? 1f - 0.72f * Shaking : 1f;
+    public float Trembles => IsAlive && Frozen <= 0f ? (1f - 0.72f * Shaking) * (Dazed > 0f ? DazedGrip : 1f) : 1f;
 
     public void Frighten(float much, float most = 1f)
     {

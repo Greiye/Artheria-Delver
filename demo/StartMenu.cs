@@ -21,21 +21,40 @@ public partial class StartMenu : Control
         Part(2, "Climb the temple ruins, find the way in and take the artifact."),
         Part(3, "Under the temple: broken causeways, something hunting you, and the guardian."),
         Part(4, "The gold is yours. The way up is coming down."),
-        new("tutorial", "Tutorial", "Eight short lessons: moving, the three modes, climbing, fighting and weapons.", Map, map => { Crafted(map); map.AddChild(new Tutorial { Name = "Tutorial", Player = map.GetNode<DemoPlayer>("Player") }); }),
-        new("arena", "Class arena", "Pick one of the classes, then fight as it. The sword yard and the practice posts are beside it.", Map, map => { Crafted(map); GoTo(map, "Class arena"); map.GetNode<DemoPlayer>("Player").UseClass(ArenaClass); map.GetNode<DemoPlayer>("Player").TakeFirstWeapon(); }),
+        new(Training, "Training Grounds", "Everything to practise in one place. You start as the Default Fighter with empty hands: weapons are on the racks, and enemies come when you call them. The pause menu's map goes to every area.", Map, map =>
+        {
+            Crafted(map);
+            var player = map.GetNode<DemoPlayer>("Player");
+            player.UseClass(DemoPlayer.FirstClass);
+            GoTo(map, TestStations.All[0].Title);
+            player.Task = "Take a weapon from the racks on your left, and press the red buttons to call enemies. The pause menu's map goes everywhere else.";
+        }),
+        new("random", RandomCourse.Title, "Every obstacle once, in a new order each time, run as the Parkour class.", Map, map => { Crafted(map); map.GetNode<RandomCourse>("RandomCourse").Go(GD.Randi() % 10000); }),
+        new("open-world", "Open World Test", "Work in progress: a town, a river and a cliff without a loading screen. A horse, a rowboat, a ferry, tents to camp in and a paper journal to draw in.", Map, map => { Crafted(map); OpenWorld.Open(map.GetNode<DemoPlayer>("Player")); }),
+        new("sunken-temple", SunkenTemple.Title, "Work in progress: swim and dive through a flooded temple. A mermaid shows the way, others live in the hall, and one stretch belongs to a shark.", Map, map => { Crafted(map); SunkenTemple.Open(map.GetNode<DemoPlayer>("Player")); }),
+        new("crafting", "Weapon crafting", "Whittle, knap and bind your own knife, club or hammer, then fight with it.", Bench),
+    ];
+
+    // Straight to one area of the training grounds, for "--module=" and for the other screens that lead there. Not in the menu: the map in the pause menu has them all
+    public const string Training = "training";
+    public static readonly Module[] Doors =
+    [
+        new("arena", "Class arena", "Pick one of the classes, then fight as it. The sword yard and the practice posts are beside it.", Map, map => { Crafted(map); GoTo(map, "Class arena"); map.GetNode<DemoPlayer>("Player").UseClass(ArenaClass); }),
         Place("parkour", "Parkour course", "Run, vault, wall-run and flip through the test course. The pause menu has every station.", "Walk, run, sprint"),
-        Place("climbing", "Climbing wall", "Move one hand or foot at a time up the wall.", "Limb climbing", player => player.Motor.LimbClimbing = true),
-        Place("climbs", "Landmark climbs", "Nine climbs, from an old tree to Stephansdom, with checkpoints and medal times.", "Limb climbing", player => ClimbPicker.Open(player)),
+        Place("climbing", "Climbing wall", "Move one hand or foot at a time up the wall.", "Limb climbing"),
+        Place("climbs", "Landmark climbs", "Nine climbs, from an old tree to Stephansdom, with checkpoints and medal times.", "Landmark climbs"),
         Place("weapons", "Weapons range", "Pistol, knives, hammer, and whatever you made at the crafting bench.", "Knife", TakeUp),
-        new("random", "Random course", "Every obstacle once, in a new order each time.", Map, map => { Crafted(map); map.GetNode<RandomCourse>("RandomCourse").Go(GD.Randi() % 10000); }),
         Place("buildings", "Building yard", "Parkour through buildings from the BuildingModule. Drop a .building.json on the window to load your own.", "Building yard:"),
         Place("rope", "Rope course", "Work in progress: swing between buildings on the Grapple Line, get pulled up to ledges, climb plain walls with the Climbing Gloves.", "Rope course: swing"),
-        new("open-world", "Open World Test", "Work in progress: a town, a river and a cliff without a loading screen. A horse, a rowboat, a ferry, tents to camp in and a paper journal to draw in.", Map, map => { Crafted(map); OpenWorld.Open(map.GetNode<DemoPlayer>("Player")); }),
-        new("sunken-temple", "Sunken Temple", "Work in progress: swim and dive through a flooded temple. A mermaid shows the way, others live in the hall, and one stretch belongs to a shark.", Map, map => { Crafted(map); SunkenTemple.Open(map.GetNode<DemoPlayer>("Player")); }),
-        new("speakers", "Speakers' ring", "Work in progress: six peoples, six languages. Talk to them, and choose how many of their words you know.", Map, map => { Crafted(map); SpeakersRing.Open(map.GetNode<DemoPlayer>("Player")); }),
-        new("crafting", "Weapon crafting", "Whittle, knap and bind your own knife, club or hammer, then fight with it.", Bench),
-        new("skilltree", "Skill tree", "Every class's skills and every parkour move on one wheel to zoom in and out of. Try out what to learn first.", "res://demo/skilltree/skill_tree.tscn"),
+        Place("speakers", "Speakers' ring", "Seven peoples, seven languages. Talk to them, and choose how many of their words you know.", "Speakers' ring"),
     ];
+
+    // One for everybody's moves, parkour, climbing and weapons, and one for each class that fights
+    public static readonly Module[] Lessons = [.. Tutorial.All.Select(c => new Module("tutorial-" + c.Id, c.Title, c.Blurb, Map, map =>
+    {
+        Crafted(map);
+        map.AddChild(new Tutorial { Name = "Tutorial", Player = map.GetNode<DemoPlayer>("Player"), Teaches = c.Id });
+    }))];
 
     public static WeaponFamiliarity Practice { get; private set; }     // kept from one module to the next. Null when a scene is run by itself
     public static string ArenaClass = "Fighter";
@@ -52,10 +71,9 @@ public partial class StartMenu : Control
         if (part > 1) DelveIntro.Equip(player, DelveIntro.WareNamed(Ware));
         Chapter1.Open(player, part);
     });
-    // What is trained in the hall is one entry, with a page of its own
-    private const string HallPage = "Training hall";
-    private static readonly string[] InHall = ["parkour", "climbing", "weapons", "random", "buildings", "rope"];
-    public static string PageFor(Module module) => InCampaign(module) ? "Chapter 1" : Array.IndexOf(InHall, module.Id) >= 0 ? HallPage : "Works In Progress";
+    public static string PageFor(Module module) => InCampaign(module) ? "Chapter 1" : !module.Id.StartsWith("tutorial-") ? "Works In Progress"
+        : Tutorial.ClassCourses.FirstOrDefault(t => t.Classes.Any(c => "tutorial-" + c.Id == module.Id)).Type is { } type ? LessonsPage + ": " + type : LessonsPage;
+    public const string LessonsPage = "Tutorials";
     private static bool InCampaign(Module module) => module.Id.StartsWith("chapter1");
 
     // A module only starts when the systems it stands on are on in this run.
@@ -63,8 +81,7 @@ public partial class StartMenu : Control
     {
         ["chapter1-part1"] = ["chapter1"], ["chapter1-part2"] = ["chapter1"],
         ["chapter1-part3"] = ["chapter1"], ["chapter1-part4"] = ["chapter1"],
-        ["arena"] = ["classes"],
-        ["weapons"] = ["weapons"], ["crafting"] = ["crafting"], ["buildings"] = ["building"], ["speakers"] = ["languages", "dialogue"],
+        ["crafting"] = ["crafting"],
     };
 
     private static bool _started;
@@ -74,7 +91,6 @@ public partial class StartMenu : Control
     private VBoxContainer _list;
     private PanelContainer _changesPanel;
     private SystemsScreen _systems;
-    private ClassSelectScreen _classSelect;
     private Module _pendingModule;
     private Button _systemsButton;
     private readonly Dictionary<string, VBoxContainer> _pages = new();
@@ -101,7 +117,8 @@ public partial class StartMenu : Control
         InHand = null;
     }
 
-    public static void Go(SceneTree tree, string id) => Go(tree, Modules.First(m => m.Id == id));
+    public static void Go(SceneTree tree, string id) => Go(tree, Found(id));
+    private static Module Found(string id) => Array.Find([.. Modules, .. Doors, .. Lessons], m => m.Id == Known(id));
 
     public static void Go(SceneTree tree, Module module)
     {
@@ -138,13 +155,12 @@ public partial class StartMenu : Control
             // The map loads the building itself
             if (arg.StartsWith("--building=")) { var tree = GetTree(); Callable.From(() => Enter(tree, Map)).CallDeferred(); return; }
             if (arg == "--systems") { Callable.From(() => _systems.Open()).CallDeferred(); return; }
-            if (arg == "--class-select") { Callable.From(() => _classSelect.Open(ArenaClass)).CallDeferred(); return; }
-            if (arg.StartsWith("--module=") && Array.Find(Modules, m => m.Id == Known(arg["--module=".Length..])) is { } asked) { var tree = GetTree(); Callable.From(() => Go(tree, asked)).CallDeferred(); return; }
+            if (arg.StartsWith("--module=") && Found(arg["--module=".Length..]) is { } asked) { var tree = GetTree(); Callable.From(() => Go(tree, asked)).CallDeferred(); return; }
         }
     }
 
     // What the chapter was called before it had parts
-    private static string Known(string id) => id is "chapter1" or "chapter1-delve" ? "chapter1-part1" : id;
+    private static string Known(string id) => id is "chapter1" or "chapter1-delve" ? "chapter1-part1" : id == "tutorial" ? "tutorial-moving" : id;
 
     private void Lay()
     {
@@ -163,21 +179,34 @@ public partial class StartMenu : Control
 
         margin.AddChild(_list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(330f, 0f) });
         _list.AddThemeConstantOverride("separation", 4);
-        var title = new Label { Text = "Artheria" };
-        title.AddThemeFontSizeOverride("font_size", 34);
-        _list.AddChild(title);
+        foreach (string file in new[] { "res://demo/menu/symbol.svg", "res://demo/menu/symbol.png" })
+            if (ResourceLoader.Exists(file)) { _list.AddChild(new TextureRect { Name = "Symbol", Texture = GD.Load<Texture2D>(file), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspect, CustomMinimumSize = new Vector2(0f, 72f) }); break; }
+        foreach (var (words, size) in new[] { ("Artheria", 40), ("Project Delver", 22) })
+        {
+            var title = new Label { Text = words };
+            title.AddThemeFontSizeOverride("font_size", size);
+            _list.AddChild(title);
+        }
         _list.AddChild(_heading = new Label { Name = "Heading", Modulate = new Color(1f, 1f, 1f, 0.65f) });
         _list.AddChild(new Control { CustomMinimumSize = new Vector2(0f, 10f) });
 
         Leads("Main menu", "Campaign", "Campaign", "Project Delver, from the first night on.", "Campaign");
-        Leads("Main menu", "Works In Progress", "WorksInProgress", "Everything still being built: the tutorial, courses, arenas, benches and tests.", "Works In Progress");
-        Leads("Campaign", "Chapter 1", "Chapter1", "Project Delve: one job, one temple, and something under it that hums.", "Chapter 1");
+        Leads("Main menu", "Works In Progress", "WorksInProgress", "Everything still being built: the training grounds, lessons, courses, benches and tests.", "Works In Progress");
+        Leads("Campaign", "Chapter 1", "Chapter1", "Project Delver: one job, one temple, and something under it that hums.", "Chapter 1");
         foreach (var module in Modules)
         {
             var button = Entry(module.Title, module.Blurb, module.Id);
             button.Pressed += () => Pick(module);
-            if (module.Id == InHall[0]) Leads("Works In Progress", HallPage, "TrainingHall", "Parkour, climbing, rope, weapons and buildings, each from its own start.", HallPage);
             PageOf(PageFor(module)).AddChild(button);
+            if (module.Id == Training) Leads("Works In Progress", LessonsPage, "Tutorials", "Short lessons: moving, parkour, climbing, weapons, and one for each class.", LessonsPage);
+        }
+        foreach (var lesson in Lessons)
+        {
+            string page = PageFor(lesson);
+            if (!_pages.ContainsKey(page) && page != LessonsPage) Leads(LessonsPage, page[(LessonsPage.Length + 2)..], page.Replace(": ", "-").Replace(" ", ""), "A lesson for each class of these.", page);
+            var button = Entry(lesson.Title, lesson.Blurb, lesson.Id);
+            button.Pressed += () => Pick(lesson);
+            PageOf(page).AddChild(button);
         }
         foreach (var ware in DelveIntro.Wares)
         {
@@ -229,10 +258,6 @@ public partial class StartMenu : Control
         _systems = new SystemsScreen();
         _systems.Closed = () => _systemsButton.GrabFocus();
         AddChild(_systems);
-        _classSelect = new ClassSelectScreen { Name = "ClassSelect", Visible = false };
-        _classSelect.Chosen = kit => { ArenaClass = kit; Pick(_pendingModule, chosen: true); };
-        _classSelect.WentBack = () => { _pendingModule = null; ((Button)FindChild("arena", true, false)).GrabFocus(); };
-        AddChild(_classSelect);
         Show("Main menu");
         var diff = SystemRegistry.ProfileDiff();
         if (diff.Count > 0)
@@ -246,7 +271,7 @@ public partial class StartMenu : Control
     private VBoxContainer PageOf(string name)
     {
         if (_pages.TryGetValue(name, out var page)) return page;
-        page = new VBoxContainer { Name = name.Replace(" ", "") + "Page", Visible = false };
+        page = new VBoxContainer { Name = name.Replace(" ", "").Replace(":", "") + "Page", Visible = false };
         page.AddThemeConstantOverride("separation", 4);
         _list.AddChild(page);
         return _pages[name] = page;
@@ -346,11 +371,24 @@ public partial class StartMenu : Control
             HideChanges();
             GetViewport().SetInputAsHandled();
         }
-        else if (_way.Count > 0 && !_leaving && !_classSelect.Visible && !_systems.Visible && e.IsActionPressed("ui_cancel"))
+        else if (_way.Count > 0 && !_leaving && !_systems.Visible && e.IsActionPressed("ui_cancel"))
         {
             Back();
             GetViewport().SetInputAsHandled();
         }
+    }
+
+    // Where the pictures are taken: the place, who stands there and the camera. tests/menu_shots.tscn takes them again
+    public static Godot.Collections.Dictionary Views => _views ??= Json.ParseString(FileAccess.GetFileAsString("res://demo/menu/views.json")).AsGodotDictionary()["views"].AsGodotDictionary();
+    private static Godot.Collections.Dictionary _views;
+
+    // An entry's own, one it shares, or for a class's lesson the one of its kind
+    public static string PictureOf(string entry)
+    {
+        foreach (var (key, view) in Views) if (view.AsGodotDictionary().TryGetValue("also", out var also) && also.AsStringArray().Contains(entry)) entry = key.AsString();
+        if (!Views.ContainsKey(entry) && Array.Find(Lessons, l => l.Id == entry) is { } lesson) entry = PageFor(lesson);
+        string path = $"res://demo/menu/{entry.Replace(": ", "-").Replace(" ", "")}.jpg";
+        return ResourceLoader.Exists(path) ? path : null;
     }
 
     private Button Entry(string text, string blurb, string picture)
@@ -364,8 +402,7 @@ public partial class StartMenu : Control
         button.FocusEntered += () =>
         {
             if (_blurb != null) _blurb.Text = blurb;
-            string path = $"res://demo/menu/{picture}.jpg";
-            if (ResourceLoader.Exists(path)) _view.Texture = GD.Load<Texture2D>(path);
+            if (PictureOf(picture) is { } path) _view.Texture = GD.Load<Texture2D>(path);
         };
         button.GuiInput += e => { if (e is InputEventMouseMotion && !button.HasFocus()) button.GrabFocus(); };      // one entry lit at a time, whatever is used
         return button;
@@ -381,12 +418,6 @@ public partial class StartMenu : Control
             _blurb.Text = $"{module.Title} needs the {SystemCards.Of(missing).Name} system, which is off. "
                 + "Turn it on in Systems, then restart the game.";
             SystemRegistry.Log(missing, $"{module.Id} not started: system is off");
-            return;
-        }
-        if (!chosen && module.Id == "arena")
-        {
-            _pendingModule = module;
-            _classSelect.Open(ArenaClass);
             return;
         }
         if (!chosen && InCampaign(module) && module != Modules[0])

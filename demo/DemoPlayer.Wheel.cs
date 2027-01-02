@@ -22,12 +22,13 @@ public partial class DemoPlayer
     private void ReadWheel(float dt)
     {
         _lbTapped = false;
-        Weapons.HostStepsThrough = Classes.Kit == null;
-        if (Classes.Kit != null || !InputMap.HasAction(Weapons.NextAction)) { if (!_steeredWheel) Wheel.Close(); _wheelHeld = -1f; return; }
+        MoveList.Belt = Classes.HasBelt ? (string)ClassController.BeltAction : "";
+        Weapons.HostStepsThrough = Classes.Kit == null || Classes.HasBelt;
+        if ((Classes.Kit != null && !Classes.HasBelt) || !InputMap.HasAction(Weapons.NextAction)) { if (!_steeredWheel) Wheel.Close(); _wheelHeld = -1f; return; }
         StringName shoulder = ButtonMap.Id("grapple_throw");
         if (_wheelHeld < 0f)
         {
-            _wheelByShoulder = !InTown && Input.IsActionJustPressed(shoulder);
+            _wheelByShoulder = !InTown && !Classes.HasBelt && Input.IsActionJustPressed(shoulder);
             if (_wheelByShoulder || Input.IsActionJustPressed(Weapons.NextAction)) _wheelHeld = 0f;
             if (_wheelHeld < 0f) return;
         }

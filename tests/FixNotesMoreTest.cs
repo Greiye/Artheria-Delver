@@ -35,7 +35,6 @@ public partial class FixNotesMoreTest : Node
             await Assist();
             await WallRuns();
             await Map();
-            await Lessons();
         }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
@@ -192,58 +191,6 @@ public partial class FixNotesMoreTest : Node
         menu.Map.Chosen(menu.Map.Picked);
         await Frames(3);
         Check("Picking one goes there", !menu.Visible && _player.GlobalPosition.DistanceTo(TestStations.All[pole].Position) < 1f, $"{_player.GlobalPosition}");
-    }
-
-    private async Task Lessons()
-    {
-        _player.FoesOn = false;
-        ClassController.SharedControls = true;      // the lessons teach the game's buttons
-        var tutorial = new Tutorial { Player = _player };
-        _scene.AddChild(tutorial);
-        await Frames(10);
-        async Task<bool> Next(int from) => await Until(() => tutorial.Step > from || !IsInstanceValid(tutorial), 150);
-        string stuck = "";
-        async Task Lesson(int n, Func<Task> act)
-        {
-            if (tutorial.Step != n) { stuck += $"at {tutorial.Step}, not {n}; "; return; }
-            await Frames(20);
-            if (tutorial.Text == "Good") stuck += $"{n} passes by itself; ";
-            await act();
-            if (!await Next(n)) stuck += $"{n}: {tutorial.Text}; ";
-        }
-        await Lesson(0, async () => { Input.ActionPress("forward"); await Frames(70); Input.ActionRelease("forward"); await Turned(60); });
-        await Lesson(1, async () => { Motor.AutoVault = true; Input.ActionPress("forward"); await Frames(120); Input.ActionRelease("forward"); Motor.AutoVault = false; });
-        await Lesson(2, async () => { await Tap("freerun", 5); await Tap("freerun", 5); });
-        await Lesson(3, async () => { await Tap("jump", 60); });
-        await Lesson(4, async () =>
-        {
-            Input.ActionPress("forward"); await Frames(20); await Tap("jump", 120); Input.ActionRelease("forward");
-            _player.GlobalPosition = Open + Vector3.Back * 6f; await Frames(20);
-            Input.ActionPress("forward"); Input.ActionPress("sprint"); await Frames(50); await Tap("slide", 20); Input.ActionRelease("forward"); Input.ActionRelease("sprint");
-        });
-        var foe = Dummy(Vector3.Zero);
-        await Lesson(5, async () =>
-        {
-            foe.GlobalPosition = _player.GlobalPosition - _player.GlobalBasis.Z * 3f;
-            await Tap("shared_lock", 10);
-            await Tap("class_rb", 60);
-            Input.ActionPress("left"); await Frames(3); await Tap("class_rb", 30); Input.ActionRelease("left");
-        });
-        await Lesson(6, async () =>
-        {
-            if (!Classes.InCombat) await Tap("shared_lock", 10);
-            Input.ActionPress("sword_steer"); await Frames(20);
-            await Tap("sword_strike", 70);
-            Input.ActionPress("look_right"); await Frames(20);
-            await Tap("sword_strike", 70);
-            Input.ActionPress("sword_strike"); await Frames(30); Input.ActionRelease("sword_strike"); await Frames(60);
-            Input.ActionRelease("look_right"); Input.ActionRelease("sword_steer");
-        });
-        await Lesson(7, async () => { Weapons.Draw(Weapon.Pistol); await Frames(20); await Tap("attack", 30); await Tap("reload", 10); });
-        Check("Each lesson waits, and doing it brings the next", stuck == "", stuck == "" ? $"{tutorial.Count} lessons" : stuck);
-        await Until(() => !IsInstanceValid(tutorial), 400);
-        Check("And then it is gone", !IsInstanceValid(tutorial), "");
-        ClassController.SharedControls = false;
     }
 
     private CombatDummy Dummy(Vector3 at)

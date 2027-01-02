@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Godot;
+using ParkourClasses;
 
 // KORI's two outfits, their colors, the dog, and the closet that changes them
 public partial class ClosetTest : Node
@@ -17,7 +18,7 @@ public partial class ClosetTest : Node
     private MeshInstance3D Kori => (MeshInstance3D)_player.Visual.FindChild("KORI", true, false);
     private bool CoatSwings => ((SpringBoneSimulator3D)_player.Visual.FindChild("CoatSprings", true, false)).Active;
     private static int Triangles(Mesh mesh) => mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Index].AsInt32Array().Length / 3;
-    private Color Dye(int x, int y) => ((StandardMaterial3D)Kori.GetSurfaceOverrideMaterial(0)).DetailAlbedo.GetImage().GetPixel(x / 2, y / 2);
+    private Color Dye(int x, int y) => BodyLook.Under(Kori).DetailAlbedo.GetImage().GetPixel(x / 2, y / 2);
     private static bool Same(Color a, Color b) => Mathf.Abs(a.R - b.R) + Mathf.Abs(a.G - b.G) + Mathf.Abs(a.B - b.B) < 0.03f;
     private static readonly Vector2I Chest = new(806, 90), Thigh = new(780, 260), Wrist = new(660, 168);
 
@@ -54,7 +55,7 @@ public partial class ClosetTest : Node
             Bone(skin, i) >= 0 && Bone(skin, i) == Bone(old, i) && skin.GetBindPose(i).Origin.DistanceTo(old.GetBindPose(i).Origin) < 0.001f), $"{skin.GetBindCount()} binds");
         Check("The lab coat is the old model, and swings", Kori.Mesh != fitted && Triangles(Kori.Mesh) == 977 && CoatSwings, $"{Triangles(Kori.Mesh)}");
         _player.UseClass("None");
-        Check("Undyed without a class", Kori.GetSurfaceOverrideMaterial(0) == null);
+        Check("Undyed without a class", BodyLook.Under(Kori) == null);
 
         // At the wardrobe, with the button
         _player.GlobalPosition = Closet.Spot + new Vector3(1.15f, 0.1f, 0.95f);
@@ -70,7 +71,9 @@ public partial class ClosetTest : Node
         Pick(closet.Clothes, 0);
         Pick(closet.Tops, 4);
         Pick(closet.Leggings, 2);
-        Check("What is picked is put on", Kori.Mesh == fitted && Same(Dye(Chest.X, Chest.Y), Outfits.Tops[4].Color) && Same(Dye(Thigh.X, Thigh.Y), Outfits.Leggings[2].Color));
+        Check("What is picked is put on", Triangles(Kori.Mesh) == Triangles(fitted) && Same(Dye(Chest.X, Chest.Y), Outfits.Tops[4].Color) && Same(Dye(Thigh.X, Thigh.Y), Outfits.Leggings[2].Color));
+        _player.Classes.Self.Take(new HitInfo { Damage = 5f, Direction = Vector3.Back, NeverKills = true });      // before the marks have seen the new clothes
+        Check("A hit right then marks them", _player.FindChildren("*", "", true, false).OfType<WoundMarks>().First().On(BodyZone.Torso).Blows > 0f);
         _player.UseClass("Fighter");
         Check("A picked color stays over the class's", Same(Dye(Chest.X, Chest.Y), Outfits.Tops[4].Color));
         Pick(closet.Body, 1);

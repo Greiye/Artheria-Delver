@@ -39,6 +39,10 @@ public partial class HandIK : SkeletonModifier3D
     public Vector3 LeftWas { get; private set; }
     public Vector3 RightWas { get; private set; }
 
+    // And where they were put, world space
+    public Vector3 LeftAt { get; private set; }
+    public Vector3 RightAt { get; private set; }
+
     // How far each hand or foot was left from its target at full stretch, world space
     public Vector3 LeftShort { get; private set; }
     public Vector3 RightShort { get; private set; }
@@ -81,6 +85,8 @@ public partial class HandIK : SkeletonModifier3D
         }
         LeftShort = Solve(_left, Left);
         RightShort = Solve(_right, Right);
+        if (_left[2] >= 0) LeftAt = GetSkeleton().GlobalTransform * GetSkeleton().GetBoneGlobalPose(_left[2]).Origin;
+        if (_right[2] >= 0) RightAt = GetSkeleton().GlobalTransform * GetSkeleton().GetBoneGlobalPose(_right[2]).Origin;
     }
 
     private Vector3 Solve(int[] bones, Hand hand)

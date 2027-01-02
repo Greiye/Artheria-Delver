@@ -3,7 +3,7 @@ using ParkourMovement;
 
 namespace ParkourClasses;
 
-// The two ends of the player's face buttons in a fight. The bottom one gets low. The top one keeps to the class's move, but at a run
+// The two ends of the player's face buttons in a fight. The bottom one gets low, except on the shared controls, where RB does. The top one keeps to the class's move, but at a run
 // it is a leaping attack for those who have one: never a jump by itself, and a miss costs balance.
 public partial class ClassController
 {
@@ -14,7 +14,7 @@ public partial class ClassController
     private float _leapLeft;
 
     // The bottom button has no move of the class's own
-    public bool Ducks => Kit != null && (Fighting ? !Kit.TakesOver(PadSlot.A) : Kit.ActionOn(PadSlot.A) == null || IsLocked(PadSlot.A) || (Kit is MixKit && Kit.TextFor(PadSlot.A) == ""));
+    public bool Ducks => Kit != null && !Shares && (Fighting ? !Kit.TakesOver(PadSlot.A) : Kit.ActionOn(PadSlot.A) == null || IsLocked(PadSlot.A) || (Kit is MixKit && Kit.TextFor(PadSlot.A) == ""));
     public bool CanLeap => Pad == null && Kit?.LeapSlot != null && KitHasButtons && !BladeHeld && !Shut(Kit, PadSlot.Y) && Running && Self.Body.IsOnFloor() && CanAct;
 
     // The host asks once a frame, and takes off when it is so

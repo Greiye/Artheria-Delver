@@ -13,6 +13,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# A new push to a pull request stops the run of the old one. Every other run has a group of its own, so main always finishes
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 env:
   GODOT_VERSION: 4.8-stable
   GODOT_ZIP: Godot_v4.8-stable_mono_linux_x86_64.zip
@@ -108,6 +113,7 @@ jobs:
           - familiarity_play_test
           - familiarity_test
           - feel_test
+          - feet_test
           - fix_notes_more_test
           - fix_notes_test
           - game_mode_test
@@ -175,12 +181,14 @@ jobs:
           - town_layout_test
           - town_life_test
           - training_test
+          - tutorial_test
           - trial_test
           - tutorial_parts_test
           - wall_grab_test
           - weapon_drop_test
           - wip_professions_test
           - world_stream_test
+          - yard_test
     steps:
       - uses: actions/checkout@v4
         with:

@@ -27,7 +27,7 @@ public partial class CaptureTool : CanvasLayer
     private const string SettingsPath = "user://capture_tool.cfg";
 
     [Export] public Key PhotoKey { get; set; } = Key.P;
-    [Export] public Key RecordKey { get; set; } = Key.V;
+    [Export] public Key RecordKey { get; set; } = Key.F9;
     [Export] public Key HideKey { get; set; } = Key.H;
     [Export] public Key MarkKey { get; set; } = Key.M;
     [Export] public Key BundleKey { get; set; } = Key.F10;

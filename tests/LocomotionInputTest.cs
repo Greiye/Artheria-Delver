@@ -53,8 +53,8 @@ public partial class LocomotionInputTest : Node
         Check("RT prime no longer doubles as sprint",
             HasAxis("prime_stance", JoyAxis.TriggerRight) && !HasAxis("sprint_toggle", JoyAxis.TriggerRight)
             && HasButton("sprint_toggle", JoyButton.LeftStick));
-        Check("Freerun keeps D-pad up, and D-pad down is the camera menu's",
-            HasButton("freerun", JoyButton.DpadUp) && !HasButton("freerun", JoyButton.B)
+        Check("Freerun is D-pad right, up is the health kit, and D-pad down is the camera menu's",
+            HasButton("freerun", JoyButton.DpadRight) && !HasButton("freerun", JoyButton.B)
             && !HasButton("camera_mod", JoyButton.DpadDown));
         Check("D-pad left ragdolls; slow motion stays on keyboard X",
             HasButton("ragdoll", JoyButton.DpadLeft) && !HasButton("ragdoll", JoyButton.LeftShoulder)

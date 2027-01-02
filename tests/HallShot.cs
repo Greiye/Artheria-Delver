@@ -5,6 +5,7 @@ using Godot;
 // A picture of the hall from anywhere, of any version of it: -- out=/tmp/a.png from=-9,2.1,2.4 to=-12.5,0.8,-2.4
 // Several at once: -- out=/tmp/a.png,/tmp/b.png from=0,3,9;0,9,40 to=0,1,-10;0,0,0     plain=1 leaves out the HUD
 // menu=System opens the pause menu at that category, row=Brightness picks the row that starts so (spaces as _), press=Measure presses a button of it
+// game=1 has the yard as the game does, with no class without a rack
 // For tools/progress.sh. Needs a display and --fixed-fps 60
 public partial class HallShot : Node
 {
@@ -12,6 +13,7 @@ public partial class HallShot : Node
     {
         string Arg(string name, string none = null) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(name + "="))?[(name.Length + 1)..] ?? none ?? throw new ArgumentException(name);
         Vector3[] Points(string name) => Arg(name).Split(';').Select(at => at.Split(',').Select(n => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray() is var p ? new Vector3(p[0], p[1], p[2]) : default).ToArray();
+        if (Arg("game", "0") == "1") typeof(DemoPlayer).GetProperty("YardRules")?.SetValue(null, true);      // as the game has it, not the suites
         var map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
         AddChild(map);
         for (int i = 0; i < 20; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);

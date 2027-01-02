@@ -32,6 +32,25 @@ public partial class Armory : Node3D
         YardSign.Collide(this, new(0f, 0.65f, 0f), new BoxShape3D { Size = new(wide, 1.3f, 0.3f) });
         for (int i = 0; i < count; i++) Place(PackKind.Weapons[i], new((i - (count - 1) * 0.5f) * apart, 0.125f, 0.04f), 0.7f);
 
+        // What one class alone fights with, on a rack of its own past the crate
+        if (DemoPlayer.YardRules)
+        {
+            const float tools = -8.1f, gap = 0.44f;
+            float long_ = PackKind.Tools.Length * gap + 0.1f;
+            foreach (float side in new[] { -0.5f, 0.5f }) Board(new(tools + side * long_, 0.66f, -0.14f), new(0.07f, 1.3f, 0.07f), true);
+            Board(new(tools, 1.27f, -0.14f), new(long_, 0.09f, 0.05f));
+            Board(new(tools, 0.62f, -0.14f), new(long_, 0.09f, 0.05f));
+            Board(new(tools, 0.1f, 0.04f), new(long_, 0.05f, 0.4f));
+            YardSign.Collide(this, new(tools, 0.65f, 0f), new BoxShape3D { Size = new(long_, 1.3f, 0.4f) });
+            for (int i = 0; i < PackKind.Tools.Length; i++)
+            {
+                bool small = PackKind.Tools[i].Size.Y < 3;
+                float x = tools + (i - (PackKind.Tools.Length - 1) * 0.5f) * gap;
+                if (small) Board(new(x, 0.69f, 0.02f), new(0.3f, 0.04f, 0.28f));
+                Place(PackKind.Tools[i], new(x, small ? 0.71f : 0.125f, 0.04f), 0.7f);
+            }
+        }
+
         // Two suits with their helmets above them
         const float armor = 3.6f;
         Board(new(armor, 0.075f, 0f), new(2f, 0.05f, 0.5f));
@@ -101,7 +120,7 @@ public partial class Armory : Node3D
     private void Use(PackKind kind)
     {
         if (Player.Has(kind.Id)) Player.Flash(Player.Discard(kind.Id) ? $"{kind.Name} put back" : $"Empty the {kind.Name.ToLowerInvariant()} first");
-        else if (Player.Pocket(kind)) Player.Found(kind.Name);
+        else if (Player.Shoulder(kind)) Player.Found(kind.Name);
         else Player.Flash($"No room for the {kind.Name.ToLowerInvariant()}");
     }
 }

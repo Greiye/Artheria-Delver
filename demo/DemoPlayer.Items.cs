@@ -9,6 +9,7 @@ using ParkourWeapons;
 public partial class DemoPlayer
 {
     public PickWheel ItemWheel { get; private set; }
+    public PickWheel SkillWheel { get; private set; }
     public PickWheel CaptureWheel { get; private set; }
     public bool DungeonTools { get; set; }              // the piton and the flare have the taps of D-pad left and down
 
@@ -24,6 +25,8 @@ public partial class DemoPlayer
         Classes.ItemSaid += text => Flash(text);
         ClassController.BindItems();
         Hud.GetParent().AddChild(ItemWheel = new PickWheel { Name = "ItemWheel" });
+        Hud.GetParent().AddChild(SkillWheel = new PickWheel { Name = "SkillWheel" });
+        Classes.SlowTime = seconds => SlowMotion.Linger(seconds);
         Hud.GetParent().AddChild(CaptureWheel = new PickWheel { Name = "CaptureWheel" });
         AddChild(new CaptureMenu { Player = this });
 
@@ -37,8 +40,20 @@ public partial class DemoPlayer
 
     private string ItemLine() => Classes.Shares && Classes.InCombat ? $", {Classes.Items.Now.Name.ToLower()} {Classes.Items.Count(Classes.Items.Index)}" : "";
 
+    private void ReadSkillWheel()
+    {
+        if (Classes.ChoosingSkill)
+        {
+            if (!SkillWheel.IsOpen) SkillWheel.Open([.. Classes.Skills.Select(Classes.SkillText)], Classes.SkillPicked);
+            SkillWheel.Point(Classes.LookStick);
+            Classes.SkillPicked = SkillWheel.Index;
+        }
+        else if (SkillWheel.IsOpen) SkillWheel.Close();
+    }
+
     private void ReadItems()
     {
+        ReadSkillWheel();
         var items = Classes.Items;
         if (Classes.ChoosingItem)
         {

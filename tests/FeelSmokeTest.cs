@@ -897,7 +897,7 @@ public partial class FeelSmokeTest : Node
         string standing = pad.TextFor(PadSlot.A);
         await Tap("prone");
         await Frames(40);
-        Check("The panel follows what the player is doing", pad.Visible && standing.StartsWith("Crouch") && pad.TextFor(PadSlot.B) == "Roll onto back" && pad.JumpText() == "Stand up", $"{standing}; {pad.TextFor(PadSlot.B)}");
+        Check("The panel follows what the player is doing", pad.Visible && standing.StartsWith("Crouch") && pad.TextFor(PadSlot.LB) == "Roll onto back" && pad.JumpText() == "Stand up", $"{standing}; {pad.TextFor(PadSlot.LB)}");
     }
 
     // --- helpers

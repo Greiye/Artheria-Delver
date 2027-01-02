@@ -230,7 +230,7 @@ public partial class SteerControlsTest : Node
         var jab = await Go(false, 0f, 0f, 3, false);
         var quick = await Go(false, 1f, 0f, 3, false);
         var guarded = await Go(true, 1f, 0f, 3, false);
-        Check("Boxer, locked on: RT alone is a jab or a cross, and a hook lands sooner than out of the guard and as hard", jab.Dealt > 2f && quick.Dealt > 2f && Mathf.Abs(quick.Dealt - guarded.Dealt) < 1.5f && quick.Frames < guarded.Frames, $"{quick.Dealt:0.0} after {quick.Frames} frames, {guarded.Dealt:0.0} after {guarded.Frames}");
+        Check("Boxer, locked on: RT alone is a jab or a cross, and a hook lands sooner than out of the guard and as hard", jab.Dealt > 2f && quick.Dealt > 2f && Mathf.Abs(quick.Dealt - guarded.Dealt) < 1.5f && quick.Frames < guarded.Frames, $"jab {jab.Dealt:0.0} after {jab.Frames}, {quick.Dealt:0.0} after {quick.Frames} frames, {guarded.Dealt:0.0} after {guarded.Frames}");
         var hook = await Go(false, 1f, 0f, 60, false);
         var hookHeld = await Go(true, 1f, 0f, 60, false);
         Check("The stick out to the right is a right hook, and kept down it is no stronger", hook.Said.Contains("Right hook") && hook.Dealt > 5f && !hook.Strong && hookHeld.Strong && hookHeld.Dealt > hook.Dealt * 1.3f, $"{hook.Said}: {hook.Dealt:0.0}, out of the guard {hookHeld.Dealt:0.0}");

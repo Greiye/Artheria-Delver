@@ -45,7 +45,7 @@ public partial class ClassController
         TickItems(dt);
         if (!Shares || !InCombat)
         {
-            (_strikeWaits, _lent) = (0f, false);
+            (_strikeWaits, _lent, _steerLock) = (0f, false, false);      // or the next lock would be let go of as if LT had made it
             if (LooseFeet) TickFeet(dt, wishDir); else _hopHeld = -1f;
             return;
         }

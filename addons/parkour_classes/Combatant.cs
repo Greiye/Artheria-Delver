@@ -37,6 +37,7 @@ public partial class Combatant : Node3D
     [Export] public float Weight { get; set; } = 1f;               // heavy ones are hard to push and stagger, and push harder
     [Export] public float Might { get; set; } = 1f;                // multiplies the damage it deals
     [Export] public float StaminaRegrowth { get; set; } = 24f;      // per second
+    public float Fed { get; set; } = 1f;                            // times that: under 1 when hungry
     [Export] public float GuardRegrowth { get; set; } = 8f;
     [Export] public float GuardBreakStun { get; set; } = 0.9f;
     [Export] public CharacterStats Stats { get; set; } = new();     // strength, endurance, wisdom, charisma, intellect, willpower
@@ -235,13 +236,14 @@ public partial class Combatant : Node3D
         if ((Parrying > 0f && !hit.Unblockable && !opens && CombatRules.GuardCovers(from, here, Facing)) || turned)
         {
             Parrying = 0f;
+            if (Sword is { Drawn: true } && !hit.Ranged) Sword.Parried();
             if (!hit.Ranged) hit.Source?.Unbalance(CombatRules.ParryPoise, hit.Recover + CombatRules.ParryStun);
             Hearten(FearRules.Parrying);
             Parried?.Invoke(hit);
             Struck?.Invoke(hit, HitResult.Evaded, 0f);
             return HitResult.Evaded;
         }
-        bool blocked = hit.OnBlade || blade || (Guarding && !hit.Unblockable && !((hit.Drain > 0f || FallsForFeints) && Fooled > 0f) && CombatRules.GuardCovers(from, here, Facing) && (Covers?.Invoke(hit) ?? true));
+        bool blocked = hit.OnBlade || blade || (Guarding && !hit.Unblockable && !hit.Riposte && !((hit.Drain > 0f || FallsForFeints) && Fooled > 0f) && CombatRules.GuardCovers(from, here, Facing) && (Covers?.Invoke(hit) ?? true));
         float damage = hit.OnBlade ? 0f : CombatRules.Damage(hit, CombatRules.IsBehind(from, here, Facing), blocked, hit.Source is { Buffed: > 0f }, Marked > 0f, blade ? CombatRules.BlockedDamage : Leak);
         if (hit.Source is { Buffed: > 0f, SongLevel: > 1 } sung) damage = Mathf.Round(damage * (1f + CombatRules.PerLevel * (sung.SongLevel - 1) / CombatRules.BuffedMult));
         if (hit.Source is { Might: not 1f }) damage = Mathf.Round(damage * hit.Source.Might);
@@ -261,6 +263,7 @@ public partial class Combatant : Node3D
         }
         var (hurts, shakes) = blocked ? (1f, 1f) : Build?.Invoke(hit, on) ?? (1f, 1f);
         if (!blocked) hit = PastArmor(hit, on);
+        if (!blocked && Wear != null) foreach (var piece in Worn) if (System.Array.Exists(on, piece.Covers)) Wear.Use(piece.Id, Wear.PerBlow);
         bool blunt = !blocked && hit.Crush > 0f && Organs.Rules.Blunt;
         float force = blunt ? Force(hit, damage, on) : 0f;
         bool winds = force > 0f && !hit.Boxing && on is [BodyZone.Torso] && Stamina > 0f && !Endless;
@@ -525,7 +528,7 @@ public partial class Combatant : Node3D
         Rising = Mathf.Max(0f, Rising - dt);
         Yielded = Mathf.Max(0f, Yielded - dt);
         if (HeldBy == null) (HeldPoseWeight, Lean) = (Mathf.MoveToward(HeldPoseWeight, 0f, dt * 3.5f), Lean * Mathf.Exp(-8f * dt));
-        if (Resting && Breathless <= 0f && IsAlive) Stamina = Mathf.Min(Mathf.Max(FullStamina, Stamina), Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * Statuses.Breath * (Rallied > 0f ? CombatRules.Rally * (1f + CombatRules.RallyPerLevel * (SongLevel - 1)) : 1f) * Stats.Regrowth * (HasOrgans ? Organs.Regrowth : 1f) * dt);
+        if (Resting && Breathless <= 0f && IsAlive) Stamina = Mathf.Min(Mathf.Max(FullStamina, Stamina), Stamina + (Guarding ? GuardRegrowth : StaminaRegrowth) * Fed * Statuses.Breath * (Rallied > 0f ? CombatRules.Rally * (1f + CombatRules.RallyPerLevel * (SongLevel - 1)) : 1f) * Stats.Regrowth * (HasOrgans ? Organs.Regrowth : 1f) * dt);
     }
 
     // Back up after being beaten, by itself or by somebody's help

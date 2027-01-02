@@ -273,6 +273,7 @@ public partial class DemoPlayer : CharacterBody3D
         AddChild(new OrganMoment { Player = this });
         HearSword(Classes.Sword);
         HearSword(Classes.Off);
+        SetUpUpkeep();
         Classes.Sword.Met += (kind, mine, at) =>
         {
             Flash(SwordWord(kind, mine));

@@ -87,7 +87,7 @@ public partial class ParleyPit : Node3D
             folk.Yielded = true;
             folk.Node.Rotation = new Vector3(0.5f, 0f, 0f);   // kneel/bow: the body says it first
             folk.Node.Position = folk.Node.Position with { Y = -0.25f };
-            _player.Flash($"{Names[i]} yields — hired for {ParleyRules.HirePrice(BasePrice, Stats.Charisma)}");
+            _player.Flash($"{Names[i]} yields — hired for {ParleyRules.HirePrice(BasePrice, Stats.Charisma + _player.Presence)}");
         }
         else
         {

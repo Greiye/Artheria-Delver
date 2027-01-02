@@ -91,6 +91,21 @@ public partial class Armory : Node3D
             Act = () => { Player.Classes.Items.Refill(); Player.Found("Nets and smoke grenades"); },
         });
 
+        // A grindstone beyond the crate: edges honed and armor mended
+        const float stone = -6.9f;
+        foreach (float side in new[] { -0.2f, 0.2f }) { Board(new(stone, 0.3f, side), new(0.5f, 0.6f, 0.06f), true); Board(new(stone, 0.03f, side), new(0.7f, 0.06f, 0.1f), true); }
+        AddChild(new MeshInstance3D
+        {
+            Name = "Grindstone", Mesh = new CylinderMesh { TopRadius = 0.3f, BottomRadius = 0.3f, Height = 0.12f, RadialSegments = 10, Rings = 1 },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new(0.55f, 0.53f, 0.5f), Roughness = 1f }, Position = new(stone, 0.62f, 0f), RotationDegrees = new(90f, 0f, 0f),
+        });
+        YardSign.Collide(this, new(stone, 0.45f, 0f), new BoxShape3D { Size = new(0.7f, 0.9f, 0.5f) });
+        AddChild(new Interactable
+        {
+            Name = "Grindstone", Position = new(stone, 0f, 0.35f), AnchorHeight = 0.9f, Range = 1.9f, Called = "Grindstone", Prompt = () => Player.Wear.Any ? "Hone edges and mend armor" : "Nothing is worn",
+            Act = () => { if (!Player.Mend()) Player.Flash("Nothing is worn"); },
+        });
+
         const float orbs = -3f;
         YardSign.Pedestal(this, new(orbs, 0f, 0f), 0.9f);
         foreach (var (orb, x) in new[] { (PackKind.Orbs[0], -0.18f), (PackKind.Orbs[1], 0.18f) }) Place(orb, new(orbs + x, 0.98f, 0f), 0.25f);

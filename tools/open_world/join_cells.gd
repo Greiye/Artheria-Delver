@@ -1,5 +1,5 @@
 extends SceneTree
-# Joins what is small and never moves in each cell into two meshes with one material: the ground, which throws no shadow, and the things on
+# Joins what is small and never moves in each cell into two meshes with one material: what lies flat, which throws no shadow, and the things on
 # it, trees and fences included. The cells stay as they are: OpenWorld hides what is in here and shows this. Run it again after changing a cell:
 #   godot --headless --path . -s tools/open_world/join_cells.gd
 const CELLS := "res://demo/open_world/cells"
@@ -8,7 +8,7 @@ const LOOK := "res://demo/open_world/cells.tres"
 const SITE := Vector3(1400, 0, 0)       # OpenWorld.Site: the pictures lie by world position
 const MOST := 600                       # triangles. Anything bigger is a building with its own LODs, one draw call as it is
 const SHEETS := ["hexagons_medieval", "grass", "dirt", "planks", "cobble", "rock"]
-const FLAT := ["Ground", "Road", "Square", "Field", "Turf"]
+const FLAT := ["Field"]
 
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(TO)
@@ -28,7 +28,7 @@ func _init() -> void:
 				up = up.get_parent()
 			var top: Node = mesh
 			while top.get_parent() != cell: top = top.get_parent()
-			var flat: bool = FLAT.any(func(n: String) -> bool: return top.name.begins_with(n)) and (where * mesh.get_aabb()).end.y < 0.25
+			var flat: bool = FLAT.any(func(n: String) -> bool: return top.name.begins_with(n))
 			for i in mesh.mesh.get_surface_count(): add(joined["ground" if flat else "things"], mesh.mesh, i, paint(mesh, i), where, corner)
 			names.append(str(cell.get_path_to(mesh)))
 		for part: String in joined:

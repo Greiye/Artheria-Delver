@@ -73,7 +73,7 @@ public partial class RideablesTest : OpenWorldProbe
         Check("left alone it stops", horse.Speed == 0f && horse.Gait == "idle");
 
         // The river bank and the cliff
-        foreach (var (name, from, to) in new[] { ("the river bank", new Vector3(112f, 0.05f, 206f), new Vector3(140f, 0f, 206f)), ("the edge of the cliff", new(232f, 14.1f, 134f), new(190f, 0f, 134f)) })
+        foreach (var (name, from, to) in new[] { ("the river bank", new Vector3(112f, 0.05f, 206f), new Vector3(140f, 0f, 206f)), ("the edge of the cliff", new(232f, 0.1f, 134f), new(190f, 0f, 134f)) })
         {
             await Bring(horse, from, Mathf.Pi * 0.5f * (to.X > from.X ? -1f : 1f));
             for (int i = 0; i < 480; i++) { Steer(to, true); await Frames(1); }
@@ -87,7 +87,7 @@ public partial class RideablesTest : OpenWorldProbe
         World.AddChild(pen);
         foreach (var (at, size) in new[] { (new Vector3(94.9f, 1.5f, 190f), new Vector3(1.2f, 3f, 8f)), (new(97.1f, 1.5f, 190f), new(1.2f, 3f, 8f)), (new(96f, 1.5f, 193.2f), new(4f, 3f, 3f)), (new(96f, 1.5f, 186.8f), new(4f, 3f, 3f)) })
         {
-            var wall = new StaticBody3D { Position = at };
+            var wall = new StaticBody3D { Position = World.At(at) - World.GlobalPosition };
             wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
             pen.AddChild(wall);
         }
@@ -115,7 +115,7 @@ public partial class RideablesTest : OpenWorldProbe
         Player.Respawn();
         await Frames(20);
 
-        await TenTimes("Horse", horse, [new(96f, 0.05f, 150f), new(108f, 0.05f, 150f), new(96f, 0.1f, 90f), new(30f, 0.05f, 96f), new(47f, 0.05f, 150f), new(28f, 0.05f, 230f), new(140f, 0.12f, 224f), new(180f, 0.05f, 96f), new(224f, 14.12f, 96f), new(212f, 14.12f, 150f)]);
+        await TenTimes("Horse", horse, [new(96f, 0.05f, 150f), new(108f, 0.05f, 150f), new(96f, 0.1f, 90f), new(30f, 0.05f, 96f), new(47f, 0.05f, 150f), new(28f, 0.05f, 230f), new(140f, 0.12f, 224f), new(180f, 0.05f, 96f), new(224f, 0.12f, 96f), new(212f, 0.12f, 150f)]);
 
         // The motorcycle
         var bike = World.Motorcycle;
@@ -134,13 +134,13 @@ public partial class RideablesTest : OpenWorldProbe
         Check("sits with the hands on the bars", hand.DistanceTo(new(-0.33f, 0.98f, -0.1f)) < 0.07f, $"{hand}");
         await Tap("interact");
         // The horse's places, but for the one inside a tree: the horse is pushed out of it sideways, this stays
-        await TenTimes("Motorcycle", bike, [new(96f, 0.05f, 150f), new(108f, 0.05f, 150f), new(96f, 0.1f, 90f), new(30f, 0.05f, 96f), new(50f, 0.05f, 150f), new(28f, 0.05f, 230f), new(140f, 0.12f, 224f), new(180f, 0.05f, 96f), new(224f, 14.12f, 96f), new(212f, 14.12f, 150f)]);
+        await TenTimes("Motorcycle", bike, [new(96f, 0.05f, 150f), new(108f, 0.05f, 150f), new(96f, 0.1f, 90f), new(30f, 0.05f, 96f), new(50f, 0.05f, 150f), new(28f, 0.05f, 230f), new(140f, 0.12f, 224f), new(180f, 0.05f, 96f), new(224f, 0.12f, 96f), new(212f, 0.12f, 150f)]);
         await Bring(bike, new(96f, 0.05f, 190f), 0f);
         Player.GetOn(bike);
         Player.Rotation = Vector3.Zero;
         for (int i = 0; i < 180; i++) { Steer(new(96f, 0f, 20f), true); await Frames(1); }
         Check("up the road at full steam, faster than the horse", bike.Speed > 12f && Player.Ride == bike, $"{bike.Speed:0.0} m/s");
-        var block = new StaticBody3D { Position = Local(bike.GlobalPosition) + new Vector3(0f, 1.5f, -12f) };
+        var block = new StaticBody3D { Position = bike.GlobalPosition - World.GlobalPosition + new Vector3(0f, 1.5f, -12f) };
         block.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(8f, 3f, 1f) } });
         World.AddChild(block);
         bool flung = false;

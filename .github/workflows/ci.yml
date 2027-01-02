@@ -179,6 +179,7 @@ jobs:
           - tempo_test
           - test_yard_test
           - forest_test
+          - hill_town_test
           - town_layout_test
           - town_life_test
           - training_test

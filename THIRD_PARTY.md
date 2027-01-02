@@ -212,6 +212,7 @@ SOFTWARE.
 - `demo/open_world/models/horse.glb`: the horse of [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) with its idle, walk, trot, run and eating clips in one file, CC0 1.0.
 - The houses in `demo/town`: walls, roofs, windows, doors, stairs and the pictures in `sheets.webp` from [Medieval Village MegaKit](https://quaternius.com/packs/medievalvillagemegakit.html) (Standard) by Quaternius, CC0 1.0, cut down and made into one mesh a house by `tools/town/houses.gd`. Bread, cheese, sacks, barrel, hearth, rug, books and the lamp are our own, from Artheria-Architect. The rest was made for this project.
 - The woods in `demo/open_world/forest`: [Stylized Nature MegaKit](https://opengameart.org/content/stylized-nature-megakit) (free version) by Quaternius, CC0 1.0. `tools/forest` redraws its textures at 64 to 192 pixels, rebuilds the trunks and crowns at under 1,000 triangles a tree and adds two coarser levels. The grass, the sky, the light beams and the sway are our own.
+- The hills in `demo/open_world/ground`: the erosion in `tools/open_world/heights.py` is adapted from [terrain-erosion-3-ways](https://github.com/dandrino/terrain-erosion-3-ways), MIT, © 2018 Daniel Andrino. The castle and the ground's textures are our own.
 - The textures in `demo/open_world/textures` were made for this project.
 
 ## Kyokushin karate motion capture (Taekwondo's front, round and spinning hook kicks)

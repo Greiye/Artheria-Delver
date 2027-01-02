@@ -34,16 +34,16 @@ public partial class OpenWorldShots : OpenWorldProbe
         Camera3D camera = null, was = GetViewport().GetCamera3D();
         if (from is { } eye)
         {
-            AddChild(camera = new Camera3D { Far = 160f, Fov = 65f });
-            camera.LookAtFromPosition(World.GlobalPosition + eye, World.GlobalPosition + to.Value);
+            AddChild(camera = new Camera3D { Far = Player.Camera.Camera.Far, Fov = 65f });
+            camera.LookAtFromPosition(World.At(eye), World.At(to.Value));       // above the ground, both
             camera.MakeCurrent();
             if (name == "map") camera.Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = Colors.LightBlue, AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Colors.White, AmbientLightEnergy = 0.6f };
-            if (name == "map") camera.Far = 400f;
+            if (name == "map") camera.Far = 1000f;
         }
         GetViewport().Disable3D = false;
         for (int i = 0; i < 6; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         GetViewport().GetTexture().GetImage().SavePng($"{_dir}/{name}.png");
-        if (name[..2] is "c_" or "f_") GD.Print($"{name}: {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draw calls, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} triangles");
+        GD.Print($"{name}: {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draw calls, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} triangles");
         GetViewport().Disable3D = true;
         if (camera != null) { was.MakeCurrent(); camera.QueueFree(); }
     }
@@ -59,6 +59,8 @@ public partial class OpenWorldShots : OpenWorldProbe
     {
         if (Wants("map")) { await Put(96f, 122f, 0f); foreach (var c in World.Cells.Cells) World.Cells.Settle(World.At(c.X * 64 + 32, 0, c.Y * 64 + 32)); await Shot("map", new(128f, 135f, 215f), new(128f, 0f, 110f)); }
         if (Wants("1_start")) { await Put(96f, 122f, 0f); await Shot("1_start"); }
+        if (Wants("h_")) { await Put(96f, 122f, 0f); await Shot("h_street", new(97.6f, 2.5f, 128f), new(94f, 12f, 60f)); await Put(215f, 110f, 1.2f); await Shot("h_lookout", new(218f, 2.6f, 111f), new(150f, 2f, 84f)); }
+        if (Wants("h_")) { await Put(40f, 92f, 0f); await Shot("h_farm", new(22f, 3f, 133f), new(64f, 8f, 70f)); await Put(92f, 8f, 0f); await Shot("h_ledges", new(98f, 2f, 16f), new(91f, 14f, -4f)); await Put(92f, -20f, Mathf.Pi); await Shot("h_castle", new(98f, 3f, -24f), new(112f, -8f, 90f)); await Shot("h_keep", new(60f, 14f, -4f), new(92f, 8f, -52f)); }
         if (Wants("2_market")) { await Put(96f, 101f, 0.3f); await Shot("2_market", new(99.5f, 2.6f, 101f), new(88f, 1f, 84f)); }
         if (Wants("2_stalls")) { await Put(96f, 101f, 0.3f); await Shot("2_stalls", new(86.5f, 1.8f, 89f), new(83f, 1.1f, 82f)); }
         // The corner of the market with the coffee shop, and its rooms
@@ -168,7 +170,7 @@ public partial class OpenWorldShots : OpenWorldProbe
         if (Wants("4_boat")) { await Put(153f, 157f, 1.5f); Player.GetOn(World.Boat); for (int i = 0; i < 150; i++) { Steer(new(140f, 0f, 120f), false); await Frames(1); } Loose(); Vector3 b = Local(World.Boat.GlobalPosition); await Shot("4_boat", b + new Vector3(-3.4f, 2.2f, -2.6f), b + new Vector3(0f, 0.5f, 0f)); Player.ThrowOff(); }
         if (Wants("5_ferry")) { await Put(121f, 96f, -1.5f); await Until(() => World.Ferry.At == null, 30f); await Frames(150); Vector3 f = Local(World.Ferry.GlobalPosition); Player.GlobalPosition = World.At(f.X + 0.5f, 0.1f, f.Z - 1f); await Frames(20); await Shot("5_ferry", new(134f, 4.5f, 108f), Local(World.Ferry.GlobalPosition) + Vector3.Up * 0.5f); }
         if (Wants("6_lift")) { await Put(200f, 150f, -1.5f); await Until(() => World.Lift.Along is > 5f and < 7f, 60f); await Shot("6_lift", new(190f, 4f, 162f), new(207f, 7f, 150f)); }
-        if (Wants("7_view")) { await Put(211.5f, 110f, 1.4f, 14.2f); await Shot("7_view"); }
+        if (Wants("7_view")) { await Put(211.5f, 110f, 1.4f); await Shot("7_view"); }
         if (Wants("8_camp")) { await Put(214f, 226f, -1.6f); await Shot("8_camp", new(210f, 3f, 220f), new(232f, 1f, 232f)); }
         if (Wants("9_far")) { await Put(200f, 34f, 1.6f); await Shot("9_farm", new(24f, 5f, 98f), new(44f, 2f, 84f)); }
         foreach (var segment in new[] { Segment.Dusk, Segment.Market, Segment.Morning, Segment.Night })
@@ -192,7 +194,7 @@ public partial class OpenWorldShots : OpenWorldProbe
         }
         if (Wants("j_"))
         {
-            await Put(211.5f, 110f, 1.4f, 14.2f);
+            await Put(211.5f, 110f, 1.4f);
             World.OpenJournal(); World.Journal.Visible = true;
             Draw();
             await Frames(5);
@@ -222,7 +224,7 @@ public partial class OpenWorldShots : OpenWorldProbe
     {
         if (from is not { } eye) { Player.Camera.Camera.MakeCurrent(); return; }
         if (_eye == null) AddChild(_eye = new Camera3D { Far = 160f, Fov = 60f });
-        _eye.LookAtFromPosition(World.GlobalPosition + eye, World.GlobalPosition + to);
+        _eye.LookAtFromPosition(World.At(eye), World.At(to));
         _eye.MakeCurrent();
     }
 

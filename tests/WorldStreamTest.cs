@@ -13,7 +13,7 @@ public partial class WorldStreamTest : OpenWorldProbe
     protected override async Task Run()
     {
         var cells = World.Cells;
-        Check("16 cells", cells.Cells.Count() == 16);
+        Check("20 cells", cells.Cells.Count() == 20);
         await Until(() => cells.Cells.All(c => cells.PhaseOf(c) is CellStreamer.Phase.Here or CellStreamer.Phase.Away), 10f);
         Check("the cells round the start are there", new[] { new Vector2I(1, 1), new(1, 2), new(0, 1), new(2, 1) }.All(c => cells.PhaseOf(c) == CellStreamer.Phase.Here));
         Check("the far corner isn't, and shows its stand-in", cells.PhaseOf(new(3, 3)) == CellStreamer.Phase.Away && cells.GetNode<MeshInstance3D>("Far_3_3").Visible && !cells.GetNode<MeshInstance3D>("Far_1_1").Visible);
@@ -24,7 +24,7 @@ public partial class WorldStreamTest : OpenWorldProbe
         var old = cells.Cells.Where(c => GD.Load<Mesh>($"{OpenWorld.Folder}/joined/ground_{c.X}_{c.Y}.res").GetMeta("from").AsString() != FileAccess.GetFileAsString($"{OpenWorld.Folder}/cells/cell_{c.X}_{c.Y}.tscn").Replace("\r", "").Md5Text()).ToArray();
         Check("the joined cells are up to date", old.Length == 0, old.Length == 0 ? "" : $"{string.Join(" ", old)}: run tools/open_world/join_cells.gd");
         var market = cells.Root(new(1, 1));
-        Check("and stand in for their small things", market.HasNode("JoinedGround") && market.HasNode("JoinedThings") && !market.GetNode<Node3D>("Barrel_6/Mesh").Visible && market.GetNode<Node3D>("CoffeeHouse/coffee_shop").Visible);
+        Check("and stand in for their small things", market.HasNode("JoinedThings") && !market.GetNode<Node3D>("Barrel_6/Mesh").Visible && market.GetNode<Node3D>("CoffeeHouse/coffee_shop").Visible);
         int drawn = market.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Count(m => m.IsVisibleInTree());
         Check("fewer than 30 things left to draw in the market", drawn < 30, $"{drawn}");
 
@@ -110,11 +110,11 @@ public partial class WorldStreamTest : OpenWorldProbe
         Vector3[] way = [P(96, 126), P(96, 97), P(64.6f, 96), P(62.5f, 66), P(62, 58), P(64.6f, 66), P(64.6f, 95), P(28, 96), P(28, 134), P(28, 196), P(28, 218), P(62, 220), P(96, 216), P(96, 223.5f), P(126, 224), P(156, 224), P(192, 224), P(204, 222), P(202, 190), P(180, 172), P(182, 150), P(201.5f, 140), P(201.5f, 100), P(190, 96), P(188, 66), P(194, 56), P(201.5f, 30), P(204, 5), P(224, 4), P(224, 34), P(224, 68), P(226, 118), P(224, 130)];
         bool there = await GoBy(way, true, 4f, 25f, Watch);
         Check("ridden there", there);
-        Check("on top of the cliff", Mathf.Abs(Local(World.Horse.GlobalPosition).Y - 14f) < 0.3f, $"{Local(World.Horse.GlobalPosition)}");
+        Check("on top of the cliff", World.Horse.GlobalPosition.Y > 25f && Mathf.Abs(Local(World.Horse.GlobalPosition).Y) < 0.5f, $"{Local(World.Horse.GlobalPosition)}");
         bool back = there && await GoBy(way.Reverse().ToArray(), true, 4f, 25f, Watch);
         Check("and back", back);
         seen.Add(new(1, 1));
-        Check("through the cells", seen.Count == 16, $"{seen.Count}, not {string.Join(" ", cells.Cells.Except(seen))}");
+        Check("through the cells, but for the castle hill's", seen.Count(c => c.Y >= 0) == 16, $"{seen.Count}, not {string.Join(" ", cells.Cells.Except(seen))}");
         Check("the horse never went through the ground", low > -0.3f, $"lowest {low:0.00}");
         Check("no step over 33 ms from streaming", cells.SlowestStep < 33f, $"slowest {cells.SlowestStep:0.0} ms, ground waited for {cells.Forced} times, slowest whole frame {worst:0.0} ms, no graphics card");
         GD.Print($"      {over} whole frames over 33 ms, {System.GC.CollectionCount(0) - gen0} collections: {string.Join("; ", slow)}");

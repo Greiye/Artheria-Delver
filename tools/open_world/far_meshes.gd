@@ -20,12 +20,13 @@ func _init() -> void:
 				up = up.get_parent()
 			var size := (at * mesh.get_aabb()).size
 			if mesh.has_meta("near") or maxf(size.x, maxf(size.y, size.z)) < LEAST: continue
-			for i in mesh.mesh.get_surface_count():
-				var paint: Material = mesh.material_override if mesh.material_override else mesh.mesh.surface_get_material(i)
+			var shown: Mesh = mesh.mesh.get_meta("far", mesh.mesh)      # the ground has one of its own (ground.gd)
+			for i in shown.get_surface_count():
+				var paint: Material = mesh.material_override if mesh.material_override else shown.surface_get_material(i)
 				if not tools.has(paint):
 					tools[paint] = SurfaceTool.new()
 					tools[paint].begin(Mesh.PRIMITIVE_TRIANGLES)
-				triangles += add(tools[paint], mesh.mesh, i, at)
+				triangles += add(tools[paint], shown, i, at, paint is ShaderMaterial)
 		var far := ArrayMesh.new()
 		for paint in tools:
 			tools[paint].index()
@@ -37,20 +38,17 @@ func _init() -> void:
 	quit()
 
 # The coarsest version of it there is, without tangents or anything else the paints here don't use
-func add(to: SurfaceTool, mesh: Mesh, surface: int, at: Transform3D) -> int:
+func add(to: SurfaceTool, mesh: Mesh, surface: int, at: Transform3D, painted: bool) -> int:
 	var made := ImporterMesh.from_mesh(mesh)
 	var arrays := mesh.surface_get_arrays(surface)
 	var lods := made.get_surface_lod_count(surface)
 	var use: PackedInt32Array = made.get_surface_lod_indices(surface, lods - 1) if lods > 0 else (arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] else PackedInt32Array(range(arrays[Mesh.ARRAY_VERTEX].size())))
 	var uvs = arrays[Mesh.ARRAY_TEX_UV]
 	var turned := at.basis.inverse().transposed()
-	var colors = arrays[Mesh.ARRAY_COLOR] if at_paint(mesh, surface) else null
+	var colors = arrays[Mesh.ARRAY_COLOR] if painted else null
 	for i in use:
 		if colors: to.set_color(colors[i])
 		to.set_normal((turned * arrays[Mesh.ARRAY_NORMAL][i]).normalized())
 		to.set_uv(uvs[i] if uvs else Vector2.ZERO)
 		to.add_vertex(at * arrays[Mesh.ARRAY_VERTEX][i])
 	return use.size() / 3
-
-# The houses in demo/town have their paint in the corners' colour
-func at_paint(mesh: Mesh, surface: int) -> bool: return mesh.surface_get_material(surface) is ShaderMaterial

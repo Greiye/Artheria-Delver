@@ -47,7 +47,8 @@ public abstract partial class OpenWorldProbe : Node
         GetTree().Quit(_failed == 0 ? 0 : 1);
     }
 
-    protected Vector3 Local(Vector3 global) => global - World.GlobalPosition;
+    // From the world's corner, and above the ground there: the other way round from World.At
+    protected Vector3 Local(Vector3 global) { Vector3 at = global - World.GlobalPosition; return at with { Y = at.Y - Land.Level(at.X, at.Z) }; }
     protected Vector3 Me => Local(Player.GlobalPosition);
 
     // On foot or astride: the stick toward a place, whichever way one looks

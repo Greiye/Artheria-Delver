@@ -17,8 +17,8 @@ public partial class SteamJeepTest : OpenWorldProbe
 
     private async Task At(Vector3 at, float yaw)
     {
-        Car.PutAt(World.GlobalPosition + at, yaw);
-        Player.GoTo(World.GlobalPosition + at + new Vector3(2.6f, 0f, 0f), yaw, Player.Motor.Row.Rating);
+        Car.PutAt(World.At(at), yaw);
+        Player.GoTo(World.At(at + new Vector3(2.6f, 0f, 0f)), yaw, Player.Motor.Row.Rating);
         await Frames(40);
         Player.GetOn(Car);
         await Frames(10);
@@ -124,9 +124,9 @@ public partial class SteamJeepTest : OpenWorldProbe
         parts.Patch();
         Check("patched up it goes, but not as new", Car.Engine.Health > 0.5f && parts.Now("gears") == 0.5f && parts.Now("boiler") > 0.9f);
 
-        Car.PutAt(World.GlobalPosition + WagonYard.Stand, 0f);
-        World.Wagon.PutAt(World.GlobalPosition + new Vector3(96f, 0.1f, 236f), 0f);
-        Player.GoTo(World.GlobalPosition + new Vector3(102.5f, 0.1f, 157.25f), -Mathf.Pi * 0.5f, Player.Motor.Row.Rating);
+        Car.PutAt(World.At(WagonYard.Stand), 0f);
+        World.Wagon.PutAt(World.At(96f, 0.1f, 236f), 0f);
+        Player.GoTo(World.At(102.5f, 0.1f, 157.25f), -Mathf.Pi * 0.5f, Player.Motor.Row.Rating);
         await Frames(60);
         Check("the bench offers the jeep", Player.InteractPrompt.Contains("Work on the jeep"), Player.InteractPrompt);
         Check("the garage opens on it", World.Yard.WorkOn(Car) && World.Yard.Garage.Wagon == Car);

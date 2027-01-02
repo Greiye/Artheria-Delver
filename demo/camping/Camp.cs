@@ -55,7 +55,7 @@ public partial class Camp : Node3D
     // ---------- where the tents come from ----------
     private void Stall()
     {
-        var stall = new Node3D { Name = "CampStall", Position = new(101.6f, 0f, 118.5f), Rotation = new(0f, -Mathf.Pi / 2f, 0f) };
+        var stall = new Node3D { Name = "CampStall", Position = new(101.6f, Land.Level(101.6f, 118.5f), 118.5f), Rotation = new(0f, -Mathf.Pi / 2f, 0f) };
         AddChild(stall);
         YardSign.Box(stall, new(0f, 0.7f, 0f), new(2.6f, 0.08f, 0.8f), YardSign.Wood);
         foreach (float side in new[] { -1.15f, 1.15f }) YardSign.Box(stall, new(side, 0.33f, 0f), new(0.1f, 0.66f, 0.7f), YardSign.WoodDark);
@@ -123,7 +123,7 @@ public partial class Camp : Node3D
             Vector3 from = at + turn * corner;
             if (TownArea.Holds(from)) return "too close to town";
             Vector3 local = from - World.GlobalPosition;
-            if (local.X is < 4f or > 252f || local.Z is < 4f or > 252f) return "too far out";
+            if (!Land.Inside(local, 4f)) return "too far out";
             var ray = PhysicsRayQueryParameters3D.Create(from + Vector3.Up * 1.2f, from + Vector3.Down * 3f, 1);
             ray.Exclude = [Player.GetRid()];
             var hit = space.IntersectRay(ray);

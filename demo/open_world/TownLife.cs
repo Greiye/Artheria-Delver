@@ -14,6 +14,7 @@ public partial class TownLife : Node3D
     public Func<Vector3> Around { get; init; }                                          // the player
     public Func<IEnumerable<(Vector3 At, Vector3 Going, float Wide)>> Movers { get; init; }
     public Func<IEnumerable<Vector3>> Fights { get; init; } = () => [];
+    public Func<Vector3, float> Floor { get; init; }                                    // how high the ground is, global
     public Node3D Map { get; init; }                                                    // TownSpots and TownWays below it
     public Segment Now { get; private set; }
 
@@ -52,7 +53,7 @@ public partial class TownLife : Node3D
         AddChild(new BlobShadows { Name = "Blobs" });
         for (int i = 0; i < Most; i++)
         {
-            var body = new Townsfolk { Town = true, MakesRoomFor = Movers, Shirt = Shirts[i % Shirts.Length], Pants = Breeches[i % Breeches.Length], Size = 0.92f + 0.12f * ((i * 7) % 10) / 10f };
+            var body = new Townsfolk { Town = true, MakesRoomFor = Movers, Floor = Floor, Shirt = Shirts[i % Shirts.Length], Pants = Breeches[i % Breeches.Length], Size = 0.92f + 0.12f * ((i * 7) % 10) / 10f };
             AddChild(body);
             body.Park();
             People.Add(new() { Body = body });

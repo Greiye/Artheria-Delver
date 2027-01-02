@@ -47,16 +47,17 @@ public partial class VehicleWorkshop : Node3D
     private OmniLight3D _lamp;
 
     private DemoPlayer Player => World.Player;
-    private Vector3 Global(Vector3 at) => World.GlobalPosition + at;
+    private Vector3 Global(Vector3 at) => World.At(at);          // above the ground there
     public IRideable Named(string which) => which switch { "jeep" => World.Jeep, "wagon" => World.Wagon, _ => World.Motorcycle };
 
     public override void _Ready()
     {
+        Position = new(0f, Land.Level(DealerAt.X, DealerAt.Z), 0f);       // it is level all round the door
         Build();
-        AddChild(Dealer = new Townsfolk { Name = "Dealer", Town = true, Called = "Vehicle dealer", Shirt = new(0.5f, 0.3f, 0.14f), Pants = new(0.16f, 0.14f, 0.13f), Size = 1.02f });
+        AddChild(Dealer = new Townsfolk { Name = "Dealer", Town = true, Floor = World.Floor, Called = "Vehicle dealer", Shirt = new(0.5f, 0.3f, 0.14f), Pants = new(0.16f, 0.14f, 0.13f), Size = 1.02f });
         Dealer.Into(Global(DealerAt), Vector3.Left, "stand", 0f);
         Dealer.AddChild(new Interactable { Called = "Vehicle dealer", Prompt = () => "Talk", Act = Talk, Enabled = () => Player.Ride == null && Bringing == null && _talk == null && _step == Step.None });
-        AddChild(Hand = new Townsfolk { Name = "Hand", Town = true, Called = "Workshop hand", Shirt = new(0.26f, 0.3f, 0.36f), Pants = new(0.2f, 0.16f, 0.12f) });
+        AddChild(Hand = new Townsfolk { Name = "Hand", Town = true, Floor = World.Floor, Called = "Workshop hand", Shirt = new(0.26f, 0.3f, 0.36f), Pants = new(0.2f, 0.16f, 0.12f) });
         Hand.Park();
     }
 
@@ -98,7 +99,7 @@ public partial class VehicleWorkshop : Node3D
         return true;
     }
 
-    private Vector3 Local(Node3D who) => who.GlobalPosition - World.GlobalPosition;
+    private Vector3 Local(Node3D who) { Vector3 at = who.GlobalPosition - World.GlobalPosition; return at with { Y = at.Y - Land.Level(at.X, at.Z) }; }
 
     // Filled, lit and in steam, and what was missing or broken put back in working order
     private void Serve(IRideable ride)
@@ -196,7 +197,7 @@ public partial class VehicleWorkshop : Node3D
         Node3D body = (Node3D)ride;
         Vector3 off = body.GlobalPosition + body.GlobalBasis.X * (place.North ? 2.3f : -2.3f);
         Hand.Seated(null);
-        Hand.Into(off with { Y = World.GlobalPosition.Y }, Vector3.Right, "stand", 0f);
+        Hand.Into(World.At(off.X - World.GlobalPosition.X, 0f, off.Z - World.GlobalPosition.Z), Vector3.Right, "stand", 0f);
         Hand.Go([Global(new(104.5f, 0f, place.North ? 183f : 188.5f)), Global(new(West, 0f, Lane.Z)), Global(new(West + 4.5f, 0f, Lane.Z))], Vector3.Right, "stand", 0f);
         Dealer.Go([], Vector3.Left, "stand", 0f);
         Vector3 to = body.GlobalPosition - Player.GlobalPosition;

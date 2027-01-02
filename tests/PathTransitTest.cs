@@ -81,13 +81,14 @@ public partial class PathTransitTest : OpenWorldProbe
         // The lift
         Player.GoTo(World.At(200f, 0.1f, 150f), -Mathf.Pi * 0.5f, 8);
         World.Cells.Settle(Player.GlobalPosition);
+        await Until(() => lift.At != lift.Stops[0], 10f);        // one that has only just come, with its whole wait to go
         await Until(() => lift.At == lift.Stops[0], 60f);
         await GoBy([new(206.4f, 0f, 150f)], false, 0.5f, 8f);
         Check("onto the lift", Mathf.Abs(Me.X - 206.4f) < 1.4f && Me.Y > 0.05f, $"{Me}");
         await Until(() => lift.At == lift.Stops[1], 30f);
-        Check("up the cliff with it", Mathf.Abs(Me.Y - 14f) < 0.15f, $"{Me}");
+        Check("up the cliff with it", Mathf.Abs(Player.GlobalPosition.Y - OpenWorld.CliffTop) < 0.15f, $"{Me}");
         await GoBy([new(213f, 0f, 150f)], false, 0.8f, 6f);
-        Check("off at the top", Me.X > 211f && Me.Y > 13.8f && Player.IsOnFloor(), $"{Me}");
+        Check("off at the top", Me.X > 211f && Player.GlobalPosition.Y > OpenWorld.CliffTop - 0.2f && Player.IsOnFloor(), $"{Me}");
         await GoBy([new(206.4f, 0f, 150f)], false, 0.5f, 8f);
         await Until(() => lift.At == lift.Stops[1], 60f);
         if (Me.X > 208f) await GoBy([new(206.4f, 0f, 150f)], false, 0.5f, 8f);
@@ -96,7 +97,7 @@ public partial class PathTransitTest : OpenWorldProbe
 
         // Under it
         await GoBy([new(200f, 0f, 150f)], false, 0.8f, 6f);
-        await Until(() => lift.Along > 8f, 40f);
+        await Until(() => lift.Along > 11f, 40f);
         Player.GlobalPosition = World.At(206.4f, 0.05f, 150f);
         await Frames(60 * 22);
         Check("stops above somebody's head", lift.Blocked && Local(lift.GlobalPosition).Y > 1.85f && Me.Y > -0.1f, $"{Local(lift.GlobalPosition).Y:0.00}");

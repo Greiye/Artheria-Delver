@@ -9,11 +9,11 @@ using ParkourDialogue;
 using ParkourWeapons;
 
 // Project Delve's intro and tutorial, rough version in plain blocks: a night market, a stall whose weapon sets the class, a talk in the
-// tavern that goes wrong, two waves, the Dealbreaker, the Dealmaker's job, and the climb by hand to the temple. Chapter1 opens it for part 1,
+// tavern that goes wrong, one to fight and one who runs for help, a door to open on two more when you have seen to your wounds, another on the Dealbreaker, the Dealmaker's job, and the climb by hand to the temple. Chapter1 opens it for part 1,
 // or at the climb for part 2, and takes over at the temple door. The town runs along +Z, so a player walking in has -X on the right.
 public partial class DelveIntro : Node3D
 {
-    public enum Beat { Opening, Street, Tavern, WaveOne, Call, WaveTwo, BossEntry, Boss, Offer, Haggle, Leaving, Climb, Done }
+    public enum Beat { Opening, Street, Tavern, WaveOne, Call, Mend, WaveTwo, Rest, BossEntry, Boss, Offer, Haggle, Leaving, Climb, Done }
 
     // One weapon on the stall and the class it makes
     public sealed record Ware(string Cue, string Name, string Class, string Buttons, string Shared = null)
@@ -49,7 +49,8 @@ public partial class DelveIntro : Node3D
     public HandOver Taking { get; private set; }
     public bool ClimbOnly { get; init; }                // no town, only the way up to the temple
     public IReadOnlyList<ClassEnemy> Foes => _foes;
-    public int Left => _foes.Count(Fights);
+    public int Left => _foes.Count(f => Fights(f) && (f != Runner || Now != Beat.WaveOne));
+    public ClassEnemy Runner { get; private set; }     // stands by in the first fight, and goes for help when it is lost
     public ClassEnemy Boss { get; private set; }
     public PropSpots Things { get; private set; }       // the tavern's furniture and the posts in the yard
     public int PostsBroken { get; private set; }
@@ -67,11 +68,12 @@ public partial class DelveIntro : Node3D
     private static readonly Vector3[] Ledges = [Temple, new(0f, 5.5f, 217.5f), new(-1f, 5.5f, 228.5f), new(0f, 11f, 236.5f), new(0f, 11f, 249f)];
     private static readonly Vector3 Entrance = new(0f, 12.6f, 262f);
 
-    private readonly EnemyTuning _thugs = new() { GetUp = false, Sight = 0f, Attack = false, Chase = false, Mind = false }, _breaker = new() { GetUp = false, Sight = 40f, Aggression = 0.45f, BlockChance = 0.15f, Dodge = false, Health = 1.6f };
+    private readonly EnemyTuning _thugs = new EnemyTuning { GetUp = false, Sight = 0f, Attack = false, Chase = false, Mind = false }.Eased(), _breaker = new EnemyTuning { GetUp = false, Sight = 40f, Aggression = 0.45f, BlockChance = 0.15f, Dodge = false, Health = 1.6f }.Eased();
     private readonly List<ClassEnemy> _foes = new();
     private CampaignScreen _screen;
     private Building _house;                            // The Last Coin
-    private CampaignDoor _front, _back;
+    private CampaignDoor _front, _back, _inner;
+    private readonly EnemyTuning _bystander = new EnemyTuning { GetUp = false, Sight = 0f, Attack = false, Chase = false, Mind = false, Flees = false }.Eased();
     private ColorRect _black;
     private Camera3D _film;
     public CameraShot Shot { get; private set; }
@@ -307,6 +309,11 @@ public partial class DelveIntro : Node3D
         AddChild(_front = new CampaignDoor { Name = "FrontDoor", Position = new(0f, 0f, Doorway + 0.08f) });
         AddChild(_back = new CampaignDoor { Name = "YardDoor", Position = new(0f, 0f, YardDoor + 0.08f) });
         _front.Open = true;
+        // The back room's, open until someone runs through it for help. Then it is the player's to open, and so is the yard's after that
+        AddChild(_inner = new CampaignDoor { Name = "BackRoomDoor", Position = new(0f, 0f, Hall) });
+        _inner.Open = true;
+        _inner.AddChild(new Interactable { Name = "OpenBackRoom", Called = "The back room door", Position = new(0f, 0f, -0.6f), Range = 2.6f, Prompt = () => "Open the door", Enabled = () => Now == Beat.Mend && Shot is not { Over: false }, Act = SecondWave });
+        _back.AddChild(new Interactable { Name = "OpenYard", Called = "The yard door", Position = new(0f, 0f, -0.6f), Range = 2.6f, Prompt = () => "Open the door", Enabled = () => Now == Beat.Rest, Act = EnterBoss });
         Box(new(0f, 3.4f, Doorway - 0.08f), new(3.6f, 0.8f, 0.1f), new(0.28f, 0.17f, 0.09f), "wood");
         AddChild(new Label3D { Position = new(0f, 3.4f, Doorway - 0.15f), Rotation = new(0f, Mathf.Pi, 0f), Text = "The Last Coin", PixelSize = 0.006f, FontSize = 72, OutlineSize = 10, Modulate = new(1f, 0.85f, 0.5f) });
 
@@ -598,16 +605,21 @@ public partial class DelveIntro : Node3D
             case Beat.WaveOne:
                 Hunt(dt);
                 Task($"First wave, {Left} left. {{shared_lock}} locks on. {Player.LearnedTip() ?? (Player.Classes.Shares ? Player.SharedTip() : Bought.Tip(Player.Classes))}");
-                if (Left <= 1) CallForHelp();
+                if (Left == 0) CallForHelp();
                 break;
             case Beat.Call:
                 Flee(dt);
                 break;
+            case Beat.Mend:
+                Task("He went for help. See to your wounds ({pause}, Treat wounds), then open the back room door");
+                break;
+            case Beat.Rest:
+                Task("See to your wounds ({pause}, Treat wounds). The yard door is yours to open");
+                break;
             case Beat.WaveTwo:
                 Hunt(dt);
                 Task($"Second wave, {Left} left. Use the furniture: {{interact}} picks up what glows");
-                if (Left == 0 && _wait < 0f && !due) _wait = 1.6f;
-                else if (due && Left == 0) EnterBoss();
+                if (Left == 0) { Now = Beat.Rest; Player.Checkpoint(Player.GlobalPosition, Player.Rotation.Y); }
                 break;
             case Beat.Boss:
                 Hunt(dt);
@@ -715,13 +727,13 @@ public partial class DelveIntro : Node3D
 
     private void Arm() => TakeUp(Player);
 
-    // Three of the Dealmaker's boys at the tables, waiting for the wrong question
+    // Two of the Dealmaker's boys at the tables, waiting for the wrong question. One of them does the fighting, the other watches
     private void Gather()
     {
-        var squad = new EnemySquad(_thugs) { Spares = Player.OffLimits };
-        Add("Brawler", new(2.6f, 0.05f, 68.6f), squad, Mathf.Pi / 2f);
-        Add("Boxer", new(3.2f, 0.05f, 72.6f), squad, Mathf.Pi / 2f);
-        Add("Brawler", new(1.6f, 0.05f, 77.6f), squad, 0f);
+        (_bystander.Attack, _bystander.Chase, _bystander.Sight) = (false, false, 0f);
+        Add("Brawler", new(2.6f, 0.05f, 68.6f), new EnemySquad(_thugs) { Spares = Player.OffLimits }, Mathf.Pi / 2f);
+        Runner = Add("Brawler", new(1.6f, 0.05f, 77.6f), new EnemySquad(_bystander) { Spares = Player.OffLimits }, 0f);
+        _inner.Open = true;
     }
 
     private bool Threatened => _foes.Any(f => f.Combatant.Health < f.Combatant.MaxHealth);
@@ -745,40 +757,58 @@ public partial class DelveIntro : Node3D
 
     private void Rouse() => (_thugs.Attack, _thugs.Chase, _thugs.Mind, _thugs.Sight) = (true, true, true, 40f);
 
-    // The last one standing runs for the door. If nobody is left to, they heard it outside anyway
+    // The one who only watched runs for the back room and shuts the door behind him, with the camera on him. If he was beaten too, they heard it anyway
+    public const float FleeFor = 5f;
     private void CallForHelp()
     {
-        (Now, _flee, _thugs.Attack) = (Beat.Call, 0f, false);
-        Task("He's calling for help. Get ready");
+        (Now, _flee) = (Beat.Call, 0f);
+        Task("");
+        if (Runner == null || !Fights(Runner)) { Runner = null; return; }
+        Runner.Combatant.Invulnerable = FleeFor + 1f;
+        Runner.RunsTo = GlobalPosition + Beyond;
+        _screen.Say("\"Boys! Back here!\"", "");
+        var runner = Runner;
+        Shot = CameraShot.Follow(Player, this, _ => (GlobalPosition + new Vector3(3.4f, 2.3f, Hall - 7.5f), IsInstanceValid(runner) ? runner.GlobalPosition + Vector3.Up * 1.2f : GlobalPosition + Beyond), null);
     }
+
+    private static readonly Vector3 Beyond = new(0f, 0.05f, Hall + 4f);
 
     private void Flee(float dt)
     {
         _flee += dt;
-        var runner = _foes.FirstOrDefault(Fights);
-        if (runner != null && _flee < 5f && runner.GlobalPosition.Z - GlobalPosition.Z > Doorway + 1.6f)
-        {
-            runner.Combatant.Invulnerable = 0.3f;
-            runner.RunsTo = GlobalPosition + new Vector3(0f, 0f, Doorway + 0.8f);
-            return;
-        }
-        if (runner != null) runner.RunsTo = null;
-        else if (_flee < 1.2f) return;
-        _thugs.Attack = true;
-        _screen.Say(runner != null ? "\"Boys! In here!\"" : "\"What's going on in there?\"", "More of them at the door");
-        SecondWave();
+        bool through = Runner == null || Runner.GlobalPosition.Z - GlobalPosition.Z > Hall + 1.2f;
+        if (_flee < FleeFor && !through && Shot is { Over: false }) return;
+        if (Runner == null && _flee < 1.2f) return;
+        Shot?.End();
+        if (Runner != null) (Runner.RunsTo, Runner.GlobalPosition, Runner.Velocity) = (null, GlobalPosition + Beyond, Vector3.Zero);
+        _inner.Open = false;
+        Now = Beat.Mend;
+        Player.Reach("brawl");
+        Player.Checkpoint(Player.GlobalPosition, Player.Rotation.Y);
+        if (Runner == null) _screen.Say("\"What's going on in there?\"", "Someone in the back room heard it");
     }
 
+    // The door is the player's to open: the one who ran and the friend he fetched, who had time to put on a helmet and gauntlets
     private void SecondWave()
     {
         Now = Beat.WaveTwo;
-        Player.Reach("brawl");
         _wait = -1f;
-        _front.Open = true;
+        _inner.Open = true;
+        if (Runner != null && !Fights(Runner)) Runner = null;
         var squad = new EnemySquad(_thugs) { Spares = Player.OffLimits };
-        string[] kinds = ["Brawler", "Stick Fighter", "Boxer", "Rogue", "Brawler"];
-        for (int i = 0; i < kinds.Length; i++) PlateArmor.WearLeather((Skeleton3D)Add(kinds[i], new(i % 2 == 0 ? -0.5f : 0.5f, 0.05f, Doorway - 2f - i * 1.1f), squad, Mathf.Pi).FindChildren("*", "Skeleton3D", true, false)[0]);
+        if (Runner != null) { _foes.Remove(Runner); Runner.QueueFree(); }
+        Runner = null;
+        Add("Brawler", Beyond + new Vector3(-0.9f, 0f, 0.6f), squad, Mathf.Pi);
+        Armored = Add("Boxer", Beyond + new Vector3(0.9f, 0f, 1.4f), squad, Mathf.Pi);
+        var skeleton = (Skeleton3D)Armored.FindChildren("*", "Skeleton3D", true, false)[0];
+        var helmet = Armor.All.First(a => a.Id == "open_helmet");
+        PlateArmor.Wear(skeleton, helmet);
+        PlateArmor.WearGauntlets(skeleton);
+        (Armored.Combatant.Worn, Armored.Combatant.Bracers) = ([helmet], true);
+        Rouse();
     }
+
+    public ClassEnemy Armored { get; private set; }
 
     private ClassEnemy Add(string kind, Vector3 at, EnemySquad squad, float yaw, float size = 1f, bool leader = false)
     {
@@ -1005,7 +1035,7 @@ public partial class DelveIntro : Node3D
     // Down and up again: the fight starts over, not the whole evening
     private void Retry()
     {
-        if (Now is Beat.WaveOne or Beat.Call) { Dismiss(); Things.Mend(); Gather(); Rouse(); Now = Beat.WaveOne; }
+        if (Now is Beat.WaveOne or Beat.Call) { Shot?.End(); Dismiss(); Things.Mend(); Gather(); Rouse(); Now = Beat.WaveOne; }
         else if (Now == Beat.WaveTwo) { Dismiss(); Things.Mend(); SecondWave(); }
         else if (Now == Beat.Boss) { Dismiss(); Things.Mend(); MakeBoss(); }
         if (Now != Beat.Climb) Arm();

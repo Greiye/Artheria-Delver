@@ -26,6 +26,7 @@ public partial class ParkourRagdoll : SkeletonModifier3D
 
     public bool LimbControl { get; set; } = true;
     public bool CanGrab { get; set; } = true;
+    public bool Lifeless { get; set; }                  // nobody in it: no limb reaches for anything, nothing tucks, and it never gets up
     public bool RightHandBusy { get; set; }             // holding a weapon, so it can't reach or grab
     public Basis? View { get; set; }                    // the camera's, set by the host; limbs reach where it looks
     [Export(PropertyHint.Layers3DPhysics)] public uint GrabMask { get; set; } = 7;  // what hands close on: the world, targets, fighters
@@ -223,8 +224,7 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         if (!Motor.IsRagdolling) { Clear(); return; } // cancelled, e.g. by a respawn
         float dt = (float)delta;
         _time += dt;
-        FeelImpacts(dt);
-        Hands(dt);
+        if (!Lifeless) { FeelImpacts(dt); Hands(dt); }
         Flex(dt);
         if (IsRollingOver) RollOver(dt);
 
@@ -243,7 +243,7 @@ public partial class ParkourRagdoll : SkeletonModifier3D
             if (Front.Y < -0.8f || (_rollTime > 0.6f && Front.Y < -0.45f && _parts[0].Body.AngularVelocity.Length() < 1f) || _rollTime > 2f) GetUp(hips, floor);
             return;
         }
-        if (Motor.RagdollHeld || busy) return;
+        if (Motor.RagdollHeld || busy || Lifeless) return;
         if (Motor.RagdollReleased && _time > 0.25f) Recover(hips, ground, floor);
         else if (_still > wait || (_time > MaxTime && ground)) Settle(hips, floor);
     }
@@ -425,9 +425,9 @@ public partial class ParkourRagdoll : SkeletonModifier3D
 
     private void Flex(float dt)
     {
-        bool tuck = Input.IsActionPressed(Motor.SlideAction), spread = Input.IsActionPressed(Motor.JumpAction) && !tuck;
+        bool tuck = !Lifeless && Input.IsActionPressed(Motor.SlideAction), spread = !Lifeless && Input.IsActionPressed(Motor.JumpAction) && !tuck;
         Tuck = Mathf.MoveToward(Tuck, tuck ? 1f : 0f, dt * 6f);
-        Vector3 wish = Motor.RagdollWish;
+        Vector3 wish = Lifeless ? Vector3.Zero : Motor.RagdollWish;
         bool steering = Array.IndexOf(_reach, true) >= 0; // the stick is the held limb's
         if (steering) wish = Vector3.Zero;
         bool left = wish.X < -0.5f, right = wish.X > 0.5f, forward = wish.Z < -0.5f, back = wish.Z > 0.5f;

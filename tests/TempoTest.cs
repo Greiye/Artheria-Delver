@@ -215,8 +215,8 @@ public partial class TempoTest : Node
         await Force(10);
         float ten = Self.MostStamina;
         await Force(1);
-        Check("Ten forced dodges make it 5 longer, the eleventh nothing", ten == 105f && Self.MostStamina == 105f, $"{ten}, {Self.MostStamina}");
-        Self.MostStamina = 149.8f;
+        Check("Ten forced dodges make it 5 longer, the eleventh nothing", ten == Combatant.StaminaPool + 5f && Self.MostStamina == ten, $"{ten}, {Self.MostStamina}");
+        Self.MostStamina = Combatant.StaminaCeiling - 0.2f;
         await Stand("Rogue");
         Self.Resting = false;
         Self.Stamina = 10f;
@@ -225,14 +225,14 @@ public partial class TempoTest : Node
         Input.ActionPress("left");
         await Tap("rogue_dash", 2);
         Input.ActionRelease("left");
-        Check("Never past 150, and it is there for the next class", Self.MostStamina == 150f, $"{Self.MostStamina}");
+        Check("Never past the ceiling, and it is there for the next class", Self.MostStamina == Combatant.StaminaCeiling, $"{Self.MostStamina}");
         foe.QueueFree();
         Self.Resting = true;
         Self.StaminaCap = 0.6f;
         Self.Stamina = 0f;
         await Frames(600);
-        Check("A cap of 60% of 150 fills to 90", Near(Self.Stamina, 90f, 0.01f), $"{Self.Stamina}");
-        (Self.StaminaCap, Self.MostStamina) = (1f, 100f);
+        Check("A cap of 60% of the ceiling fills to that", Near(Self.Stamina, Combatant.StaminaCeiling * 0.6f, 0.01f), $"{Self.Stamina}");
+        (Self.StaminaCap, Self.MostStamina) = (1f, Combatant.StaminaPool);
         Self.Restore();
     }
 

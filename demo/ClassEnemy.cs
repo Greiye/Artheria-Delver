@@ -56,7 +56,10 @@ public partial class ClassEnemy : CombatDummy
         Motor.CartwheelKicked += () => { var (clip, _, to, blend) = FlipPose.Of(Motor); OneShot(clip, Motor.FlipProgress, to, Motor.FlipDuration * (1f - Motor.FlipProgress), blend); };
         Motor.FlipStarted += _ => { var (clip, from, to, blend) = FlipPose.Of(Motor); OneShot(clip, from, to, Motor.FlipDuration, blend); };
         Combatant.WentDown += () => { Classes.StandDown(); Motor.CancelAll(); Striker.Cancel(); };
-        Combatant.Died += () => { Classes.StandDown(); Motor.CancelAll(); };
+        Combatant.Died += () => { Classes.StandDown(); Motor.CancelAll(); GoLimp(); };
+        Combatant.Raised += () => Motor.CancelAll();
+        Motor.Collider ??= _collider;
+        if (Human) _skeleton.AddChild(new ParkourRagdoll { Motor = Motor, Lifeless = true, LimbControl = false, CanGrab = false });
 
         // Out of sight. Practice ones come back to where they stood once they have calmed down
         Combatant.GotAway += () => { Classes.StandDown(); Motor.CancelAll(); (Visible, CollisionLayer, _down, _away) = (false, 0, BackAfter, true); };
@@ -93,13 +96,24 @@ public partial class ClassEnemy : CombatDummy
 
     private float Most => Classes.Kit.Definition.Health * Squad.Tuning.Health * (Type?.Health ?? 1f);
 
+    public static bool Ragdolls { get; set; } = true;       // the beaten drop as bodies do, not as a clip has them
+
+    // Down the way the last blow sent them, and over backwards from it
+    private void GoLimp()
+    {
+        if (!Ragdolls || Motor.Ragdoll == null || Combatant.HeldBy != null || Combatant.Carried || !IsInsideTree()) return;
+        Vector3 way = Combatant.Blow is { } blow && blow.Direction.LengthSquared() > 0.01f ? (blow.Direction with { Y = 0f }).Normalized() : GlobalBasis.Z;
+        Velocity = way * Mathf.Clamp(1.5f + (Combatant.Blow?.Knockback ?? 0f) * 0.6f, 1.5f, 5f) + Vector3.Up * 1.2f;
+        Motor.StartRagdoll(Vector3.Up.Cross(way) * 2.5f);
+    }
+
     protected virtual void Tune()
     {
         float most = Most;
         Combatant.Kneels = Human && Squad.Tuning.Kneel;
         Combatant.Tough = Squad.Tuning.Tough && (Leader || Type is { Tough: true });
         if (!Mathf.IsEqualApprox(most, Combatant.MaxHealth)) (Combatant.Health, Combatant.MaxHealth) = (Combatant.Health * most / Combatant.MaxHealth, most);
-        Combatant.Might = Squad.Tuning.Damage;
+        (Combatant.Might, Combatant.BlowPace) = (Squad.Tuning.Damage, Squad.Tuning.Blows);
         (Combatant.Fearless, Combatant.Dread) = (Leader || !Human, Leader ? 0.4f : 0f);
     }
 
@@ -107,7 +121,7 @@ public partial class ClassEnemy : CombatDummy
     {
         float dt = (float)delta;
         Rise(dt);
-        if (_away) { if (Squad.Brains[0] == Brain) Squad.Tick(dt); return; }      // the first of them keeps time for the rest
+        if (_away || Motor.IsRagdolling) { if (Squad.Brains[0] == Brain) Squad.Tick(dt); if (!_away) Velocity = Vector3.Zero; return; }      // the first of them keeps time for the rest
         KeepLow(dt);
         Tune();
         if (Squad.Brains[0] == Brain) Squad.Tick(dt);

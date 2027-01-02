@@ -26,6 +26,7 @@ public class EnemyTuning
     public float Health { get; set; } = 1f;             // these four multiply the class's own
     public float Damage { get; set; } = 0.5f;
     public float Speed { get; set; } = 1f;
+    public float Blows { get; set; } = 1f;              // how fast each attack is: 0.75 takes a third longer to land
     public float Aggression { get; set; } = 0.5f;       // 0..1, how short the rests between attacks are
     public float BlockChance { get; set; } = 0.4f;
     public float HealChance { get; set; } = 0.05f;      // that one badly hurt has a health kit and uses it. Rolled once each
@@ -39,6 +40,14 @@ public class EnemyTuning
     public const float Blind = 2.5f;                    // and this is as far as they hear someone with neither eye
     public const float HiddenSight = 1.5f;              // a sneaking Rogue
     public const float Forget = 4f;                     // seconds out of sight before they give up and look round
+
+    // For a story that should be won at the first try: slower on their feet, slower to swing, slower to answer, longer between attacks
+    public const float EasedSpeed = 0.8f, EasedBlows = 0.75f, EasedAggression = 0.6f, EasedReaction = 0.4f;
+    public EnemyTuning Eased()
+    {
+        (Speed, Blows, Aggression, Reaction) = (Speed * EasedSpeed, Blows * EasedBlows, Aggression * EasedAggression, Mathf.Max(Reaction, EasedReaction));
+        return this;
+    }
 
     public float Rest => Mathf.Lerp(1.8f, 0.15f, Aggression) * (float)GD.RandRange(0.7, 1.3);
 }

@@ -106,7 +106,7 @@ public partial class PadPanel : Control
             DrawStringOutline(_font, over, tell, HorizontalAlignment.Center, 300f, 17, 6, Colors.Black);
             DrawString(_font, over, tell, HorizontalAlignment.Center, 300f, 17, Hurt);
         }
-        if (Camera != null) foreach (var foe in Combatant.All) if (foe.Downed && foe.Team != self.Team && foe.IsInsideTree()) EndPrompt(foe);
+        if (Camera != null) foreach (var foe in Combatant.All) if ((foe.Downed || (foe.Finishable && Classes.Fallen == foe)) && foe.Team != self.Team && foe.IsInsideTree()) EndPrompt(foe);
         if (IsInstanceValid(Classes.Target) && Classes.Target.IsInsideTree() && Camera != null) Marker(Classes.Target);
     }
 
@@ -116,14 +116,14 @@ public partial class PadPanel : Control
     // Faint until you are near enough and face them
     private void EndPrompt(Combatant foe)
     {
-        Vector3 head = foe.Body.GlobalPosition + Vector3.Up * 1.65f * foe.Size;
+        Vector3 head = foe.Body.GlobalPosition + Vector3.Up * (foe.Finishable ? 0.9f : 1.65f * foe.Size);
         float far = foe.Body.GlobalPosition.DistanceTo(Classes.Self.Body.GlobalPosition);
         if (far > EndSeen || Camera.IsPositionBehind(head)) return;
         bool here = Classes.Fallen == foe;
         float shown = here ? 1f : 0.45f;
         Vector2 at = Camera.UnprojectPosition(head);
-        Choice(at + new Vector2(-62f, -26f), ClassController.KillSlot, "Kill", Gone);
-        Choice(at + new Vector2(62f, -26f), ClassController.KnockOutSlot, "Knock out", Lit);
+        Choice(at + new Vector2(foe.Finishable ? 0f : -62f, -26f), ClassController.KillSlot, "Kill", Gone);
+        if (!foe.Finishable) Choice(at + new Vector2(62f, -26f), ClassController.KnockOutSlot, "Knock out", Lit);
 
         void Choice(Vector2 middle, PadSlot slot, string what, Color ink)
         {

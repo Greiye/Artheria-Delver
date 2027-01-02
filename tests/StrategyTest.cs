@@ -101,7 +101,7 @@ public partial class StrategyTest : Node
         {
             await Stand("Boxer");
             var foe = Dummy(1.4f);
-            foe.Combatant.Kneels = true;
+            (foe.Combatant.Kneels, foe.DownTime) = (true, 30f);
             await Frames(3);
             foe.Combatant.Take(Blow(Self, 9999f, 0f));
             await Frames(10);
@@ -114,7 +114,37 @@ public partial class StrategyTest : Node
             Input.ActionRelease(PadLayout.ActionOf(slot));
             await Frames(50);
         }
+        // As it is now: out cold where they fall, and only killing is left to decide
         var foe = await Beaten();
+        Check("At no health they drop, out cold", foe.Combatant is { IsAlive: false, Downed: false, KnockedOut: true, Finishable: true } && Classes.Fallen == foe.Combatant, $"{foe.Combatant.Health}, {foe.Current}");
+        await Hold(PadSlot.Y, 45);
+        Check("There is no knocking out someone who is", foe.Combatant.Finishable && !Classes.Striker.IsBusy, "");
+        await Tap(PadLayout.ActionOf(PadSlot.X), 30);
+        Check("A tap leaves them breathing", foe.Combatant.Finishable, "");
+        await Hold(PadSlot.X, 45);
+        Check("Attack held over them kills", foe.Combatant is { IsAlive: false, KnockedOut: false, Finishable: false } && Classes.Fallen == null, $"out {foe.Combatant.KnockedOut}, fallen {Classes.Fallen?.Name}, busy {Classes.Striker.IsBusy}");
+
+        // One of the enemies, who have bodies to go limp with
+        await Stand("Boxer");
+        var thug = _player.MakeFoe("Brawler", _player.GlobalPosition + _player.GlobalBasis * new Vector3(0f, 0f, -1.4f), new EnemySquad(new EnemyTuning { Attack = false, Chase = false, GetUp = false }), 0f);
+        await Frames(20);
+        Vector3 stood = thug.GlobalPosition;
+        thug.Combatant.Take(Blow(Self, 9999f, 0f) with { Direction = -_player.GlobalBasis.Z, Knockback = 3f });
+        await Frames(5);
+        Check("A beaten enemy goes limp", thug.Motor.IsRagdolling && thug.Combatant.Finishable, $"{thug.Motor.IsRagdolling} {thug.Combatant.KnockedOut}");
+        await Frames(240);
+        Vector3 lies = thug.GlobalPosition;
+        Check("Falls away from the blow and stays down", thug.Motor.IsRagdolling && Mathf.Abs(lies.Y - stood.Y) < 0.5f && (lies - stood).Dot(-_player.GlobalBasis.Z) > 0.1f, $"{stood} -> {lies}");
+        _player.GlobalPosition = new Vector3(lies.X, _player.GlobalPosition.Y, lies.Z) + _player.GlobalBasis.Z * 1.2f;
+        await Frames(20);
+        Check("Walked over to, he is yours to end", Classes.Fallen == thug.Combatant, $"{Classes.Fallen?.Name}");
+        await Hold(PadSlot.X, 45);
+        Check("And killed where he lies", thug.Combatant is { IsAlive: false, KnockedOut: false }, "");
+        thug.QueueFree();
+
+        // As it was, for whoever switches it back on
+        Combatant.KneelsDown = true;
+        foe = await Beaten();
         Check("At no health they go down on their knees", foe.Combatant is { IsAlive: true, Downed: true } && Classes.Fallen == foe.Combatant && foe.Current == "yield", $"{foe.Combatant.Health}, {foe.Current}");
         await Tap(PadLayout.ActionOf(PadSlot.X), 30);
         await Tap(PadLayout.ActionOf(PadSlot.Y), 30);
@@ -140,6 +170,7 @@ public partial class StrategyTest : Node
         foe.Combatant.Kneels = true;
         foe.Combatant.Take(Blow(null, 9999f, 0f));
         Check("A pit is still the end", !foe.Combatant.IsAlive, "");
+        Combatant.KneelsDown = false;
     }
 
     private async Task Balance()

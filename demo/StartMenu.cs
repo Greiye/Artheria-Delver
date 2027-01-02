@@ -96,6 +96,7 @@ public partial class StartMenu : Control
     private readonly Dictionary<string, VBoxContainer> _pages = new();
     private readonly Stack<(string Page, Button From)> _way = new();
     private Label _heading;
+    private TextureRect _symbol;        // on the first page only: the long lists need the room
     public string Page { get; private set; } = "";
     private Button _changesButton, _changesClose;
     private bool _leaving;
@@ -180,7 +181,7 @@ public partial class StartMenu : Control
         margin.AddChild(_list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(330f, 0f) });
         _list.AddThemeConstantOverride("separation", 4);
         foreach (string file in new[] { "res://demo/menu/symbol.svg", "res://demo/menu/symbol.png" })
-            if (ResourceLoader.Exists(file)) { _list.AddChild(new TextureRect { Name = "Symbol", Texture = GD.Load<Texture2D>(file), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspect, CustomMinimumSize = new Vector2(0f, 72f) }); break; }
+            if (ResourceLoader.Exists(file)) { _list.AddChild(_symbol = new TextureRect { Name = "Symbol", Texture = GD.Load<Texture2D>(file), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps, StretchMode = TextureRect.StretchModeEnum.KeepAspect, CustomMinimumSize = new Vector2(0f, 84f) }); break; }
         foreach (var (words, size) in new[] { ("Artheria", 40), ("Project Delver", 22) })
         {
             var title = new Label { Text = words };
@@ -237,7 +238,7 @@ public partial class StartMenu : Control
             Ring(page);
         }
         _list.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
-        _list.AddChild(_blurb = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(0f, 72f), VerticalAlignment = VerticalAlignment.Bottom });
+        _list.AddChild(_blurb = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(0f, 46f), VerticalAlignment = VerticalAlignment.Bottom });
 
         var version = new Label
         {
@@ -302,6 +303,7 @@ public partial class StartMenu : Control
         Page = name;
         foreach (var (other, page) in _pages) page.Visible = other == name;
         _heading.Text = name;
+        if (_symbol != null) _symbol.Visible = name == "Main menu";
         var first = _pages[name].GetChild(0);
         (focus ?? first as Button ?? first.GetChild<Button>(0)).GrabFocus();
     }

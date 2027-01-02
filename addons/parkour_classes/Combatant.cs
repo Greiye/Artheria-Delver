@@ -152,6 +152,7 @@ public partial class Combatant : Node3D
 
     // What breaks do to it: a limb that hangs loose, and no standing on a broken leg
     public bool IsPlayer { get; set; }
+    public bool Bystander { get; init; }            // no one to fight: only a body that shows what has hit it. See Bystanders
     private bool Maimed => !IsPlayer || Wounds.Rules.PlayerToo;
     public bool Limp(BodyZone zone) => Wounds.Rules.LimpLimbs && Maimed && Wounds.Broken(zone) && (zone < BodyZone.LeftLeg || OffLegs);
     public bool Limping => IsAlive && Maimed && !OffLegs && Wounds.BrokenOf(Wounds.Legs) == 1;      // still up, on the other one
@@ -198,6 +199,7 @@ public partial class Combatant : Node3D
     public override void _EnterTree()
     {
         Body ??= GetParent() as CharacterBody3D;
+        if (Bystander) return;
         AddToGroup(Group);
         if (!_all.Contains(this)) _all.Add(this);
     }

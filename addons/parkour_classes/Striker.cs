@@ -181,6 +181,8 @@ public partial class Striker : Node
         if (reached == 0 && strike is { Timed: false, Damage: > 0f, Range: > 0f } && CombatTempo.Weight > 0f) _missed = strike.Recover * (CombatTempo.Miss - 1f);
         if (hurt) Racket.Fight(Fighter.Body.GlobalPosition);
         Prop.Swept(Fighter, strike);
+        Bystanders.Swept(Fighter, strike, new HitInfo { Damage = strike.Damage, Kick = strike.Clip?.Contains("kick") == true, Cuts = strike.Blade, Crush = strike.Crush, Depth = strike.Depth,
+            Along = strike.Blade ? Fighter.Body.GlobalBasis.X * (strike.Left ? 1f : -1f) + Vector3.Down * 0.6f : null }, WorldMask);
         if (reached == 0) Structures.Swept(Fighter, strike, WorldMask);
         Familiarity?.Earn(strike.Weapon, strike.Xp, hurt);
     }

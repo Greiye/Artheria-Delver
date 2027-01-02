@@ -79,6 +79,12 @@ public partial class Projectile : Node3D
             QueueFree();
             return;
         }
+        if (Bystanders.OnLine(Source, from, point, Thickness, null, out Vector3 there) is { } other)
+        {
+            other.Mark(Hit with { Direction = (Velocity with { Y = 0f }).Normalized(), Ranged = true, At = there, Path = Velocity.Normalized() });
+            QueueFree();
+            return;
+        }
         GlobalPosition = point;
         Point();
         if (!wall) return;

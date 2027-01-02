@@ -27,8 +27,8 @@ public partial class Townsfolk : Node3D
     private float _pace, _pause;
     private bool _back;
 
-    public override void _EnterTree() => All.Add(this);
-    public override void _ExitTree() => All.Remove(this);
+    public override void _EnterTree() { All.Add(this); ParkourClasses.Bystanders.Add(this); }
+    public override void _ExitTree() { All.Remove(this); ParkourClasses.Bystanders.Remove(this); }
 
     public override void _Ready()
     {
@@ -49,7 +49,7 @@ public partial class Townsfolk : Node3D
         AddChild(new SparseAnimation { Player = _anim, Body = this });
         if (To != null) return;
         // Somebody to bump into. In a crowd that is not a wall: enemies and the camera see past it
-        var body = _body = new StaticBody3D { CollisionLayer = Town ? ParkourClasses.Combatant.FighterLayer : 1u };
+        var body = _body = new Flesh { Who = this, CollisionLayer = Town ? ParkourClasses.Combatant.FighterLayer : 1u };
         body.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = 1.8f * Size }, Position = Vector3.Up * 0.9f * Size });
         AddChild(body);
     }
@@ -85,6 +85,7 @@ public partial class Townsfolk : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
+        Heal(dt);
         if (Town) { LiveInTown(dt); return; }
         bool walks = false;
         if (To is { } to && !(Arrived && Stays) && (_pause -= dt) <= 0f)

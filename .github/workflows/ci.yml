@@ -87,6 +87,7 @@ jobs:
           - chapter1_soak_test
           - chapter1_test
           - giant_test
+          - bystander_test
           - chapter_traps_test
           - class_select_test
           - clipping_test

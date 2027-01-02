@@ -77,7 +77,8 @@ public partial class Giant : Node3D
         stone.SetShaderParameter("moss_tex", CaveKit.Tex("moss_diff.jpg"));
         stone.SetShaderParameter("scale", 0.3f);
         stone.SetShaderParameter("tint", new Color(0.86f, 0.9f, 0.86f));
-        var skin = model.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().SelectMany(mesh => Petrify(mesh, stone)).ToList();
+        _stone = stone;
+        var skin = _surface = model.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().SelectMany(mesh => Petrify(mesh, stone)).ToList();
         MakeSolids();
         MakeHolds(skin);
         MakeCore("calf", "RightLeg", 0.5f, skin);
@@ -86,6 +87,7 @@ public partial class Giant : Node3D
         Play("giant_idle", 0.35f, 0f);
         Advance(0f);
         ShowCores();
+        if (Player != null) Player.Weapons.TargetLayers |= Layer;      // bullets and knives find it
     }
 
     // ---------- the body ----------
@@ -159,7 +161,7 @@ public partial class Giant : Node3D
     private AnimatableBody3D With(int bone)
     {
         if (_bones.TryGetValue(bone, out var body)) return body;
-        AddChild(body = new AnimatableBody3D { Name = $"Bone{bone}", SyncToPhysics = false, CollisionLayer = Layer, CollisionMask = 0, Transform = Rest(bone) });
+        AddChild(body = new Limb { Who = this, Name = $"Bone{bone}", SyncToPhysics = false, CollisionLayer = Layer, CollisionMask = 0, Transform = Rest(bone) });
         return _bones[bone] = body;
     }
 
@@ -456,7 +458,9 @@ public partial class Giant : Node3D
 
     public override void _ExitTree()
     {
+        Bystanders.Remove(this);
         if (!IsInstanceValid(Player)) return;
+        Player.Weapons.TargetLayers &= ~Layer;
         if (_soft) Player.Motor.FallDamage = _fallsHurt;
         Player.Motor.HoldShake = Player.Motor.HoldRest = 0f;
         Player.Motor.KeepClear = null;

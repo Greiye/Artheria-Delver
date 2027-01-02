@@ -39,11 +39,15 @@ public static class WeaponModels
         var scene = GD.Load<PackedScene>($"res://addons/parkour_weapons/models/{model}.glb").Instantiate();
         var made = new MeshInstance3D { Name = part, Mesh = scene.GetNode<MeshInstance3D>(part).Mesh, Basis = turn };
         scene.Free();
-        for (int i = 0; i < made.Mesh.GetSurfaceCount(); i++) made.SetSurfaceOverrideMaterial(i, MadeOf(made.Mesh.SurfaceGetMaterial(i).ResourceName));
+        for (int i = 0; i < made.Mesh.GetSurfaceCount(); i++) made.SetSurfaceOverrideMaterial(i, Paint(made.Mesh.SurfaceGetMaterial(i).ResourceName));
         return made;
     }
 
     private static readonly System.Collections.Generic.Dictionary<string, StandardMaterial3D> Stuffs = new();
+    // The pixel look with rims, for models whose faces tools/nine_slice.mjs measured: wood, metal and leather in one
+    public static readonly Material Nine = GD.Load<Material>("res://addons/pixel_style/nine_model.tres");
+    public static Material Paint(string stuff) => stuff == "nine" ? Nine : MadeOf(stuff);
+
     public static StandardMaterial3D MadeOf(string stuff)
     {
         if (Stuffs.TryGetValue(stuff, out var paint)) return paint;

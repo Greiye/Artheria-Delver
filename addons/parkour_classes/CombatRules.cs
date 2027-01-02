@@ -42,6 +42,7 @@ public sealed record HitInfo
     // What it may reach under the skin: the way it really went, up or down too, and how many metres into them it goes. 0 is a blunt blow
     public Vector3? Path { get; init; }
     public float Depth { get; init; }
+    public float Crush { get; init; }               // a blunt blow: how hard for its damage. 0 is none, or nothing that bruises
     public AimSpot? Spot { get; init; }             // the smaller mark it was meant for, Middle for none of them. Null leaves it to where it went
 
     // Seconds of each, when it isn't blocked

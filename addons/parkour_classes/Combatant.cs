@@ -259,7 +259,11 @@ public partial class Combatant : Node3D
             (on, costs) = ([end], Wounds.Costs(end) * (small.Weapon ? 0.2f : 1f));
         }
         var (hurts, shakes) = blocked ? (1f, 1f) : Build?.Invoke(hit, on) ?? (1f, 1f);
-        damage = Mathf.Round(damage * costs * hurts * (blocked ? 1f : ThroughArmor(on)));
+        if (!blocked) hit = PastArmor(hit, on);
+        bool blunt = !blocked && hit.Crush > 0f && Organs.Rules.Blunt;
+        float force = blunt ? Force(hit, damage, on) : 0f;
+        bool winds = force > 0f && !hit.Boxing && on is [BodyZone.Torso] && Stamina > 0f && !Endless;
+        damage = Mathf.Round(damage * costs * hurts * (blocked ? 1f : ThroughArmor(on, blunt)) * (winds ? WindedShare : 1f));
         float poise = hit.Poise * shakes, armour = Mathf.Max(Armour, Bulk);
         float soaked = Mathf.Min(Shield, damage);
         (Shield, damage) = (Shield - soaked, damage - soaked);
@@ -312,9 +316,10 @@ public partial class Combatant : Node3D
             if (stun > 0f) Guarding = false;
         }
         if (!blocked && damage > 0f && !small.Weapon && on is [BodyZone.Head or BodyZone.Torso]) Pierce(hit);
+        if (force > 0f && damage > 0f && IsAlive && !small.Weapon) Batter(hit, force, on);
         // A punch that puts someone on their back carries them clear of the puncher's feet
         if (hit.Boxing && stood && Floored > 0f && _knocked.Length() < CombatRules.KnockdownCarry) _knocked = new Vector3(hit.Direction.X, 0f, hit.Direction.Z).Normalized() * CombatRules.KnockdownCarry;
-        if (hit.Drain > 0f) Wind(hit.Drain * (blocked ? 0.5f : 1f));
+        if (hit.Drain > 0f) Wind(hit.Drain * (blocked ? 0.5f : 1f)); else if (winds && damage > 0f) Wind(force * WindPerForce);
         var result = blocked ? HitResult.Blocked : HitResult.Hit;
         Struck?.Invoke(hit, result, damage);
         if (hit.Source is { } by) (_sinceBlow, by._sinceBlow) = (0f, 0f);
@@ -508,6 +513,7 @@ public partial class Combatant : Node3D
         Parrying = Mathf.Max(0f, Parrying - dt);
         Lured = Mathf.Max(0f, Lured - dt);
         Breathless = Mathf.Max(0f, Breathless - dt);
+        Dazed = Mathf.Max(0f, Dazed - dt);
         Fooled = Mathf.Max(0f, Fooled - dt);
         _wary = Mathf.Max(0f, _wary - dt);
         if (Stamina >= FullStamina * DodgeRules.TiredBelow) Tired = false;
@@ -541,7 +547,7 @@ public partial class Combatant : Node3D
         Stunned = Invulnerable = Exposed = Floored = Rising = Yielded = BlowIn = 0f;
         FaceDown = Tired = Downed = KnockedOut = false;
         (Avoiding, Lunge) = (Avoid.None, Vector3.Zero);
-        Parrying = Lured = Staggered = Shield = _iceproof = _shockproof = Fear = 0f;
+        Dazed = Parrying = Lured = Staggered = Shield = _iceproof = _shockproof = Fear = 0f;
         Statuses.Clear();
         (Routed, Left, _sinceBlow) = (false, false, 100f);
         Poise = MostPoise;

@@ -29,7 +29,7 @@ public partial class BuildingTest : Node
         try
         {
             Reading();
-            Props();
+            await Props();
             await LowWalls();
             await HighWalls();
             await UnderAndThrough();
@@ -93,7 +93,7 @@ public partial class BuildingTest : Node
         var temple = BuildingFile.Parse(FileAccess.GetFileAsString("res://demo/chapter1/drowned-temple.building.json"));
         Check("Ruin pieces are drawn and solid as their file says", temple.Skipped.Count == 0 && temple.Visuals.Count(b => b.Part == "ruinDoor") == 10 && temple.Solids.Count(b => b.Part == "ruinDoor") == 3
             && temple.Solids.Count(b => b.Part == "ruinSteps" && Mathf.Abs(b.At.Basis.Y.Z) > 0.3f) == 2, $"{temple.Visuals.Count} drawn, {temple.Solids.Count} solid");
-        Check("The yard is whole", yard.Data.Skipped.Count == 0 && yard.Data.Markers.Count(m => m.Kind == "station") == 17 && bodies == 19, $"{yard.Data.Solids.Count} solids in {bodies} bodies");
+        Check("The yard is whole", yard.Data.Skipped.Count == 0 && yard.Data.Markers.Count(m => m.Kind == "station") == 17 && bodies == 20, $"{yard.Data.Solids.Count} solids in {bodies} bodies");
         Check("The training yard's own floors get its ground", new[] { "../Course/Floor", "../Course/FloorEast" }.All(f => _yard.GetNode<CsgBox3D>(f).Material == YardModel.Ground), "both");
         var big = Pictures(_yard.GetTree().Root).Where(t => Mathf.Max(t.GetWidth(), t.GetHeight()) > 64).Select(t => t.ResourcePath).Where(path => path != "" && !NotYetPixels.Any(path.Contains)).Distinct().ToArray();
         Check("No picture on the yard's things is larger than a pixel tile", big.Length == 0, string.Join(", ", big));
@@ -122,7 +122,7 @@ public partial class BuildingTest : Node
         }
     }
 
-    private void Props()
+    private async Task Props()
     {
         string room = Head + "\"cells\":[[0,0,0,0],[1,0,0,0],[0,0,1,0],[1,0,1,0]],\"decor\":[" +
             "{\"type\":\"propChest\",\"pos\":{\"x\":0.5,\"y\":0.5,\"z\":0.5},\"yaw\":0}," +
@@ -130,9 +130,11 @@ public partial class BuildingTest : Node
             "{\"type\":\"propLater\",\"pos\":{\"x\":0,\"y\":0,\"z\":0},\"yaw\":0}," +
             "{\"type\":\"barrel\",\"pos\":{\"x\":0,\"y\":0,\"z\":0},\"yaw\":0}]}";
         var file = BuildingFile.Parse(room);
-        Check("Dungeon props are read, unknown props named, furniture left to fittings",
-            file.Props.Count == 2 && file.Props[0].Type == "propChest" && file.Skipped.SequenceEqual(new[] { "propLater" }),
+        Check("Props and furniture are read, unknown ones named",
+            file.Props.Count == 3 && file.Props[0].Type == "propChest" && file.Props[2].Type == "barrel" && file.Skipped.SequenceEqual(new[] { "propLater" }),
             $"{file.Props.Count} props, skipped {string.Join(",", file.Skipped)}");
+        var web = BuildingFile.Parse(Wrap("-z", room)[..^1] + ",\"fittings\":{}}");
+        Check("Furniture that a file has baked isn't drawn twice", web.Props.Count == 2, $"{web.Props.Count} props");
         Check("Props settle with the building", file.Props[0].At.Origin.IsEqualApprox(new(0f, 0.5f, 0f)), $"{file.Props[0].At.Origin}");
 
         // Placeholder mode and a missing model both draw a box and keep collision, never crash
@@ -150,6 +152,40 @@ public partial class BuildingTest : Node
             RemoveChild(building);
             building.QueueFree();
         }
+
+        var bare = BuildingProps.Defs.Where(def => BuildingProps.Parts(def.Value, "", "").Count == 0).Select(def => def.Key).ToArray();
+        Check("Every furnishing of Architect has its model", BuildingProps.Defs.Count >= 220 && bare.Length == 0, $"{BuildingProps.Defs.Count}, without one: {string.Join(", ", bare)}");
+        var off = BuildingProps.Defs.Where(def => !Fits(def.Value)).Select(def => def.Key).ToArray();
+        Check("And it is as large as in Architect, in the same place", off.Length == 0, string.Join(", ", off));
+        var red = BuildingProps.Parts(BuildingProps.Defs["barrel"], "", "#ff0000");
+        Check("Paint makes a mesh of its own", red.Count > 0 && red[0].Mesh != BuildingProps.Parts(BuildingProps.Defs["barrel"], "", "")[0].Mesh, $"{red.Count} parts");
+
+        // Twelve barrels here and one arch, twelve more out of the same square
+        string many = string.Join(",", Enumerable.Range(0, 24).Select(i => $"{{\"type\":\"barrel\",\"pos\":{{\"x\":{i % 12 * 0.6f + (i < 12 ? 1 : 17)},\"y\":0,\"z\":1}},\"yaw\":0}}"));
+        var yard = BuildingFile.Parse(Head + "\"cells\":[[0,0,0,0]],\"decor\":[" + many + ",{\"type\":\"stoneArch\",\"pos\":{\"x\":8,\"y\":0,\"z\":6},\"yaw\":0},{\"type\":\"rug\",\"pos\":{\"x\":8,\"y\":0,\"z\":9},\"yaw\":0}]}");
+        var stand = new Building();
+        AddChild(stand);
+        stand.Show(yard);
+        var copies = stand.GetChildren().OfType<MultiMeshInstance3D>().Select(m => m.Multimesh).ToArray();
+        int solids = stand.GetChildren().OfType<StaticBody3D>().Sum(b => b.GetChildren().OfType<CollisionShape3D>().Count(c => c.Shape is BoxShape3D));
+        Check("Equal props are drawn together, by area", copies.Length == 2 && copies.Sum(c => c.InstanceCount) == 24, $"{copies.Length} draws for {copies.Sum(c => c.InstanceCount)}");
+        Check("An arch can be walked through and a rug walked on", solids == 1 + 24 + 3, $"{solids} boxes");
+        var rules = Building.Rules;
+        Building.Rules = new() { Breakable = true };
+        stand.Damage(stand.ToGlobal(yard.Props[0].At.Origin + Vector3.Up * 0.4f), 1e6f, 0.3f);
+        stand.FinishNow();
+        Building.Rules = rules;
+        await Frames(2);
+        int left = stand.GetChildren().OfType<StaticBody3D>().Sum(b => b.GetChildren().OfType<CollisionShape3D>().Count(c => c.Shape is BoxShape3D));
+        Check("A broken one leaves the others", left == solids - 1, $"{solids} boxes, then {left}");      // headless has no MultiMesh to read back
+        RemoveChild(stand);
+        stand.QueueFree();
+    }
+
+    private static bool Fits(BuildingPropDef def)
+    {
+        var real = BuildingProps.Parts(def, "", "").Select(part => part.At * part.Mesh.GetAabb()).Aggregate((a, b) => a.Merge(b));
+        return (real.Position - def.Box.Position).Length() < 0.06f && (real.End - def.Box.End).Length() < 0.06f;
     }
 
     private async Task LowWalls()
@@ -314,9 +350,9 @@ public partial class BuildingTest : Node
     {
         Vector3 from = await Go("A generated building", 8);
         Input.ActionPress("forward");
-        await Until(() => At.Z > from.Z + 4.5f, 150);
+        await Until(() => At.Z > from.Z + 4f, 150);      // a bench stands behind that
         Input.ActionRelease("forward");
-        Check("Walks in at the door without a jump at agility 8", At.Z > from.Z + 4.4f && Mathf.Abs(At.Y - 0.5f) < 0.1f, $"{At.Z - from.Z:0.0} m in, floor at {At.Y:0.0} m");
+        Check("Walks in at the door without a jump at agility 8", At.Z > from.Z + 3.9f && Mathf.Abs(At.Y - 0.5f) < 0.1f, $"{At.Z - from.Z:0.0} m in, floor at {At.Y:0.0} m");
 
         // The stairs run along the back wall toward +X
         Vector3 foot = from + new Vector3(-7f, 0f, 9.5f);

@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ch3n3b6oacjib"
 path.s3tc="res://.godot/imported/kori_0.png-ba25aecfe459e37b69be855cf7c95e61.s3tc.ctex"
+path.etc2="res://.godot/imported/kori_0.png-ba25aecfe459e37b69be855cf7c95e61.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://demo/models/kori_0.png"
-dest_files=["res://.godot/imported/kori_0.png-ba25aecfe459e37b69be855cf7c95e61.s3tc.ctex"]
+dest_files=["res://.godot/imported/kori_0.png-ba25aecfe459e37b69be855cf7c95e61.s3tc.ctex", "res://.godot/imported/kori_0.png-ba25aecfe459e37b69be855cf7c95e61.etc2.ctex"]
 
 [params]
 

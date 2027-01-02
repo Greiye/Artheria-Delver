@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dh5n7er6pgxvt"
 path.s3tc="res://.godot/imported/jeep_normal.jpg-3ef61fb36efa67bd05706859ab69fd6e.s3tc.ctex"
+path.etc2="res://.godot/imported/jeep_normal.jpg-3ef61fb36efa67bd05706859ab69fd6e.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://addons/steam_jeep/models/jeep_normal.jpg"
-dest_files=["res://.godot/imported/jeep_normal.jpg-3ef61fb36efa67bd05706859ab69fd6e.s3tc.ctex"]
+dest_files=["res://.godot/imported/jeep_normal.jpg-3ef61fb36efa67bd05706859ab69fd6e.s3tc.ctex", "res://.godot/imported/jeep_normal.jpg-3ef61fb36efa67bd05706859ab69fd6e.etc2.ctex"]
 
 [params]
 

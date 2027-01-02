@@ -79,7 +79,7 @@ public partial class DemoPlayer
         Ride.Leave();
         Off(up);
         Velocity = velocity;
-        if (velocity.Length() > 3f) Motor.StartRagdoll(Vector3.Up.Cross(velocity.Normalized()) * 5f);
+        if (velocity.Length() > 3f) Motor.Tumble(Vector3.Up.Cross(velocity.Normalized()) * 5f);
     }
 
     private void Off(Vector3 spot)
@@ -110,7 +110,7 @@ public partial class DemoPlayer
     private bool TickAside(float dt)
     {
         if (!Aside) return false;
-        if (!Classes.Self.IsAlive || Motor.IsRagdolling) { ThrowOff(); return false; }
+        if (!Classes.Self.IsAlive || Motor.IsRagdolling || (Reading && Motor.IsFallen)) { ThrowOff(); return false; }
         Look(dt / (float)Engine.TimeScale);
         if (Ride != null) TickRide(dt); else TickReading(dt);
         UpdateHud(dt);

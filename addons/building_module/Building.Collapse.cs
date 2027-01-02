@@ -131,7 +131,7 @@ public partial class Building
         return lumps.Count > 0 ? lumps : null;
     }
 
-    private void Drop(List<BuildingFrame.Part> lump, List<(Node3D Model, Transform3D At)> models)
+    private void Drop(List<BuildingFrame.Part> lump, List<Node3D> models)
     {
         var falling = new FallingBlocks { Building = this, Layer = Layer };
         var meshes = new Dictionary<(Color, bool), BuildingMesh>();
@@ -145,7 +145,7 @@ public partial class Building
         }
         foreach (var (look, mesh) in meshes) falling.AddChild(new MeshInstance3D { Mesh = mesh.Commit(), MaterialOverride = Skin(look) });
         AddChild(falling);
-        foreach (var (model, at) in models) { model.Reparent(falling, false); model.Transform = at; }
+        foreach (var model in models) falling.AddChild(model);
         falling.Fell += () => AnyFalling?.Invoke(this, falling);
         falling.Shattered += () => Shatter(falling);
     }

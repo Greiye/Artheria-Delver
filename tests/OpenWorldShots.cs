@@ -2,10 +2,11 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using ParkourClasses;
 using ParkourMovement;
 
 // Stills of the open-world area, and with --write-movie a clip of it. Needs a window (xvfb-run and Vulkan).
-//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|motorcycle|wagon|dealer|winch|boat|ferry|lift|town|journal|garage|coffee]
+//   godot --path . res://tests/open_world_shots.tscn -- out=/tmp/world [only=market,ferry] [film=horse|motorcycle|wagon|dealer|winch|boat|ferry|lift|town|journal|garage|coffee|wood|edge]
 public partial class OpenWorldShots : OpenWorldProbe
 {
     private string _dir, _only;
@@ -42,7 +43,7 @@ public partial class OpenWorldShots : OpenWorldProbe
         GetViewport().Disable3D = false;
         for (int i = 0; i < 6; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         GetViewport().GetTexture().GetImage().SavePng($"{_dir}/{name}.png");
-        if (name.StartsWith("c_")) GD.Print($"{name}: {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draw calls, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} triangles");
+        if (name[..2] is "c_" or "f_") GD.Print($"{name}: {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draw calls, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} triangles");
         GetViewport().Disable3D = true;
         if (camera != null) { was.MakeCurrent(); camera.QueueFree(); }
     }
@@ -170,6 +171,16 @@ public partial class OpenWorldShots : OpenWorldProbe
         if (Wants("7_view")) { await Put(211.5f, 110f, 1.4f, 14.2f); await Shot("7_view"); }
         if (Wants("8_camp")) { await Put(214f, 226f, -1.6f); await Shot("8_camp", new(210f, 3f, 220f), new(232f, 1f, 232f)); }
         if (Wants("9_far")) { await Put(200f, 34f, 1.6f); await Shot("9_farm", new(24f, 5f, 98f), new(44f, 2f, 84f)); }
+        foreach (var segment in new[] { Segment.Dusk, Segment.Market, Segment.Morning, Segment.Night })
+        {
+            string name = $"f_{segment.ToString().ToLower()}";
+            if (!Wants(name)) continue;
+            await Put(53f, 15f, 1.2f, 0.1f, 5);
+            World.Segment = segment; await Frames(200);
+            await Shot(name, new(50f, 1.7f, 14f), new(26f, 4.6f, 34f));
+            await Shot(name + "_play");
+            await Shot(name + "_lookout", new(33f, 1.9f, 31f), new(27.5f, 3f, 34f));
+        }
         // Night outside the town's lamps, at the camp
         if (Wants("t_night_out")) { await Put(214f, 226f, -1.6f); World.Segment = Segment.Night; await Frames(260); Vector3 p = Local(Player.GlobalPosition); await Shot("t_night_out", p + new Vector3(-2.4f, 1.6f, -2.6f), p + new Vector3(0f, 1.1f, 0f)); World.Segment = Segment.Market; }
         foreach (var segment in new[] { Segment.Dusk, Segment.Night, Segment.Morning })
@@ -249,6 +260,16 @@ public partial class OpenWorldShots : OpenWorldProbe
                 garage.MakeNew("brake_fl"); await Roll(0.8f); garage.PutAllOn();
                 for (int i = 0; i < 1500 && garage.IsWorking; i++) await Frames(1);
                 garage.Select(null); await Roll(1f); garage.Close();
+                await Roll(1f);
+                break;
+            case "wood":
+                await Put(53f, 15f, 1.2f, 0.1f, 5);
+                World.Segment = Segment.Dusk; await Roll(3.5f, () => See(new(50f, 1.7f, 14f), new(26f, 4.6f, 34f)));
+                See(null, default);
+                int step = 0;
+                Vector3[] way = [new(42f, 0f, 24f), new(33f, 0f, 30f)];
+                await Roll(6f, () => { if (step < 1 && Me.DistanceTo(way[0]) < 2f) step++; Steer(way[step], false); });
+                Loose();
                 await Roll(1f);
                 break;
             case "dealer":
@@ -370,8 +391,8 @@ public partial class OpenWorldShots : OpenWorldProbe
                 foreach (var to in new[] { In(0.3f, 7f), In(0.1f, 3f), In(0.1f, 0.5f) })
                     for (int i = 0; i < 500 && ((Me - to) with { Y = 0f }).Length() > 0.45f; i++)
                     {
-                        Vector3 way = to - Me;
-                        Player.Rotation = new(0f, Mathf.LerpAngle(Player.Rotation.Y, Mathf.Atan2(-way.X, -way.Z), 0.06f), 0f);
+                        Vector3 path = to - Me;
+                        Player.Rotation = new(0f, Mathf.LerpAngle(Player.Rotation.Y, Mathf.Atan2(-path.X, -path.Z), 0.06f), 0f);
                         Steer(to, false, 0.6f);
                         await Frames(1);
                     }
@@ -397,6 +418,21 @@ public partial class OpenWorldShots : OpenWorldProbe
                 World.Segment = Segment.Night;
                 await Roll(4f);
                 GD.Print($"FILM {first} {Engine.GetProcessFrames()}");
+                break;
+            // Into town with the sword out and somebody after the player
+            case "edge":
+                Player.UseClass("Fighter");
+                await Put(96f, 163f, 0f, 0.1f, 60);
+                await Tap(ClassController.SwordAction);
+                await Roll(1f);
+                var after = Player.MakeFoe("Brawler", World.At(96f, 0.1f, 169f), new EnemySquad(Player.FoeTuning) { Spares = Player.OffLimits }, 0f);
+                await Until(() => after.Brain?.Fighting ?? false, 5f);
+                ulong start = Engine.GetProcessFrames();
+                void Along() => See(Me + new Vector3(-4.5f, 2.1f, -4.5f), Me + new Vector3(0f, 1f, 1.5f));
+                await Roll(3.5f, () => { Steer(new(96f, 0f, 120f), false); Along(); });
+                Loose();
+                await Roll(2.5f, Along);
+                GD.Print($"FILM {start} {Engine.GetProcessFrames()}");
                 break;
             case "town":
                 await Put(96f, 121f, 0f, 0.1f, 60);

@@ -7,7 +7,7 @@ using ParkourClasses;
 using ParkourMovement;
 
 // The town layout, by the buttons of a real pad: no class can hurt anyone by a press, X only uses things, the close look, the senses,
-// the journal, a held R3, and what ends it.
+// the journal, and that there is no fighting inside and all of it outside.
 public partial class TownLayoutTest : OpenWorldProbe
 {
     private static readonly Vector3 Street = new(96f, 0.1f, 60f), Square = new(96f, 0.1f, 104f);
@@ -159,20 +159,29 @@ public partial class TownLayoutTest : OpenWorldProbe
         await Frames(10);
     }
 
+    // Weapons go away at the edge, stay away inside and come back outside
     private async Task Drawing()
     {
         foreach (string name in new[] { "Fighter", "Boxer", "Monk", "None" })
         {
+            bool Out() => name == "None" ? Player.Weapons.Current != ParkourWeapons.Weapon.None : Classes.InCombat;
+            void Draw() { if (name == "None") Player.Weapons.Draw(Player.Weapons.Items[0]); else Classes.TakeUp(); }
             Player.UseClass(name);
-            await Stand(Street);
-            await Press(JoyButton.RightStick, 18);
-            bool early = !Player.InTown;
+            Player.GoTo(World.At(96f, 0.1f, 158f), 0f, 8);
+            await Frames(30);
+            Draw();
+            await Frames(10);
+            bool before = Out();
+            await GoBy([new(96f, 0f, 147f)], false, 1f, 8f);
+            Check($"{name}: weapons go away at the edge of town", before && !Out() && await Until(() => Player.InTown, 1f), $"{before} {Out()} {Me}");
             await Press(JoyButton.RightStick, 30);
-            Check($"{name}: R3 draws after 0.4 s, not 0.3", !early && !Player.InTown && (name == "None" ? Player.Weapons.Current != ParkourWeapons.Weapon.None : Classes.InCombat), $"{early} {Player.InTown}");
+            Check($"{name}: R3 draws nothing there", !Out() && Player.InTown);
+            await GoBy([new(96f, 0f, 158f)], false, 1f, 8f);
+            Draw();
+            await Frames(10);
+            Check($"{name}: and they draw again outside", Out() && !Player.InTown, $"{Me}");
             if (name == "None") Player.Weapons.Draw(ParkourWeapons.Weapon.None); else Classes.StandDown();
-            Check($"{name}: and it is back once they are away", await Until(() => Player.InTown, 5f));
         }
-        // The wheel chooses, R3 brings it out
         Player.UseClass("Monk");
         Player.CarrySteered("sword", ParkourWeapons.WeaponFamiliarity.Knife, "axe");
         await Stand(Street);
@@ -186,23 +195,51 @@ public partial class TownLayoutTest : OpenWorldProbe
         Send(JoyButton.DpadRight, false);
         await Frames(6);
         Check("the wheel only chooses", open && pick != null && !Classes.InCombat && Player.InTown, pick?.Name ?? "nothing");
-        await Press(JoyButton.RightStick, 30);
-        Check("and R3 draws that", Classes.InCombat && Classes.Sword.Item == pick && Classes.SwordOut, Classes.Sword.Item?.Name);
+        Player.GoTo(World.At(50f, 0.1f, 200f), 0f, 8);
+        await Frames(30);
+        await Press(JoyButton.DpadRight);
+        await Frames(10);
+        Check("and that comes out outside", Classes.InCombat && Classes.Sword.Item == pick && Classes.SwordOut, Classes.Sword.Item?.Name);
         Classes.StandDown();
     }
 
+    // No blow, no chase and nobody limp inside. All of it outside
     private async Task Ending()
     {
         Player.UseClass("Fighter");
+        var squad = new EnemySquad(Player.FoeTuning) { Spares = Player.OffLimits };
+        foreach (bool town in new[] { false, true })
+        {
+            Vector3 at = town ? Street : new(50f, 0.1f, 200f);
+            await Frames(5);
+            Player.GoTo(World.At(at.X, at.Y, at.Z), 0f, 8);
+            await Frames(40);
+            var foe = Player.MakeFoe("Brawler", World.At(at.X, at.Y, at.Z - 4f), squad, Mathf.Pi);
+            bool fought = await Until(() => foe.Brain?.Fighting ?? false, town ? 3f : 6f);
+            Check(town ? "in town an enemy leaves the player be" : "outside it fights", fought != town);
+            var self = Classes.Self;
+            self.Health = self.MaxHealth;
+            self.Invulnerable = 0f;
+            var blow = self.Take(new HitInfo { Source = foe.Combatant, Direction = Vector3.Forward, Damage = 3f, Unblockable = true });
+            var given = foe.Combatant.Take(new HitInfo { Source = self, Direction = Vector3.Forward, Damage = 3f, Unblockable = true });
+            Check(town ? "no blow lands either way" : "blows land", (blow == HitResult.None && given == HitResult.None) == town, $"{blow} {given}");
+            foe.QueueFree();
+            await Frames(5);
+            Classes.StandDown();
+            Player.Motor.StartRagdoll(Vector3.Right);
+            Check(town ? "no body goes limp" : "a body goes limp", Player.Motor.IsRagdolling != town);
+            await Until(() => !Player.Motor.IsRagdolling && !Player.Motor.IsFallen, 8f);
+        }
+        // Followed to the edge of town
+        Player.GoTo(World.At(96f, 0.1f, 160f), 0f, 8);
+        await Frames(30);
+        var chaser = Player.MakeFoe("Brawler", World.At(96f, 0.1f, 166f), squad, 0f);
+        bool after = await Until(() => chaser.Brain?.Fighting ?? false, 6f);
+        Player.GoTo(World.At(96f, 0.1f, 140f), 0f, 8);
+        Check("whoever follows lets go at the edge", after && await Until(() => !chaser.Brain.Fighting && Player.InTown, 6f), $"{after} {chaser.Brain.Doing}");
+        chaser.QueueFree();
+
         await Stand(Street);
-        Classes.Self.Take(new HitInfo { Direction = Vector3.Forward, Damage = 3f });
-        await Frames(2);
-        Check("being hit ends it", !Player.InTown);
-        Classes.StandDown();
-        await Frames(60);
-        Check("and it stays off for a while", !Player.InTown);
-        Player.GoTo(World.At(96f, 0.1f, 60f), 0f, 8);
-        await Until(() => Player.InTown, 8f);
         Player.GetOn(World.Horse);
         await Frames(5);
         Check("off on a horse", !Player.InTown);
@@ -226,6 +263,6 @@ public partial class TownLayoutTest : OpenWorldProbe
         await Pull(JoyAxis.TriggerLeft);
         Check("LT doesn't draw there", !Classes.InCombat);
         await Press(JoyButton.RightStick, 30);
-        Check("R3 held does", Classes.InCombat);
+        Check("nor does R3", !Classes.InCombat);
     }
 }

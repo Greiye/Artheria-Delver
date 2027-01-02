@@ -2,22 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dtt4rx3pl7f16"
-path.s3tc="res://.godot/imported/cobblestone_floor_08_diff_1k.jpg-4e561f5d85bb90589869bee04f2cbc63.s3tc.ctex"
-path.etc2="res://.godot/imported/cobblestone_floor_08_diff_1k.jpg-4e561f5d85bb90589869bee04f2cbc63.etc2.ctex"
+uid="uid://buhxrcfvpyjae"
+path="res://.godot/imported/earth_px.png-1cbc7db3eef25d605c53b006335647b9.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://demo/textures/cobblestone_floor_08_diff_1k.jpg"
-dest_files=["res://.godot/imported/cobblestone_floor_08_diff_1k.jpg-4e561f5d85bb90589869bee04f2cbc63.s3tc.ctex", "res://.godot/imported/cobblestone_floor_08_diff_1k.jpg-4e561f5d85bb90589869bee04f2cbc63.etc2.ctex"]
+source_file="res://demo/textures/earth_px.png"
+dest_files=["res://.godot/imported/earth_px.png-1cbc7db3eef25d605c53b006335647b9.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

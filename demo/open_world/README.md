@@ -46,7 +46,7 @@ its LODs. To change one: `tools/town/houses.gd` (the kit to download is named th
 `TownLife`: 24 people at most within 50 m, let go past 60 m, swapped only out of sight. They step 1.3 m aside, foresee 1.3 s, run from a fight within 15 m and come back 5 s after it.
 
 Draw calls. Each cell's small fixed things, trees and fences included, are drawn as two meshes in one material (`cells.tres`): the ground, which casts no shadow, and the rest, which does. `OpenWorld.Join` puts them in and
-hides what they stand for; bodies and scripts stay where they are. Left out: anything with a script, see-through, or over 600 triangles. A new texture goes into `tools/open_world/sheets.py`.
+hides what they stand for; bodies and scripts stay where they are. Left out: anything with a script, see-through, or over 600 triangles. A new texture goes into `tools/open_world/sheets.py`. The squares stay out of it too: their pixel cobbles (`textures/cobble.tres`) are a shader of their own, six draw calls.
 Townsfolk are one mesh each (`demo/town/townsfolk.res`, made by `tools/town/people.gd`) with a dark spot underfoot (`BlobShadows`, one draw for all of them) instead of the sun's shadow. Add a `BlobShadows` to a scene that has `Townsfolk`.
 Count them with `--rendering-method mobile` too: phones use it, and it doesn't draw repeated meshes together by itself.
 

@@ -97,6 +97,7 @@ public partial class TestStations : Node3D
         .. BuildingYard.Stations(),
         .. TestYard.Stations(),
         StatusYard.Station,
+        ToyYard.Station,
         new(RingTitle, "Seven peoples, seven languages. Talk to anyone; the post in the middle sets how many of their words you know", 8, SpeakersRing.Site + SpeakersRing.Start, 0f),
         .. BasketballCourt.Stations(),
         .. RopeCourse.Stations(),
@@ -120,6 +121,7 @@ public partial class TestStations : Node3D
         MusicStand.Build(this, SongStand);
         Closet.Build(this, Player);
         Armory.Build(this);
+        if (DemoPlayer.YardRules) ToyYard.Build(this);
         foreach (var (name, at, _) in SheetPage.Hall) AddChild(new SheetPage { Player = Player, Teaches = name, Position = at });
         if (SystemRegistry.IsOn("basketball"))
             AddChild(new BasketballCourt { Player = Player, Name = "BasketballCourt" });

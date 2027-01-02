@@ -159,6 +159,7 @@ jobs:
           - spell_orb_test
           - coffee_shop_test
           - status_test
+          - toys_test
           - steam_wagon_test
           - steam_garage_test
           - steam_jeep_test

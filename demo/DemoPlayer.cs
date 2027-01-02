@@ -127,6 +127,7 @@ public partial class DemoPlayer : CharacterBody3D
         Hud.GetParent().AddChild(ModeLight = new ModeLight { Player = this });
         Hud.GetParent().AddChild(Wheel = new WeaponWheel());
         SetUpCombatControls();
+        SetUpToys();
         SetUpOrbs();
         BindPack();
         SetUpRope();
@@ -394,6 +395,7 @@ public partial class DemoPlayer : CharacterBody3D
         PadSlot.Y when MovesLimbs => "Spring up",
         _ when Motor.IsRagdolling => "",
         _ when RopeText(slot) is { } says => says,
+        _ when ToyText(slot) is { } says => says,
         _ when Classes.Kit is { NonCombat: true } moves && moves.Label(slot) is { Length: > 0 } says => says,
         PadSlot.LT when Classes.Kit is { NonCombat: true } && Weapons.Current == Weapon.None => "",
         PadSlot.X => InteractPrompt == "" ? "" : "Interact",
@@ -663,7 +665,7 @@ public partial class DemoPlayer : CharacterBody3D
         if (Classes.OnlyTrained != gated) Classes.OnlyTrained = gated;
         Motor.RollByHand = gated && Classes.Trained;
         bool parkourControls = ownClass || ((!gated || Classes.Trained) && Classes.Kit is not (null or ParkourSports.BasketballKit or BardKit { Playing: true }) && !Classes.InCombat);
-        Motor.PrimeStanceEnabled = parkourControls && Weapons.Current == Weapon.None && !Classes.InCombat && PropHands.AttackText == "";
+        Motor.PrimeStanceEnabled = parkourControls && Weapons.Current == Weapon.None && !Classes.InCombat && !Classes.HandTaken && PropHands.AttackText == "";
         ReadRope();
         Motor.SpinModifierEnabled = parkourControls && !Classes.InCombat;
         Motor.PrecisionModeEnabled = parkourControls;
@@ -705,7 +707,8 @@ public partial class DemoPlayer : CharacterBody3D
             ReadWheel(dt);
             ReadSteeredWheel();
             ReadOrbs(dt);
-            if (Orbs.Held == SpellOrbs.OrbKind.None && !Wheel.IsOpen) ReadCombatControls(dt);
+            ReadToys(dt);
+            if (!HandHolds && !Wheel.IsOpen) ReadCombatControls(dt);
         }
         Carried.Shown = Classes.Kit == null || Classes.HasBelt;
         KeepHold();

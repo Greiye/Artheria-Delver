@@ -36,10 +36,7 @@ public partial class ClassEnemy : CombatDummy
         base._Ready();
         foreach (var name in new[] { "jog", "sprint", "strafe_left", "strafe_right", "walk_back", "box_stance", "karate_front_stance", "karate_back_stance", "taekwondo_bounce", "grapple_stance", "bjj_stance", "lucha_stance", "brawl_stance", "duel_stance" }) PoseClips.Loop(_anim.GetAnimation(name));
 
-        // None of the player's buttons reach it
-        PadLayout.Register(ClassController.Unused);
-        StringName none = ClassController.Unused;
-        AddChild(Motor = new ParkourMotor { Body = this, Agility = new ParkourAgility(), JumpAction = none, DashAction = none, SlideAction = none, FlipAction = none, FreerunAction = none, ProneAction = none, RagdollAction = none });
+        AddChild(Motor = NewMotor());
         Motor.UseStamina = false;
         Motor.AutoVaultSpeed = 1.5f;
         Motor.BraceAtWalls = false;     // hands on the wall, it would stand there for as long as its way led along it
@@ -55,11 +52,11 @@ public partial class ClassEnemy : CombatDummy
         Motor.Rolled += () => OneShot(Motor.Roll == RollKind.Back ? "back_roll" : "forward_roll", 0f, 0.99f, Motor.RollDuration);
         Motor.CartwheelKicked += () => { var (clip, _, to, blend) = FlipPose.Of(Motor); OneShot(clip, Motor.FlipProgress, to, Motor.FlipDuration * (1f - Motor.FlipProgress), blend); };
         Motor.FlipStarted += _ => { var (clip, from, to, blend) = FlipPose.Of(Motor); OneShot(clip, from, to, Motor.FlipDuration, blend); };
-        Combatant.WentDown += () => { Classes.StandDown(); Motor.CancelAll(); Striker.Cancel(); };
-        Combatant.Died += () => { Classes.StandDown(); Motor.CancelAll(); GoLimp(); };
+        Combatant.WentDown += () => { Classes.StandDown(); if (!IsLimp) Motor.CancelAll(); Striker.Cancel(); };
+        Combatant.Died += () => { Classes.StandDown(); if (IsLimp) return; Motor.CancelAll(); DropLimp(); };     // limp already, it stays where it hangs
         Combatant.Raised += () => Motor.CancelAll();
         Motor.Collider ??= _collider;
-        if (Human) _skeleton.AddChild(new ParkourRagdoll { Motor = Motor, Lifeless = true, LimbControl = false, CanGrab = false });
+        if (Human) _skeleton.AddChild(NewDoll(Motor));
 
         // Out of sight. Practice ones come back to where they stood once they have calmed down
         Combatant.GotAway += () => { Classes.StandDown(); Motor.CancelAll(); (Visible, CollisionLayer, _down, _away) = (false, 0, BackAfter, true); };
@@ -96,10 +93,13 @@ public partial class ClassEnemy : CombatDummy
 
     private float Most => Classes.Kit.Definition.Health * Squad.Tuning.Health * (Type?.Health ?? 1f);
 
+    protected override ParkourMotor LimpMotor => Motor;
+    protected override void LetGoOfAll() => Classes.StandDown();
+
     public static bool Ragdolls { get; set; } = true;       // the beaten drop as bodies do, not as a clip has them
 
     // Down the way the last blow sent them, and over backwards from it
-    private void GoLimp()
+    private void DropLimp()
     {
         if (!Ragdolls || Motor.Ragdoll == null || Combatant.HeldBy != null || Combatant.Carried || !IsInsideTree()) return;
         Vector3 way = Combatant.Blow is { } blow && blow.Direction.LengthSquared() > 0.01f ? (blow.Direction with { Y = 0f }).Normalized() : GlobalBasis.Z;
@@ -121,6 +121,7 @@ public partial class ClassEnemy : CombatDummy
     {
         float dt = (float)delta;
         Rise(dt);
+        if (Combatant.IsAlive && TickLimp(dt)) { if (Squad.Brains[0] == Brain) Squad.Tick(dt); return; }
         if (Motor.IsRagdolling && Combatant.IsAlive) Motor.CancelAll();        // brought round by something other than time
         if (_away || Motor.IsRagdolling) { if (Squad.Brains[0] == Brain) Squad.Tick(dt); if (!_away) Velocity = Vector3.Zero; return; }      // the first of them keeps time for the rest
         KeepLow(dt);

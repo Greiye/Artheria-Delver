@@ -37,7 +37,7 @@ public partial class Townsfolk : Node3D
         AddChild(model);
         model.Rotation = new(0f, Mathf.Pi, 0f);     // it faces +Z
         model.Scale = Vector3.One * (1.8f / 2.79f * Size);
-        CombatDummy.DressSoldier(model, Shirt, Pants);
+        Dress((Skeleton3D)model.FindChildren("*", "Skeleton3D", true, false)[0]);
         if (Head != null) Wear((Skeleton3D)model.FindChildren("*", "Skeleton3D", true, false)[0]);
         _anim = (AnimationPlayer)model.FindChildren("*", "AnimationPlayer", true, false)[0];
         foreach (var name in new[] { "idle", "walk" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
@@ -53,6 +53,22 @@ public partial class Townsfolk : Node3D
         body.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = 1.8f * Size }, Position = Vector3.Up * 0.9f * Size });
         AddChild(body);
     }
+
+    // The soldier's five pieces make way for one mesh of them all, so that each of them is one draw call. Their shadows are BlobShadows
+    private void Dress(Skeleton3D skeleton)
+    {
+        Skin skin = null;
+        foreach (var node in skeleton.GetChildren()) if (node is MeshInstance3D piece) { skin ??= piece.Skin; piece.Free(); }
+        var body = new MeshInstance3D { Name = "Townsfolk", Mesh = _figure ??= GD.Load<Mesh>("res://demo/town/townsfolk.res"), Skin = skin, MaterialOverride = _clothes ??= GD.Load<Material>("res://demo/town/townsfolk.tres"), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        skeleton.AddChild(body);
+        body.Skeleton = "..";
+        body.SetInstanceShaderParameter("shirt", Shirt);
+        body.SetInstanceShaderParameter("breeches", Pants);
+    }
+    private static Mesh _figure;
+    private static Material _clothes;
+
+    public Vector3 Ground => Town ? GlobalPosition with { Y = Place.Y } : GlobalPosition;
 
     private void Wear(Skeleton3D skeleton)
     {

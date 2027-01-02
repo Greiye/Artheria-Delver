@@ -37,6 +37,7 @@ public partial class TownLifeTest : OpenWorldProbe
         var doing = town.About.Where(p => p.Spot != null).Select(p => p.Body.Does).ToHashSet();
         Check("they stand, talk, browse and sit", new[] { "stand", "talk", "browse", "sit" }.All(doing.Contains), string.Join(" ", doing));
         Check("everyone at a spot of this segment", town.About.All(p => p.Spot == null || p.Spot.Used.Contains(Segment.Market)));
+        Check("each is one mesh without a shadow of the sun", town.People.All(p => p.Body.FindChildren("*", "MeshInstance3D", true, false).Count == 1 && p.Body.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().All(m => m.Mesh.GetSurfaceCount() == 1 && m.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off)) && town.HasNode("Blobs"));
         Check("their animation is the sparse kind", town.People.All(p => p.Body.GetChildren().OfType<SceneTuning.SparseAnimation>().Any()));
 
         // The segments, looked at from the middle of the square
@@ -84,13 +85,14 @@ public partial class TownLifeTest : OpenWorldProbe
         Check("and for a horse at a gallop", nearest is > 0.8f and < 6f && slowest > 7f, $"{nearest:0.00} m, horse not under {slowest:0.0} m/s");
         Player.ThrowOff();
 
-        // A fight in the square
+        // A fight at the edge of town, where there is one: three people are brought near it
         World.Horse.GlobalPosition = World.At(103f, 0.05f, 146f);      // it runs on by itself, and would stand between the two
-        Player.GoTo(World.At(96f, 0.1f, 100f), 0f, 8);
+        Player.GoTo(World.At(96f, 0.1f, 158f), 0f, 8);
         await Frames(90);
-        var close = town.About.Where(p => p.Body.Place.DistanceTo(Player.GlobalPosition) < 14f).ToArray();
+        var close = town.About.Where(p => p.Spot != null).Take(3).ToArray();
+        for (int i = 0; i < close.Length; i++) close[i].Body.Into(World.At(93f + 3f * i, 0f, 149f), Vector3.Back, "stand", 0f);
         Player.UseClass("Fighter");
-        var foe = Player.MakeFoe("Brawler", World.At(96f, 0.1f, 96f), new ParkourClasses.EnemySquad(Player.FoeTuning) { Spares = Player.OffLimits }, Mathf.Pi);
+        var foe = Player.MakeFoe("Brawler", World.At(96f, 0.1f, 162f), new ParkourClasses.EnemySquad(Player.FoeTuning) { Spares = Player.OffLimits }, 0f);
         await Until(() => foe.Brain?.Fighting ?? false, 6f);
         await Until(() => close.Any(p => p.Flees), 3f);
         Check("a fight sets them running", close.Length > 2 && close.Count(p => p.Flees) >= close.Length - 1, $"{close.Count(p => p.Flees)} of {close.Length}, foe {foe.Brain?.Doing} {foe.Brain?.Fighting} {foe.Combatant.IsAlive} at {Local(foe.GlobalPosition)}, me {Me}, seen {foe.Classes.Striker.CanSee(Player.Classes.Self)} {string.Join(",", foe.Classes.Foes(10f).Select(f => f.Name))}");

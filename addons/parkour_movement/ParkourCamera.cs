@@ -355,10 +355,23 @@ public partial class ParkourCamera : Node3D
     {
         if (what == _hidden || Visual == null) return;
         _hidden = what;
+        ShowHidden();
+    }
+
+    // Call it after giving the body another mesh, as other clothes do: that one comes with its head on
+    public void Redress()
+    {
+        if (_inside == null) return;
+        _inside.Refit();
+        if (_hidden != default) ShowHidden();
+    }
+
+    private void ShowHidden()
+    {
         foreach (var node in Visual.FindChildren("*", "GeometryInstance3D", true, false))
-            ((GeometryInstance3D)node).CastShadow = what == Hidden.Everything
+            ((GeometryInstance3D)node).CastShadow = _hidden == Hidden.Everything
                 ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly
                 : GeometryInstance3D.ShadowCastingSetting.On;
-        if (what == Hidden.Head) _inside.HideHead(true);
+        if (_hidden == Hidden.Head) _inside.HideHead(true);
     }
 }

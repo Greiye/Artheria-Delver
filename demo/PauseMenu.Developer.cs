@@ -88,6 +88,7 @@ public partial class PauseMenu
 
     private void Describe(Control row, string what)
     {
+        row.SetMeta("says", what);      // the book reads it there
         row.FocusEntered += () => (_graphicsNote.Text, _graphicsNote.Visible) = (what, true);
         row.MouseEntered += () => (_graphicsNote.Text, _graphicsNote.Visible) = (what, true);
         row.FocusExited += () => _graphicsNote.Visible = false;

@@ -13,6 +13,7 @@ public partial class DemoPlayer
     public void Dress()
     {
         Outfits.Wear(Visual, Outfit, Top, Leggings, Classes.Kit?.Definition.Shirt);
+        Camera?.Redress();
         bool dog = PlayAsDog && !HumanOnly;
         if (dog && Dog == null) AddChild(Dog = new DogBody { Name = "DogBody", Player = this });
         if (Dog != null) (Dog.Visible, Dog.ProcessMode) = (dog, dog ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled);

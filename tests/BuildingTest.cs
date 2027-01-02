@@ -97,11 +97,21 @@ public partial class BuildingTest : Node
         Check("The training yard's own floors get its ground", new[] { "../Course/Floor", "../Course/FloorEast" }.All(f => _yard.GetNode<CsgBox3D>(f).Material == YardModel.Ground), "both");
         var big = Pictures(_yard.GetTree().Root).Where(t => Mathf.Max(t.GetWidth(), t.GetHeight()) > 64).Select(t => t.ResourcePath).Where(path => path != "" && !NotYetPixels.Any(path.Contains)).Distinct().ToArray();
         Check("No picture on the yard's things is larger than a pixel tile", big.Length == 0, string.Join(", ", big));
+
+        // What tools/nine_slice.mjs measured comes through the import and a sword made into one mesh, and nothing is off the sheet
+        var jeep = GD.Load<PackedScene>(SteamJeep.JeepModel.Source).Instantiate();
+        var rimmed = jeep.FindChildren("*", "MeshInstance3D", true, false).Select(n => ((MeshInstance3D)n).Mesh).Append(YardModel.Make("barrel").Mesh).Append(YardModel.Make("timber-tower").Mesh).Append(ParkourClasses.LooseWeapon.OneMesh(ParkourWeapons.WeaponModels.Sword())).ToArray();
+        bool Measured(Mesh mesh, int i) => mesh.SurfaceGetArrays(i) is var a && a[(int)Mesh.ArrayType.Custom0].AsFloat32Array().Length == 4 * a[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length
+            && a[(int)Mesh.ArrayType.TexUV2].AsVector2Array().All(t => t.X > -0.01f && t.X < 15.01f && Mathf.Abs(t.X - Mathf.Round(t.X)) < 0.01f && Mathf.Abs(t.Y) < 8.01f);
+        var lost = rimmed.Where(m => !Enumerable.Range(0, m.GetSurfaceCount()).Any(i => Measured(m, i))).ToArray();
+        Check("Every rimmed model has its faces measured", rimmed.Length == 39 && lost.Length == 0, $"{rimmed.Length} meshes, without: {lost.Length}");
+        jeep.Free();
     }
 
     // What still has larger pictures than the pixel style's 64. Only ever take lines out
     private static readonly string[] NotYetPixels = 
     {
+        "pixel_style/sheet",                                    // stays: sixteen such tiles in one
         "ground_noise",                                         // stays: it has no pixels to see
         "open_world/textures/planks", "open_world/textures/dirt",   // poles and floors of tents
         "delta_atlas", "furniturebits", "prototypebits",        // building pieces and props

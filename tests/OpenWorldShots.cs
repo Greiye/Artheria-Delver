@@ -170,7 +170,7 @@ public partial class OpenWorldShots : OpenWorldProbe
         if (Wants("4_boat")) { await Put(153f, 157f, 1.5f); Player.GetOn(World.Boat); for (int i = 0; i < 150; i++) { Steer(new(140f, 0f, 120f), false); await Frames(1); } Loose(); Vector3 b = Local(World.Boat.GlobalPosition); await Shot("4_boat", b + new Vector3(-3.4f, 2.2f, -2.6f), b + new Vector3(0f, 0.5f, 0f)); Player.ThrowOff(); }
         if (Wants("5_ferry")) { await Put(121f, 96f, -1.5f); await Until(() => World.Ferry.At == null, 30f); await Frames(150); Vector3 f = Local(World.Ferry.GlobalPosition); Player.GlobalPosition = World.At(f.X + 0.5f, 0.1f, f.Z - 1f); await Frames(20); await Shot("5_ferry", new(134f, 4.5f, 108f), Local(World.Ferry.GlobalPosition) + Vector3.Up * 0.5f); }
         if (Wants("6_lift")) { await Put(200f, 150f, -1.5f); await Until(() => World.Lift.Along is > 5f and < 7f, 60f); await Shot("6_lift", new(190f, 4f, 162f), new(207f, 7f, 150f)); }
-        if (Wants("7_view")) { await Put(211.5f, 110f, 1.4f, 14.2f); await Shot("7_view"); }
+        if (Wants("7_view")) { await Put(211.5f, 110f, 1.4f); await Shot("7_view"); }
         if (Wants("8_camp")) { await Put(214f, 226f, -1.6f); await Shot("8_camp", new(210f, 3f, 220f), new(232f, 1f, 232f)); }
         if (Wants("9_far")) { await Put(200f, 34f, 1.6f); await Shot("9_farm", new(24f, 5f, 98f), new(44f, 2f, 84f)); }
         foreach (var segment in new[] { Segment.Dusk, Segment.Market, Segment.Morning, Segment.Night })
@@ -194,7 +194,7 @@ public partial class OpenWorldShots : OpenWorldProbe
         }
         if (Wants("j_"))
         {
-            await Put(211.5f, 110f, 1.4f, 14.2f);
+            await Put(211.5f, 110f, 1.4f);
             World.OpenJournal(); World.Journal.Visible = true;
             Draw();
             await Frames(5);

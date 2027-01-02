@@ -56,9 +56,9 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
 
     // One coat of paint for all of them
     private static readonly Dictionary<Color, StandardMaterial3D> Cloth = new(), Uniform = new();
-    // Where the coat and the shirt are, front and back, on KORI's 1024 px texture (tools/kori/low.py prints them)
+    // Where the coat and the shirt are, front and back, on KORI's texture as if it were 1024 px (tools/kori/low.py prints them; tools/pixel_people.py makes it 256)
     private static readonly Rect2I[] ClothCells = { new(648, 0, 304, 362), new(0, 362, 304, 362), new(0, 724, 85, 194), new(85, 724, 85, 194) };
-    private const int TextureSize = 1024, MaskSize = 512;
+    private const int TextureSize = 1024, MaskSize = 256;
     private static ImageTexture _undyed, _mask, _undyedUniform;
 
     public override void _Ready()
@@ -164,7 +164,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
             {
                 if (mesh.Mesh.SurfaceGetMaterial(0) is not StandardMaterial3D was) continue;
                 paint = (StandardMaterial3D)was.Duplicate();
-                paint.AlbedoTexture = _undyed ??= Bleach(was.AlbedoTexture, ClothCells);
+                paint.AlbedoTexture = _undyed ??= Bleach(was.AlbedoTexture, ClothCells.Select(c => Cell(c, was.AlbedoTexture.GetWidth())).ToArray());
                 paint.DetailEnabled = true;
                 paint.DetailBlendMode = BaseMaterial3D.BlendModeEnum.Mul;
                 paint.DetailMask = _mask ??= ClothMask();
@@ -218,10 +218,18 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         return ImageTexture.CreateFromImage(image);
     }
 
+    // Where a cell is on a picture that many pixels wide. Its edges are rounded, not its size, so that cells side by side still meet
+    public static Rect2I Cell(Rect2I at, int wide)
+    {
+        static int On(int v, int wide) => (v * wide + TextureSize / 2) / TextureSize;
+        var from = new Vector2I(On(at.Position.X, wide), On(at.Position.Y, wide));
+        return new(from, new Vector2I(On(at.End.X, wide), On(at.End.Y, wide)) - from);
+    }
+
     private static ImageTexture ClothMask()
     {
         var mask = Image.CreateEmpty(MaskSize, MaskSize, false, Image.Format.L8);
-        foreach (var cell in ClothCells) mask.FillRect(new Rect2I(cell.Position * MaskSize / TextureSize, cell.Size * MaskSize / TextureSize), Colors.White);
+        foreach (var cell in ClothCells) mask.FillRect(Cell(cell, MaskSize), Colors.White);
         return ImageTexture.CreateFromImage(mask);
     }
 

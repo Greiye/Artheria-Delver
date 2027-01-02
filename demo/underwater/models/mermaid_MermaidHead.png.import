@@ -3,11 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvddhh5veww7f"
-path.s3tc="res://.godot/imported/mermaid_MermaidHead.png-49dba44f6355d2c9c080c58bdc3ec94d.s3tc.ctex"
-path.etc2="res://.godot/imported/mermaid_MermaidHead.png-49dba44f6355d2c9c080c58bdc3ec94d.etc2.ctex"
+path="res://.godot/imported/mermaid_MermaidHead.png-49dba44f6355d2c9c080c58bdc3ec94d.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "92b672e76b60c51da6cb9d113e06c701"
@@ -16,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://demo/underwater/models/mermaid_MermaidHead.png"
-dest_files=["res://.godot/imported/mermaid_MermaidHead.png-49dba44f6355d2c9c080c58bdc3ec94d.s3tc.ctex", "res://.godot/imported/mermaid_MermaidHead.png-49dba44f6355d2c9c080c58bdc3ec94d.etc2.ctex"]
+dest_files=["res://.godot/imported/mermaid_MermaidHead.png-49dba44f6355d2c9c080c58bdc3ec94d.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -1,12 +1,12 @@
 extends SceneTree
 # Makes one mesh with one texture of the soldier's five pieces, for the people about town: one draw call each instead of five.
-#   godot --headless --path . -s tools/town/people.gd      then open the project once, or --import, for the picture
+#   godot --headless --path . -s tools/town/people.gd      then open the project once, or --import, for the picture. After tools/pixel_people.py
 # The corner's colour says what is dyed: red the shirt, green the breeches. The cloth is bleached so that white dyes white.
 const FROM := "res://demo/models/soldier.glb"
 const MESH := "res://demo/town/townsfolk.res"
 const PICTURE := "res://demo/town/townsfolk.webp"
-const SIZE := Vector2(768, 512)
-const PLACE := {"Body_Material": Rect2i(0, 0, 512, 512), "Head_Material": Rect2i(512, 0, 256, 256), "BootAndSkin_Material": Rect2i(512, 256, 256, 256)}
+const SIZE := Vector2(384, 128)
+const PLACE := {"Body_Material": Rect2i(0, 0, 128, 128), "Head_Material": Rect2i(128, 0, 128, 128), "BootAndSkin_Material": Rect2i(256, 0, 128, 128)}
 const LIT := 0.76           # how bright the lit cloth is, as in CombatDummy.Bleach
 
 func _init() -> void:
@@ -35,7 +35,7 @@ func _init() -> void:
 			to[Mesh.ARRAY_COLOR].append(dye)
 		for i in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: to[i].append_array(arrays[i])
 		for i in arrays[Mesh.ARRAY_INDEX]: to[Mesh.ARRAY_INDEX].append(first + i)
-	picture.save_webp(PICTURE, true, 0.92)
+	picture.save_webp(PICTURE)
 	# No LODs: the soldier is 2 cm high before its skeleton makes it big, and simplifying that loses the head. 936 triangles do
 	var made := ArrayMesh.new()
 	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, to)

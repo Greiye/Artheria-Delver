@@ -3,24 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jrdolcc088aj"
-path.s3tc="res://.godot/imported/soldier_BootsAndSkinTexture.png-0670a0bc0daed5ccb7affa0483d134cd.s3tc.ctex"
-path.etc2="res://.godot/imported/soldier_BootsAndSkinTexture.png-0670a0bc0daed5ccb7affa0483d134cd.etc2.ctex"
+path="res://.godot/imported/soldier_BootsAndSkinTexture.png-0670a0bc0daed5ccb7affa0483d134cd.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "3921d6a8f9e8ca37f9c1923f981bd54b"
+"md5": "976e51d1d2a434645cb16dbc84dbf580"
 }
 
 [deps]
 
 source_file="res://demo/models/soldier_BootsAndSkinTexture.png"
-dest_files=["res://.godot/imported/soldier_BootsAndSkinTexture.png-0670a0bc0daed5ccb7affa0483d134cd.s3tc.ctex", "res://.godot/imported/soldier_BootsAndSkinTexture.png-0670a0bc0daed5ccb7affa0483d134cd.etc2.ctex"]
+dest_files=["res://.godot/imported/soldier_BootsAndSkinTexture.png-0670a0bc0daed5ccb7affa0483d134cd.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

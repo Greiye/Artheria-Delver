@@ -125,18 +125,35 @@ public partial class ClassSelectScreen : Control
 
     private static TextureRect Picture(string path, Vector2 at, Vector2 size) => new()
     {
-        Texture = GD.Load<Texture2D>(path), Position = at, Size = size,
+        Texture = Pixels(path, (int)size.Y / 2), TextureFilter = TextureFilterEnum.Nearest, Position = at, Size = size,
         ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
         StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
         MouseFilter = MouseFilterEnum.Ignore,
     };
 
-    private static Texture2D SizedIcon(string path, int size)
+    // A drawn picture so many pixels high, with hard edges and few shades. Each is drawn `times` as large
+    private static Texture2D Pixels(string path, int high, int times = 1)
     {
+        if (Drawn.TryGetValue((path, high, times), out var made)) return made;
         var image = GD.Load<Texture2D>(path).GetImage();
-        image.Resize(size, size, Image.Interpolation.Lanczos);
-        return ImageTexture.CreateFromImage(image);
+        if (image.IsCompressed()) image.Decompress();
+        image.ClearMipmaps();
+        image.Convert(Image.Format.Rgba8);
+        int wide = Mathf.Max(1, Mathf.RoundToInt(high * image.GetWidth() / (float)image.GetHeight()));
+        image.Resize(wide, high, Image.Interpolation.Lanczos);
+        for (int x = 0; x < wide; x++)
+            for (int y = 0; y < high; y++)
+            {
+                var c = image.GetPixel(x, y);
+                float top = Mathf.Max(c.R, Mathf.Max(c.G, c.B)), to = Mathf.Round(top * 14f) / 14f / Mathf.Max(top, 0.001f);
+                image.SetPixel(x, y, c.A < 0.5f ? Colors.Transparent : new Color(c.R * to, c.G * to, c.B * to));
+            }
+        if (times > 1) image.Resize(wide * times, high * times, Image.Interpolation.Nearest);
+        made = Drawn[(path, high, times)] = ImageTexture.CreateFromImage(image);
+        made.ResourceName = path;
+        return made;
     }
+    private static readonly System.Collections.Generic.Dictionary<(string, int, int), Texture2D> Drawn = new();
 
     private void Build()
     {
@@ -171,7 +188,7 @@ public partial class ClassSelectScreen : Control
             row.AddThemeColorOverride("font_focus_color", Colors.White);
             row.AddThemeColorOverride("font_hover_color", Colors.White);
             row.AddThemeColorOverride("font_pressed_color", Colors.White);
-            if (a.Kit != null) row.Icon = SizedIcon(a.Icon, 48);
+            if (a.Kit != null) row.Icon = Pixels(a.Icon, 24, 2);
             row.AddThemeConstantOverride("h_separation", 14);
             row.FocusEntered += () => Highlight(at);
             row.GuiInput += e => { if (e is InputEventMouseMotion && !row.HasFocus()) row.GrabFocus(); };
@@ -198,7 +215,7 @@ public partial class ClassSelectScreen : Control
         {
             Name = "Portrait", Position = new Vector2(742, 104), Size = new Vector2(380, 510),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, TextureFilter = TextureFilterEnum.Nearest,
             MouseFilter = MouseFilterEnum.Ignore,
         };
         _stage.AddChild(_portrait);
@@ -262,7 +279,7 @@ public partial class ClassSelectScreen : Control
             icon.CustomMinimumSize = new Vector2(54, 54);
             _icons.AddChild(icon);
         }
-        _portrait.Texture = GD.Load<Texture2D>(a.Portrait);
+        _portrait.Texture = Pixels(a.Portrait, 170);
     }
 
     public void Open(string kit = null)

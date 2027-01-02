@@ -2,7 +2,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
-uniform sampler2D worn : source_color, filter_linear_mipmap;
+uniform sampler2D worn : source_color, filter_nearest_mipmap;
 instance uniform vec3 shirt : source_color = vec3(1.0);
 instance uniform vec3 breeches : source_color = vec3(1.0);
 

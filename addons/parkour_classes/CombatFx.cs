@@ -8,7 +8,6 @@ public static class CombatFx
     public static readonly Color Fire = new(1f, 0.45f, 0.12f), Frost = new(0.45f, 0.8f, 1f), Wind = new(0.75f, 1f, 0.85f), Stone = new(0.75f, 0.6f, 0.4f), Arcane = new(0.7f, 0.4f, 1f),
         Life = new(0.45f, 1f, 0.5f), Gold = new(1f, 0.82f, 0.35f), Blood = new(1f, 0.25f, 0.25f), Steel = new(0.85f, 0.9f, 1f);
 
-    private static GradientTexture2D _dot;
 
     public static StandardMaterial3D Glow(Color color) => new()
     {
@@ -59,13 +58,9 @@ public static class CombatFx
     // Sparks that keep coming while Emitting is on. They stay behind in the world.
     public static CpuParticles3D Sparks(Color color, int amount, float life, float size)
     {
-        _dot ??= new GradientTexture2D
-        {
-            Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(0.5f, 0f), Width = 32, Height = 32,
-            Gradient = new Gradient { Offsets = [0f, 0.35f, 1f], Colors = [Colors.White, new Color(1f, 1f, 1f, 0.5f), new Color(1f, 1f, 1f, 0f)] },
-        };
         var paint = Glow(Colors.White);
-        (paint.AlbedoTexture, paint.BillboardMode, paint.BillboardKeepScale) = (_dot, BaseMaterial3D.BillboardModeEnum.Particles, true);
+        ParkourMovement.PixelPuff.On(paint, ParkourMovement.PixelPuff.Spark);
+        (paint.BillboardMode, paint.BillboardKeepScale) = (BaseMaterial3D.BillboardModeEnum.Particles, true);
         var fade = new Curve();
         fade.AddPoint(new Vector2(0f, 1f));
         fade.AddPoint(new Vector2(1f, 0f));

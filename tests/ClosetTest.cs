@@ -21,7 +21,7 @@ public partial class ClosetTest : Node
     private MeshInstance3D[] Heads => Kori.GetParent().GetChildren().OfType<MeshInstance3D>().Where(m => m.Name.ToString().StartsWith("KORIHead")).ToArray();
     private int Worn => Triangles(Kori.Mesh) + Heads.Sum(h => Triangles(h.Mesh));
     private static int Triangles(Mesh mesh) => mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Index].AsInt32Array().Length / 3;
-    private Color Dye(int x, int y) => BodyLook.Under(Kori).DetailAlbedo.GetImage().GetPixel(x / 2, y / 2);
+    private Color Dye(int x, int y) => BodyLook.Under(Kori).DetailAlbedo.GetImage().GetPixel(x / 4, y / 4);
     private static bool Same(Color a, Color b) => Mathf.Abs(a.R - b.R) + Mathf.Abs(a.G - b.G) + Mathf.Abs(a.B - b.B) < 0.03f;
     private static readonly Vector2I Chest = new(806, 90), Thigh = new(780, 260), Wrist = new(660, 168);
 

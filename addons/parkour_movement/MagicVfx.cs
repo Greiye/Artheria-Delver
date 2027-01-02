@@ -42,13 +42,8 @@ public partial class MagicVfx : Node3D
 
     private CpuParticles3D Sparks(int amount, float life, float size)
     {
-        var glow = new GradientTexture2D
-        {
-            Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(0.5f, 0f), Width = 32, Height = 32,
-            Gradient = new Gradient { Offsets = new[] { 0f, 0.35f, 1f }, Colors = new[] { Colors.White, new Color(1f, 1f, 1f, 0.5f), new Color(1f, 1f, 1f, 0f) } },
-        };
         var material = Glow();
-        material.AlbedoTexture = glow;
+        PixelPuff.On(material, PixelPuff.Spark);
         material.BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles;
         material.BillboardKeepScale = true; // otherwise sparks not spawned yet show as a black spot
         var fade = new Curve();

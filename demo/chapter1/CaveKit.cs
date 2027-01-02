@@ -314,12 +314,6 @@ public sealed class CaveKit
         _root.AddChild(new MeshInstance3D { Name = "Water", Position = at, Mesh = new PlaneMesh { Size = size, Material = Water }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
-    private static readonly Lazy<Texture2D> Puff = new(() => new GradientTexture2D
-    {
-        Width = 64, Height = 64, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new(0.5f, 0.5f), FillTo = new(0.5f, 0f),
-        Gradient = new Gradient { Offsets = [0f, 1f], Colors = [Colors.White, new Color(1f, 1f, 1f, 0f)] },
-    });
-
     public void Fall(Vector3 top, float bottom, float width, Vector3 outward, float body = 1f)
     {
         float drop = top.Y - bottom;
@@ -359,7 +353,7 @@ public sealed class CaveKit
             Material = new StandardMaterial3D
             {
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles, VertexColorUseAsAlbedo = true, AlbedoTexture = Puff.Value,
+                BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles, VertexColorUseAsAlbedo = true, AlbedoTexture = ParkourMovement.PixelPuff.Mist, TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
                 ProximityFadeEnabled = size > 0.5f, ProximityFadeDistance = 0.8f,
             },
         };

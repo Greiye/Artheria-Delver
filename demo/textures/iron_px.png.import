@@ -2,22 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://df6b5v5g2nufo"
-path.s3tc="res://.godot/imported/corrugated_iron_02_diff_1k.jpg-0ef0204593f0b450c728dc2cad7075e6.s3tc.ctex"
-path.etc2="res://.godot/imported/corrugated_iron_02_diff_1k.jpg-0ef0204593f0b450c728dc2cad7075e6.etc2.ctex"
+uid="uid://cim8nuu2kowyp"
+path="res://.godot/imported/iron_px.png-e4d57890a365e8541a7b9a659048c04e.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://demo/textures/corrugated_iron_02_diff_1k.jpg"
-dest_files=["res://.godot/imported/corrugated_iron_02_diff_1k.jpg-0ef0204593f0b450c728dc2cad7075e6.s3tc.ctex", "res://.godot/imported/corrugated_iron_02_diff_1k.jpg-0ef0204593f0b450c728dc2cad7075e6.etc2.ctex"]
+source_file="res://demo/textures/iron_px.png"
+dest_files=["res://.godot/imported/iron_px.png-e4d57890a365e8541a7b9a659048c04e.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The pictures of the caves, the temple and the climbs, drawn in pixels of 5 cm into demo/chapter1/cave: tools/pixel_caves.py.
+"""The pictures of the caves, the temples and the big halls, drawn in pixels of 5 cm into demo/chapter1/cave and demo/textures: tools/pixel_caves.py.
 stone.gdshader lays them on by world position. Needs Pillow and numpy. Shade is cool and light is warm, as in pixel_tiles.py."""
 import math
 import random
@@ -87,3 +87,26 @@ if fern.width > 128:
     low, high = np.percentile(bright[cover[..., 0] > 0.3], (5, 95))
     green = np.array(LEAF, "u1")[np.clip(((bright - low) / (high - low) * 4 + 0.5).astype(int), 0, 4)]
     Image.fromarray(np.dstack([green, (cover[..., 0] > 0.3).astype("u1") * 255])).save(OUT / "fern_diff.png")
+
+# The halls: a concrete floor of worn slabs (3.2 m) and walls of corrugated sheet
+GREY = [rgb(h) for h in ("5d5d5c", "747371", "84827e", "8b8984", "95928b")]
+floor = Image.new("RGB", (64, 64), GREY[3])
+for _ in range(5):                                                          # a few worn places, hardly darker
+    cx, cy, wide, high = random.randrange(64), random.randrange(64), random.randrange(5, 12), random.randrange(2, 5)
+    for x in range(-wide, wide + 1):
+        for y in range(-high, high + 1):
+            if (x / wide) ** 2 + (y / high) ** 2 < 1: floor.putpixel(((cx + x) % 64, (cy + y) % 64), GREY[2])
+for i in range(64):
+    floor.putpixel((i, 63), GREY[1]); floor.putpixel((63, i), GREY[1]); floor.putpixel((i, 0), GREY[4])
+x = 9
+for y in range(8, 25): floor.putpixel((x, y), GREY[1]); x += random.choice([0, 0, 1, -1])
+floor.save(OUT.parents[1] / "textures/concrete_px.png")
+
+IRON = [rgb(h) for h in ("59636a", "67717a", "737d85", "7f888f")]
+sheet = Image.new("RGB", (64, 64))
+for x in range(64):
+    for y in range(64): sheet.putpixel((x, y), IRON[max(0, (1, 2, 3, 3, 2, 2, 1, 0)[x % 8] - (y == 63))])
+    if x % 16 == 3: sheet.putpixel((x, 2), IRON[0])                         # bolts
+for at, long in ((11, 9), (12, 14), (13, 6), (43, 7), (44, 4)):             # rust runs down from two of them
+    for y in range(3, long): sheet.putpixel((at, y), rgb("7d6a5c"))
+sheet.save(OUT.parents[1] / "textures/iron_px.png")

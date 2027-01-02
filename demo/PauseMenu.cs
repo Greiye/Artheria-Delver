@@ -903,7 +903,7 @@ public partial class PauseMenu : CanvasLayer
         if (!back && !e.IsActionPressed("pause")) return;
         // On the pad it is the camera's too when it is held, so the menu waits for it to be let go
         if (!Visible && HoldsForView && e is InputEventJoypadButton) { _startHeld = 0f; GetViewport().SetInputAsHandled(); return; }
-        if (Visible) Close(); else Open();
+        if (Visible) Close(); else Summon();
         GetViewport().SetInputAsHandled();
     }
 
@@ -924,7 +924,7 @@ public partial class PauseMenu : CanvasLayer
         }
         bool tap = _startHeld < HoldForView;
         _startHeld = -1f;
-        if (tap) Open(); else Player.NextView();
+        if (tap) Summon(); else Player.NextView();
     }
 
     public override void _Process(double delta)
@@ -1027,20 +1027,17 @@ public partial class PauseMenu : CanvasLayer
 
         var text = new StringBuilder("[table=3]");
         string group = "";
-        foreach (var move in MoveList.All.Append(SlowMove).Where(m => MoveList.Included(m, motor)).Concat(Player.Classes.Kit == null || Player.Classes.HasBelt ? ParkourWeapons.ParkourWeapons.Moves : []))
+        foreach (var (move, how, note, can) in Moves(_usingPad))
         {
             if (move.Group != group)
             {
                 group = move.Group;
                 text.Append($"[cell][font_size=20]{group}[/font_size][/cell][cell] [/cell][cell] [/cell]");
             }
-            int at = MoveList.UnlocksAt(move);
-            bool tooLow = row.Rating < at, noMagic = move.Magic && !motor.AllowMagic;
-            string color = tooLow || noMagic ? "#6b7480" : "#e8edf2";
-            string note = tooLow ? $"Agility {at}{(motor.AttemptBeyondSkill && !noMagic && move.Needs is not (null or Maneuver.Roll) && move.From == 1 ? ", fails before" : "")}" : noMagic ? "Magic is off" : Limit(move, row);
+            string color = can ? "#e8edf2" : "#6b7480";
             text.Append($"[cell padding=12,2,12,2][color={color}]{move.Name}[/color][/cell]");
-            text.Append($"[cell padding=0,2,12,2][color={color}]{MoveList.HowTo(move, _usingPad)}[/color][/cell]");
-            text.Append($"[cell padding=0,2,0,2][color={(tooLow || noMagic ? color : "#8fd0dc")}]{note}[/color][/cell]");
+            text.Append($"[cell padding=0,2,12,2][color={color}]{how}[/color][/cell]");
+            text.Append($"[cell padding=0,2,0,2][color={(can ? "#8fd0dc" : color)}]{note}[/color][/cell]");
         }
         _moves.Text = text.Append("[/table]").ToString();
     }

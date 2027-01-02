@@ -26,6 +26,7 @@ public partial class MenuTest : Node
 
     public override async void _Ready()
     {
+        PauseMenu.OpensBook = false;    // this is about the menu the book keeps its options in
         // Without a window the view is 64 pixels across. Give it the game's own size
         GetWindow().ContentScaleSize = new(1152, 648); GetWindow().ContentScaleMode = Window.ContentScaleModeEnum.CanvasItems;
         CraftedWeapons.Folder = "user://test_crafted";

@@ -17,6 +17,9 @@ public partial class ClosetTest : Node
 
     private MeshInstance3D Kori => (MeshInstance3D)_player.Visual.FindChild("KORI", true, false);
     private bool CoatSwings => ((SpringBoneSimulator3D)_player.Visual.FindChild("CoatSprings", true, false)).Active;
+    // The player's camera keeps the head as a mesh of its own, to leave it out in first person
+    private MeshInstance3D[] Heads => Kori.GetParent().GetChildren().OfType<MeshInstance3D>().Where(m => m.Name.ToString().StartsWith("KORIHead")).ToArray();
+    private int Worn => Triangles(Kori.Mesh) + Heads.Sum(h => Triangles(h.Mesh));
     private static int Triangles(Mesh mesh) => mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Index].AsInt32Array().Length / 3;
     private Color Dye(int x, int y) => BodyLook.Under(Kori).DetailAlbedo.GetImage().GetPixel(x / 2, y / 2);
     private static bool Same(Color a, Color b) => Mathf.Abs(a.R - b.R) + Mathf.Abs(a.G - b.G) + Mathf.Abs(a.B - b.B) < 0.03f;
@@ -38,8 +41,8 @@ public partial class ClosetTest : Node
         await Frames(10);
 
         Check("Starts as KORI in the fitted outfit", _player.Visual.Visible && _player.Outfit == Outfit.Fitted && !CoatSwings);
-        var fitted = Kori.Mesh;
-        Check("Under 1,000 triangles", Triangles(fitted) is > 500 and <= 1000, $"{Triangles(fitted)}");
+        int fitted = Worn;
+        Check("Under 1,000 triangles", fitted is > 500 and <= 1000, $"{fitted}");
         Check("Slate top, charcoal leggings", Same(Dye(Chest.X, Chest.Y), Outfits.Tops[0].Color) && Same(Dye(Wrist.X, Wrist.Y), Outfits.Tops[0].Color) && Same(Dye(Thigh.X, Thigh.Y), Outfits.Leggings[0].Color));
         _player.UseClass("Fighter");
         Check("A class colors the top", Same(Dye(Chest.X, Chest.Y), _player.Classes.Kit.Definition.Shirt) && Same(Dye(Thigh.X, Thigh.Y), Outfits.Leggings[0].Color));
@@ -53,7 +56,7 @@ public partial class ClosetTest : Node
         int Bone(Skin of, int i) => of.GetBindName(i) != "" ? bones.FindBone(of.GetBindName(i)) : of.GetBindBone(i);
         Check("Both outfits hang on the same bones", skin.GetBindCount() == old.GetBindCount() && Enumerable.Range(0, skin.GetBindCount()).All(i =>
             Bone(skin, i) >= 0 && Bone(skin, i) == Bone(old, i) && skin.GetBindPose(i).Origin.DistanceTo(old.GetBindPose(i).Origin) < 0.001f), $"{skin.GetBindCount()} binds");
-        Check("The lab coat is the old model, and swings", Kori.Mesh != fitted && Triangles(Kori.Mesh) == 977 && CoatSwings, $"{Triangles(Kori.Mesh)}");
+        Check("The lab coat is the old model, and swings", Worn == 977 && Heads.Length == 1 && CoatSwings, $"{Worn}, {Heads.Length} heads");
         _player.UseClass("None");
         Check("Undyed without a class", BodyLook.Under(Kori) == null);
 
@@ -71,7 +74,7 @@ public partial class ClosetTest : Node
         Pick(closet.Clothes, 0);
         Pick(closet.Tops, 4);
         Pick(closet.Leggings, 2);
-        Check("What is picked is put on", Triangles(Kori.Mesh) == Triangles(fitted) && Same(Dye(Chest.X, Chest.Y), Outfits.Tops[4].Color) && Same(Dye(Thigh.X, Thigh.Y), Outfits.Leggings[2].Color));
+        Check("What is picked is put on", Worn == fitted && Heads.Length == 1 && Same(Dye(Chest.X, Chest.Y), Outfits.Tops[4].Color) && Same(Dye(Thigh.X, Thigh.Y), Outfits.Leggings[2].Color));
         _player.Classes.Self.Take(new HitInfo { Damage = 5f, Direction = Vector3.Back, NeverKills = true });      // before the marks have seen the new clothes
         Check("A hit right then marks them", _player.FindChildren("*", "", true, false).OfType<WoundMarks>().First().On(BodyZone.Torso).Blows > 0f);
         _player.UseClass("Fighter");

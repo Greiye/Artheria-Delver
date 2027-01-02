@@ -139,6 +139,7 @@ jobs:
           - overlay_test
           - pack_test
           - paper_journal_test
+          - field_book_test
           - pad_sheet_test
           - parkour_kit_test
           - path_transit_test

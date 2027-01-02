@@ -73,6 +73,17 @@ public partial class TownLifeTest : OpenWorldProbe
         float nearest = 9f;
         await GoBy([new(96f, 0f, 134f)], true, 1f, 10f, () => nearest = Mathf.Min(nearest, one.Body.GlobalPosition.DistanceTo(Player.GlobalPosition)));
         Check("steps aside for the player", nearest is > 0.6f and < 4f, $"{nearest:0.00} m");
+
+        // Bloody or muddy, whoever is on their feet steps back
+        one.Body.Into(World.At(96f, 0f, 140f), Vector3.Forward, "stand", 0f);
+        Player.GoTo(World.At(96f, 0.1f, 141.4f), 0f, 8);
+        await Frames(40);
+        float clean = one.Body.Place.DistanceTo(Player.GlobalPosition);
+        town.Shunned = () => true;
+        await Frames(150);
+        float filthy = one.Body.Place.DistanceTo(Player.GlobalPosition);
+        town.Shunned = () => Player.Filthy;
+        Check("from someone bloody or muddy they step back", clean < 2f && filthy > clean + 1f && !one.Flees, $"{clean:0.00} -> {filthy:0.00} m");
         await Frames(120);
         Check("and back", one.Body.Aside.Length() < 0.1f || one.Body.Walking);
         World.Horse.GlobalPosition = World.At(96f, 0.05f, 172f);

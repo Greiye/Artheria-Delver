@@ -290,8 +290,9 @@ public partial class Chapter1 : Node3D
     {
         Now = Phase.Haggle;
         _banner.Text = "";
-        Tier = Chapter1Rules.Haggle(Self.Stats.Charisma);
-        _intro.Bargain(Self.Stats.Charisma, Tier);
+        int charisma = Self.Stats.Charisma + Player.Presence;      // bloodied or muddy, it counts for less
+        Tier = Chapter1Rules.Haggle(charisma);
+        _intro.Bargain(charisma, Tier);
     }
 
     // Shaken on. The intro's way to the temple comes between this and the dungeon

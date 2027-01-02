@@ -123,7 +123,8 @@ public static class MoveList
         // A gamepad steps through the weapons with one button
         if (gamepad && action is ("pistol" or "knife" or "hammer") && None() && InputMap.HasAction("weapon_next")) action = "weapon_next";
         var events = ButtonMap.Of(action, gamepad);
-        name = events.Length > 0 ? ButtonMap.Name(events[0]) : "(not bound)";
+        // Looking has no key: on a keyboard it is the mouse
+        name = events.Length > 0 ? ButtonMap.Name(events[0]) : !gamepad && action.StartsWith("look_") ? "the mouse" : "(not bound)";
         if (_buttons.Count > 256) _buttons.Clear();
         return _buttons[key] = name;
     }

@@ -65,7 +65,7 @@ public class GunslingerKit : ClassKit
     {
         if (Weapons == null) return;
         Weapons.Hit += Refocus;
-        if (Leads && !Host.Sword.Drawn) Weapons.Draw(Weapon.Pistol);
+        if (Leads && !Host.Sword.Drawn && !Host.HandTaken) Weapons.Draw(Weapon.Pistol);
     }
 
     public override void Exit()
@@ -110,7 +110,7 @@ public class GunslingerKit : ClassKit
         }
         _led = true;
         Weapons.AimAction = InputOf("gunslinger_aim");
-        if (Host.Sword.Drawn || Host.Disarmed > 0f) { if (Weapons.Current == Weapon.Pistol) Weapons.Draw(Weapon.None); }
+        if (Host.Sword.Drawn || Host.HandTaken || Host.Disarmed > 0f) { if (Weapons.Current == Weapon.Pistol) Weapons.Draw(Weapon.None); }
         else if (Weapons.Current != Weapon.Pistol) Weapons.Draw(Weapon.Pistol);
         Weapons.AimOverride = Host.Target != null ? Host.AimPoint(Host.Chest) : null;
     }
@@ -129,7 +129,7 @@ public class GunslingerKit : ClassKit
     }
 
     // Among other classes' skills it may not be out yet
-    private void TakeUp() { if (Mix != null && !Host.Sword.Drawn && Host.Disarmed <= 0f) Weapons.Draw(Weapon.Pistol); }
+    private void TakeUp() { if (Mix != null && !Host.Sword.Drawn && !Host.HandTaken && Host.Disarmed <= 0f) Weapons.Draw(Weapon.Pistol); }
 
     private bool FillUp()
     {

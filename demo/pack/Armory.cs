@@ -108,7 +108,36 @@ public partial class Armory : Node3D
 
         const float orbs = -3f;
         YardSign.Pedestal(this, new(orbs, 0f, 0f), 0.9f);
-        foreach (var (orb, x) in new[] { (PackKind.Orbs[0], -0.18f), (PackKind.Orbs[1], 0.18f) }) Place(orb, new(orbs + x, 0.98f, 0f), 0.25f);
+        foreach (var (orb, x) in new[] { (PackKind.Orbs[0], -0.25f), (PackKind.Orbs[1], 0f), (PackKind.Orbs[2], 0.25f) }) Place(orb, new(orbs + x, 0.98f, 0f), 0.25f);
+        SpellBoard(new(orbs, 1.95f, -0.3f));
+    }
+
+    // How the missile becomes another spell, a column for each: what it is made of, how it flies, what it does, what it costs
+    private void SpellBoard(Vector3 middle)
+    {
+        const float wide = 1.9f, high = 1.05f, first = 0.34f, column = (wide - first - 0.08f) / 3f, top = high * 0.5f;
+        var spell = SpellOrbs.MissileSpell.Magic;
+        YardSign.Box(this, middle, new(wide, high, 0.05f), YardSign.WoodDark);
+        foreach (float side in new[] { -0.5f, 0.5f }) YardSign.Box(this, new(middle.X + side * (wide - 0.1f), (middle.Y + top) * 0.5f, middle.Z - 0.05f), new(0.08f, middle.Y + top, 0.06f), YardSign.Wood);
+        void Write(string text, float x, float y, int size, Color color, float room = column) => AddChild(new Label3D
+        {
+            Text = text, Position = middle + new Vector3(x, top - y, 0.03f), PixelSize = 0.001f, FontSize = size, OutlineSize = 8, Modulate = color, Width = room / 0.001f,
+            AutowrapMode = TextServer.AutowrapMode.Word, LineSpacing = -4f,
+        });
+        Write("One spell, four settings", 0f, 0.1f, 72, YardSign.Paint, wide);
+        string[][] rows =
+        [
+            ["", spell.Name, "Fireball", "Ice Spike"],
+            ["Made of", "Force", "Heat", "Cold"],
+            ["Flies", "Curves to the target", "Slow, in an arc", "Fast and straight"],
+            ["On a hit", "A small shove", "Bursts and burns", "Pierces and chills"],
+            ["Mana", $"{spell.Mana:0}", "30", "20"],
+        ];
+        Color[] paints = [YardSign.Paint, spell.Color, CombatFx.Fire, CombatFx.Frost];
+        for (int r = 0; r < rows.Length; r++)
+            for (int c = 0; c < 4; c++)
+                Write(rows[r][c], c == 0 ? -wide * 0.5f + 0.04f + first * 0.5f : -wide * 0.5f + 0.04f + first + (c - 0.5f) * column, 0.26f + 0.145f * r, r == 0 ? 50 : 42, r == 0 || c == 0 ? paints[c] : Colors.White, c == 0 ? first : column);
+        Write("Change the settings and the missile becomes another spell. The purple orb casts the missile.", 0f, 0.97f, 34, YardSign.Paint, wide);
     }
 
     // On its lowest point, or, with grounded false, as it was modelled

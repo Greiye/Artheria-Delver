@@ -16,7 +16,7 @@ public partial class DemoPlayer
     private bool _lbTapped;
 
     private WeaponItem[] Page => _orbPage ? _orbItems : [null, .. Weapons.Items.Where(i => i.Slot != Weapon.Knife || i.Count > 0)];
-    private WeaponItem InHand => Orbs.Held != SpellOrbs.OrbKind.None ? HeldOrbItem : Weapons.Current == Weapon.None ? null : Weapons.Item;
+    private WeaponItem InHand => Toys.Kind != ToyKind.None ? HeldToyItem : Orbs.Held != SpellOrbs.OrbKind.None ? HeldOrbItem : Weapons.Current == Weapon.None ? null : Weapons.Item;
 
     // As in Red Dead Redemption 2: hold LB for the wheel, RB turns the page, the right stick picks, letting go equips. A tap of LB holsters, or draws the last one.
     private void ReadWheel(float dt)
@@ -35,7 +35,7 @@ public partial class DemoPlayer
         if (Input.IsActionPressed(_wheelByShoulder ? shoulder : Weapons.NextAction))
         {
             if ((_wheelHeld += dt) < HoldForWheel) return;
-            if (!Wheel.IsOpen) { _orbPage = Orbs.Held != SpellOrbs.OrbKind.None; Wheel.Open(Page, InHand); }
+            if (!Wheel.IsOpen) { _orbPage = HandHolds; Wheel.Open(Page, InHand); }
             else if (Input.IsActionJustPressed(WheelPageAction)) { _orbPage = !_orbPage; Wheel.Open(Page, InHand); }
             Wheel.Point(Classes.LookStick);
             return;
@@ -49,13 +49,13 @@ public partial class DemoPlayer
 
     // The steered weapons and the spell orbs, for any class: the draw button held opens the same wheel, and letting go takes the pick in hand
     private bool _steeredWheel;
-    private System.Collections.Generic.IEnumerable<WeaponItem> OrbsToHand => _orbItems.Where(i => KindOf(i) != SpellOrbs.OrbKind.None);
+    private System.Collections.Generic.IEnumerable<WeaponItem> OrbsToHand => _orbItems.Where(i => KindOf(i) != SpellOrbs.OrbKind.None || ToyOf(i) != ToyKind.None);
     private void ReadSteeredWheel()
     {
         if (Classes.Kit == null) return;
         if (Classes.Choosing)
         {
-            if (!_steeredWheel) Wheel.Open([null, .. Classes.Carried, .. OrbsToHand], Classes.HandTaken ? HeldOrbItem : Classes.SwordOut && Classes.InCombat ? Classes.Sword.Item : null);
+            if (!_steeredWheel) Wheel.Open([null, .. Classes.Carried, .. OrbsToHand], Classes.HandTaken ? InHand : Classes.SwordOut && Classes.InCombat ? Classes.Sword.Item : null);
             _steeredWheel = true;
             Wheel.Point(Classes.LookStick);
         }
@@ -64,6 +64,7 @@ public partial class DemoPlayer
             _steeredWheel = false;
             if (InTown) PickInTown(Wheel.Picked);
             else if (KindOf(Wheel.Picked) is var orb && orb != SpellOrbs.OrbKind.None) EquipOrb(orb);
+            else if (ToyOf(Wheel.Picked) is var toy && toy != ToyKind.None) EquipToy(toy);
             else { EquipOrb(SpellOrbs.OrbKind.None); Classes.Hold(Wheel.Picked); }
             Wheel.Close();
         }
@@ -73,6 +74,7 @@ public partial class DemoPlayer
     {
         if (ChooseGear(item)) return;
         if (KindOf(item) is var orb && orb != SpellOrbs.OrbKind.None) { EquipOrb(orb); return; }
+        if (ToyOf(item) is var toy && toy != ToyKind.None) { EquipToy(toy); return; }
         EquipOrb(SpellOrbs.OrbKind.None);
         if (item != null) Weapons.Draw(item); else Weapons.Draw(Weapon.None);
     }

@@ -58,6 +58,7 @@ SOFTWARE.
 ```
 
 ## KayKit
+The dungeon furniture in `addons/building_module/props` comes from KayKit Dungeon Remastered 1.0, and `props/furniture/smallCabinet.glb` from KayKit Furniture Bits, both by Kay Lousberg, CC0 1.0. The other models in that folder are from Greiye/Artheria-Architect, whose `assets/props/CREDITS.md` names their makers.
 The furniture and the box in `addons/parkour_classes/props/models/` come from KayKit Prototype Bits and Furniture Bits by Kay Lousberg (www.kaylousberg.com), CC0 1.0. The bottle, the crate and the barrel are made in code.
 
 ## Dialogue Manager
@@ -210,6 +211,7 @@ SOFTWARE.
 - `addons/swimming`: `underwater.gdshader` after [godot-water](https://github.com/jalexiscv/godot-water) (MIT, © 2021 Jose Alexis Correa Valencia), `caustics.gdshader` after [godot-realtimecaustics](https://github.com/paddy-exe/godot-realtimecaustics) (MIT, paddy-exe); both licences are in `addons/swimming/LICENSE.txt`. Sounds from [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) by rubberduck, CC0 1.0.
 - `demo/open_world/models/horse.glb`: the horse of [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) with its idle, walk, trot, run and eating clips in one file, CC0 1.0.
 - The houses in `demo/town`: walls, roofs, windows, doors, stairs and the pictures in `sheets.webp` from [Medieval Village MegaKit](https://quaternius.com/packs/medievalvillagemegakit.html) (Standard) by Quaternius, CC0 1.0, cut down and made into one mesh a house by `tools/town/houses.gd`. Bread, cheese, sacks, barrel, hearth, rug, books and the lamp are our own, from Artheria-Architect. The rest was made for this project.
+- The woods in `demo/open_world/forest`: [Stylized Nature MegaKit](https://opengameart.org/content/stylized-nature-megakit) (free version) by Quaternius, CC0 1.0. `tools/forest` redraws its textures at 64 to 192 pixels, rebuilds the trunks and crowns at under 1,000 triangles a tree and adds two coarser levels. The grass, the sky, the light beams and the sway are our own.
 - The textures in `demo/open_world/textures` were made for this project.
 
 ## Kyokushin karate motion capture (Taekwondo's front, round and spinning hook kicks)
@@ -222,4 +224,4 @@ The clips in `demo/voices` were made for this project with [Kokoro-82M](https://
 
 ## Catfolk head
 
-`demo/models/cat-head.glb` is the head of [Tiger character OBJ](https://opengameart.org/content/tiger-character-obj) (CC0), cut off, reduced from 240,000 to about 13,000 faces, narrowed at the neck, painted, and given eyes and a dark inside of the mouth.
+`demo/models/cat-head.glb` is the head of [Tiger character OBJ](https://opengameart.org/content/tiger-character-obj) (CC0), cut off, reduced from 240,000 to about 3,000 faces, narrowed at the neck, painted, and given eyes and a dark inside of the mouth.

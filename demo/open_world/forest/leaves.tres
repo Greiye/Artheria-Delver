@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://demo/open_world/forest/leaves.gdshader" id="1_qpd3t"]
+[ext_resource type="Texture2D" path="res://demo/open_world/forest/leaves.png" id="2_1e5vv"]
+[ext_resource type="Texture2D" path="res://demo/open_world/forest/bark.png" id="3_euiqb"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_qpd3t")
+shader_parameter/wind = 1.0
+shader_parameter/sheet = ExtResource("2_1e5vv")
+shader_parameter/cool = Color(0.62, 0.78, 0.72, 1)
+shader_parameter/warm = Color(1, 0.9, 0.62, 1)
+shader_parameter/through = 0.55
+shader_parameter/skin = ExtResource("3_euiqb")
+shader_parameter/moss = Color(0.2, 0.28, 0.12, 1)
+shader_parameter/mossy = 0.55

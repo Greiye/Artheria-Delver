@@ -49,6 +49,7 @@ public partial class OpenWorld : Node3D
     private Transform3D _sunWas;
     private (float Energy, Color Color, float Far) _lightWas;
     private Tween _turning;
+    private Forest _forest;
     private IRideable _last;
     private readonly List<OmniLight3D> _lamps = new();
     private readonly StandardMaterial3D _lampGlass = new() { AlbedoColor = new(0.3f, 0.26f, 0.2f), EmissionEnabled = true, Emission = new(1f, 0.72f, 0.36f), EmissionEnergyMultiplier = 0f };
@@ -96,6 +97,7 @@ public partial class OpenWorld : Node3D
         WaterWatch.Ensure(this);
         AddChild(GD.Load<PackedScene>(Folder + "/surround.tscn").Instantiate());
         AddChild(Cells = new CellStreamer { Name = "Cells", Folder = Folder + "/cells", FarFolder = Folder + "/far", Follow = () => Player.GlobalPosition, Hold = Held });
+        ReadJoined();
         Cells.Entered += Tune;
         Cells.Entered += Pave;
         Cells.Leaving += (_, _) => CallDeferred(MethodName.KeepCulling);
@@ -114,6 +116,7 @@ public partial class OpenWorld : Node3D
         Bell(map.GetNode<Marker3D>("Bell"));
         MakeJournal();
         AddChild(Camp = new Camp { Name = "Camp", World = this });
+        AddChild(_forest = new Forest { Name = "Forest", Player = Player });
         OnlyHuman(true);
 
         _world = GetParent().GetNodeOrNull<WorldEnvironment>("WorldEnvironment");
@@ -122,7 +125,8 @@ public partial class OpenWorld : Node3D
         {
             (_was, _sunWas, _lightWas) = (_world.Environment, _sun.Transform, (_sun.LightEnergy, _sun.LightColor, Player.Camera.Camera.Far));
             _world.Environment = _air = (Godot.Environment)_was.Duplicate();
-            (_air.BackgroundMode, _air.AmbientLightSource) = (Godot.Environment.BGMode.Color, Godot.Environment.AmbientSource.Color);
+            (_air.BackgroundMode, _air.AmbientLightSource) = (Godot.Environment.BGMode.Sky, Godot.Environment.AmbientSource.Color);
+            (_air.Sky, _air.FogAerialPerspective, _air.FogSunScatter) = (_forest.Sky, 0f, 0.25f);       // warm toward the sun
             (_air.FogEnabled, _air.FogMode, _air.FogDepthBegin, _air.FogDepthEnd, _air.FogDepthCurve, _air.FogDensity, _air.FogSkyAffect) = (true, Godot.Environment.FogModeEnum.Depth, 45f, Sight, 1.4f, 1f, 0f);
             Player.Camera.Camera.Far = Sight + 10f;
         }
@@ -144,12 +148,32 @@ public partial class OpenWorld : Node3D
         Player.Dress();
     }
 
+    // What is small and fixed in a cell is drawn as two meshes of one material, made beforehand (tools/open_world/join_cells.gd).
+    // The nodes stay for their bodies and are only hidden
+    private readonly Dictionary<string, Mesh> _joined = new();
+    private void ReadJoined()
+    {
+        foreach (string file in ResourceLoader.ListDirectory(Folder + "/joined")) if (file.GetExtension() == "res") _joined[file.GetBaseName()] = GD.Load<Mesh>($"{Folder}/joined/{file}");
+    }
+    private void Join(Vector2I at, Node3D cell)
+    {
+        if (!SceneTuner.Enabled || !_joined.TryGetValue($"ground_{at.X}_{at.Y}", out var ground)) return;
+        foreach (string path in ground.GetMeta("joins").AsStringArray()) cell.GetNode<Node3D>(path).Visible = false;
+        if (ground.GetSurfaceCount() > 0) cell.AddChild(new MeshInstance3D { Name = "JoinedGround", Mesh = ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        if (_joined.TryGetValue($"things_{at.X}_{at.Y}", out var things)) cell.AddChild(new MeshInstance3D { Name = "JoinedThings", Mesh = things });
+    }
+
     private void Tune(Vector2I at, Node3D cell)
     {
+        Join(at, cell);
         _occluded += SceneTuner.Occlude(cell);
         SceneTuner.HideSmall(cell);
         for (int part = 0; part < 4; part++)
-            if ($"{Folder}/shadows/shadow_{at.X}_{at.Y}_{part}.res" is var shadows && ResourceLoader.Exists(shadows)) SceneTuner.JoinShadows(cell, GD.Load<Mesh>(shadows));
+            if ($"{Folder}/shadows/shadow_{at.X}_{at.Y}_{part}.res" is var shadows && ResourceLoader.Exists(shadows))
+            {
+                SceneTuner.JoinShadows(cell, GD.Load<Mesh>(shadows));
+                if (cell.GetNodeOrNull<MeshInstance3D>("JoinedThings") is { } things) things.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;      // theirs are in there too
+            }
     }
 
     // Each cell's occluders switch it off as they go
@@ -319,7 +343,7 @@ public partial class OpenWorld : Node3D
         {
             Segment.Morning => (new Color(0.78f, 0.79f, 0.78f), new Color(0.66f, 0.72f, 0.8f), 0.6f, new Color(1f, 0.88f, 0.7f), 0.95f, -26f, 95f, 0f),
             Segment.Market => (new Color(0.66f, 0.79f, 0.92f), new Color(0.72f, 0.78f, 0.86f), 0.65f, new Color(1f, 0.96f, 0.88f), 1.25f, -56f, 35f, 0f),
-            Segment.Dusk => (new Color(0.86f, 0.6f, 0.44f), new Color(0.66f, 0.55f, 0.6f), 0.55f, new Color(1f, 0.62f, 0.36f), 0.9f, -14f, -75f, 1.3f),
+            Segment.Dusk => (new Color(0.8f, 0.62f, 0.56f), new Color(0.5f, 0.5f, 0.66f), 0.5f, new Color(1f, 0.62f, 0.36f), 0.9f, -14f, -75f, 1.3f),
             _ => (new Color(0.03f, 0.04f, 0.08f), new Color(0.32f, 0.4f, 0.62f), NightAmbient, new Color(0.6f, 0.7f, 1f), Moonlight, -48f, -30f, 2.4f),
         };
         _turning?.Kill();
@@ -327,7 +351,7 @@ public partial class OpenWorld : Node3D
         foreach (var car in new[] { Wagon, Jeep }) if (car != null) car.Model.Lamps = lamps;
         Workshop?.Lit(lamps);
         _turning = CreateTween().SetParallel();
-        _turning.TweenProperty(_air, "background_color", sky, takes);
+        _forest.Light(_segment, sky, sun, -Basis.FromEuler(new(Mathf.DegToRad(height), Mathf.DegToRad(side), 0f)).Z, _turning, takes);
         _turning.TweenProperty(_air, "fog_light_color", sky, takes);
         _turning.TweenProperty(_air, "ambient_light_color", around, takes);
         _turning.TweenProperty(_air, "ambient_light_energy", ambient, takes);

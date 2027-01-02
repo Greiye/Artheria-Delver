@@ -70,6 +70,7 @@ public partial class SpeakersRing : Node3D
         float angle = (i - (Folk.Length - 1) / 2f) * Mathf.Tau / Folk.Length;
         var turn = new Basis(Vector3.Up, angle);
         Vector3 at = turn * new Vector3(0f, 0f, -8f);
+        if (People.Count == 0) AddChild(new BlobShadows { Name = "Blobs" });
         var who = new Townsfolk { Name = name, Called = SpeakerRegistry.Get(speaker).Name, Size = size, Shirt = shirt, Pants = pants, Head = name == "Catfolk" ? Townsfolk.Cat : null, Position = at, Rotation = new(0f, angle + Mathf.Pi, 0f) };
         AddChild(who);
         People[name] = who;

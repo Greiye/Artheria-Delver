@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://demo/open_world/forest/solid.gdshader" id="1_gqauv"]
+[ext_resource type="Texture2D" path="res://demo/open_world/forest/bark.png" id="2_qxfkc"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_gqauv")
+shader_parameter/wind = 1.0
+shader_parameter/skin = ExtResource("2_qxfkc")
+shader_parameter/moss = Color(0.2, 0.28, 0.12, 1)
+shader_parameter/mossy = 0.55

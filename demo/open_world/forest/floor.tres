@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://demo/open_world/forest/floor.gdshader" id="1_wptas"]
+[ext_resource type="Texture2D" path="res://demo/open_world/textures/dirt.png" id="2_cc8fd"]
+[ext_resource type="Texture2D" path="res://demo/open_world/textures/grass.png" id="3_21oyn"]
+[ext_resource type="Texture2D" path="res://demo/open_world/forest/ground.png" id="4_6hsdk"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_wptas")
+shader_parameter/grass = ExtResource("3_21oyn")
+shader_parameter/earth = ExtResource("2_cc8fd")
+shader_parameter/ground = ExtResource("4_6hsdk")
+shader_parameter/corner = Vector3(1400, 0, 0)
+shader_parameter/side = 64.0

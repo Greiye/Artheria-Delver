@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkw544mi7ep7q"
 path.s3tc="res://.godot/imported/shark_shark-texture.png-eb0fb2f314bb3c833c1dec43d6073488.s3tc.ctex"
+path.etc2="res://.godot/imported/shark_shark-texture.png-eb0fb2f314bb3c833c1dec43d6073488.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://demo/underwater/models/shark_shark-texture.png"
-dest_files=["res://.godot/imported/shark_shark-texture.png-eb0fb2f314bb3c833c1dec43d6073488.s3tc.ctex"]
+dest_files=["res://.godot/imported/shark_shark-texture.png-eb0fb2f314bb3c833c1dec43d6073488.s3tc.ctex", "res://.godot/imported/shark_shark-texture.png-eb0fb2f314bb3c833c1dec43d6073488.etc2.ctex"]
 
 [params]
 

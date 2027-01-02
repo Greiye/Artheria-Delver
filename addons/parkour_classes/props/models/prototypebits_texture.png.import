@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://doh5drqc7vnc1"
 path.s3tc="res://.godot/imported/prototypebits_texture.png-11a9cd203645183a5c3766c61a04f05f.s3tc.ctex"
+path.etc2="res://.godot/imported/prototypebits_texture.png-11a9cd203645183a5c3766c61a04f05f.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://addons/parkour_classes/props/models/prototypebits_texture.png"
-dest_files=["res://.godot/imported/prototypebits_texture.png-11a9cd203645183a5c3766c61a04f05f.s3tc.ctex"]
+dest_files=["res://.godot/imported/prototypebits_texture.png-11a9cd203645183a5c3766c61a04f05f.s3tc.ctex", "res://.godot/imported/prototypebits_texture.png-11a9cd203645183a5c3766c61a04f05f.etc2.ctex"]
 
 [params]
 

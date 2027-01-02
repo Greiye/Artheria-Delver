@@ -10,8 +10,8 @@ public partial class OptionsPage : Gallery
 {
     public DemoPlayer Player { get; init; }
     // The wound-care game plugs in here: what to open, called with the book shut, and a picture of it for the page
-    public static Action<DemoPlayer> WoundCare { get; set; }
-    public static string WoundCarePicture { get; set; } = "";
+    public static Action<DemoPlayer> WoundCare { get; set; } = player => WoundCareScreen.Open(player);
+    public static string WoundCarePicture { get; set; } = "res://demo/wound_care.png";
 
     public override string Tab => "Options";
     public override string Title => _open?.Name ?? "Options";

@@ -28,7 +28,7 @@ public partial class YardTest : Node
         {
             if (Wants("weapons")) await Weapons_();
             if (Wants("foes")) await Foes();
-            if (Wants("buttons")) Buttons_();
+            if (Wants("buttons")) await Buttons_();
             if (Wants("start")) await Start();
             if (Wants("moves")) await Moves();
             if (Wants("landing")) await Landing();
@@ -43,12 +43,16 @@ public partial class YardTest : Node
 
     private static bool Wants(string part) => Only == null || Only.Contains(part);
 
-    private void Buttons_()
+    private async Task Buttons_()
     {
         foreach (bool pad in new[] { true, false })
         {
             var doubles = ButtonMap.Doubles(pad).ToArray();
             Check($"{(pad ? "Pad" : "Keys and mouse")}: no button does two things at once", doubles.Length == 0, string.Join(", ", doubles.Select(d => $"{d.Button}: {d.A} + {d.B}")));
+            Input.ParseInputEvent(pad ? new InputEventJoypadButton { ButtonIndex = JoyButton.Paddle1, Pressed = true } : new InputEventKey { PhysicalKeycode = Key.F12, Pressed = true });
+            await Frames(2);
+            string[] unsaid = [.. TestStations.All.Select(s => MoveList.Fill(s.Hint, pad)).Append(_player.Help()).Where(t => t.Contains("not bound"))];
+            Check($"{(pad ? "Pad" : "Keys and mouse")}: the help names no button that isn't there", unsaid.Length == 0, string.Join(" / ", unsaid));
         }
     }
 

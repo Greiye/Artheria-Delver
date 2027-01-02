@@ -1142,7 +1142,7 @@ public partial class DemoPlayer : CharacterBody3D
     private (bool pad, bool noKit, int version, bool nintendo) _helpFor;
     private string _helpText;
 
-    private string Help()
+    public string Help()
     {
         var key = (_usingPad, Classes.Kit == null, ButtonMap.Version * 2 + (Bare ? 1 : 0), PadButtons.NintendoStyle);
         if (_helpText != null && _helpFor == key) return _helpText;
@@ -1156,7 +1156,7 @@ public partial class DemoPlayer : CharacterBody3D
         string walk = string.Join(", ", new[] { "forward", "left", "backward", "right" }.Select(a => MoveList.ButtonFor(a, false)));
         string camera = (_usingPad ? "{pause} held: camera, longer: shoulder" : "{camera_view} camera, {reset} start over") + (HasPack ? ", {pack} pack" : "");
         return MoveList.Fill(_usingPad
-            ? $"{{weapon_next}} weapon or sword, hold for the wheel, {{slowmo}} slow motion\n{{heal}} health kit, {{capture_record}} record, hold for the camera menu\n{camera}, {{pause}} pause, moves and test stations"
+            ? $"{{weapon_next}} weapon or sword, hold for the wheel{(MoveList.ButtonFor("slowmo", true) == "(not bound)" ? "" : ", {slowmo} slow motion")}\n{{heal}} health kit, {{capture_record}} record, hold for the camera menu\n{camera}, {{pause}} pause, moves and test stations"
             : (Classes.Kit == null ? $"{(walk.Length == 10 ? walk.Replace(", ", "") : walk)} move, {{walk}} walk, {{prone}} prone, {{pistol}} pistol, {{knife}} knife, {{hammer}} hammer, {{heal}} health kit, {{slowmo}} slow motion, {{agility_down}} / {{agility_up}} agility\n" : "{shared_sword} sword or the class's own weapons\n")
                 + $"{camera}, {{pause}} pause, moves and test stations\n{{capture_photo}} photo, {{capture_record}} record, {{capture_hide}} hide this", _usingPad);
     }

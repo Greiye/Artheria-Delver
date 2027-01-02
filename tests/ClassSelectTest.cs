@@ -78,7 +78,7 @@ public partial class ClassSelectTest : Node
         Check("Hunter details show", labels.Contains("Starting Ability") && labels.Contains("Loadout")
             && labels.Contains("Snap Shot") && labels.Contains("Piton & Line Arrows"));
         var portrait = screen.FindChild("Portrait", true, false) as TextureRect;
-        Check("Hunter portrait shows", portrait?.Texture?.ResourcePath == a[1].Portrait, portrait?.Texture?.ResourcePath);
+        Check("Hunter portrait shows", portrait?.Texture?.ResourceName == a[1].Portrait, portrait?.Texture?.ResourceName);
 
         // Back returns to the menu with its entry still focused.
         await Pad(JoyButton.B);

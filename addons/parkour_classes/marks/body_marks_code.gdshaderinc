@@ -1,10 +1,8 @@
 // The body's own look with everything that has happened to it on top: wounds, blood, mud, water, and the folds of its clothes as the
 // joints bend. Replaces a plain StandardMaterial3D (BodyLook.cs). One read each of the skin, the dye, the marks' picture and the body's own map.
-#ifdef PLATE
 uniform sampler2D skin : source_color, filter_nearest_mipmap, repeat_enable;
+#ifdef PLATE
 uniform float metal = 0.0;
-#else
-uniform sampler2D skin : source_color, filter_linear_mipmap, repeat_enable;
 #endif
 uniform bool hurt = false;                                                             // has anything painted on: most don't, and skip all of that
 uniform vec3 under : source_color = vec3(0.71, 0.61, 0.54);                            // the skin where cloth is torn

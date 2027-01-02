@@ -3,24 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cs5348wgvn10f"
-path.s3tc="res://.godot/imported/dog_Dog.png-48c4c681b43b6210dd3853b55217654b.s3tc.ctex"
-path.etc2="res://.godot/imported/dog_Dog.png-48c4c681b43b6210dd3853b55217654b.etc2.ctex"
+path="res://.godot/imported/dog_Dog.png-48c4c681b43b6210dd3853b55217654b.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "2aa5127a4b0807ceda2126dc79fc631d"
+"md5": "87e158020fd37415a48857f0b839f26c"
 }
 
 [deps]
 
 source_file="res://demo/chapter1/company/dog_Dog.png"
-dest_files=["res://.godot/imported/dog_Dog.png-48c4c681b43b6210dd3853b55217654b.s3tc.ctex", "res://.godot/imported/dog_Dog.png-48c4c681b43b6210dd3853b55217654b.etc2.ctex"]
+dest_files=["res://.godot/imported/dog_Dog.png-48c4c681b43b6210dd3853b55217654b.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -114,9 +114,9 @@ public partial class BuildingTest : Node
         "pixel_style/sheet",                                    // stays: sixteen such tiles in one
         "ground_noise",                                         // stays: it has no pixels to see
         "marks/body_marks",                                     // stays: a mask of 32 pixel cells for the marks on bodies, not a picture
-        "open_world/textures/planks", "open_world/textures/dirt",   // poles and floors of tents
-        "delta_atlas", "furniturebits", "prototypebits",        // building pieces and props
-        "models/kori", "models/soldier",                        // people
+        "delta_atlas",                                          // stays: sixty-four such tiles in one
+        "models/kori",                                          // stays: a whole person in one, 256 px (tools/pixel_people.py)
+        "models/soldier",                                       // stays: the same, 128 px each
     };
 
     private static IEnumerable<Texture2D> Pictures(Node root)

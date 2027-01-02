@@ -26,9 +26,9 @@ public static class Outfits
 
     // Where the suit is on the fitted texture, front and back, and where its leggings are (tools/kori/low.py prints them)
     private static readonly Rect2I[] Suit = [new(648, 0, 318, 465), new(0, 465, 318, 465)], Legs = [new(712, 165, 190, 300), new(64, 630, 190, 300)];
-    private const int Texture = 1024, Small = 512;
+    private const int Texture = 1024, Small = 256;
 
-    // Where the models have skin, hair and eyes on their textures, for the marks on them. Taken from the pictures themselves, in pixels
+    // Where the models have skin, hair and eyes on their textures, for the marks on them. Taken from the pictures as they were painted, 1024 and 256 px
     public static void Chart()
     {
         static Rect2[] On(float size, params Rect2[] all) => all.Select(r => new Rect2(r.Position / size, r.Size / size)).ToArray();
@@ -39,7 +39,6 @@ public static class Outfits
         BodyChart.Faces["soldier_HeadTexture"] = new([], [], On(256, new Rect2(6, 72, 60, 36)));
         BodyChart.Faces["soldier_BootsAndSkinTexture"] = new(On(256, new Rect2(116, 156, 140, 100)), [], []);
     }
-    private static Rect2I Shrunk(Rect2I at) => new(at.Position * Small / Texture, at.Size * Small / Texture);
 
     private static readonly Dictionary<Outfit, (Mesh Mesh, Skin Skin)> Sewn = new();
     private static readonly Dictionary<(Color, Color), StandardMaterial3D> Dyed = new();
@@ -78,12 +77,12 @@ public static class Outfits
         if (_mask == null)
         {
             var mask = Image.CreateEmpty(Small, Small, false, Image.Format.L8);
-            foreach (var cell in Suit) mask.FillRect(Shrunk(cell), Colors.White);
+            foreach (var cell in Suit) mask.FillRect(CombatDummy.Cell(cell, Small), Colors.White);
             _mask = ImageTexture.CreateFromImage(mask);
         }
         var dye = Image.CreateEmpty(Small, Small, false, Image.Format.Rgb8);
         dye.Fill(top);
-        foreach (var cell in Legs) dye.FillRect(Shrunk(cell), legs);
+        foreach (var cell in Legs) dye.FillRect(CombatDummy.Cell(cell, Small), legs);
         paint = (StandardMaterial3D)mesh.SurfaceGetMaterial(0).Duplicate();
         (paint.DetailEnabled, paint.DetailBlendMode, paint.DetailMask, paint.DetailAlbedo) = (true, BaseMaterial3D.BlendModeEnum.Mul, _mask, ImageTexture.CreateFromImage(dye));
         return Dyed[(top, legs)] = paint;

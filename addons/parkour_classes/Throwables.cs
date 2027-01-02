@@ -160,13 +160,13 @@ public partial class SmokeCloud : Node3D
         var paint = new StandardMaterial3D
         {
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true, BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles, BillboardKeepScale = true,
-            AlbedoTexture = new GradientTexture2D { Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new(0.5f, 0.5f), FillTo = new(0.5f, 0f), Width = 64, Height = 64, Gradient = new Gradient { Offsets = [0f, 0.45f, 1f], Colors = [Colors.White, new(1f, 1f, 1f, 0.55f), new(1f, 1f, 1f, 0f)] } },
             ProximityFadeEnabled = true, ProximityFadeDistance = 0.5f,
         };
+        ParkourMovement.PixelPuff.On(paint, ParkourMovement.PixelPuff.Smoke);
         AddChild(_puffs = new CpuParticles3D
         {
             Amount = 70, Lifetime = 2.6f, Explosiveness = 0.25f, LocalCoords = true, Gravity = new(0f, 0.15f, 0f), Spread = 180f, InitialVelocityMin = 0.1f, InitialVelocityMax = 0.5f,
-            EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere, EmissionSphereRadius = _most * 0.72f, AngleMin = 0f, AngleMax = 360f, ScaleAmountMin = 0.8f, ScaleAmountMax = 1.5f,
+            EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere, EmissionSphereRadius = _most * 0.72f, ScaleAmountMin = 0.8f, ScaleAmountMax = 1.5f,
             Mesh = new QuadMesh { Size = Vector2.One * 2f, Material = paint },
             ColorRamp = new Gradient { Offsets = [0f, 0.15f, 0.7f, 1f], Colors = [new(0.8f, 0.83f, 0.87f, 0f), new(0.78f, 0.81f, 0.85f, 0.75f), new(0.7f, 0.73f, 0.78f, 0.6f), new(0.66f, 0.7f, 0.75f, 0f)] },
         });

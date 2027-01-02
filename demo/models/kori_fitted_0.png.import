@@ -3,24 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://vvcfxuvdjl7h"
-path.s3tc="res://.godot/imported/kori_fitted_0.png-b656d7e2911434834174ea20797740b4.s3tc.ctex"
-path.etc2="res://.godot/imported/kori_fitted_0.png-b656d7e2911434834174ea20797740b4.etc2.ctex"
+path="res://.godot/imported/kori_fitted_0.png-b656d7e2911434834174ea20797740b4.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "2a37d9f3134b9ffbf32363d45115a1ec"
+"md5": "93f57d3f3216e00cc50c7a2429bddcbd"
 }
 
 [deps]
 
 source_file="res://demo/models/kori_fitted_0.png"
-dest_files=["res://.godot/imported/kori_fitted_0.png-b656d7e2911434834174ea20797740b4.s3tc.ctex", "res://.godot/imported/kori_fitted_0.png-b656d7e2911434834174ea20797740b4.etc2.ctex"]
+dest_files=["res://.godot/imported/kori_fitted_0.png-b656d7e2911434834174ea20797740b4.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

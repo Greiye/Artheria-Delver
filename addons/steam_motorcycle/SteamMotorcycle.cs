@@ -293,7 +293,7 @@ public partial class SteamMotorcycle : Mount, ISteamDriven
 
     private void Landed(bool was, Vector3 went, float delta)
     {
-        if (!IsOnFloor()) { _air += delta; Throttle = 0f; return; }
+        if (!IsOnFloor()) { _air += delta; if (_air > 0.05f) Throttle = 0f; return; }      // a step off a slope's edge isn't a jump
         float air = _air;
         _air = 0f;
         if (was || air < 0.05f) return;

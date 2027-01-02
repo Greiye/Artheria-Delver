@@ -158,6 +158,14 @@ public partial class AngleFilm : Node
         switch (_film)
         {
             case "stand": await At(Open); Start(2.1f); await Frames(30); await Still(); await Frames(60); break;
+            case "beaten":      // one of the enemies takes the blow that ends it: what he does then, and a while after
+                await At(Open); _p.UseClass("Boxer");
+                var thug = _p.MakeFoe("Brawler", Open + Vector3.Forward * 1.4f, new EnemySquad(new EnemyTuning { Attack = false, Chase = false, GetUp = false }), Mathf.Pi);
+                await Frames(40);
+                Start(3.2f); _rig.Focus = () => Open + new Vector3(0f, 0.9f, -1.6f);
+                await Frames(30);
+                thug.Combatant.Take(new HitInfo { Source = _p.Classes.Self, Damage = 9999f, Unblockable = true, Direction = Vector3.Forward, Knockback = 3f });
+                await Frames(40); await Still(); await Frames(140); await Still(); break;
             case "run":
                 await At(Open + Vector3.Back * 14f); Start();
                 Input.ActionPress("forward"); await Frames(80); await Still(); Input.ActionPress("sprint"); await Frames(80); await Still(); break;

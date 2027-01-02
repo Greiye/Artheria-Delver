@@ -11,7 +11,7 @@ public partial class VehicleDealerTest : OpenWorldProbe
 
     private async Task Before()
     {
-        Player.GoTo(World.GlobalPosition + VehicleWorkshop.DealerAt + new Vector3(-1.7f, 0.05f, 0f), -Mathf.Pi * 0.5f, Player.Motor.Row.Rating);
+        Player.GoTo(World.At(VehicleWorkshop.DealerAt + new Vector3(-1.7f, 0.05f, 0f)), -Mathf.Pi * 0.5f, Player.Motor.Row.Rating);
         await Frames(40);
     }
 
@@ -69,7 +69,7 @@ public partial class VehicleDealerTest : OpenWorldProbe
         Check("the player drives it away", Player.Ride == World.Jeep && World.Jeep.GlobalPosition.DistanceTo(from) > 5f, $"{World.Jeep.GlobalPosition.DistanceTo(from):0.0} m");
         await Until(() => World.Jeep.RoadSpeed < 0.2f, 20f);
         Player.GetOff();
-        World.Jeep.PutAt(World.GlobalPosition + VehicleWorkshop.Places[0].At, Mathf.Pi);
+        World.Jeep.PutAt(World.At(VehicleWorkshop.Places[0].At), Mathf.Pi);
 
         // The first place is taken now, and the wagon comes in a bad state
         World.Yard.Condition.Remove("chimney");
@@ -87,7 +87,7 @@ public partial class VehicleDealerTest : OpenWorldProbe
 
         // Skipped with a button halfway
         await Before();
-        World.Jeep.PutAt(World.GlobalPosition + VehicleWorkshop.Bay, Mathf.Pi * 0.5f);
+        World.Jeep.PutAt(World.At(VehicleWorkshop.Bay), Mathf.Pi * 0.5f);
         Shop.Bring("jeep");
         await Until(() => Shop.DoorOpen > 0.8f, 8f);
         Shop.Shot.End();

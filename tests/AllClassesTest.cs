@@ -251,7 +251,7 @@ public partial class AllClassesTest : Node
         await Face(Vector3.Forward * 1.05f);
         await HeadLow(true);
         await Roll(-90f, -60f, -30f, 0f); await Frames(30);   // left hook roll
-        Check("Body hook takes their breath", Foe.Stamina is > 80f and < 88f && Dealt > 0f, $"{Foe.Stamina:0} left");
+        Check("Body hook takes their breath", Foe.FullStamina - Foe.Stamina is > 12f and < 20f && Dealt > 0f, $"{Foe.Stamina:0} left");
         await Until(() => !Classes.Striker.IsBusy && !Classes.LimbsBusy, 120);
         await Place(Open);
         Foe.Stamina = 12f;

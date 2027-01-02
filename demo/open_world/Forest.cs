@@ -27,8 +27,8 @@ public partial class Forest : Node3D
     {
         Sky.SkyMaterial = _sky;
         var strips = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new QuadMesh { Size = new(2f, 1f), CenterOffset = new(0f, 0.5f, 0f), Material = _beam }, InstanceCount = Beams.Length };
-        for (int i = 0; i < Beams.Length; i++) { var b = Beams[i]; strips.SetInstanceTransform(i, new(Basis.FromScale(new(b.Wide, b.Long, 1f)), new(b.X, b.Y - 2.5f, b.Z))); }
-        strips.CustomAabb = new(new(5f, -3f, 5f), new(55f, 20f, 50f));
+        for (int i = 0; i < Beams.Length; i++) { var b = Beams[i]; strips.SetInstanceTransform(i, new(Basis.FromScale(new(b.Wide, b.Long, 1f)), new(b.X, Land.Level(b.X, b.Z) + b.Y - 2.5f, b.Z))); }
+        strips.CustomAabb = new(new(5f, 0f, 5f), new(55f, 46f, 50f));
         AddChild(new MultiMeshInstance3D { Name = "Beams", Multimesh = strips, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 90f });
     }
 

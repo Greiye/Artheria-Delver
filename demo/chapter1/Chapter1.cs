@@ -345,7 +345,7 @@ public partial class Chapter1 : Node3D
     {
         // Existing combat foes beside the monster models (stub: models are the read,
         // ClassEnemy is the fight). Sentinel/sporecap/bat positions match props.
-        var squad = new EnemySquad(new EnemyTuning { GetUp = false, Sight = 30f }) { Spares = Player.OffLimits };
+        var squad = new EnemySquad(new EnemyTuning { GetUp = false, Sight = 30f }.Eased()) { Spares = Player.OffLimits };
         foreach (var (kind, at) in new[] { ("Fighter", new Vector3(-4.5f, -11.8f, 28)), ("Fighter", new Vector3(4.5f, -11.8f, 36)), ("Fighter", new Vector3(-3.5f, -11.8f, 53)) })
         {
             var foe = Player.MakeFoe(kind, GlobalPosition + at, squad, Mathf.Pi);
@@ -363,7 +363,7 @@ public partial class Chapter1 : Node3D
         if (Chapter1Rules.GolemPhase(Core, 100f) == 2 && Chapter1Rules.CanSpawnSentinel(_sentinels.Count) && _golemTick <= 0f)
         {
             _golemTick = 8f;
-            var squad = new EnemySquad(new EnemyTuning { GetUp = false, Sight = 30f }) { Spares = Player.OffLimits };
+            var squad = new EnemySquad(new EnemyTuning { GetUp = false, Sight = 30f }.Eased()) { Spares = Player.OffLimits };
             var foe = Player.MakeFoe("Fighter", GlobalPosition + new Vector3(-5, -11.8f, 56), squad, Mathf.Pi);
             foe.Human = false;      // stone
             _foes.Add(foe);

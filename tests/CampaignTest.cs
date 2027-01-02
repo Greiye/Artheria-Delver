@@ -92,7 +92,7 @@ public partial class CampaignTest : Node
         int beaten = _game.Beaten;
         boss.Combatant.Take(new HitInfo { Source = Self, Damage = 9999f, Direction = Vector3.Back, Unblockable = true });
         await Frames(5);
-        Check("On his knees, he counts as beaten", _game.Beaten == beaten + 1 && boss.Combatant is { IsAlive: true, Downed: true }, $"{_game.Beaten}");
+        Check("Out cold, he counts as beaten", _game.Beaten == beaten + 1 && boss.Combatant is { Finishable: true }, $"{_game.Beaten}");
         Check("The boss down is the win", _game.Now == TavernCampaign.Part.Won, $"{_game.Now}");
         ProcessMode = ProcessModeEnum.Always;
         for (int i = 0; i < 240 && !GetTree().Paused; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

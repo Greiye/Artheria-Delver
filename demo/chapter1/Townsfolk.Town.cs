@@ -9,6 +9,8 @@ public partial class Townsfolk
     public bool Town { get; init; }                                                         // led by TownLife instead of To
     public Func<IEnumerable<(Vector3 At, Vector3 Going, float Wide)>> MakesRoomFor { get; init; }   // global: people and animals on the move
 
+    public Func<Vector3, float> Floor { get; init; }                                        // global: how high the ground is where they walk. Null: level
+
     public const float SideStep = 1.3f, SideSpeed = 2.6f, Foresees = 1.3f;                  // metres, m/s, seconds
     public string Does { get; private set; } = "stand";
     public bool Walking => _way.Count > 0;
@@ -97,12 +99,15 @@ public partial class Townsfolk
                 // Everyone keeps to the right, so that two can pass
                 if (_way.Count > 1 || way.Length() > 1.5f) lane = facing.Cross(Vector3.Up) * 0.45f;
                 Place += facing * pace * dt;
+                if (Floor != null) Place = Place with { Y = Floor(Place) };
                 moves = true;
             }
         }
         bool sits = !Walking && Does == "sit";
         Aside = Aside.MoveToward(sits ? Vector3.Zero : MakeRoom() ?? lane, SideSpeed * dt);
-        Vector3 at = Place + Aside + (sits ? Vector3.Down * (0.87f * Size - _seat) : Vector3.Zero);
+        Vector3 at = Place + Aside;
+        if (Floor != null && !sits && Aside.LengthSquared() > 0.01f) at.Y += Floor(at) - Floor(Place);
+        at += (sits ? Vector3.Down * (0.87f * Size - _seat) : Vector3.Zero);
         float side = ((at - GlobalPosition) with { Y = 0f }).Length() / dt;
         GlobalPosition = sits || at.Y > GlobalPosition.Y ? GlobalPosition.Lerp(at, 1f - Mathf.Exp(-12f * dt)) with { X = at.X, Z = at.Z } : at;
         Rotation = new(0f, Mathf.LerpAngle(Rotation.Y, Heading(facing), 1f - Mathf.Exp(-7f * dt)), 0f);

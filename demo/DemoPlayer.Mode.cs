@@ -83,7 +83,10 @@ public partial class DemoPlayer
         {
             _healShared = together;
             _healHeld = 0f;
-            if (!_healShared) Kits.TryUse();
+            // In the story a wound is seen to by hand, on its own screen; elsewhere the kit does it all
+            if (_healShared) { }
+            else if (Story && Classes.Self.IsAlive) WoundCareScreen.Open(this);
+            else Kits.TryUse();
         }
         if (!_healShared) return;
         if (!heal) (_healShared, _healTapped) = (false, _healHeld < HoldToHeal);

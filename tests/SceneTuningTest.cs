@@ -77,7 +77,7 @@ public partial class SceneTuningTest : Node
             if (own.Any(m => m.GetParent() == cell && m.GetScript().Obj == null && (m.MaterialOverride ?? m.Mesh.SurfaceGetMaterial(0)) is not BaseMaterial3D { Transparency: not BaseMaterial3D.TransparencyEnum.Disabled })) twice += file.Key + " ";
             cell.Free();
         }
-        Check("The open world's joined shadows are of the cells as they are now (else run tools/open_world/shadow_meshes.gd)", files.Count() == 16 && stale == "", stale);
+        Check("The open world's joined shadows are of the cells as they are now (else run tools/open_world/shadow_meshes.gd)", files.Count() == 20 && stale == "", stale);
         Check("Everything they stand for is found and throws none of its own", things > 300 && lost == "", $"{things} things {lost}");
         Check("Only what may move or is see-through keeps its own", twice == "", $"{scripted} left {twice}");
     }

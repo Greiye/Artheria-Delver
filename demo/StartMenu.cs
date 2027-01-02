@@ -30,7 +30,7 @@ public partial class StartMenu : Control
             player.Task = "Take a weapon from the racks on your left, and press the red buttons to call enemies. The pause menu's map goes everywhere else.";
         }),
         new("random", RandomCourse.Title, "Every obstacle once, in a new order each time, run as the Parkour class.", Map, map => { Crafted(map); map.GetNode<RandomCourse>("RandomCourse").Go(GD.Randi() % 10000); }),
-        new("open-world", "Open World Test", "Work in progress: a town, a river and a cliff without a loading screen. A horse, a rowboat, a ferry, tents to camp in and a paper journal to draw in.", Map, map => { Crafted(map); OpenWorld.Open(map.GetNode<DemoPlayer>("Player")); }),
+        new("open-world", "Open World Test", "Work in progress: a town under a castle hill, a river and a cliff without a loading screen. A horse, a rowboat, a ferry, tents to camp in and a paper journal to draw in.", Map, map => { Crafted(map); OpenWorld.Open(map.GetNode<DemoPlayer>("Player")); }),
         new("sunken-temple", SunkenTemple.Title, "Work in progress: swim and dive through a flooded temple. A mermaid shows the way, others live in the hall, and one stretch belongs to a shark.", Map, map => { Crafted(map); SunkenTemple.Open(map.GetNode<DemoPlayer>("Player")); }),
         new("crafting", "Weapon crafting", "Whittle, knap and bind your own knife, club or hammer, then fight with it.", Bench),
     ];

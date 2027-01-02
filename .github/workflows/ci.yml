@@ -179,6 +179,7 @@ jobs:
           - tempo_test
           - test_yard_test
           - forest_test
+          - hill_town_test
           - town_layout_test
           - town_life_test
           - training_test
@@ -189,6 +190,7 @@ jobs:
           - weapon_drop_test
           - wip_professions_test
           - world_stream_test
+          - wound_care_test
           - yard_test
     steps:
       - uses: actions/checkout@v4

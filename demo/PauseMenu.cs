@@ -127,6 +127,7 @@ public partial class PauseMenu : CanvasLayer
         Player.KeepLooks();
         var pack = Press(left, "Pack", () => { Close(); PackScreen.Open(Player); });
         _sync.Add(() => pack.Visible = Player.HasPack);
+        Press(left, "Treat wounds", () => { Close(); WoundCareScreen.Open(Player); });
         Press(left, "Start over", () => { Close(); Player.Respawn(); });
         var tree = Press(left, "", () => { Close(); SkillTreeScreen.Open(Player); });
         _sync.Add(() => tree.Text = Player.Learning is { } learning ? $"Skill tree ({learning.State.Points} to spend)" : "Skill tree");

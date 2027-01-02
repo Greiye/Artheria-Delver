@@ -1,2 +1,4 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Holds lines of files that end in CRLF
+tools/web/*.patch -text

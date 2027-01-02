@@ -27,7 +27,7 @@ public partial class CampShots : OpenWorldProbe
         World.Segment = (Segment)int.Parse(Arg("at", "1"));
         var turn = new Basis(Vector3.Up, 0.5f);
         Vector3 stand = from is "inside" or "above" or "furnish" or "morning" ? Place + turn * new Vector3(0.45f, 0f, 0.2f) : from == "stall" ? new(99.6f, 0f, 118.5f) : from is "pitch" or "work" ? new(110f, 0f, 200f) : Place + turn * new Vector3(2.4f, 0f, 4.4f);
-        Player.GoTo(World.GlobalPosition + stand + Vector3.Up * 0.1f, from == "stall" ? -Mathf.Pi / 2f : from is "pitch" or "work" ? 0f : 0.5f, 8);
+        Player.GoTo(World.At(stand + Vector3.Up * 0.1f), from == "stall" ? -Mathf.Pi / 2f : from is "pitch" or "work" ? 0f : 0.5f, 8);
         World.Cells.Settle(Player.GlobalPosition);
         await Frames(10);
         await Frames(170);

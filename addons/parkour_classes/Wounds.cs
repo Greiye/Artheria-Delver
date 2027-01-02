@@ -53,6 +53,7 @@ public sealed class Wounds
     private readonly int[] _bleed = new int[Count];
     private readonly float[] _clot = new float[Count], _hitAgo = [9f, 9f, 9f, 9f, 9f, 9f];
     private readonly bool[] _broken = new bool[Count];
+    private readonly float[] _dressed = new float[Count], _wrapped = new float[Count];     // how well, 0 for not at all
 
     public event Action<string> Worsened;       // "Broken left leg"
     public event Action<Injury> Hurt;
@@ -116,7 +117,7 @@ public sealed class Wounds
             int bled = _bleed[i];
             _health[i] = Mathf.Max(0f, _health[i] - share / Rules.Toughness);
             _hitAgo[i] = 0f;
-            if (cuts) Cut(z, share);
+            if (cuts) { (_dressed[i], _wrapped[i]) = (0f, 0f); Cut(z, share); }
             if (IsLimb(z) && !_broken[i])
             {
                 float odds = Rules.BreakChance <= 0f ? 0f : Crippled(z) ? 1f : Rules.BreakChance * (fall ? (share >= 5f ? Mathf.Min(0.8f, share / 30f) : 0f) : share >= 20f ? Mathf.Min(0.35f, 0.08f + (share - 20f) / 50f) : 0f);
@@ -178,6 +179,33 @@ public sealed class Wounds
             if ((_health[i] = Mathf.Min(Most[i], _health[i] + MendRate * Rules.Healing * dt)) >= Most[i]) _broken[i] = false;
     }
 
+    // One part seen to by hand (WoundCare has the winding). A bandage stops its bleeding, or only eases a heavy one if too little was wound, and a neat one gives
+    // a little of the part back. A wrap is for what no longer bleeds: it gives back up to WrapMends of the part, so a crippled one is of
+    // use again, though a break under it is still a break. Either comes off with the next cut there
+    public const float BandageMends = 0.1f, WrapMends = 0.35f;
+    public float Dressed(BodyZone zone) => _dressed[(int)zone];
+    public float Wrapped(BodyZone zone) => _wrapped[(int)zone];
+    public bool Hurts(BodyZone zone) => _bleed[(int)zone] > 0 || _health[(int)zone] < Most[(int)zone] || _broken[(int)zone];
+
+    public void Bandage(BodyZone zone, float quality)
+    {
+        int i = (int)zone;
+        quality = Mathf.Clamp(quality, 0f, 1f);
+        (_bleed[i], _clot[i], _dressed[i]) = (_bleed[i] == 2 && quality < 0.34f ? 1 : 0, 0f, Mathf.Max(quality, 0.05f));      // a third of the layers a heavy bleed wants only eases it
+        _health[i] = Mathf.Min(Most[i], _health[i] + Most[i] * BandageMends * quality);
+    }
+
+    public void Wrap(BodyZone zone, float quality)
+    {
+        int i = (int)zone;
+        if (_bleed[i] > 0) return;
+        quality = Mathf.Clamp(quality, 0f, 1f);
+        float before = _wrapped[i];
+        if (quality <= before) return;      // a second, worse wrap over a good one adds nothing
+        _health[i] = Mathf.Min(Most[i], _health[i] + Most[i] * WrapMends * (quality - before));
+        _wrapped[i] = quality;
+    }
+
     // Bandaged: nothing bleeds any more. Splinted too, the breaks hold
     public void Dress(bool splint)
     {
@@ -190,7 +218,7 @@ public sealed class Wounds
 
     public void Reset()
     {
-        for (int i = 0; i < Count; i++) (_health[i], _bleed[i], _clot[i], _broken[i], _hitAgo[i]) = (Most[i], 0, 0f, false, 9f);
+        for (int i = 0; i < Count; i++) (_health[i], _bleed[i], _clot[i], _broken[i], _hitAgo[i], _dressed[i], _wrapped[i]) = (Most[i], 0, 0f, false, 9f, 0f, 0f);
     }
 
     // The worst first: "Heavy bleed: left leg, broken right arm". Empty when nothing is wrong

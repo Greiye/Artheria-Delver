@@ -154,13 +154,14 @@ public partial class SteeredBoxingTest : Node
 
         // On their knees it is over: their gloves are no guard any more
         await Boxer(1f);
-        Enemy.Combatant.Kneels = true;
+        (Enemy.Combatant.Kneels, Combatant.KneelsDown) = (true, true);
         Enemy.Combatant.Take(new HitInfo { Source = Self, Direction = Vector3.Forward, Damage = 999f, Unblockable = true, On = [BodyZone.Head] });
         await Still(10);
         _met.Clear();
         bool knelt = Enemy.Combatant.Downed;
         await Flick(30f);
         await Still(40);
+        Combatant.KneelsDown = false;
         Check("The gloves of someone on their knees stop nothing", knelt && !_met.Any(m => m.Mine), $"downed {knelt}, {string.Join(' ', _met)}");
 
         // Moving into it as it comes

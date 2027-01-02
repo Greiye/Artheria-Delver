@@ -48,7 +48,7 @@ public partial class PlacesFilm : OpenWorldProbe
         Say("A campfire at dusk");
         var fire = CampProps.Campfire();
         World.AddChild(fire);
-        fire.Position = new(52f, 0f, 186f);
+        fire.GlobalPosition = World.At(52f, 0f, 186f);
         World.Segment = Segment.Dusk;
         await Put(52f, 194f, 0f);
         await Walk(14f, 52.3f, 188.6f);

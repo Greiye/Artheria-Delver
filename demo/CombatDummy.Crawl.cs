@@ -9,7 +9,7 @@ public partial class CombatDummy
 
     private const float CrawlPace = 0.95f, Middle = 0.9f, TurnOver = 0.6f;     // m/s, metres from the feet to the middle of the body, seconds
     private CapsuleShape3D _capsule;
-    private CollisionShape3D _collider;
+    protected CollisionShape3D _collider;
     private HitPart _lying;
     private float _over, _crawlRest;        // how much of it is still on its back
     private Vector3 _slip;                  // of the model from the body, fading

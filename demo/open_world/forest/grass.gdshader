@@ -4,6 +4,7 @@ render_mode cull_disabled, specular_disabled;
 #include "sway.gdshaderinc"
 uniform sampler2D ground : filter_linear, repeat_disable;      // r light, g path, b how high it grows
 uniform vec3 corner;
+uniform sampler2D rise : filter_linear, repeat_disable;       // how high the ground is there, a dot every 2 m (tools/open_world/ground.gd)
 uniform float side = 64.0;
 uniform float fades = 17.0;
 uniform float ends = 28.0;
@@ -17,6 +18,8 @@ void vertex() {
 	vec3 spot = textureLod(ground, (root.xz - corner.xz) / side, 0.0).rgb;
 	float grown = spot.b * (1.0 - smoothstep(fades, ends, distance(root.xz, CAMERA_POSITION_WORLD.xz)));
 	float up = 1.0 - UV.y;
+	float lies = textureLod(rise, ((root.xz - corner.xz) / side * 32.0 + 0.5) / 33.0, 0.0).r;
+	root.y += lies; world.y += lies;
 	world = mix(root, world, grown);
 	vec3 away = world - walker;
 	float near = (1.0 - smoothstep(0.2, 0.9, length(away.xz))) * step(abs(away.y), 1.2);
@@ -32,7 +35,7 @@ void vertex() {
 
 void fragment() {
 	vec4 blade = texture(tufts, UV);
-	ALPHA = blade.a * (1.0 + 0.5 * max(0.0, textureQueryLod(tufts, UV).x));
+	ALPHA = blade.a * (1.0 + 0.5 * max(0.0, SMALLER(tufts, UV)));
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	ALBEDO = blade.rgb * paint;

@@ -44,7 +44,7 @@ dotnet build --nologo
 godot --headless --fixed-fps 60 --path . res://tests/smoke_test.tscn
 ```
 
-The smoke test exercises movement and several connected game systems. Other focused test scenes are in `tests/`; CI runs the broader test matrix. To export the Windows build, install the matching Godot export templates and use the `Artheria Project Delver Windows Desktop` preset in `export_presets.cfg`.
+The smoke test exercises movement and several connected game systems. Other focused test scenes are in `tests/`; CI runs the broader test matrix. To export the Windows build, install the matching Godot export templates and use the `Artheria Project Delver Windows Desktop` preset in `export_presets.cfg`. For the browser build that itch.io plays, run `tools/web/build.sh out.zip` on Linux; Godot has no C# web export of its own, so it uses a community engine build.
 
 ## Controls
 

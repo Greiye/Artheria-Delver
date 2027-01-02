@@ -1,0 +1,13 @@
+// The browser's .NET needs a program to start, even an empty one.
+using System.Runtime.InteropServices;
+
+{ }
+
+// The browser can only call engine functions whose argument types were listed when the engine was built. The list is made from the
+// imports and callbacks .NET can see, and Godot calls its engine through plain function pointers, which it can't. A missing one stops
+// whatever C# was running with no message of its own. These are Godot's remaining types: NativeFuncs.cs against wasm_m2n_invoke.g.h
+[UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate long WebCallLII(int a, int b);               // Array.Resize
+[UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate long WebCallLIIII(int a, int b, int c, int d);   // await ToSignal
+[UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate void WebCallVILII(int a, long b, int c, int d);  // PackedByteArray.Decompress
+[UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate float WebCallFI(int a);                        // Color.OkHslH
+[UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate void WebCallVIFFFF(int a, float b, float c, float d, float e);   // Color.FromOkHsl

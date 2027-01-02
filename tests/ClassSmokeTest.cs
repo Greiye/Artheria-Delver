@@ -122,7 +122,7 @@ public partial class ClassSmokeTest : Node
         float dealt = await Deal(plain);
         Check("Plain hit", dealt == 20f && result == HitResult.Hit, $"{dealt}");
         dealt = await Deal(plain, setUp: f => f.Guarding = true);
-        Check("Guard from the front", dealt == 4f && result == HitResult.Blocked && foe.Combatant.Stamina is > 81f and < 86f, $"{dealt}, {foe.Combatant.Stamina:0.0} stamina");
+        Check("Guard from the front", dealt == 4f && result == HitResult.Blocked && foe.Combatant.Stamina is > 41f and < 46f, $"{dealt}, {foe.Combatant.Stamina:0.0} stamina");
         dealt = await Deal(plain, yaw: 0f, setUp: f => f.Guarding = true);
         Check("Guard doesn't cover the back", dealt == 20f, $"{dealt}");
         dealt = await Deal(plain with { Unblockable = true }, setUp: f => f.Guarding = true);
@@ -393,7 +393,7 @@ public partial class ClassSmokeTest : Node
         Mixed.Press("fighter_palette1");
         await Frames(3);
         await Press("fighter_heavy", 3);
-        Check("No leap from mid-air", !_player.IsOnFloor() && !Classes.Striker.IsBusy && Self.Stamina == 100f, $"{Self.Stamina:0} stamina");
+        Check("No leap from mid-air", !_player.IsOnFloor() && !Classes.Striker.IsBusy && Self.Stamina == Combatant.StaminaPool, $"{Self.Stamina:0} stamina");
         Mixed.Release("fighter_palette1");
 
         await Face(near, mode: DummyMode.Guard);
@@ -419,7 +419,7 @@ public partial class ClassSmokeTest : Node
         float left = Self.Stamina;
         await Frames(48);
         Check("Dodge rolls out of an attack", Self.Health == 130f && from.DistanceTo(_player.GlobalPosition) > 1.6f, $"lost {130f - Self.Health}, {from.DistanceTo(_player.GlobalPosition):0.0} m");
-        Check("Dodging costs stamina", left is > 80f and < 85f, $"{left:0}");
+        Check("Dodging costs stamina", left is > 40f and < 45f, $"{left:0}");
 
         // A dodge in the wind-up gives the blow up: it never lands
         await Face(near);
@@ -604,7 +604,7 @@ public partial class ClassSmokeTest : Node
         _player.GlobalPosition = Open + Vector3.Up * 2.5f;
         await Frames(3);
         await Press("grap_charge", 3);
-        Check("No charge from mid-air", !_player.IsOnFloor() && !Classes.Striker.IsBusy && Self.Stamina == 100f, $"{Self.Stamina:0} stamina");
+        Check("No charge from mid-air", !_player.IsOnFloor() && !Classes.Striker.IsBusy && Self.Stamina == Combatant.StaminaPool, $"{Self.Stamina:0} stamina");
         _foe.GlobalPosition = new Vector3(100f, -19f, 100f);
         await Frames(60);
         Check("A dummy off the map comes back", _foe.GlobalPosition.DistanceTo(Open + Vector3.Forward * 3f) < 0.5f, $"at {_foe.GlobalPosition}");

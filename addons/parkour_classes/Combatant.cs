@@ -42,9 +42,9 @@ public partial class Combatant : Node3D
     [Export] public CharacterStats Stats { get; set; } = new();     // strength, endurance, wisdom, charisma, intellect, willpower
 
     public float Health { get; set; } = 100f;
-    public float Stamina { get; set; } = 100f;
+    public float Stamina { get; set; } = StaminaPool;
     public float MostStamina { get; set; } = StaminaPool;       // the character's own: see DodgeRules for how it grows
-    public const float StaminaPool = 100f, StaminaCeiling = 150f;
+    public const float StaminaPool = 60f, StaminaCeiling = 90f;
     public float StaminaCap { get; set; } = 1f;                 // the share of it that can be had just now
     public float FullStamina => MostStamina * StaminaCap * (HasOrgans ? Organs.StaminaCap : 1f);
     public bool Endless { get; set; }                           // health and stamina stay full, and nothing is ever broken
@@ -134,7 +134,8 @@ public partial class Combatant : Node3D
     public float MoveCost => LightFooted <= 0f ? 1f : SongLevel switch { 1 => 0.5f, 2 => 0.25f, _ => 0f };
     public bool Staggers { get; set; }          // the next blow of theirs that gets through has whoever it hits reeling
     public void EndSong() => Hasted = Buffed = Slowed = Rallied = LightFooted = Firm = 0f;
-    public float Quicken => (Hasted > 0f ? CombatRules.HasteBlows + CombatRules.PerLevel * (SongLevel - 1) : 1f) * Statuses.Tempo;     // how much sooner its own attacks are done
+    public float BlowPace { get; set; } = 1f;      // its own, set by whoever tunes it: under 1, every blow takes longer
+    public float Quicken => (Hasted > 0f ? CombatRules.HasteBlows + CombatRules.PerLevel * (SongLevel - 1) : 1f) * Statuses.Tempo * BlowPace;     // how much sooner its own attacks are done
     public float Lured { get; set; }                // drawn to a noise. Players needn't mind it
     public Vector3 LuredTo { get; set; }
 

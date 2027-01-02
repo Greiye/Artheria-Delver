@@ -171,6 +171,7 @@ jobs:
           - taekwondo_steered_test
           - tempo_test
           - test_yard_test
+          - forest_test
           - town_layout_test
           - town_life_test
           - training_test

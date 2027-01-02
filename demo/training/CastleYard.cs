@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 // A castle courtyard round part of the test map: packed earth with cobbled walks, stone walls with battlements, open sky, and Gothic arches where it joins
@@ -32,6 +33,7 @@ public partial class CastleYard : Node3D
         if (Cloister) Covered();
         foreach (var (material, tool) in _looks) AddChild(new MeshInstance3D { Mesh = tool.Commit(), MaterialOverride = material });
         _looks.Clear();
+        YardModel.Foot(_stone.GetChildren().OfType<CollisionShape3D>().Select(c => c.GlobalTransform * c.Shape.GetDebugMesh().GetAabb()));
         Leaves();
     }
 

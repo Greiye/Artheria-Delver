@@ -14,6 +14,7 @@ public sealed class OrganRules
     public float EnemyBleed = 1f, PlayerBleed = 1f; // how fast the inner bleeding goes
     public float Penalty = 1f;                      // of stamina, pace and stuns
     public float Depth = 1f;                        // how deep every weapon goes
+    public bool Blunt = true;                       // fists, kicks and blunt weapons take breath before health, and bruise what is under them
     public float Scatter = 1f;                      // how far a locked aim wanders
 }
 
@@ -39,6 +40,7 @@ public sealed record OrganZone(string Name, Vector3 Middle, Vector3 Half, OrganE
     public OrganEffect Both { get; init; }          // when its twin is ruptured too
     public int Twin { get; init; } = -1;
     public float EndsAbove { get; init; } = 99f;    // hit higher than this, a rupture ends it at once
+    public bool Bruises { get; init; }              // a blunt blow over it gets to it
     public bool Folds { get; init; }                // bends over it
 }
 
@@ -60,12 +62,12 @@ public sealed record BodyPlan(string Name, SkinPart[] Skin, OrganZone[] Zones)
             new("heart", new(-0.025f, 1.29f, -0.035f), new(0.045f, 0.055f, 0.035f), new() { Stun = 0.9f, Cut = 2, StaminaCap = 0.7f }, new() { Stun = 0.6f, Cut = 2, StaminaCap = 0.4f, Ends = 5f }) { Folds = true },
             new("left lung", new(-0.085f, 1.31f, 0f), new(0.05f, 0.11f, 0.075f), Lung, LungGone) { Both = NoBreath, Twin = 4 },
             new("right lung", new(0.085f, 1.31f, 0f), new(0.05f, 0.11f, 0.075f), Lung, LungGone) { Both = NoBreath, Twin = 3 },
-            new("liver", new(0.06f, 1.13f, -0.02f), new(0.085f, 0.045f, 0.07f), new() { Stun = 0.8f, Bleed = 1f / 180f }, new() { Stun = 1.2f, Bleed = 1f / 45f }) { Folds = true },
-            new("stomach", new(-0.06f, 1.11f, -0.03f), new(0.05f, 0.045f, 0.045f), new() { Winds = 4f, Stun = 0.3f }, new() { Winds = 4f, Stun = 0.5f, Regrowth = 0.5f, Bleed = 1f / 120f }) { Folds = true },
-            new("left kidney", new(-0.06f, 1.06f, 0.055f), new(0.028f, 0.05f, 0.025f), Kidney, KidneyGone),
-            new("right kidney", new(0.06f, 1.06f, 0.055f), new(0.028f, 0.05f, 0.025f), Kidney, KidneyGone),
-            new("guts", new(0f, 0.97f, -0.03f), new(0.1f, 0.075f, 0.06f), new() { Pace = 0.85f }, new() { Pace = 0.7f, Bleed = 1f / 120f }) { Folds = true },
-            new("spine", new(0f, 1.2f, 0.085f), new(0.02f, 0.3f, 0.02f), new() { Floor = 0.9f, Stun = 0.9f }, new() { NoLegs = true, Pace = 0.4f, Floor = 1.2f, Stun = 1.2f }) { EndsAbove = 1.42f },
+            new("liver", new(0.06f, 1.13f, -0.02f), new(0.085f, 0.045f, 0.07f), new() { Stun = 0.8f, Bleed = 1f / 180f }, new() { Stun = 1.2f, Bleed = 1f / 45f }) { Bruises = true, Folds = true },
+            new("stomach", new(-0.06f, 1.11f, -0.03f), new(0.05f, 0.045f, 0.045f), new() { Winds = 4f, Stun = 0.3f }, new() { Winds = 4f, Stun = 0.5f, Regrowth = 0.5f, Bleed = 1f / 120f }) { Bruises = true, Folds = true },
+            new("left kidney", new(-0.06f, 1.06f, 0.055f), new(0.028f, 0.05f, 0.025f), Kidney, KidneyGone) { Bruises = true },
+            new("right kidney", new(0.06f, 1.06f, 0.055f), new(0.028f, 0.05f, 0.025f), Kidney, KidneyGone) { Bruises = true },
+            new("guts", new(0f, 0.97f, -0.03f), new(0.1f, 0.075f, 0.06f), new() { Pace = 0.85f }, new() { Pace = 0.7f, Bleed = 1f / 120f }) { Bruises = true, Folds = true },
+            new("spine", new(0f, 1.2f, 0.085f), new(0.02f, 0.3f, 0.02f), new() { Floor = 0.9f, Stun = 0.9f }, new() { NoLegs = true, Pace = 0.4f, Floor = 1.2f, Stun = 1.2f }) { Bruises = true, EndsAbove = 1.42f },
         ]);
 
     // How far along this line it is through the skin, or null when it passes by. way is a unit vector
@@ -120,13 +122,13 @@ public sealed class Organs
     public event Action<string> Worsened;       // "Liver ruptured"
 
     private readonly int[] _state;
-    private readonly bool[] _dressed;
+    private readonly bool[] _dressed, _bruised;
     private readonly float[] _ends, _hitAgo, _mend;
 
     public Organs()
     {
         int n = Plan.Zones.Length;
-        (_state, _dressed, _ends, _hitAgo, _mend) = (new int[n], new bool[n], new float[n], new float[n], new float[n]);
+        (_state, _dressed, _bruised, _ends, _hitAgo, _mend) = (new int[n], new bool[n], new bool[n], new float[n], new float[n], new float[n]);
         Reset();
     }
 
@@ -150,7 +152,7 @@ public sealed class Organs
         for (int i = 0; i < Count; i++) if (Effect(i) is { } e) worst = Mathf.Min(worst, of(e));
         return Mathf.Clamp(1f - (1f - worst) * Rules.Penalty, 0.05f, 1f);
     }
-    public float StaminaCap => Worst(e => e.StaminaCap);
+    public float StaminaCap => Mathf.Min(Worst(e => e.StaminaCap), CrackedRib ? 1f - (1f - RibCap) * Mathf.Min(Rules.Penalty, 1f) : 1f);
     public float Regrowth => Worst(e => e.Regrowth);
     public float Pace => Worst(e => e.Pace);
     public bool NoLegs { get { if (Hurt) for (int i = 0; i < Count; i++) if (Effect(i) is { NoLegs: true }) return true; return false; } }
@@ -200,15 +202,42 @@ public sealed class Organs
         return worse;
     }
 
-    // Puts one in this state, as a hit would
-    public void Set(int i, int to)
+    public const float UnderBlow = 0.12f, RibCap = 0.8f;    // metres under the skin that a blunt blow still gets to
+    public bool CrackedRib { get; private set; }            // until it is treated
+    public bool Bruised(int i) => _state[i] == 1 && _bruised[i];
+
+    // A blunt blow here: the organ most under it is bruised, and doesn't bleed, or if it was hurt already a hard one ruptures it. -1 for none
+    public int Batter(Vector3 at, Vector3 way, bool hard)
     {
-        (_state[i], _dressed[i], _mend[i], _hitAgo[i], Hurt) = (to, false, 0f, 0f, true);
+        int under = -1;
+        float most = 0f;
+        foreach (var (i, through) in Along(Plan, at, way, UnderBlow)) if (Plan.Zones[i].Bruises && through > most) (under, most) = (i, through);
+        if (under < 0) return -1;
+        _hitAgo[under] = 0f;
+        if (_state[under] == 2 || (_state[under] == 1 && !hard)) return -1;
+        Set(under, _state[under] + 1, true);
+        return under;
+    }
+
+    // One more, and the chance is that it goes into the lung on that side
+    public void CrackRib(bool left, float intoLung, out int lung)
+    {
+        lung = -1;
+        if (!CrackedRib) { CrackedRib = true; Worsened?.Invoke("Rib cracked"); return; }
+        if (Array.FindIndex(Plan.Zones, z => z.Both != null && z.Middle.X < 0f == left) is not (>= 0 and var i) || _state[i] == 2 || Roll() >= intoLung) return;
+        Set(lung = i, 2);
+    }
+
+    // Puts one in this state, as a hit would
+    public void Set(int i, int to, bool bruise = false)
+    {
+        _bruised[i] = bruise && to == 1;
+        (_state[i], _dressed[i], _mend[i], _hitAgo[i], Hurt) = (to, bruise && to == 1, 0f, 0f, true);
         _ends[i] = Effect(i)?.Ends ?? -1f;
         if (Paired(i)) _ends[Plan.Zones[i].Twin] = -1f;     // one clock for the two
         if (to == 0) { Hurt = Array.Exists(_state, s => s > 0); return; }
         string name = Plan.Zones[i].Name;
-        Worsened?.Invoke($"{char.ToUpper(name[0])}{name[1..]} {(to == 2 ? "ruptured" : "damaged")}");
+        Worsened?.Invoke($"{char.ToUpper(name[0])}{name[1..]} {(to == 2 ? "ruptured" : bruise ? "bruised" : "damaged")}");
     }
 
     // The share of full health lost inside in this time, and which organ gives out now, -1 for none
@@ -244,12 +273,13 @@ public sealed class Organs
     // With a kit. In a dungeon the bleeding stops and the organ stays as it is
     public void Dress(bool only)
     {
+        if (!only) CrackedRib = false;
         for (int i = 0; i < Count; i++) { _dressed[i] = _state[i] > 0; if (!only && _state[i] > 0) Set(i, 0); }
     }
 
     public void Reset()
     {
         for (int i = 0; i < Count; i++) (_state[i], _dressed[i], _ends[i], _hitAgo[i], _mend[i]) = (0, false, -1f, 9f, 0f);
-        Hurt = false;
+        Hurt = CrackedRib = false;
     }
 }

@@ -55,7 +55,7 @@ public sealed record PackKind(string Id, string Name, Vector2I Size, Func<Node3D
         _ => new(1, 5),
     };
 
-    private static string Says(Armor a) => $"Stops {(1f - a.Through) * 100f:0}% of what hits the {(a.OnHead ? "head" : "body, arms and legs")}"
+    private static string Says(Armor a) => $"Stops {(1f - a.Through) * 100f:0}% of what hits the {(a.OnHead ? "head" : "body, arms and legs")}, {(a.Edge >= 1f ? "every cut" : "light cuts")} and {(a.Point >= 0.3f ? "most points" : "the weaker points")}"
         + (a.Burden > 1f ? $". Climbs, vaults and rolls take {(a.Burden - 1f) * 100f:0}% longer and tire more" : "");
 
     // Point up, and one of each for a pair

@@ -33,6 +33,7 @@ public partial class BodyPartTest : Node
         _player.Motor.ClumsyMovement = false;
         _player.Enemies = false;
         Wounds.Roll = () => Never;
+        Organs.Rules.Blunt = false;      // damage as it is written. What blunt blows do is in organ_test
         try
         {
             Rules();

@@ -6,7 +6,7 @@ using ParkourClasses;
 using ParkourMovement;
 using ParkourWeapons;
 
-public enum DummyMode { Idle, Guard, Attack, Roam, Knife, Sword, SwordAttack, SwordGuard, Hammer, Staff, Sticks, Shield, Pistol }
+public enum DummyMode { Idle, Guard, Attack, Roam, Knife, Sword, SwordAttack, SwordGuard, Hammer, Staff, Sticks, Shield, Pistol, Leather, Plate, PlateSword }
 
 // Someone to try the classes on: a soldier in a red shirt, who stands there, blocks, punches every two seconds,
 // walks about, has a knife or a hammer, or has a sword to fight with, or only to cut or only to guard. The last four are fought by ClassEnemy.
@@ -33,7 +33,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     private static PackedScene _soldier;
     protected readonly float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
     private Node3D _model, _knife, _hammer;
-    private bool Swordsman => Mode is DummyMode.Sword or DummyMode.SwordAttack or DummyMode.SwordGuard;
+    private bool Swordsman => Mode is DummyMode.Sword or DummyMode.SwordAttack or DummyMode.SwordGuard or DummyMode.PlateSword;
     private bool Armable => Swordsman || Mode is DummyMode.Knife or DummyMode.Hammer;
     public bool Fights { get; set; } = true;        // off, it only defends itself
     protected AnimationPlayer _anim;
@@ -88,6 +88,11 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         foreach (var name in new[] { "idle", "guard", "walk", "crawl", "prone_aim" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
         _pace = PoseClips.GaitSpeed(_anim, skeleton, "walk") * _model.Scale.X;
         WoundMarks.On(Combatant, skeleton);
+        if (Mode is DummyMode.Leather or DummyMode.Plate or DummyMode.PlateSword)
+        {
+            string[] ids = Mode == DummyMode.Leather ? ["leather_suit", "open_helmet"] : ["plate_suit", "plate_helmet"];
+            PlateArmor.Wear(skeleton, Combatant.Worn = System.Array.FindAll(Armor.All, a => System.Array.IndexOf(ids, a.Id) >= 0));
+        }
         StatusLook.On(Combatant);
         skeleton.AddChild(_reel = new Reel());
         skeleton.AddChild(_legs = StepFeet.LegIk());

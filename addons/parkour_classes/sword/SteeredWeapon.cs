@@ -11,6 +11,9 @@ namespace ParkourClasses;
 public sealed record SteeredWeapon(string Id, string Name, float Guard, float Tip, bool Cuts, Func<Node3D> Model)
 {
     public float Heft { get; init; } = 0.35f;   // 0..1, looks only: how far it trails the hand that steers it, and how much of the body goes with it
+    public float Edge { get; init; } = Depths.Slash;    // metres a cut goes into them, and a thrust. 0 is a blunt blow
+    public float Point { get; init; } = Depths.Thrust;
+    public float Crush { get; init; } = 1f;     // how hard its blunt blows are for their damage
     public float Second { get; init; }          // metres from the hand to where the other hand holds it: behind is negative, 0 leaves that arm free
     public Vector3? Free { get; init; }         // where that arm is carried when it holds nothing, in the body's space. Null is low, out on its own side
     public SteerPath Path { get; init; } = SteerPath.Blade;
@@ -40,28 +43,28 @@ public sealed record SteeredWeapon(string Id, string Name, float Guard, float Ti
     }
 
     // The Duelist's own (ClassKit.OwnBlade), so not among those anyone can carry. In one hand, the other up behind
-    public static readonly SteeredWeapon Foil = new(WeaponFamiliarity.Foil, "Foil", BladePose.Guard, BladePose.Tip, true, () => Whole("Foil", "foil")) { Heft = 0.1f, Free = new(-0.36f, 1.62f, 0.26f) };
+    public static readonly SteeredWeapon Foil = new(WeaponFamiliarity.Foil, "Foil", BladePose.Guard, BladePose.Tip, true, () => Whole("Foil", "foil")) { Edge = 0.02f, Point = 0.25f, Heft = 0.1f, Free = new(-0.36f, 1.62f, 0.26f) };
 
     // In the order they are offered
     public static readonly SteeredWeapon[] All =
     [
         Sword,
         Roped,
-        new(WeaponFamiliarity.Knife, "Dagger", 0.04f, 0.26f, true, WeaponModels.Knife) { Heft = 0.05f },
-        new(WeaponFamiliarity.Daggers, "Twin daggers", 0.04f, 0.26f, true, WeaponModels.Knife) { Twin = true, Heft = 0.05f },
-        new(WeaponFamiliarity.Axe, "Axe", 0.1f, 0.59f, true, () => Whole("Axe", "axe")) { Heft = 0.5f },
-        new(WeaponFamiliarity.Mace, "Mace", 0.1f, 0.62f, false, () => Whole("Mace", "mace")) { Heft = 0.55f },
-        new(WeaponFamiliarity.Hammer, "Hammer", 0.1f, 0.55f, false, WeaponModels.Hammer) { Heft = 0.5f },
-        new(WeaponFamiliarity.Sticks, "Stick", 0.06f, 0.58f, false, Stick) { Heft = 0.2f },
-        new(WeaponFamiliarity.Staff, "Staff", 0.1f, 1.35f, false, Staff) { Heft = 0.5f, Second = 0.5f },
-        new(WeaponFamiliarity.Spear, "Spear", 0.1f, 1.13f, true, () => Whole("Spear", "spear")) { Heft = 0.55f, Second = 0.45f },
-        new(WeaponFamiliarity.Warhammer, "Warhammer", 0.1f, 0.91f, false, () => Whole("Warhammer", "warhammer")) { Heft = 0.85f, Second = 0.4f },
-        new(WeaponFamiliarity.Halberd, "Halberd", 0.1f, 1.76f, true, () => Whole("Halberd", "halberd")) { Heft = 1f, Second = 0.5f },
-        new(WeaponFamiliarity.Whip, "Whip", 0.1f, WeaponLine.WhipTip, true, WeaponLine.Whip) { Heft = 0.25f, Locks = false, Bends = true, Pulls = true, Holds = 0.5f },
-        new(WeaponFamiliarity.Nunchaku, "Nunchaku", 0.06f, WeaponLine.NunchakuTip, false, WeaponLine.Nunchaku) { Heft = 0.15f, Locks = false, Bends = true },
-        new(WeaponFamiliarity.Tonfa, "Tonfa", 0.04f, WeaponLine.TonfaTip, false, WeaponLine.Tonfa) { Heft = 0.15f, Twin = true },
-        new(WeaponFamiliarity.Kusarigama, "Kusarigama", 0.06f, WeaponLine.KusarigamaTip, true, WeaponLine.Kusarigama) { Heft = 0.3f, Far = WeaponLine.KusarigamaFar, Pulls = true },
-        new(WeaponFamiliarity.RingBlade, "Ring blade", 0.06f, WeaponLine.RingTip, true, WeaponLine.Ring) { Heft = 0.4f },
+        new(WeaponFamiliarity.Knife, "Dagger", 0.04f, 0.26f, true, WeaponModels.Knife) { Edge = 0.03f, Point = Depths.Stab, Heft = 0.05f },
+        new(WeaponFamiliarity.Daggers, "Twin daggers", 0.04f, 0.26f, true, WeaponModels.Knife) { Edge = 0.03f, Point = Depths.Stab, Twin = true, Heft = 0.05f },
+        new(WeaponFamiliarity.Axe, "Axe", 0.1f, 0.59f, true, () => Whole("Axe", "axe")) { Edge = 0.08f, Point = 0f, Heft = 0.5f },
+        new(WeaponFamiliarity.Mace, "Mace", 0.1f, 0.62f, false, () => Whole("Mace", "mace")) { Edge = 0f, Point = 0f, Crush = 1.3f, Heft = 0.55f },
+        new(WeaponFamiliarity.Hammer, "Hammer", 0.1f, 0.55f, false, WeaponModels.Hammer) { Edge = 0f, Point = 0f, Crush = 1.45f, Heft = 0.5f },
+        new(WeaponFamiliarity.Sticks, "Stick", 0.06f, 0.58f, false, Stick) { Edge = 0f, Point = 0f, Crush = 0.8f, Heft = 0.2f },
+        new(WeaponFamiliarity.Staff, "Staff", 0.1f, 1.35f, false, Staff) { Edge = 0f, Point = 0f, Heft = 0.5f, Second = 0.5f },
+        new(WeaponFamiliarity.Spear, "Spear", 0.1f, 1.13f, true, () => Whole("Spear", "spear")) { Edge = 0.03f, Point = 0.4f, Heft = 0.55f, Second = 0.45f },
+        new(WeaponFamiliarity.Warhammer, "Warhammer", 0.1f, 0.91f, false, () => Whole("Warhammer", "warhammer")) { Edge = 0f, Point = 0f, Crush = 1.7f, Heft = 0.85f, Second = 0.4f },
+        new(WeaponFamiliarity.Halberd, "Halberd", 0.1f, 1.76f, true, () => Whole("Halberd", "halberd")) { Edge = 0.09f, Point = 0.35f, Heft = 1f, Second = 0.5f },
+        new(WeaponFamiliarity.Whip, "Whip", 0.1f, WeaponLine.WhipTip, true, WeaponLine.Whip) { Edge = 0.01f, Point = 0.01f, Heft = 0.25f, Locks = false, Bends = true, Pulls = true, Holds = 0.5f },
+        new(WeaponFamiliarity.Nunchaku, "Nunchaku", 0.06f, WeaponLine.NunchakuTip, false, WeaponLine.Nunchaku) { Edge = 0f, Point = 0f, Heft = 0.15f, Locks = false, Bends = true },
+        new(WeaponFamiliarity.Tonfa, "Tonfa", 0.04f, WeaponLine.TonfaTip, false, WeaponLine.Tonfa) { Edge = 0f, Point = 0f, Crush = 0.8f, Heft = 0.15f, Twin = true },
+        new(WeaponFamiliarity.Kusarigama, "Kusarigama", 0.06f, WeaponLine.KusarigamaTip, true, WeaponLine.Kusarigama) { Point = 0.1f, Heft = 0.3f, Far = WeaponLine.KusarigamaFar, Pulls = true },
+        new(WeaponFamiliarity.RingBlade, "Ring blade", 0.06f, WeaponLine.RingTip, true, WeaponLine.Ring) { Point = 0.08f, Heft = 0.4f },
     ];
 
     private static readonly Dictionary<string, SteeredWeapon> ById = new();

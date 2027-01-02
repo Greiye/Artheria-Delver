@@ -39,12 +39,15 @@ public partial class FieldBookMenu : Node
             Name = "Reader", BackActions = ["ui_cancel", "pause"], Skip = [Player.GetRid()], ButtonName = NameOf,
             Eye = () => Player.Camera.Camera.GlobalPosition, Ahead = () => Vector3.Up.Cross(Player.Camera.Camera.GlobalBasis.X),
         };
-        Reader.Add(new MapPage { Player = Player });
+        Reader.Add(new PackPage { Player = Player });
         Reader.Add(new JournalPage { Player = Player });
+        Reader.Add(new SkillsPage { Player = Player });
+        Reader.Add(new MapPage { Player = Player });
         Reader.Add(new TasksPage { Player = Player });
         Reader.Add(new CodexPage { Seen = Seen });
-        Reader.Add(new PackPage { Player = Player });
-        Reader.Add(new SkillsPage { Player = Player });
+        var options = new OptionsPage { Player = Player };
+        Reader.Add(options);
+        Reader.Closed += options.Shut;
         Reader.Opened += TakeUp;
         Reader.Leaving += () => { Live(true); Player.Camera.View = _view; };
         Reader.Closed += PutAway;
@@ -129,6 +132,7 @@ public partial class FieldBookMenu : Node
             "draw" => pad ? "RT" : "Left button",
             "rub" => pad ? "LT" : "Right button",
             "pages" => pad ? "D-pad" : "A / D",
+            "adjust" => pad ? "D-pad left, right" : "Left / Right",
             _ => what,
         };
     }

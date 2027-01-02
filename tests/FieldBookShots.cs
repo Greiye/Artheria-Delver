@@ -39,6 +39,7 @@ public partial class FieldBookShots : Node
             if (!player.Classes.Sword.Drawn) player.Classes.ToggleSword();
         }
         await Frames(90);
+        if (Arg("pictures") != "") OptionsPage.PicturesFrom = Arg("pictures");
         var menu = FieldBookMenu.Of(player);
         menu.Seen.LookAll();
         if (Arg("clip") == "1")
@@ -79,6 +80,13 @@ public partial class FieldBookShots : Node
         {
             await Frames(50);
             for (int i = 0; i < int.Parse(Arg("steps", "0")); i++) menu.Reader.Leaf.Step(1);
+            // into=4 opens the picture picked, and goes that many rows down its page
+            if (Arg("into") != "")
+            {
+                menu.Reader.Leaf.Hear(new InputEventAction { Action = "ui_accept", Pressed = true });
+                await Frames(40);
+                for (int i = 0; i < int.Parse(Arg("into")); i++) menu.Reader.Leaf.Step(1);
+            }
             RenderingServer.RenderLoopEnabled = true;
             await Frames(6);
             await Shot(page.ToLower());

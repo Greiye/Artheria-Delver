@@ -15,6 +15,7 @@ public partial class ParkourSmokeTest : Node
 
     public override async void _Ready()
     {
+        PauseMenu.OpensBook = false;    // this is about the menu the book keeps its options in
         var scene = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate();
         AddChild(scene);
         _player = scene.GetNode<DemoPlayer>("Player");

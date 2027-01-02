@@ -20,6 +20,7 @@ public partial class TutorialTest : Node
 
     public override async void _Ready()
     {
+        PauseMenu.OpensBook = false;    // this is about the menu the book keeps its options in
         ProcessMode = ProcessModeEnum.Always;
         ClassController.SharedControls = DemoPlayer.YardRules = true;
         var scene = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();

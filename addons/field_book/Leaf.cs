@@ -122,9 +122,7 @@ public abstract partial class Leaf : Control
             float y = FirstRow + i * RowHigh;
             if (i + _from == At) Wash(Left, y, LineWide - 60f);
             if (row.Heading) { Write(Ink.Note, Left, y, row.Text, 46, Ink.Faded); if (row.Note != "") Write(Ink.Note, Left, y, row.Note, 36, Ink.Faded, LineWide - 80f, HorizontalAlignment.Right); continue; }
-            Write(Ink.Plain, Left, y, row.Text, 40, row.Done ? Ink.Faded : Ink.Dark, LineWide - 80f);
-            if (row.Note != "") Write(Ink.Plain, Left, y, row.Note, 36, Ink.Faded, LineWide - 80f, HorizontalAlignment.Right);
-            if (row.Done) Stroke(new(Left - 6f, y - 12f), new(Left + 8f + Mathf.Min(LineWide - 80f, Ink.Plain.GetStringSize(row.Text, fontSize: 40).X), y - 16f), Ink.Faded, 3f);
+            DrawRow(row, y);
         }
         // More of them above or below
         if (_from > 0) Write(Ink.Note, Left + LineWide - 150f, FirstRow - RowHigh + 6f, $"{_from} above", 34, Ink.Faded);
@@ -133,7 +131,15 @@ public abstract partial class Leaf : Control
         DrawKeys();
     }
 
-    private void DrawKeys()
+    // One line of the left page, its wash already under it
+    protected virtual void DrawRow(Row row, float y)
+    {
+        Write(Ink.Plain, Left, y, row.Text, 40, row.Done ? Ink.Faded : Ink.Dark, LineWide - 80f);
+        if (row.Note != "") Write(Ink.Plain, Left, y, row.Note, 36, Ink.Faded, LineWide - 80f, HorizontalAlignment.Right);
+        if (row.Done) Stroke(new(Left - 6f, y - 12f), new(Left + 8f + Mathf.Min(LineWide - 80f, Ink.Plain.GetStringSize(row.Text, fontSize: 40).X), y - 16f), Ink.Faded, 3f);
+    }
+
+    protected void DrawKeys()
     {
         float x = Left;
         foreach (var (button, does) in Keys)

@@ -313,7 +313,7 @@ public partial class CodexPage : Leaf
 public partial class PackPage : Leaf
 {
     public DemoPlayer Player { get; init; }
-    public override string Tab => "Pack";
+    public override string Tab => "Inventory";
     public override (string, string)[] Keys => Player.HasPack ? [("accept", "Open the pack"), ("tabs", "Tabs"), ("back", "Close")] : [("tabs", "Tabs"), ("back", "Close")];
 
     protected override IEnumerable<Row> Fill()
@@ -345,7 +345,7 @@ public partial class PackPage : Leaf
 public partial class SkillsPage : Leaf
 {
     public DemoPlayer Player { get; init; }
-    public override string Tab => "Skills";
+    public override string Tab => "Skill tree";
     public override (string, string)[] Keys => [("accept", "Open the skill tree"), ("tabs", "Tabs"), ("back", "Close")];
 
     protected override IEnumerable<Row> Fill()

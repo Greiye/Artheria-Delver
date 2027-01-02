@@ -27,7 +27,7 @@ public partial class FieldBookTest : Node
     {
         ProcessMode = ProcessModeEnum.Always;
         GetWindow().Size = new(1280, 720);      // without a display it is a small square
-        try { await Load(); Words(); await Opens(); await Tabs(); await Mouse(); await Walls(); await Draws(); await Goes(); await Story(); }
+        try { await Load(); Words(); await Opens(); await Tabs(); await Options(); await Mouse(); await Walls(); await Draws(); await Goes(); await Story(); }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -37,6 +37,14 @@ public partial class FieldBookTest : Node
     private async Task Until(Func<bool> ready, int most = 240) { for (int i = 0; i < most && !ready(); i++) await Frames(1); }
     private async Task Open(string tab) { _menu.Open(tab); await Until(() => Reader.Settled); }
     private async Task Shut() { Reader.Close(); await Until(() => !Reader.IsOpen); await Frames(2); }
+
+    private async Task Key(string action)
+    {
+        Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = true });
+        await Frames(2);
+        Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = false });
+        await Frames(2);
+    }
 
     private async Task Pad(JoyButton button)
     {
@@ -119,7 +127,8 @@ public partial class FieldBookTest : Node
 
     private async Task Tabs()
     {
-        await Open("Map");
+        Check("Inventory, journal and skill tree come first", Reader.Leaves.Take(3).Select(l => l.Tab).SequenceEqual(["Inventory", "Journal", "Skill tree"]), string.Join(", ", Reader.Leaves.Select(l => l.Tab)));
+        await Open("Inventory");
         await Pad(JoyButton.RightShoulder);
         await Frames(3);
         Check("RB turns to the next tab", Reader.Leaf.Tab == "Journal" && Reader.Book.Open == 1 && Reader.Book.Turning);
@@ -128,7 +137,19 @@ public partial class FieldBookTest : Node
         await Pad(JoyButton.LeftShoulder);
         await Pad(JoyButton.LeftShoulder);
         await Until(() => Reader.Settled);
-        Check("LB twice in a hurry goes back two, round the end", Reader.Leaf.Tab == "Skills", Reader.Leaf.Tab);
+        Check("LB twice in a hurry goes back two, round the end", Reader.Leaf.Tab == "Options", Reader.Leaf.Tab);
+
+        // The options are pictures, three by three on each side
+        var gallery = (Gallery)Reader.Leaf;
+        Check("A picture for each part of the options", gallery.Rows.Count is > 9 and <= Gallery.OnSpread && gallery.At == 0, $"{gallery.Rows.Count}");
+        for (int i = 0; i < 3; i++) await Key("ui_right");
+        Check("Right goes across the fold", gallery.At == 9 && Gallery.Place(9).Position.X > Book.Across / 2, $"{gallery.At}");
+        await Key("ui_down");
+        await Key("ui_left");
+        Check("Down, and left back across it", gallery.At == 5, $"{gallery.At}");
+        for (int i = 0; i < 4; i++) await Key("ui_right");
+        await Key("ui_down");
+        Check("Where no picture is, the last one of that line", gallery.At == gallery.Rows.Count - 1, $"{gallery.At} of {gallery.Rows.Count}");
         Check("One page is shown", Reader.Leaves.Count(l => l.Visible) == 1);
         Check("Buttons are called by the pad's names", Reader.Pad && Reader.ButtonName("back") == PadButtons.Name(JoyButton.B));
         foreach (var leaf in Reader.Leaves)
@@ -154,6 +175,94 @@ public partial class FieldBookTest : Node
         return best;
     }
 
+    private async Task Options()
+    {
+        var menu = _map.GetNode<PauseMenu>("PauseMenu");
+        Input.ParseInputEvent(new InputEventAction { Action = "pause", Pressed = true });
+        await Frames(2);
+        Input.ParseInputEvent(new InputEventAction { Action = "pause", Pressed = false });
+        await Until(() => Reader.Settled);
+        Check("The pause button brings the book, open at its options", Reader.IsOpen && Reader.Leaf.Tab == "Options" && !menu.Visible && GetTree().Paused);
+        var page = (OptionsPage)Reader.Leaf;
+        async Task Into(string picture)
+        {
+            page.Go(page.Rows.ToList().FindIndex(r => r.Text == picture));
+            await Key("ui_accept");
+            await Until(() => Reader.Settled);
+        }
+        async Task Back() { await Key("ui_cancel"); await Until(() => Reader.Settled); }
+        int Line(string starts) => page.Rows.ToList().FindIndex(r => r.Text.StartsWith(starts));
+
+        await Into("Movement");
+        Check("A picture opens its page of settings", page.Title == "Movement" && page.Picked?.Text == "Stamina", $"{page.Title}: {page.Picked?.Text}");
+        Check("Every row the menu has there, the folded ones too", page.Rows.Count(r => !r.Heading) == menu.Settings("Movement").Count(s => s.Control is not Label) && Line("Handstand walking speed") > 0, $"{page.Rows.Count}");
+        bool stamina = _player.Motor.UseStamina;
+        await Key("ui_accept");
+        Check("The accept button flips a switch", _player.Motor.UseStamina != stamina);
+        await Key("ui_accept");
+        Check("And back", _player.Motor.UseStamina == stamina);
+        page.Go(Line("Handstand walking speed"));
+        float speed = _player.Motor.HandstandSpeed;
+        await Key("ui_right");
+        Check("Right takes a slider up a step, and the row says so", Mathf.IsEqualApprox(_player.Motor.HandstandSpeed, speed + 0.1f, 0.001f) && page.Picked.Text.EndsWith($"{speed + 0.1f:0.0} m/s"), page.Picked.Text);
+        await Key("ui_left");
+        Check("Left takes it down again", Mathf.IsEqualApprox(_player.Motor.HandstandSpeed, speed, 0.001f), $"{_player.Motor.HandstandSpeed}");
+        page.Go(Line("Flip with left or right"));
+        string flips = page.Picked.Note;
+        await Key("ui_right");
+        Check("And a list of choices to the next one", page.Picked.Note != flips && page.Picked.Note != "", $"{flips} -> {page.Picked.Note}");
+        await Key("ui_left");
+        await Back();
+        Check("Back goes to the pictures, on the one it came from", Reader.IsOpen && page.Title == "Options" && page.Picked?.Text == "Movement", $"{page.Title}: {page.Picked?.Text}");
+
+        var empty = new System.Collections.Generic.List<string>();
+        foreach (string picture in new[] { "Class", "Moves and buttons", "Combat", "Classes", "World", "Practice", "Graphics", "Sound", "Camera and screen", "System", "Developer" })
+        {
+            await Into(picture);
+            if (page.Title != picture || page.Rows.Count(r => !r.Heading) < 3) empty.Add(picture);
+            await Back();
+        }
+        Check("Each of the others has its page", empty.Count == 0, string.Join(", ", empty));
+
+        await Into("Graphics");
+        page.Go(Line("Preset"));
+        int preset = SceneTuning.GraphicsSettings.Preset;
+        await Key(preset > 0 ? "ui_left" : "ui_right");
+        Check("The graphics preset is set from its page", SceneTuning.GraphicsSettings.Preset != preset);
+        await Key(preset > 0 ? "ui_right" : "ui_left");
+        await Back();
+
+        page.Go(page.Rows.Count - 1);
+        await Key("ui_accept");
+        Check("Quit asks once more first", Reader.IsOpen && !Reader.Closing && page.Picked.Text == "Quit" && page.Picked.Note.Contains("again"), page.Picked.Note);
+        await Key("ui_left");
+        await Frames(2);
+        Check("And forgets it when something else is picked", !page.Rows.Any(r => r.Note.Contains("again")));
+
+        page.Go(0);
+        await Key("ui_accept");
+        Check("Wound care waits for its game", Reader.IsOpen && !Reader.Closing && page.Title == "Options");
+        DemoPlayer treated = null;
+        OptionsPage.WoundCare = who => treated = who;
+        page.Refill();
+        await Key("ui_accept");
+        await Until(() => !Reader.IsOpen);
+        await Frames(2);
+        Check("Once it is there, it is opened with the book away", treated == _player && !GetTree().Paused);
+        OptionsPage.WoundCare = null;
+
+        await Open("Options");
+        await Into("Closet");
+        await Until(() => !Reader.IsOpen);
+        await Frames(3);
+        var closet = GetTree().Root.GetNodeOrNull<Closet>("Closet");
+        Check("The closet opens in place of the book", closet != null && !Reader.IsOpen, $"{closet != null}");
+        closet?.Free();
+        GetTree().Paused = false;
+        Input.MouseMode = Input.MouseModeEnum.Captured;
+        await Frames(2);
+    }
+
     private async Task Mouse()
     {
         await Open("Map");
@@ -162,7 +271,7 @@ public partial class FieldBookTest : Node
         Check("A click picks a row", Reader.Leaf.At == 2, $"{Reader.Leaf.At}");
         await Mouse(third, MouseButton.WheelDown);
         Check("The wheel goes on", Reader.Leaf.At == 3);
-        await Mouse(Seen(Reader.Book.TabRect(3).GetCenter()), MouseButton.Left);
+        await Mouse(Seen(Reader.Book.TabRect(5).GetCenter()), MouseButton.Left);
         await Until(() => Reader.Settled);
         Check("A click on the brass turns to it", Reader.Leaf.Tab == "Codex", Reader.Leaf.Tab);
         Check("Beside the book there is nothing", Reader.Book.PointAt(Reader.Camera.GlobalPosition, Reader.Camera.ProjectRayNormal(new(1f, GetViewport().GetVisibleRect().Size.Y * 0.5f))) == null, $"{Reader.Book.PointAt(Reader.Camera.GlobalPosition, Reader.Camera.ProjectRayNormal(new(1f, GetViewport().GetVisibleRect().Size.Y * 0.5f)))} of {GetViewport().GetVisibleRect().Size}");
@@ -224,7 +333,7 @@ public partial class FieldBookTest : Node
         await Frames(90);
         await Open("Tasks");
         Check("The first task is the Dealmaker", Reader.Leaf.Picked?.Text == "Find the Dealmaker" && QuestLog.Of(_player) is [{ Steps: [{ Done: false }] }], string.Join(" | ", QuestLog.Of(_player).Select(q => $"{q.Title} {q.Steps.Length}")));
-        Reader.TurnTo(0);
+        Reader.TurnTo(Reader.Leaves.ToList().FindIndex(l => l is MapPage));
         await Until(() => Reader.Settled);
         Check("There is no survey of the story's places", Reader.Leaf is MapPage { Surveyed: false });
         await Shut();

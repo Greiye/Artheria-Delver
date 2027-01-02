@@ -65,6 +65,7 @@ public partial class Tutorial : CanvasLayer
         Player.Classes.LimbStruck += OnLimb;
         Player.Classes.SkillUsed += OnSkill;
         _lessons = Teaches switch { "moving" => Moving(), "parkour" => Parkour(), "climbing" => Climbing(), "weapons" => WeaponLessons(), _ => ForClass(Teaches) };
+        if (Teaches == "weapons" && Player.InYard) Player.EmptyHands();
         Begin(0);
     }
 
@@ -97,7 +98,7 @@ public partial class Tutorial : CanvasLayer
 
     private static Lesson[] Parkour() =>
     [
-        new("Run at the low walls and press {jump} just before each: you go over without stopping. {prime_stance} held into one does it too", "Vault", "Parkour", [("vault", "vault")], LocomotionMode.Parkour),
+        new("Run at the low walls and press {jump} just before each: you go over without stopping. {prime_stance} held into one does it too|Run at the low walls and press {jump} just before each: you go over without stopping", "Vault", "Parkour", [("vault", "vault")], LocomotionMode.Parkour),
         new("{freerun} goes through Default, Parkour and Free-running. Hold it for a wheel of them", Start, "Parkour", [("Parkour", "mode-parkour"), ("Free-running", "mode-freerun")], LocomotionMode.Default),
         new("In Parkour mode every move is yours to make. {jump} at a box climbs it. At a sprint {slide} slides", "Mantle", "Parkour", [("climb", "climb"), ("slide", "slide")], LocomotionMode.Parkour),
         new("Run along the wall and jump ({jump}) beside it to run on it. {jump} again leaps off", "Wall-run and leap", "Parkour", [("wall-run", "wallrun")], LocomotionMode.Parkour),
@@ -235,7 +236,11 @@ public partial class Tutorial : CanvasLayer
         if (!Player.InYard) return;
         var kit = Player.Classes.Kit;
         var tool = DemoPlayer.ToolOf(kit) ?? (kit.SteersWith is { } own ? PackKind.Named(own) : null);
-        if (tool != null && Player.Pack.Find(tool.Id) == null) Player.Shoulder(tool);
+        if (tool != null && Player.Pack.Find(tool.Id) == null && !Player.Shoulder(tool))
+        {
+            Player.EmptyHands();        // no room left: the racks have the others
+            Player.Shoulder(tool);
+        }
     }
 
     public override void _PhysicsProcess(double delta)

@@ -25,12 +25,17 @@ public static class Codex
 
     public static readonly Entry[] All =
     [
-        new("Lessons", "Steering a blade", "Hold {sword_steer} and push {look_up} to the side the cut should come from. {sword_strike} swings from there, and in the middle it thrusts. Keep it down for a slower, harder swing."),
+        new("Lessons", "Steering a blade", "Hold {sword_steer} and move {look_up} to the side the cut should come from. {sword_strike} swings from there, and in the middle it thrusts. Keep it down for a slower, harder swing."),
         new("Lessons", "Drawing and locking on", "{shared_lock} draws your weapon and locks on to whoever you look at."),
         new("Lessons", "Ways of moving", "{freerun} changes how you move. In Default you vault by yourself. In Parkour every move is yours to make."),
         new("Lessons", "Sliding", "Run, then {slide}. It goes under bars and low walls, and into a roll off a high edge."),
         new("Lessons", "Talking and using", "{interact} talks to people, picks things up, opens doors and reads books. Nothing is used with the attack button."),
         new("Lessons", "Light", "Dungeons and nights outside a town are dark. With a torch in hand you see, and are seen from further off."),
+        new("Lessons", "Riposte", "Knock a cut away by moving your blade into it. A blow you begin within a second of that hits a quarter harder, and a blade that is only held in its way does not stop it."),
+        new("Lessons", "Flow", "A cut from a different side than your last, begun soon after that one lands, hits a tenth harder, and up to three tenths. From the same side again it starts over. A thrust in between does not end it."),
+        new("Lessons", "Armor", "An edge does little to plate. A point gets in under the arm, between helmet and collar, and through the slit of a closed helmet. A mace or a hammer is felt through all of it. A closed helmet narrows what its wearer notices: come from the side."),
+        new("Lessons", "Keeping your gear", "Edges go dull and armor wears, a little at a time. A grindstone, a seat by a camp fire or a night in a bed puts it right. Once a week you get hungry, and stamina comes back slower until you eat or drink."),
+        new("Lessons", "Blood and dirt", "Bloodied or muddy, people step back from you and deal harder. Water takes it off."),
 
         new("Places", "The market street", "Stalls up to the door of The Last Coin. The one with the red awning sells weapons, to anyone.", p => Intro(p) is { ClimbOnly: false }),
         new("Places", "The Last Coin", "The tavern at the end of the street. Ask at the bar, but not too loud.", p => Intro(p) is { ClimbOnly: false, Now: >= DelveIntro.Beat.WaveOne }),

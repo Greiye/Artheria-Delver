@@ -45,6 +45,8 @@ public partial class SwordTest : Node
             await Blocks();
             await Parries();
             await Locks();
+            await Ripostes();
+            await Flows();
             await Catches();
             await Walls();
             await OtherBlows();
@@ -223,6 +225,94 @@ public partial class SwordTest : Node
         bool locked = await Until(() => Mine.IsLocked, 40);
         Free();
         return locked;
+    }
+
+    // One cut at them from that side, with their blade away unless told where it is held. What it took off them
+    private async Task<float> Cut(Vector2 from, Vector2? theirs = null, bool riposte = false, int settle = 20)
+    {
+        (_foe.Sword.Drawn, _foe.Combatant.Armed) = (theirs != null, theirs != null);
+        if (theirs is { } held) (Theirs.Steering, Theirs.Steer) = (true, held);
+        Lean(from.X, from.Y);
+        await Frames(settle);
+        await Until(() => Mine.State == SwordState.Ready, 40);
+        _foe.GlobalPosition = Open + Vector3.Forward * 1.35f;      // a blow knocks them back
+        _foe.Combatant.Restore();
+        Self.Stamina = Self.FullStamina;
+        if (riposte) Mine.Parried();
+        await Tap(Swing);
+        await Until(() => Mine.State is SwordState.WindUp or SwordState.Swing, 20);
+        Lean(-from.X, -from.Y);
+        await Until(() => Mine.State is SwordState.Recover or SwordState.Bounce, 60);
+        return 100f - _foe.Combatant.Health;
+    }
+
+    private async Task Ripostes()
+    {
+        Vector2 right = new(1f, 0f);
+        await Face(1.35f);
+        float plain = await Cut(right);
+        await Until(() => Mine.State == SwordState.Ready, 60);
+        await Frames(80);
+        float after = await Cut(right, riposte: true);
+        Check("A blow begun right after a parry hits a quarter harder", Mine.IsRiposte && Mathf.Abs(after / plain - (1f + Sword.RiposteGain)) < 0.08f, $"{plain} then {after}");
+        await Frames(80);
+        float late = await Cut(right);
+        Check("The next one doesn't", !Mine.IsRiposte && Mathf.Abs(late - plain) < 1.5f, $"{late}");
+
+        await Face(1.35f);
+        float stopped = await Cut(right, new Vector2(-1f, 0f), settle: 35);
+        Check("A blade held in the way stops a plain cut", stopped <= 0f && Mine.State == SwordState.Bounce, $"{stopped}, {Mine.State}");
+        await Face(1.35f);
+        float through = await Cut(right, new Vector2(-1f, 0f), true, 35);
+        Check("And not a riposte", through > 10f, $"{through}");
+        await Face(1.35f);
+        Sword.Ripostes = false;
+        float off = await Cut(right, new Vector2(-1f, 0f), true, 35);
+        Sword.Ripostes = true;
+        Check("Unless ripostes are switched off", off <= 0f, $"{off}");
+
+        bool earned = false;
+        for (int late_ = 4; late_ <= 40 && !earned; late_ += 2)
+        {
+            await TheySwing(right, new(0.5f, 0f), as_: async () => { await Frames(late_); Lean(-1f, 0f); });
+            earned = _met.Contains(BladeMeeting.Parry) && Mine.RiposteLeft > 0f;
+            Free();
+        }
+        Check("Parrying a cut earns one", earned, $"{Mine.RiposteLeft}");
+        await Frames(60);
+        Check("For under a second", Mine.RiposteLeft <= 0f, $"{Mine.RiposteLeft}");
+    }
+
+    private async Task Flows()
+    {
+        Vector2 right = new(1f, 0f), left = new(-1f, 0f);
+        await Face(1.35f);
+        float first = await Cut(right), back = await Cut(left);
+        int one = Mine.Flow;
+        float third = await Cut(right);
+        int two = Mine.Flow;
+        await Cut(left);
+        int three = Mine.Flow;
+        await Cut(right);
+        int most = Mine.Flow;
+        Check("Each cut from the other side than the last is a step up, to three", (one, two, three, most) == (1, 2, 3, 3), $"{one} {two} {three} {most}");
+        Check("A step is a tenth more damage", Mathf.Abs(third / first - (1f + 2f * Sword.FlowStep)) < 0.08f, $"{first}, {back}, {third}");
+        await Until(() => Mine.State == SwordState.Ready, 60);
+        Lean(1f, 0f);
+        await Frames(25);
+        await Cut(right, settle: 2);
+        Check("From the same side again it starts over", Mine.Flow == 0, $"{Mine.Flow}");
+        await Frames(90);
+        await Cut(left);
+        Check("And after a pause", Mine.Flow == 0, $"{Mine.Flow}");
+        await Cut(Vector2.Zero);
+        await Cut(right);
+        Check("A thrust between two cuts doesn't end it", Mine.Flow == 1, $"{Mine.Flow}");
+        Sword.Flows = false;
+        await Cut(left);
+        Sword.Flows = true;
+        Check("Switched off there is none", Mine.Flow == 0, $"{Mine.Flow}");
+        Free();
     }
 
     private async Task Locks()

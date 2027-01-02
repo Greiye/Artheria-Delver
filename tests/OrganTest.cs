@@ -508,6 +508,24 @@ public partial class OrganTest : Node
             Foe.Take(Shot(_foe.GlobalTransform * (new Vector3(x, y, -0.3f) + nod), _foe.GlobalBasis.Z, depth) with { Cuts = true, Along = edge ? Vector3.Right : null });
             Check(name, Foe.Organs.Hurt == hurt && Foe.Health < Foe.MaxHealth && (hurt || !Foe.Bleeding), $"{Foe.Health:0}, {Foe.Summary()}");
         }
+        foreach (var (name, worn, x, y, edge, bleeds) in new (string, string[], float, float, bool, bool)[]
+        {
+            ("A stab under the arm finds the gap in plate", ["plate_suit"], 0.2f, 1.36f, false, true), ("A cut there doesn't", ["plate_suit"], 0.2f, 1.36f, true, false),
+            ("A stab goes through the slit of a closed helmet", ["plate_helmet"], 0.03f, 1.665f, false, true), ("Above the slit it stops", ["plate_helmet"], 0.03f, 1.75f, false, false),
+            ("An open helmet has no slit to find", ["open_helmet"], 0.03f, 1.75f, false, false),
+        })
+        {
+            await Face(3f);
+            Foe.Worn = In(worn);
+            Vector3 nod = y < 1.47f ? Vector3.Zero : _foe.ToLocal((Foe.PointOn(Small.LeftEye) + Foe.PointOn(Small.RightEye)) * 0.5f) - new Vector3(0f, 1.665f, -0.095f);
+            Foe.Take(Shot(_foe.GlobalTransform * (new Vector3(x, y, -0.3f) + nod), _foe.GlobalBasis.Z, edge ? 0.04f : 0.1f) with { Cuts = true, Along = edge ? Vector3.Right : null });
+            Check(name, Foe.Blow is { } got && got.Cuts == bleeds && got.Depth > 0f == bleeds, $"{Foe.Health:0}, {Foe.Blow?.Depth}, {Foe.Summary()}");
+        }
+        Foe.Worn = In("plate_helmet");
+        float visor = Foe.Visor;
+        Foe.Worn = In("open_helmet");
+        Check("A closed helmet leaves six tenths of what its wearer notices, an open one all", visor == 0.6f && Foe.Visor == 1f && EnemyTuning.Notices(45f, 8f) && !EnemyTuning.Notices(45f, 8f, visor) && EnemyTuning.Notices(170f, 3f) && !EnemyTuning.Notices(170f, 3f, visor) && EnemyTuning.Notices(20f, 8f, visor), $"{visor}, {Foe.Visor}");
+        Foe.Worn = [];
         foreach (var (id, edge, point, crush) in new[] { ("sword", 0.04f, 0.3f, 0f), ("spear", 0.03f, 0.4f, 0f), ("axe", 0.08f, 0f, 1f), ("mace", 0f, 0f, 1.3f), ("warhammer", 0f, 0f, 1.7f), ("staff", 0f, 0f, 1f) })
         {
             var kind = SteeredWeapon.Named(id);

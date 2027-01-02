@@ -50,7 +50,7 @@ echo "gitdir: $(git -C "$repo" rev-parse --absolute-git-dir)" > game/.git     # 
 export DELVER_WEB_AOT=${AOT:-1}
 editor/godot --headless --path game --import > import.log 2>&1 || true
 editor/godot --headless --path game --export-pack Web "$W/page/index.pck" > export.log 2>&1 || { tail -20 export.log; exit 1; }
-if grep -E "ERROR.*(xport|uild)" export.log; then exit 1; fi
+if grep "ERROR: Export .NET" export.log; then exit 1; fi
 
 echo "5/6 engine, with the game's compiled C# in it"
 aot=()

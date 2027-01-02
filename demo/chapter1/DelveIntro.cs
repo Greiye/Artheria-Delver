@@ -29,6 +29,8 @@ public partial class DelveIntro : Node3D
         new("staff", "carved staff", "Wizard", "{wizard_fire}, {wizard_air} or {wizard_water} picks elements, {wizard_cast} casts", "{class_x}, {class_y} and {class_b} cast spells, {class_lt} wards"),
         new("spear", "spear", "Staff Fighter", "{staff_sweep} sweeps, {staff_smash} smashes, {staff_vault} vaults", "{class_x} sweeps, {class_y} smashes, {class_rt} with {class_y} vaults"),
         new("axe", "axe", "Brawler", "{brawl_swing} swings, {brawl_haymaker} hits hard, {brawl_grab} picks things up"),
+        new("gauntlets", "steel gauntlets", "Boxer", "{monk_left} and {monk_right} punch, {monk_parry} blocks", "{class_lt} held puts the steel in the way of any blade, {class_rt} with it punches"),
+        new("boots", "armored boots", "Taekwondo", "{monk_kick} kicks, {monk_slip} slips", "{class_lt} held raises a knee, {class_rt} with it kicks"),
     ];
 
     public const string Title = "Project Delve", Welcome = "Welcome to Artheria", BossName = "The Dealbreaker", Talks = "res://dialogue/act1/delve_intro.dialogue";
@@ -200,7 +202,7 @@ public partial class DelveIntro : Node3D
     {
         Block(-45f, 45f, -1f, 0f, -20f, 145f, Cobble);
         Block(-15f, 15f, 0f, 6f, -5f, -4f, Stone);
-        AddChild(new TownArea { Name = "TownArea", Position = new(0f, 0f, 47f), Size = new(30f, 20f, 106f), Peaceful = () => Now is Beat.Street or Beat.Tavern });
+        AddChild(new TownArea { Name = "TownArea", Position = new(0f, 0f, 47f), Size = new(30f, 20f, 106f), Peaceful = () => Now == Beat.Street });       // the tavern is for fighting
         Color[] walls = [Plaster, new(0.42f, 0.33f, 0.27f), new(0.36f, 0.38f, 0.4f)];
         for (int i = 0; i < 6; i++)
             foreach (float side in new[] { -1f, 1f })
@@ -215,6 +217,7 @@ public partial class DelveIntro : Node3D
         Color[] cloth = [new(0.2f, 0.35f, 0.5f), new(0.55f, 0.45f, 0.15f), new(0.25f, 0.42f, 0.25f)];
         foreach (var (x, z, i) in new[] { (5.2f, 9f, 0), (-5.2f, 15f, 1), (5.2f, 24f, 2), (5.2f, 45f, 1) }) Booth(new(x, 0f, z), cloth[i]);
         Color[] shirts = [new(0.35f, 0.4f, 0.3f), new(0.55f, 0.5f, 0.42f), new(0.3f, 0.33f, 0.42f), new(0.45f, 0.25f, 0.2f)];
+        AddChild(new BlobShadows { Name = "Blobs" });
         for (int i = 0; i < 12; i++)
         {
             float x = -3.6f + i * 7 % 12 * 0.62f, z = 6f + i * 4f, far = i % 2 == 0 ? 13f : -13f;
@@ -235,7 +238,9 @@ public partial class DelveIntro : Node3D
         if (at.X > 0f || Mathf.Abs(at.Z - 34f) > 1f) AddChild(new Townsfolk { Called = "Stallholder", Position = at + new Vector3(side * 1.1f, 0f, 0f), Rotation = new(0f, side * Mathf.Pi / 2f, 0f) });
     }
 
-    // The five weapons lie on the counter side by side
+    // The seven lie on the counter side by side
+    public const float Apart = 0.56f;
+    public static float Along(int ware) => (ware - (Wares.Length - 1) * 0.5f) * Apart;
     private void Stall()
     {
         Vector3 at = new(-5.2f, 0f, 34f);
@@ -247,13 +252,14 @@ public partial class DelveIntro : Node3D
         for (int i = 0; i < Wares.Length; i++)
         {
             var ware = Wares[i];
-            Vector3 spot = at + new Vector3(0f, 0.95f, (i - 2) * 0.75f);
+            Vector3 spot = at + new Vector3(0f, 0.95f, Along(i));
             var models = Models(ware.Cue);
             _goods[ware.Cue] = (GlobalPosition + spot, models);
             foreach (var model in models)
             {
                 AddChild(model);
                 model.Position += spot;
+                if (ware.Cue is "gauntlets" or "boots") continue;
                 model.Rotation = new(0f, Mathf.Pi / 2f, Mathf.Pi / 2f);
                 model.Scale = Vector3.One * (ware.Cue is "staff" or "spear" ? 0.62f : ware.Cue == "daggers" ? 1.5f : 1f);
             }
@@ -267,8 +273,24 @@ public partial class DelveIntro : Node3D
         "daggers" => [Off(WeaponModels.Knife(), -0.12f), Off(WeaponModels.Knife(), 0.12f)],
         "staff" => [KitProps.Make(KitProp.Staff)],
         "spear" => [StaffArms.Model(StaffTip.Spear)],
+        "gauntlets" => [Gloves(true)],
+        "boots" => [Boots(true)],
         _ => [KitProps.Make(KitProp.Hatchet)],
     };
+    // A pair side by side. On the counter the fingers and toes are to whoever buys; in the hands they lie along -Z like a blade, knuckles and shins up
+    private static Node3D Gloves(bool counter) => Pair(right => PlateArmor.Gauntlet(right), right => right ? new(Vector3.Down, Vector3.Back, Vector3.Left) : new(Vector3.Up, Vector3.Back, Vector3.Right), 0.2f, counter ? -Mathf.Pi / 2f : 0f, 0.07f);
+    private static Node3D Boots(bool counter) => counter ? Pair(PlateArmor.Boot, _ => Basis.Identity, 0.505f, Mathf.Pi / 2f, 0.085f) : Pair(PlateArmor.Boot, _ => new(Vector3.Left, Vector3.Back, Vector3.Up), 0.25f, 0f, 0.085f);
+    private static Node3D Pair(Func<bool, Node3D> make, Func<bool, Basis> turn, float middle, float yaw, float aside)
+    {
+        var both = new Node3D { Rotation = new(0f, yaw, 0f) };
+        foreach (bool right in new[] { false, true })
+        {
+            var one = make(right);
+            one.Transform = new(turn(right), turn(right) * Vector3.Up * middle + Vector3.Right * (right ? -aside : aside));
+            both.AddChild(one);
+        }
+        return both;
+    }
     private static Node3D Off(Node3D model, float z) { model.Position = Vector3.Back * z; return model; }
 
     // The first two rooms of the tavern the Building module made: the taproom from the street, the back room through the opening
@@ -623,16 +645,17 @@ public partial class DelveIntro : Node3D
         foreach (var model in _goods[ware.Cue].Models) model.Visible = false;
         Vector3 counter = GlobalPosition + new Vector3(-4.82f, 0.95f, Mathf.Clamp(At.Z, 32.6f, 35.4f));
         Player.GoTo(counter with { X = GlobalPosition.X - 4.3f, Y = GlobalPosition.Y + 0.02f }, Mathf.Pi / 2f, Player.Motor.Row.Rating);
-        var held = Models(ware.Cue);
+        var held = ware.Cue switch { "gauntlets" => [Gloves(false)], "boots" => [Boots(false)], _ => Models(ware.Cue) };
         HandOver.Piece[] pieces = ware.Cue switch
         {
             // The right hand on the grip and the flat of the blade on the left
             "longsword" => [new(held[0], 0.3f, -0.03f, -0.52f)],
             "daggers" => [new(held[0], 0.17f, 0f, null), new(held[1], -0.12f, null, 0f)],
             "axe" => [new(held[0], 0.2f, 0f, -0.3f)],
+            "gauntlets" or "boots" => [new(held[0], 0f, 0.13f, -0.13f)],
             _ => [new(held[0], 0f, 0.24f, -0.24f)],
         };
-        Taking = HandOver.Play(Player, this, counter, ware.Cue is "staff" or "spear" ? 0.024f : 0.016f, () => { Taking = null; Buy(ware); }, pieces);
+        Taking = HandOver.Play(Player, this, counter, ware.Cue switch { "staff" or "spear" => 0.024f, "gauntlets" => 0.05f, "boots" => 0.07f, _ => 0.016f }, () => { Taking = null; Buy(ware); }, pieces);
     }
 
     // The weapon is the class
@@ -644,7 +667,7 @@ public partial class DelveIntro : Node3D
         Now = Beat.Tavern;
         Player.Reach("weapon");
         Gather();
-        Task($"Go into The Last Coin at the end of the street and ask at the bar. {{shared_lock}} held draws your weapon. The seller shows you the first of it, the rest is in the skill tree");
+        Task($"Go into The Last Coin at the end of the street and ask at the bar. {(ware.Cue is "gauntlets" or "boots" ? "You wear it already, so there is nothing to draw" : "{shared_lock} held draws your weapon")}. The seller shows you the first of it, the rest is in the skill tree");
     }
 
     // What the shop's weapon makes of whoever has it, and nothing else to carry
@@ -656,10 +679,22 @@ public partial class DelveIntro : Node3D
         player.Carry(ware.Cue == "longsword" ? new WeaponItem { Id = WeaponFamiliarity.Knife, Name = "Longsword", Slot = Weapon.Knife, Made = new MadeWeapon { Mesh = LooseWeapon.OneMesh(WeaponModels.Sword()), Swing = 34f, Stab = 40f, Throw = 30f, Reach = 1.5f } }
             : ware.Cue == "daggers" ? WeaponItem.Own(Weapon.Knife) : null);
         // And the same weapon to steer, on the draw button
-        player.CarrySteered(ware.Cue switch { "daggers" => WeaponFamiliarity.Daggers, "staff" => WeaponFamiliarity.Staff, "spear" => WeaponFamiliarity.Spear, "axe" => WeaponFamiliarity.Axe, _ => WeaponFamiliarity.Sword });
+        if (ware.Cue is "gauntlets" or "boots") player.CarrySteered();
+        else player.CarrySteered(ware.Cue switch { "daggers" => WeaponFamiliarity.Daggers, "staff" => WeaponFamiliarity.Staff, "spear" => WeaponFamiliarity.Spear, "axe" => WeaponFamiliarity.Axe, _ => WeaponFamiliarity.Sword });
         if (ware.Cue == "spear") Tip(player.Classes.Kit, StaffTip.Spear);
+        WearGear(player, ware.Cue);
         player.SetMeta("ware", ware.Cue);
         TakeUp(player);
+    }
+
+    // What is worn rather than carried. Steel on the forearms stops blades
+    private static void WearGear(DemoPlayer player, string cue)
+    {
+        PlateArmor.TakeOff(player.Weapons.Skeleton, "Gauntlet_");
+        PlateArmor.TakeOff(player.Weapons.Skeleton, "Boot_");
+        player.Classes.Self.Bracers = cue == "gauntlets";
+        if (cue == "gauntlets") PlateArmor.WearGauntlets(player.Weapons.Skeleton);
+        if (cue == "boots") PlateArmor.WearBoots(player.Weapons.Skeleton);
     }
 
     private static void Tip(ClassKit kit, StaffTip tip)

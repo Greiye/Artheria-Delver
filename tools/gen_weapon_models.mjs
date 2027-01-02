@@ -39,6 +39,8 @@ const GROUPS = {
     thigh: /pad/, shin: /knee|boot/, foot: /shoe/,
   },
   helmet: { head: /./ },
+  gauntlet: { thumb: /^thumb$/, thumbtip: /thumbend/, fingers: /finger/, tips: /tip/, hand: /palm|back|knuckle/, forearm: /./ },
+  boot: { foot: /^foot/, shin: /./ },
   ...Object.fromEntries(TRAINING.map(name => [name, { all: /./ }])),      // the castle yard's props
   motorcycle: {
     steering: /steering|grips|gauge|dial|lantern|light_F|guard_F/, wheel_F: /(tyre|rim)_F/, wheel_R: /(tyre|rim)_R|crank/,

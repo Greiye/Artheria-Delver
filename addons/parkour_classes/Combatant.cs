@@ -208,8 +208,13 @@ public partial class Combatant : Node3D
         Wounds.Useless = limb => HasSmall && Parts.Useless(limb);
     }
 
+    // Where nobody can hurt anybody, a town: no blow from or to there does a thing. Falls, fire and water still do. Null is nowhere
+    public static Func<Vector3, bool> Peace { get; set; }
+    private static bool Safe(Combatant who) => Peace != null && IsInstanceValid(who?.Body) && Peace(who.Body.GlobalPosition);
+
     public HitResult Take(HitInfo hit)
     {
+        if (hit.Source != null && (Safe(this) || Safe(hit.Source))) return HitResult.None;
         if (!IsAlive || (hit.Source != null && (Downed || (hit.Source != this && hit.Source.Team == Team)))) return HitResult.None;
         if (Submerged || hit.Source is { Submerged: true })
         {
@@ -222,7 +227,7 @@ public partial class Combatant : Node3D
         Vector3 here = Body.GlobalPosition, from = hit.Source?.Body.GlobalPosition ?? here - hit.Direction;
         if (Cover is { IsAlive: true } cover && CombatRules.GuardCovers(from, here, Facing)) { cover.Take(hit with { Source = this, Unblockable = true, Knockback = 0f }); return HitResult.Blocked; }
         if (Screen != null && !hit.Unblockable && CombatRules.GuardCovers(from, here, Facing) && Screen(hit)) { Struck?.Invoke(hit, HitResult.Blocked, 0f); return HitResult.Blocked; }
-        var (blade, turned) = hit.Swept || hit.Unblockable ? default : Sword is { Drawn: true } ? Sword.Answer(hit) : Limb is { Drawn: true, Kind.Body.AnswersBlows: true } && !hit.Ranged && !hit.Cuts ? Limb.Answer(hit) : default;
+        var (blade, turned) = hit.Swept || hit.Unblockable ? default : Sword is { Drawn: true } ? Sword.Answer(hit) : Limb is { Drawn: true } arm && !hit.Ranged && (arm.InSteel || (arm.Kind.Body.AnswersBlows && !hit.Cuts)) ? Limb.Answer(hit) : default;
         bool opens = KickOpens && hit.Kick;
         if ((Parrying > 0f && !hit.Unblockable && !opens && CombatRules.GuardCovers(from, here, Facing)) || turned)
         {

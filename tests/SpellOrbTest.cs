@@ -108,7 +108,7 @@ public partial class SpellOrbTest : Node
         await Use();
         Check("No mana, no missile", shots == 0, $"{shots}");
         // The classes that draw a weapon of their own as a fight begins
-        var equip = typeof(DemoPlayer).GetMethod("EquipOrb", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        var equip = typeof(DemoPlayer).GetMethod("EquipOrb", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         foreach (string name in new[] { "Fighter", "Rogue", "Gunslinger" })
         {
             _player.UseClass(name);

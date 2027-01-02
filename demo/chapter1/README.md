@@ -51,7 +51,7 @@ A plate or spikes go down with their flagstone when it breaks, and are back when
 Test: `tests/chapter_traps_test.tscn`.
 
 ## Project Delve intro (2026-12-29, rough version in plain blocks)
-Flow (`DelveIntro.cs`, `Beat`): opening shots -> night market, hands empty (`DemoPlayer.Bare`: walk, look, interact) -> stall, five weapons, the
+Flow (`DelveIntro.cs`, `Beat`): opening shots -> night market, hands empty (`DemoPlayer.Bare`: walk, look, interact) -> stall, seven weapons, the
 merchant hands one over (`HandOver.cs`) and it sets the class -> ask at the bar in The Last Coin, the Building module's tavern ->
 first wave, the last one runs for help -> second wave -> the Dealbreaker's entrance (any confirm button skips it) -> fight in the yard ->
 the Dealmaker's offer -> Chapter 1's haggle -> fade -> temple climb with limb climbing on -> `StartDungeon()`.

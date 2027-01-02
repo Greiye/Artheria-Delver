@@ -2705,6 +2705,11 @@
 		"speed": 1.0,
 		"text": "The stall with the red awning. She sells to anyone."
 	},
+	"shopkeeper/06a94acc6662.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "You looked at your feet just now. Good instinct."
+	},
 	"shopkeeper/0cec3e04c1e3.ogg": {
 		"voice": "bf_emma",
 		"speed": 1.0,
@@ -2724,6 +2729,11 @@
 		"voice": "bf_emma",
 		"speed": 1.0,
 		"text": "Keep them at the far end and you'll keep your teeth."
+	},
+	"shopkeeper/571db82f26b9.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Keep your elbows in. The steel ends there."
 	},
 	"shopkeeper/62c0d25fd61c.ogg": {
 		"voice": "bf_emma",
@@ -2775,6 +2785,16 @@
 		"speed": 1.0,
 		"text": "Looking is free. Which one?"
 	},
+	"shopkeeper/b84aaf4bb137.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Armored boots, steel down the shin. You'd fight the Taekwondo way, all legs. Raise a knee, pick your height, and kick."
+	},
+	"shopkeeper/bb63304061ad.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Steel gauntlets, up to the elbow. A Boxer's trade. Hold them up and a sword stops dead on them. An arrow won't."
+	},
 	"shopkeeper/d0c91abc2f59.ogg": {
 		"voice": "bf_emma",
 		"speed": 1.0,
@@ -2789,6 +2809,16 @@
 		"voice": "bf_emma",
 		"speed": 1.0,
 		"text": "Carved staff. For a Wizard. Call fire, air, water or earth, mix two, then let it go. Stay out of arm's reach."
+	},
+	"shopkeeper/d8bf2044817e.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Nothing with a handle, then. I like you."
+	},
+	"shopkeeper/e94118118742.ogg": {
+		"voice": "bf_emma",
+		"speed": 1.0,
+		"text": "Mind the cobbles. They're louder than they look."
 	},
 	"thug/3a322a7c9dae.ogg": {
 		"voice": "am_fenrir",

@@ -58,6 +58,7 @@ SOFTWARE.
 ```
 
 ## KayKit
+The dungeon furniture in `addons/building_module/props` comes from KayKit Dungeon Remastered 1.0, and `props/furniture/smallCabinet.glb` from KayKit Furniture Bits, both by Kay Lousberg, CC0 1.0. The other models in that folder are from Greiye/Artheria-Architect, whose `assets/props/CREDITS.md` names their makers.
 The furniture and the box in `addons/parkour_classes/props/models/` come from KayKit Prototype Bits and Furniture Bits by Kay Lousberg (www.kaylousberg.com), CC0 1.0. The bottle, the crate and the barrel are made in code.
 
 ## Dialogue Manager
@@ -222,4 +223,4 @@ The clips in `demo/voices` were made for this project with [Kokoro-82M](https://
 
 ## Catfolk head
 
-`demo/models/cat-head.glb` is the head of [Tiger character OBJ](https://opengameart.org/content/tiger-character-obj) (CC0), cut off, reduced from 240,000 to about 13,000 faces, narrowed at the neck, painted, and given eyes and a dark inside of the mouth.
+`demo/models/cat-head.glb` is the head of [Tiger character OBJ](https://opengameart.org/content/tiger-character-obj) (CC0), cut off, reduced from 240,000 to about 3,000 faces, narrowed at the neck, painted, and given eyes and a dark inside of the mouth.

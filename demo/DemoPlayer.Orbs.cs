@@ -35,7 +35,8 @@ public partial class DemoPlayer
     private void CarryOrbs(WeaponItem[] orbs)
     {
         orbs = [.. orbs.Where(o => !StaysInYard(o.Id))];
-        _orbItems = [null, .. orbs, null, null, null];
+        _packedOrbs = orbs;
+        _orbItems = [null, .. orbs, .. ToysToHand, null, null, null];
         NameGear();
         if (KindOf(_last) != OrbKind.None && !orbs.Contains(_last)) _last = null;
         if (Orbs.Held != OrbKind.None && HeldOrbItem == null) EquipOrb(OrbKind.None);
@@ -85,8 +86,9 @@ public partial class DemoPlayer
 
     private bool GrappleInReach => SoftLock.Pick(Classes.Self) is { } foe && ((foe.Body.GlobalPosition - GlobalPosition) with { Y = 0f }).Length() <= 1.8f;
 
-    private void EquipOrb(OrbKind orb)
+    public void EquipOrb(OrbKind orb)
     {
+        EquipToy(ToyKind.None);
         if (orb == Orbs.Held) return;
         if (Orbs.Held == OrbKind.None) _primeWas = Motor.PrimeStanceEnabled;
         if (orb != OrbKind.None) { if (Classes.SwordOut) Classes.Hold(null); Weapons.Draw(Weapon.None); Motor.PrimeStanceEnabled = false; }
@@ -99,7 +101,7 @@ public partial class DemoPlayer
     {
         // A death or another weapon in hand puts the orb away
         if (Orbs.Held != OrbKind.None && (!Classes.Self.IsAlive || Weapons.Current != Weapon.None || Classes.SwordOut || Classes.Kit?.HandsFull == true)) EquipOrb(OrbKind.None);
-        if (_lbTapped && Classes.Kit == null && (Orbs.Held != OrbKind.None || !GrappleInReach)) HolsterOrDraw();
+        if (_lbTapped && Classes.Kit == null && (HandHolds || !GrappleInReach)) HolsterOrDraw();
         Orbs.Tick(dt, !Wheel.IsOpen && Input.IsActionPressed(UseOrbAction), Camera.GlobalTransform);
     }
 }

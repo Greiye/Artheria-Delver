@@ -93,7 +93,7 @@ public partial class YardProps : Node3D
     }
 
     private static QuadMesh _flame;
-    private static QuadMesh Flame => _flame ??= new QuadMesh
+    public static QuadMesh Flame => _flame ??= new QuadMesh
     {
         Size = new(0.55f, 0.75f),
         Material = new ShaderMaterial { Shader = new Shader { Code = """

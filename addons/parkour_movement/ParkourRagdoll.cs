@@ -224,7 +224,8 @@ public partial class ParkourRagdoll : SkeletonModifier3D
         if (!Motor.IsRagdolling) { Clear(); return; } // cancelled, e.g. by a respawn
         float dt = (float)delta;
         _time += dt;
-        if (!Lifeless) { FeelImpacts(dt); Hands(dt); }
+        if (!Lifeless || FeelsKnocks) FeelImpacts(dt);
+        if (!Lifeless) Hands(dt);
         Flex(dt);
         if (IsRollingOver) RollOver(dt);
 

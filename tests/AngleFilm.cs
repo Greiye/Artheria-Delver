@@ -32,7 +32,7 @@ public partial class AngleFilm : Node
         // The newer weapons by name: a version without them shows its sword
         string[] kinds = who == "weapons" ? [.. new[] { "whip", "nunchaku", "tonfa", "kusarigama", "ring_blade" }.Select(id => SteeredWeapon.Named(id) != null ? id : "sword").Distinct()] : null;
         if (kinds != null) _p.CarrySteered(kinds);
-        var dummy = new CombatDummy { Mode = DummyMode.Idle, Position = Open + Vector3.Forward * (who == "items" ? 5f : 1.2f), Rotation = new(0f, Mathf.Pi, 0f) };
+        CombatDummy dummy = new() { Mode = DummyMode.Idle, Position = Open + Vector3.Forward * (who == "items" ? 5f : 1.2f), Rotation = new(0f, Mathf.Pi, 0f) };
         map.AddChild(dummy);
         void Axis(JoyAxis axis, float value) => Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = value });
         void Button(JoyButton button, bool down) => Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = down });
@@ -66,6 +66,21 @@ public partial class AngleFilm : Node
                 for (int i = 0; i < 150; i++) { float a = i / 150f * Mathf.Pi * 1.5f; dummy.GlobalPosition = Open + new Vector3(Mathf.Sin(a), 0f, -Mathf.Cos(a)) * 1.3f; await Frames(1); }
                 await Shot(); await Aim(1f, 0f); await Strike(5); await Aim(-1f, 0f); await Strike(5);
                 for (int i = 0; i < 300; i++) { float a = i / 150f * Mathf.Tau; Axis(JoyAxis.RightX, Mathf.Cos(a)); Axis(JoyAxis.RightY, -Mathf.Sin(a)); await Frames(1); }
+                return;
+            case "armor":       // a sword thrust and cut into plate, the same into cloth, then a mace to the body of each. Armor is put on here, so older versions can film it
+                foreach (string id in new[] { ParkourWeapons.WeaponFamiliarity.Sword, "mace" })
+                {
+                    _p.CarrySteered(id); _p.Classes.Hold(_p.Classes.Carried.Find(i => i.Id == id)); await Frames(30);
+                    foreach (bool plate in new[] { true, false })
+                    {
+                        dummy.QueueFree();
+                        map.AddChild(dummy = new CombatDummy { Mode = DummyMode.Idle, Position = Open + Vector3.Forward * 1.2f, Rotation = new(0f, Mathf.Pi, 0f) });
+                        if (plate) PlateArmor.Wear((Skeleton3D)dummy.FindChildren("*", "Skeleton3D", true, false)[0], dummy.Combatant.Worn = Armor.All.Where(a => a.Id is "plate_suit" or "plate_helmet").ToArray());
+                        await Aim(0f, 0f); await Strike(5); await Shot();
+                        await Aim(1f, 0f); await Strike(5); await Shot(); await Aim(0f, 0f); await Frames(20);
+                        GD.Print($"{id} {(plate ? "plate" : "cloth")}: health {dummy.Combatant.Health:0}, stamina {dummy.Combatant.Stamina:0}, {dummy.Combatant.Summary()}");
+                    }
+                }
                 return;
             case "weapons":
                 foreach (var item in _p.Classes.Carried.ToArray())

@@ -197,7 +197,7 @@ public partial class TrainingTest : Node
         _player.DummyDrive = 1f;
         foreach (var dummy in all)
         {
-            if (dummy.Mode is DummyMode.Idle or DummyMode.Guard or DummyMode.Roam or DummyMode.SwordGuard) continue;
+            if (dummy.Mode is DummyMode.Idle or DummyMode.Guard or DummyMode.Roam or DummyMode.SwordGuard or DummyMode.Leather or DummyMode.Plate) continue;
             Self.Restore();
             dummy.Combatant.Restore();
             _player.GlobalPosition = dummy.GlobalPosition + dummy.Combatant.Facing * (dummy.Mode == DummyMode.Pistol ? 4f : 1.4f);

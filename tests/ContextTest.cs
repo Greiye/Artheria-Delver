@@ -32,6 +32,7 @@ public partial class ContextTest : Node
         _player = _scene.GetNode<DemoPlayer>("Player");
         await Frames(3);
         _player.Enemies = _player.UseFamiliarity = Motor.ClumsyMovement = false;
+        Organs.Rules.Blunt = false; // damage as it is written. What blunt blows do is in organ_test
         Wounds.Roll = () => 0.95f;
         try
         {

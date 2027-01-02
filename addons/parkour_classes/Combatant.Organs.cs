@@ -29,14 +29,15 @@ public partial class Combatant
     public string Summary()
     {
         var bits = new System.Collections.Generic.List<string>();
-        if (HasOrgans) for (int worst = 2; worst > 0; worst--) for (int i = 0; i < Organs.Count; i++) if (Organs.State(i) == worst) bits.Add($"{Organs.Plan.Zones[i].Name} {(worst == 2 ? "ruptured" : "damaged")}");
+        if (HasOrgans) for (int worst = 2; worst > 0; worst--) for (int i = 0; i < Organs.Count; i++) if (Organs.State(i) == worst) bits.Add($"{Organs.Plan.Zones[i].Name} {(worst == 2 ? "ruptured" : Organs.Bruised(i) ? "bruised" : "damaged")}");
+        if (HasOrgans && Organs.CrackedRib) bits.Add("rib cracked");
         if (HasSmall) for (var part = Small.LeftHand; part <= Small.Jaw; part++) if (Parts.Out(part)) bits.Add($"{SmallTargets.Name(part)} {SmallTargets.Word(part, Parts.Gone(part))}");
         if (Wounds.Summary() is { Length: > 0 } rest) bits.Add(char.ToLower(rest[0]) + rest[1..]);
         string all = string.Join(", ", bits);
         return all == "" ? "" : char.ToUpper(all[0]) + all[1..];
     }
 
-    internal float HurtPace => Statuses.Pace * Wounds.Pace * (HasOrgans ? Organs.Pace : 1f) * (HasSmall ? Parts.Pace : 1f);
+    internal float HurtPace => Statuses.Pace * Wounds.Pace * (HasOrgans ? Organs.Pace : 1f) * (HasSmall ? Parts.Pace : 1f) * (Dazed > 0f ? DazedPace : 1f);
     private int LegsGone { get { int n = 0; foreach (var leg in Wounds.Legs) if (Wounds.Broken(leg) || (HasSmall && Parts.Useless(leg))) n++; return n; } }
 
     // How much of what is out there it sees: 1 with both eyes, 0 with none
@@ -177,6 +178,15 @@ public partial class Combatant
 
     // --- under the skin
 
+    // That point in the body's own space. The brain and the neck are where the head is, which nods and turns
+    private Vector3 Within(Vector3 at, bool head)
+    {
+        var body = Frame().AffineInverse();
+        Vector3 into = body * at;
+        if (body * ((PointOn(Small.LeftEye) + PointOn(Small.RightEye)) * 0.5f) - new Vector3(0f, 1.665f, -0.095f) is var nod && nod.Length() < 0.35f && (head || (into.Y > 1.4f && Mathf.Abs(into.X - nod.X) < 0.06f && into.Y - nod.Y > 1.47f))) into -= nod;
+        return into;
+    }
+
     // During a blow: true when it was the end of them there and then
     private void Pierce(HitInfo hit)
     {
@@ -184,24 +194,60 @@ public partial class Combatant
         var body = Frame().AffineInverse();
         Vector3 way = body.Basis * (hit.Path ?? hit.Direction);
         if (way.LengthSquared() < 0.0001f) return;
-        // The brain is where the head is, which nods and turns
-        Vector3 into = body * at;
-        if (LastHit == BodyZone.Head && body * ((PointOn(Small.LeftEye) + PointOn(Small.RightEye)) * 0.5f) - new Vector3(0f, 1.665f, -0.095f) is var nod && nod.Length() < 0.35f) into -= nod;
+        Vector3 into = Within(at, LastHit == BodyZone.Head);
         var worse = Organs.Hit(into, way.Normalized(), hit.Depth, out int ends);
         float much = Organs.Rules.Penalty;
-        foreach (int i in worse)
-        {
-            var e = Organs.Effect(i);
-            Stunned = Mathf.Max(Stunned, Mathf.Max(e.Stun, e.Floor) * much);
-            Floored = Mathf.Max(Floored, e.Floor * much);
-            if (e.Sleep > 0f) Asleep = Mathf.Max(Asleep, e.Sleep * much);
-            Breathless = Mathf.Max(Breathless, e.Winds * much);
-            if (e.Cut > 0) Wounds.Open(i == 0 || Organs.Plan.Zones[i].Middle.Y > 1.47f ? BodyZone.Head : BodyZone.Torso, e.Cut);
-            if (e.Stun > 0f || e.Floor > 0f || e.Sleep > 0f) Guarding = false;
-        }
+        foreach (int i in worse) Suffer(i);
         Stamina = Mathf.Min(Stamina, FullStamina);
         if (ends >= 0 && !hit.NeverKills) GivesOut(ends, false);
         else if (!IsAlive && worse.Count > 0) Organs.TellKilled(this, worse[^1]);
+    }
+
+    private void Suffer(int i)
+    {
+        var e = Organs.Effect(i);
+        float much = Organs.Rules.Penalty;
+        Stunned = Mathf.Max(Stunned, Mathf.Max(e.Stun, e.Floor) * much);
+        Floored = Mathf.Max(Floored, e.Floor * much);
+        if (e.Sleep > 0f) Asleep = Mathf.Max(Asleep, e.Sleep * much);
+        Breathless = Mathf.Max(Breathless, e.Winds * much);
+        if (e.Cut > 0 && !Organs.Bruised(i)) Wounds.Open(i == 0 || Organs.Plan.Zones[i].Middle.Y > 1.47f ? BodyZone.Head : BodyZone.Torso, e.Cut);
+        if (e.Stun > 0f || e.Floor > 0f || e.Sleep > 0f) Guarding = false;
+    }
+
+    // --- blunt blows
+
+    public const float WindedShare = 0.5f, WindPerForce = 2f;       // of the health while there is breath to lose instead, and the stamina that takes
+    public const float Winding = 8f, Bruising = 10f, Concussing = 15f, Cracking = 18f, Felling = 24f;       // force. Cracking breaks a rib, and ruptures what is hurt already
+    public const float WindedFor = 2.5f, DazedFor = 4f, OutFor = 3f, DazedPace = 0.8f, DazedGrip = 0.45f;   // seconds; shares
+    private const float RibsFrom = 1.17f, IntoLung = 0.25f;         // metres up; the chance that a rib that is cracked already goes in
+    public float Dazed { get; private set; }        // seconds left of a blow to the head: slow, and nothing held steady
+
+    private float Force(HitInfo hit, float damage, BodyZone[] on) => on.Length == 1 ? damage * hit.Crush * ThroughArmor(on, true) / Mathf.Max(0.1f, Weight) : 0f;
+
+    private void Batter(HitInfo hit, float force, BodyZone[] on)
+    {
+        float much = Organs.Rules.Penalty;
+        if (on[0] == BodyZone.Head)
+        {
+            if (!HasOrgans || force < Concussing) return;
+            bool first = Dazed <= 0f;
+            Dazed = Mathf.Max(Dazed, DazedFor * much);
+            if (force >= Felling) { Asleep = Mathf.Max(Asleep, OutFor * much); Guarding = false; Ail("Knocked out"); }
+            else if (first) Ail("Dazed");
+            return;
+        }
+        if (on[0] != BodyZone.Torso) return;
+        if (force >= Winding) Breathless = Mathf.Max(Breathless, WindedFor * much);
+        if (!HasOrgans || force < Bruising) return;
+        var body = Frame().AffineInverse();
+        Vector3 way = ((body.Basis * hit.Direction) with { Y = 0f }).Normalized();
+        if (way == Vector3.Zero) return;
+        // A blow that touched nowhere in particular: a punch is to the side it went for, the rest to the pit of the stomach or a kick to the ribs
+        Vector3 at = hit.At is { } met ? body * met : new(hit.Boxing ? 0.07f * (LastBoxZone == BoxZone.LowerTorsoLeft ? -1f : 1f) : 0f, hit.Kick ? 1.2f : 1.12f, 0f);
+        if (Organs.Batter(at, way, force >= Cracking) is >= 0 and var organ) Suffer(organ);
+        if (force >= Cracking && at.Y is >= RibsFrom and < 1.47f) Organs.CrackRib(at.X < 0f, IntoLung, out organ);
+        Stamina = Mathf.Min(Stamina, FullStamina);
     }
 
     // An organ that nobody lives without. tell: say that it was the end, for when no blow of this moment will

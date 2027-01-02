@@ -25,6 +25,7 @@ public partial class StickFighterTest : Node
 
     public override async void _Ready()
     {
+        Organs.Rules.Blunt = false;      // damage as it is written. What blunt blows do is in organ_test
         _scene = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
         AddChild(_scene);
         _player = _scene.GetNode<DemoPlayer>("Player");

@@ -21,7 +21,8 @@ public sealed record Strike(float Range, float Arc, float Damage, float WindUp, 
     public bool Cry { get; init; }                      // shouted, so nothing is swung
     public bool Blade { get; init; }                    // a cut or a stab rather than a blow
     private readonly float? _depth;
-    public float Depth { get => _depth ?? (Blade ? Depths.Slash : 0f); init => _depth = value; }    // how far into them it goes
+    public float Depth { get => _depth ?? (Blade ? SteeredWeapon.Named(Weapon ?? "")?.Edge is > 0f and var edge ? edge : Depths.Slash : 0f); init => _depth = value; }    // how far into them it goes
+    public float Crush => Blade || Cry ? 0f : SteeredWeapon.Named(Weapon ?? "")?.Crush ?? 1f;     // as in HitInfo
     public string Weapon { get; init; }                 // what it is done with, for familiarity. Null teaches nothing
     public float Xp { get; init; } = 10f;               // taught by a hit
     public float Pace { get; init; } = 1f;              // set by the Striker: how much slower than written, for the unpractised
@@ -170,7 +171,7 @@ public partial class Striker : Node
                 Stun = strike.Stun, BackstabMult = strike.BackstabMult, Unblockable = strike.Unblockable,
                 Poise = strike.Poise, NeverKills = strike.NeverKills, Slow = strike.Slow, Root = strike.Root, Burn = strike.Burn, Floor = strike.Floor, Drain = strike.Drain, Recover = strike.Recover, Kick = strike.Clip?.Contains("kick") == true, Height = height, Round = round,
                 On = strike.On, Boxing = strike.Boxing, BodyShot = strike.BodyShot, LeftHand = strike.Left,
-                At = mark?.At, Spot = mark?.Spot, Path = mark is { } to ? (to.At - Fighter.Body.GlobalPosition - Vector3.Up * 1.25f * Fighter.Size).Normalized() : null, Depth = strike.Depth, Cuts = strike.Blade,
+                At = mark?.At, Spot = mark?.Spot, Path = mark is { } to ? (to.At - Fighter.Body.GlobalPosition - Vector3.Up * 1.25f * Fighter.Size).Normalized() : null, Depth = strike.Depth, Crush = strike.Crush, Cuts = strike.Blade,
                 Along = strike.Blade ? Fighter.Body.GlobalBasis.X * (strike.Left ? 1f : -1f) + Vector3.Down * 0.6f : null,
             });
             hurt |= target.Health < health;

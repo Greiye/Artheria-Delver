@@ -1,7 +1,8 @@
 extends SceneTree
 # What build_forest.py made, as meshes with their own levels of detail, and the cell they stand in. See there for how to run it.
 #   ... -- /tmp/forest          the meshes alone
-#   ... -- /tmp/forest cell     and cell_0_0.tscn laid out afresh: anything moved by hand in it is lost
+#   ... -- /tmp/forest cell     and cell_0_0.tscn laid out afresh, flat: anything moved by hand in it is lost, and the ground has to be put under it
+#                               again with tools/open_world/ground.gd -- <heights> flat=0_0
 const OUT := "res://demo/open_world/forest"
 const CELL := "res://demo/open_world/cells/cell_0_0.tscn"
 # How far off, in metres on a 1080-line screen, each level gives way to the next
@@ -15,8 +16,9 @@ func _init() -> void:
 	paint("bark", "solid.gdshader", { skin = load(OUT + "/bark.png"), mossy = 0.55 })
 	paint("stone", "solid.gdshader", { skin = load(OUT + "/stone.png"), mossy = 0.9 })
 	var where := { ground = load(OUT + "/ground.png"), corner = Vector3(1400, 0, 0) }
-	paint("blades", "grass.gdshader", where.merged({ tufts = load(OUT + "/tufts.png") }))
-	paint("floor", "floor.gdshader", where.merged({ grass = load("res://demo/open_world/textures/grass.png"), earth = load("res://demo/open_world/textures/dirt.png") }))
+	paint("blades", "grass.gdshader", where.merged({ tufts = load(OUT + "/tufts.png"), rise = load("res://demo/open_world/ground/rise_0_0.res") }))
+	paint("floor", "floor.gdshader", where.merged({ grass = load("res://demo/open_world/ground/grass_px.png"), earth = load("res://demo/textures/earth_px.png"), rock = load(OUT + "/stone.png"),
+		cobbles = load("res://demo/textures/cobble_px.png"), noise = load("res://demo/textures/ground_noise.png") }))
 	for file in DirAccess.get_files_at(from): if file != "layout.json": model(file.get_basename(), JSON.parse_string(FileAccess.get_file_as_string(from.path_join(file))))
 	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(from.path_join("layout.json")))
 	grass(layout.grass)

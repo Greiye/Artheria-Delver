@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://demo/open_world/ground/castle.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://demo/textures/cobble_px.png" id="2"]
+[ext_resource type="Texture2D" path="res://demo/textures/ground_noise.png" id="3"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/cobbles = ExtResource("2")
+shader_parameter/noise = ExtResource("3")

@@ -70,7 +70,7 @@ public partial class PlacesSoundTest : OpenWorldProbe
         Check("The river is heard beside it, not from afar", near && beside < 14f && !water.Playing, $"{beside:0} m");
         var fire = CampProps.Campfire();
         World.AddChild(fire);
-        fire.Position = new(63f, 0f, 200f);
+        fire.GlobalPosition = World.At(63f, 0f, 200f);
         await Frames(40);
         var burning = Spot(fire, "FireSound");
         Check("A campfire is heard, in the open", burning.Playing && !burning.Behind);

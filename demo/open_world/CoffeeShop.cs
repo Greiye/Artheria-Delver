@@ -47,7 +47,7 @@ public partial class CoffeeShop : Node3D
 
     public override void _Ready()
     {
-        (Position, Rotation) = (Stands, new(0f, Turned, 0f));
+        (Position, Rotation) = (Stands + Vector3.Up * Land.Level(Stands.X, Stands.Z), new(0f, Turned, 0f));
         AddChild(Keeper = new Townsfolk { Name = "Keeper", Town = true, Called = "Coffee maker", Shirt = new(0.16f, 0.26f, 0.42f), Pants = new(0.24f, 0.16f, 0.1f) });
         Behind();
         foreach (var (name, at) in new[] { ("Counter", Counter), ("Hatch", Hatch) })

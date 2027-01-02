@@ -336,14 +336,14 @@ buffer = PackedFloat32Array(-0.27961114, 0, -0.96011335, 38.65, 0, 1, 0, 14.8575
 
 [node name="Cell_0_0" type="Node3D" unique_id=21924736]
 
-[node name="Ground" type="StaticBody3D" parent="." unique_id=1579277459 groups=["ground"]]
+[node name="Ground" type="StaticBody3D" parent="." unique_id=1136538356 groups=["ground"]]
 metadata/surface = "grass_dirt"
 
-[node name="Shape" type="CollisionShape3D" parent="Ground" unique_id=1375792703]
+[node name="Shape" type="CollisionShape3D" parent="Ground" unique_id=2135020630]
 transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 32, 0, 32)
 shape = ExtResource("1_7cwm7")
 
-[node name="Mesh" type="MeshInstance3D" parent="Ground" unique_id=725935649]
+[node name="Mesh" type="MeshInstance3D" parent="Ground" unique_id=289983775]
 material_override = ExtResource("1_flmbu")
 cast_shadow = 0
 mesh = ExtResource("3_s6sbq")

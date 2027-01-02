@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # The open world's heights, made once: the land, then level places for what was built, then the roads. Needs numpy and scipy.
-#   python3 tools/open_world/heights.py /tmp/heights.bin && godot --headless --path . -s tools/open_world/ground.gd -- /tmp/heights.bin
+#   python3 tools/open_world/heights.py /tmp/heights.bin && xvfb-run -a godot --path . --rendering-method mobile -s tools/open_world/ground.gd -- /tmp/heights.bin
 # The second puts them into demo/open_world/ground and moves everything in the cells up or down with its ground. Then the three that always
 # follow a change to the cells: far_meshes.gd, join_cells.gd, shadow_meshes.gd.
 # Grid of 2 m, x and z from -512 to 768: the world itself is 0 to 256, and -128 to 0 north of the town for the castle hill.

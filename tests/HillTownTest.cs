@@ -116,6 +116,14 @@ public partial class HillTownTest : OpenWorldProbe
             }
         }
         Check("nothing hangs in the air", hangs == "", $"{seen} looked at{hangs}");
+        var far = SceneTuning.GraphicsSettings.Distance;
+        int was = far.Now;
+        SceneTuning.GraphicsSettings.Set(far, 0);
+        await Frames(2);
+        float shut = GetViewport().GetWorld3D().Environment.FogDepthEnd;
+        SceneTuning.GraphicsSettings.Set(far, was);
+        await Frames(2);
+        Check("the fog shuts before a short view distance cuts the hills off", shut is > 0f and <= 120f && GetViewport().GetWorld3D().Environment.FogDepthEnd > shut, $"{shut:0} m");
         Check("and nothing is buried", sunk == "", sunk);
     }
 

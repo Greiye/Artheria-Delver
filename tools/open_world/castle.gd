@@ -72,7 +72,7 @@ func ledges(home: Node3D) -> void:
 		z = maxf(z, out); out = z + 1.6
 		var body := StaticBody3D.new(); body.set_meta("surface", "stone"); body.position = Vector3(x - 64, top - 2.0, z + 1.5 - 2.0 + 64); put(home, home, body, "Ledge_%d" % i)
 		var shape := CollisionShape3D.new(); shape.shape = BoxShape3D.new(); shape.shape.size = Vector3(5, 4, 4); put(home, body, shape, "Shape")
-		var mesh := MeshInstance3D.new(); mesh.mesh = load("res://demo/open_world/meshes/cube.res"); mesh.scale = Vector3(5, 4, 4); mesh.material_override = load("res://demo/open_world/textures/rock.tres"); put(home, body, mesh, "Mesh")
+		var mesh := MeshInstance3D.new(); mesh.mesh = load("res://demo/open_world/meshes/cube.res"); mesh.scale = Vector3(5, 4, 4); mesh.material_override = load("res://demo/open_world/ground/ledge.tres"); put(home, body, mesh, "Mesh")
 
 func trees(cells: Dictionary) -> void:
 	var dice := RandomNumberGenerator.new(); dice.seed = 5

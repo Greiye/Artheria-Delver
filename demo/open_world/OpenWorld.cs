@@ -382,6 +382,9 @@ public partial class OpenWorld : Node3D
     public override void _PhysicsProcess(double delta)
     {
         _hoist?.Invoke();
+        // Shut before whatever the graphics page's view distance cuts off
+        float closes = SceneTuning.GraphicsSettings.Within(Sight);
+        if (_air != null && !Mathf.IsEqualApprox(_air.FogDepthEnd, closes)) (_air.FogDepthBegin, _air.FogDepthEnd, _air.FogDensity) = (Mathf.Min(60f, closes * 0.3f), closes, closes < Sight ? 1f : 0.9f);
         // Night is dark outside the town's lamps: a torch, or the walls
         if (IsInstanceValid(Player)) Player.Darkness = _segment == Segment.Night && !TownArea.Holds(Player.GlobalPosition) ? 1f : 0f;
         // Left to itself .NET clears up about once a minute and stops the game for a quarter to half a second. Little and often is not seen

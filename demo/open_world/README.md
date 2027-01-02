@@ -1,10 +1,11 @@
 # Open World Test
 
-Start menu, Works In Progress. 256 x 256 m in 16 cells, nothing generated: every tree is in a scene. Not part of the campaign.
+Start menu, Works In Progress. 256 x 256 m in 16 cells and a castle hill of 128 x 128 m in 4 more to the north (`cell_0_-1` and on), nothing generated: every tree is in a scene. Not part of the campaign.
 
 | Where | File |
 | --- | --- |
 | The cells | `cells/cell_<x>_<z>.tscn`, 64 m each, x east, z south. Edit them in Godot |
+| The ground | `ground/`: a mesh and a collision shape for each cell, the country round about, the far woods, and `heights.res`, which `Land.cs` reads. Made once, see below |
 | Their stand-ins | `far/`, made from the cells: `godot --headless --path . -s tools/open_world/far_meshes.gd` after changing one |
 | What is drawn for their small things | `joined/`, made from the cells: `godot --headless --path . -s tools/open_world/join_cells.gd` after changing one, or `world_stream_test` fails |
 | Their shadows | `shadows/`, one mesh for each quarter of a cell, made from the cells: `godot --headless --path . -s tools/open_world/shadow_meshes.gd` after changing one |
@@ -52,3 +53,19 @@ Count them with `--rendering-method mobile` too: phones use it, and it doesn't d
 
 No fighting in town. In a peaceful `TownArea` weapons are put away at the edge and can't be drawn, no blow lands on or from anyone inside (so no organ hits), enemies let go, and nobody goes limp except a player who is knocked out.
 Falls, fire and water still hurt. Outside it all comes back.
+
+## The ground
+
+From the river at 0 m to the town at 1.2 m, the farms at 15 m, the cliff at 26 m and the castle at 40 m. Roads stay under 13 degrees: every vehicle gets up them both ways (`hill_town_test`), with little to spare for the steam wagon.
+In code `World.At(x, y, z)` is a place y metres above the ground there, `Land.Height(x, z)` the ground itself and `Land.Paved(x, z)` whether a road lies there. Things moved by hand in a cell stay where they are put.
+
+To change the land, its roads or its level places, edit the lists at the top of `tools/open_world/heights.py`, then run these in order. Each thing in the cells goes up or down by as much as its ground:
+
+```bash
+python3 tools/open_world/heights.py /tmp/heights.bin          # numpy, scipy
+xvfb-run -a godot --path . --rendering-method mobile -s tools/open_world/ground.gd -- /tmp/heights.bin
+for t in far_meshes join_cells shadow_meshes; do godot --headless --path . -s tools/open_world/$t.gd; done
+```
+
+`castle.gd` lays the castle hill's four cells out afresh, ledges and trees included; run it between the two, with `flat=castle` after `ground.gd`'s file, and only for that. `MOVED` in `ground.gd` is what had to make way for a road.
+The fog closes at 900 m, or at the graphics page's view distance where that is shorter.

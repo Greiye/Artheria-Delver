@@ -51,14 +51,14 @@ radius = 0.38
 
 [node name="Cell_2_2" type="Node3D" unique_id=330899669]
 
-[node name="Ground" type="StaticBody3D" parent="." unique_id=783849171 groups=["ground"]]
+[node name="Ground" type="StaticBody3D" parent="." unique_id=1974474229 groups=["ground"]]
 metadata/surface = "grass_dirt"
 
-[node name="Shape" type="CollisionShape3D" parent="Ground" unique_id=399422804]
+[node name="Shape" type="CollisionShape3D" parent="Ground" unique_id=713246602]
 transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 32, 0, 32)
 shape = ExtResource("1_4hv25")
 
-[node name="Mesh" type="MeshInstance3D" parent="Ground" unique_id=1048781662]
+[node name="Mesh" type="MeshInstance3D" parent="Ground" unique_id=1133630810]
 material_override = ExtResource("2_vq5hh")
 cast_shadow = 0
 mesh = ExtResource("3_a2j5y")

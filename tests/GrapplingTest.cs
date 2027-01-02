@@ -419,7 +419,7 @@ public partial class GrapplingTest : Node
         await Grab(Level);
         yaw = _player.Rotation.Y;
         float slow = await Swung(() => Flick("look_right", 25, 20), 50);
-        Check("Pushed slowly it turns the camera", Mathf.Abs(Mathf.AngleDifference(yaw, _player.Rotation.Y)) > 0.5f && Self.Stamina > 99f, $"turned {Mathf.RadToDeg(Mathf.Abs(Mathf.AngleDifference(yaw, _player.Rotation.Y))):0} deg, stamina {Self.Stamina:0}");
+        Check("Pushed slowly it turns the camera", Mathf.Abs(Mathf.AngleDifference(yaw, _player.Rotation.Y)) > 0.5f && Self.Stamina > Combatant.StaminaPool - 1f, $"turned {Mathf.RadToDeg(Mathf.Abs(Mathf.AngleDifference(yaw, _player.Rotation.Y))):0} deg, stamina {Self.Stamina:0}");
 
         await Grab(Level);
         _foe.Combatant.Weight = 2f;

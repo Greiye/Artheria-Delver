@@ -37,6 +37,8 @@ public class EnemyTuning
     public const float Leash = 32f;                     // how far from home they follow
     public const float Cone = 60f;                      // degrees to either side that they notice someone in
     public const float Nearby = 4f;                     // closer than this they notice in any direction
+    // Whether someone that many degrees off where it faces, that far away, is noticed by one not yet alert. A closed helmet leaves it a share of both
+    public static bool Notices(float degrees, float far, float visor = 1f) => degrees < Cone * visor || far < Nearby * visor;
     public const float Blind = 2.5f;                    // and this is as far as they hear someone with neither eye
     public const float HiddenSight = 1.5f;              // a sneaking Rogue
     public const float Forget = 4f;                     // seconds out of sight before they give up and look round

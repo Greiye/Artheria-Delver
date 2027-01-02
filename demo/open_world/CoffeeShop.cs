@@ -160,6 +160,7 @@ public partial class CoffeeShop : Node3D
 
     private void Drink()
     {
+        Player.Eat();
         if (Lift > 0) { Player.Flash("Good coffee"); return; }
         Lift = Worth;
         Player.Classes.Self.Stats.Rested[Stat.Endurance] += Worth;

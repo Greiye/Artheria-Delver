@@ -86,6 +86,7 @@ public partial class TownLife : Node3D
         foreach (var person in About.ToArray())
         {
             if (person.Flees) continue;
+            if (Shunned?.Invoke() == true && Shun(person, me)) continue;
             if (person.Spot != null && !Suits(person.Spot, LetGo)) person.Spot = null;
             if (person.Spot != null) { Stroll(person); continue; }
             // Off to somewhere out of sight, and gone once there
@@ -112,6 +113,18 @@ public partial class TownLife : Node3D
     public TownSpot SpotAt(Vector3 global) => _spots.FirstOrDefault(s => s.GlobalPosition.DistanceTo(global) < 0.5f);
 
     private static Vector3 Facing(Node3D at) => -at.GlobalBasis.Z;
+
+    // Someone covered in blood or mud comes close: whoever is on their feet steps back and keeps an eye on them
+    public Func<bool> Shunned { get; set; }
+    public const float ShunWithin = 2.2f, ShunStep = 1.6f;
+    private bool Shun(Person person, Vector3 them)
+    {
+        Vector3 off = (person.Body.Place - them) with { Y = 0f };
+        if (off.Length() > ShunWithin || person.Body.Walking || person.Spot is { Does: "sit" }) return false;
+        off = off.LengthSquared() < 0.0001f ? Vector3.Forward : off.Normalized();
+        person.Body.Go([person.Body.Place + off * ShunStep], -off, "stand", 0f);
+        return true;
+    }
 
     // From one corner to the next, not straight back
     private void Stroll(Person person)

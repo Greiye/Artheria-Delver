@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://herwnaie4je2"
 path.s3tc="res://.godot/imported/townsfolk.webp-90b140498e8c587d4561b31d86c56931.s3tc.ctex"
+path.etc2="res://.godot/imported/townsfolk.webp-90b140498e8c587d4561b31d86c56931.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://demo/town/townsfolk.webp"
-dest_files=["res://.godot/imported/townsfolk.webp-90b140498e8c587d4561b31d86c56931.s3tc.ctex"]
+dest_files=["res://.godot/imported/townsfolk.webp-90b140498e8c587d4561b31d86c56931.s3tc.ctex", "res://.godot/imported/townsfolk.webp-90b140498e8c587d4561b31d86c56931.etc2.ctex"]
 
 [params]
 

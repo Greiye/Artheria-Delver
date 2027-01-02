@@ -66,7 +66,7 @@ public partial class SoundTest : Node
         _moves.Clear();
         // Where it goes and how long it rests are by chance, so a few short walks may give two steps in 5 s
         for (int i = 0; i < 20 && (i < 5 || on.Count <= 2); i++) await Frames(60);
-        Check("Enemies have footsteps, which don't pass for the player's", on.Count > 2 && on.All(s => s == "stone") && !_moves.Any(m => m.StartsWith("step_")), $"{on.Count} steps");
+        Check("Enemies have footsteps, which don't pass for the player's", on.Count > 2 && on.All(s => s == "stone") && !_moves.Any(m => m.StartsWith("step_")), $"{on.Count} steps on {string.Join(" and ", on.Distinct())}, the player: {string.Join(" ", _moves)}");
     }
 
     private async Task Pistol()

@@ -294,6 +294,7 @@ public partial class DemoPlayer : CharacterBody3D
         // The demo has no weapon mods yet: the pause menu changes these weights, and how many parts are new
         foreach (var weapon in WeaponNames.Keys) Familiarity.SetWeight(weapon, 1f);
         UseFamiliarity = true;
+        Outfits.Chart();
         WoundMarks.On(Classes.Self, Weapons.Skeleton);
         ReadyStatuses();
         Animator.Slip.Classes = Animator.Kicks.Classes = Classes;

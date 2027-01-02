@@ -87,6 +87,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         PoseClips.AddTo(_anim, skeleton);
         foreach (var name in new[] { "idle", "guard", "walk", "crawl", "prone_aim" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
         _pace = PoseClips.GaitSpeed(_anim, skeleton, "walk") * _model.Scale.X;
+        Outfits.Chart();
         WoundMarks.On(Combatant, skeleton);
         StatusLook.On(Combatant);
         skeleton.AddChild(_reel = new Reel());

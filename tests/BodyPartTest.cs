@@ -311,42 +311,91 @@ public partial class BodyPartTest : Node
     // What a hit leaves on the body is on the part it hit, and goes with the wound
     private async Task Marks()
     {
-        WoundMarks On() => _foe.FindChildren("*", "", true, false).OfType<WoundMarks>().First();
-        Decal[] Stuck() => _foe.FindChildren("*", "Decal", true, false).OfType<Decal>().Where(d => !d.IsQueuedForDeletion()).ToArray();
+        WoundMarks on = null;
+        async Task Anew() { await Face(Near); on = _foe.FindChildren("*", "", true, false).OfType<WoundMarks>().First(); on.Clean(); }
         foreach (var zone in Wounds.All)
         {
-            await Face(Near);
+            await Anew();
             Wounds.Roll = () => 0f;
-            Vector3 at = Foe.PointOn(zone);
-            _foe.TakeHit(16f, at, Vector3.Forward);
+            Foe.Take(new HitInfo { Source = Self, Damage = 16f, Direction = Vector3.Forward, On = [zone], Cuts = true, NeverKills = true });
             Wounds.Roll = () => Never;
             await Frames(2);
-            var all = Stuck();
-            float off = all.Length > 0 ? all[0].GlobalPosition.DistanceTo(at) : 9f;
-            Check($"A bullet marks the {Wounds.Name(zone)}, and it runs", all.Length >= 2 && off < 0.4f && all.All(d => d.GlobalBasis.Y.Dot(Vector3.Back) > (Wounds.Arms.Contains(zone) ? 0f : 0.5f)), $"{all.Length} decals, {off:0.00} m off");
+            var now = on.On(zone);
+            Check($"A bullet marks the {Wounds.Name(zone)}", now.Cuts > 0.45f && now.Blood > 0.3f, $"{now}");
         }
-        float Run() => Stuck().First(d => d.TextureAlbedo.GetHeight() == 128).Size.Z;
-        float run = Run();
-        await Frames(60);
-        Check("The blood runs further", Run() > run + 0.03f, $"{run:0.00} m, then {Run():0.00}");
-        await Face(Near);
-        Foe.Take(new HitInfo { Source = Self, Damage = 15f, Direction = Vector3.Forward });
-        await Frames(2);
-        bool bruise = On().Count == 1 && Stuck().Length == 1;
-        for (int i = 0; i < 8; i++) _foe.TakeHit(3f, Foe.PointOn(BodyZone.Torso), Vector3.Forward);
-        Check("A blow bruises, and there is a limit", bruise && On().Count == On().MostOnOnePart, $"{bruise}, {On().Count}");
-        float before = Stuck()[0].Modulate.A;
-        Foe.Wounds.Mend(9f);
-        await Frames(2);
-        float faded = Stuck()[0].Modulate.A;
+        int Bloody() => on.Map.Used.Count(n => on.Painted[n * 4 + 2] > 150);
+        int before = Bloody();
+        await Frames(90);
+        Check("The blood runs and soaks on", Bloody() > before + 10, $"{before} pixels, then {Bloody()}");
+
+        int torn = on.Torn;
+        Foe.Wounds.Reset();
+        await Frames(12);
+        Check("Cloth tears open, and stays torn once the wound has healed", torn > 10 && on.Torn == torn && on.On(BodyZone.RightLeg).Cuts == 0f, $"{torn} pixels, then {on.Torn}");
+
+        async Task<float> Struck(int times, bool kick = false)
+        {
+            await Anew();
+            for (int i = 0; i < times; i++) Foe.Take(new HitInfo { Source = Self, Damage = 12f, Direction = Vector3.Forward, At = Foe.PointOn(BodyZone.Torso), Kick = kick, NeverKills = true });
+            return on.On(BodyZone.Torso).Blows;
+        }
+        int Wide() => on.Map.Used.Count(n => on.Painted[n * 4] > 8);
+        float one = await Struck(1);
+        int fist = Wide();
+        float three = await Struck(3);
+        Check("Blows in one place go darker", one > 0.05f && three > one * 2f && on.On(BodyZone.Torso).Cuts == 0f, $"{one:0.00}, then {three:0.00}");
+        await Struck(1, true);
+        Check("A kick's mark is larger than a punch's", Wide() > fist * 1.3f, $"{fist} and {Wide()} pixels");
+
+        float was = on.On(BodyZone.Torso).Blows;
+        Foe.Wounds.Mend(1f);
+        await Frames(12);
+        float faded = on.On(BodyZone.Torso).Blows;
         Foe.Wounds.Mend(60f);
-        await Frames(3);
-        Check("They fade as it heals", faded < before && On().Count == 0 && Stuck().Length == 0, $"{before:0.00}, {faded:0.00}, {On().Count} left");
+        await Frames(12);
+        Check("They fade as it heals", faded < was && on.On(BodyZone.Torso).Blows == 0f, $"{was:0.00}, {faded:0.00}, {on.On(BodyZone.Torso).Blows:0.00}");
         _foe.TakeHit(10f, Foe.PointOn(BodyZone.Torso), Vector3.Forward);
         WoundMarks.Enabled = false;
-        await Frames(3);
-        Check("They can be switched off", On().Count == 0, $"{On().Count}");
+        await Frames(12);
+        Check("They can be switched off", on.On(BodyZone.Torso) is { Blows: 0f, Cuts: 0f, Blood: 0f }, $"{on.On(BodyZone.Torso)}");
         WoundMarks.Enabled = true;
+
+        // KORI has a face to hurt, and hands
+        var mine = _player.FindChildren("*", "", true, false).OfType<WoundMarks>().First();
+        var map = mine.Map;
+        void Punch(Vector3 at) => Self.Take(new HitInfo { Source = Foe, Damage = 8f, Direction = -Self.Facing, At = at, NeverKills = true });
+        mine.Clean();
+        Punch(Self.PointOn(BodyZone.Head) + Self.Facing * 0.1f + Vector3.Up * 0.03f);
+        map = mine.Map;
+        bool Marked(int n) => mine.Painted[n * 4] + mine.Painted[n * 4 + 1] + mine.Painted[n * 4 + 2] > 0;
+        for (int i = 0; i < 5; i++) Punch(Self.PointOn(BodyZone.Head) + Self.Facing * 0.1f + Vector3.Up * 0.03f);
+        Check("A face shows blows", map != null && mine.On(BodyZone.Head).Blows > 0.2f, $"{mine.On(BodyZone.Head)}");
+        Check("but not in the hair", map.Hair.Any(h => h) && map.Eye.Contains((byte)1) && map.Eye.Contains((byte)2) && !map.Used.Any(n => map.Hair[n] && Marked(n)), $"{map.Hair.Count(h => h)} pixels of hair, {map.Eye.Count(e => e > 0)} of eyes");
+        Check("An eye that was hit squints", Mathf.Max(mine.Squint.Left, mine.Squint.Right) > 0.1f, $"{mine.Squint}");
+        mine.Clean();
+        Self.Take(new HitInfo { Source = Foe, Damage = 14f, Direction = -Self.Facing, At = Self.PointOn(BodyZone.Head) + Self.Facing * 0.1f, Cuts = true, Along = Vector3.Right, NeverKills = true });
+        Self.Wounds.Dress(true);
+        Self.Wounds.Mend(90f);
+        await Frames(12);
+        Check("A cut on skin heals to a scar", mine.Scars > 0 && mine.On(BodyZone.Head).Blood == 0f, $"{mine.Scars} pixels");
+
+        // Mud from the floor side up, and off again in water
+        await Anew();
+        Foe.Floored = 2f;
+        await Frames(70);
+        float dust = Wounds.All.Max(z => on.On(z).Mud);
+        Check("Falling on stone leaves some dust", dust is > 0.05f and < 0.6f, $"{dust:0.00}");
+        on.Muddy(Foe.Body.GlobalPosition.Y, 1f, 0.12f);
+        float mud = Wounds.All.Max(z => on.On(z).Mud);
+        for (int i = 0; i < 90; i++) { Foe.Soak(); await Frames(1); }
+        Check("Mud sticks, and water takes it off", mud > 0.3f && Wounds.All.Max(z => on.On(z).Mud) < mud * 0.3f, $"{mud:0.00}, then {Wounds.All.Max(z => on.On(z).Mud):0.00}");
+
+        // What is painted on the body shows on the armor over it
+        PlateArmor.Wear(on.Skeleton);
+        await Frames(30);
+        var plates = on.Skeleton.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Where(m => m.GetParent() is BoneAttachment3D p && p.Name.ToString().StartsWith("Plate_")).ToArray();
+        Check("Armor shows the marks too", plates.Length > 10 && plates.All(p => p.GetSurfaceOverrideMaterial(0) is ShaderMaterial), $"{plates.Count(p => p.GetSurfaceOverrideMaterial(0) is ShaderMaterial)} of {plates.Length} pieces");
+        PlateArmor.TakeOff(on.Skeleton);
     }
 
     // Each slider in the menu does what it says

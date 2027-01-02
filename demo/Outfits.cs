@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using ParkourClasses;
 
 public enum Outfit { Fitted, LabCoat }
 
@@ -26,6 +27,18 @@ public static class Outfits
     // Where the suit is on the fitted texture, front and back, and where its leggings are (tools/kori/low.py prints them)
     private static readonly Rect2I[] Suit = [new(648, 0, 318, 465), new(0, 465, 318, 465)], Legs = [new(712, 165, 190, 300), new(64, 630, 190, 300)];
     private const int Texture = 1024, Small = 512;
+
+    // Where the models have skin, hair and eyes on their textures, for the marks on them. Taken from the pictures themselves, in pixels
+    public static void Chart()
+    {
+        static Rect2[] On(float size, params Rect2[] all) => all.Select(r => new Rect2(r.Position / size, r.Size / size)).ToArray();
+        Rect2[] eyes = On(Texture, new(48, 172, 86, 48), new(190, 172, 86, 48));
+        var kori = new Color(0.93f, 0.83f, 0.77f);
+        BodyChart.Faces["kori_fitted_0"] = new(On(Texture, new(0, 0, 648, 353), new(734, 465, 276, 92)), On(Texture, new Rect2(318, 465, 416, 208)), eyes, kori);
+        BodyChart.Faces["kori_0"] = new(On(Texture, new(0, 0, 648, 353), new(170, 724, 300, 100)), On(Texture, new Rect2(528, 362, 416, 208)), eyes, kori);
+        BodyChart.Faces["soldier_HeadTexture"] = new([], [], On(256, new Rect2(6, 72, 60, 36)));
+        BodyChart.Faces["soldier_BootsAndSkinTexture"] = new(On(256, new Rect2(116, 156, 140, 100)), [], []);
+    }
     private static Rect2I Shrunk(Rect2I at) => new(at.Position * Small / Texture, at.Size * Small / Texture);
 
     private static readonly Dictionary<Outfit, (Mesh Mesh, Skin Skin)> Sewn = new();

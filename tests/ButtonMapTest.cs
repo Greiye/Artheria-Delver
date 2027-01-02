@@ -16,6 +16,7 @@ public partial class ButtonMapTest : Node
 
     public override async void _Ready()
     {
+        ClassController.SharedControls = true;      // the buttons as the game has them
         var scene = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
         AddChild(scene);
         _player = scene.GetNode<DemoPlayer>("Player");
@@ -43,7 +44,7 @@ public partial class ButtonMapTest : Node
     {
         await Open();
         Check("Every action has a line", ButtonMap.Actions.Where(a => a != "pause").All(a => Page.Cell(a, true) != null || Page.Cell(a, false) != null), $"{ButtonMap.Actions.Count()} actions");
-        Check("Lines show the buttons", Page.Cell("dash", true).Text == "X" && Page.Cell("dash", false).Text == "E" && Page.Cell("aim", true).Text == "LT" && Page.Cell("sprint_toggle", true).Text == "L3", Page.Cell("dash", true).Text);
+        Check("Lines show the buttons", Page.Cell("dash", true).Text == "LB" && Page.Cell("dash", false).Text == "B" && Page.Cell("aim", true).Text == "LT" && Page.Cell("sprint_toggle", true).Text == "L3", Page.Cell("dash", true).Text);
         // Buttons nests in System now: in through the category, down to its heading by label
         var entry = _menu.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text == "System");
         entry.GrabFocus();
@@ -66,10 +67,10 @@ public partial class ButtonMapTest : Node
     {
         await Pick("dash", true);
         await Pad(JoyButton.Y);
-        Check("Dash takes Y and jump gets X", ButtonMap.Name("dash", true) == "Y" && ButtonMap.Name("jump", true) == "X", Page.Said);
-        Check("It says what moved", Page.Said.Contains("Dash") && Page.Said.Contains("is on Y") && Page.Said.Contains("Jump to X"), Page.Said);
-        Check("Keys are left alone", ButtonMap.Name("dash", false) == "E" && ButtonMap.Name("freerun", false) == "Q");
-        Check("Class moves and the other limbs keep theirs", ButtonMap.Name(PadLayout.ActionOf(PadSlot.X), true) == "X" && ButtonMap.Name(PadLayout.ActionOf(PadSlot.Y), true) == "Y" && ButtonMap.Name("limb_right_leg", true) == "B",
+        Check("Dash takes Y and jump gets LB", ButtonMap.Name("dash", true) == "Y" && ButtonMap.Name("jump", true) == "LB", Page.Said);
+        Check("It says what moved", Page.Said.Contains("Dash") && Page.Said.Contains("is on Y") && Page.Said.Contains("Jump to LB"), Page.Said);
+        Check("Keys are left alone", ButtonMap.Name("dash", false) == "B" && ButtonMap.Name("freerun", false) == "Q");
+        Check("The skills wheel makes room for jump, other class moves and limbs keep theirs", ButtonMap.Name(PadLayout.ActionOf(PadSlot.X), true) == "X" && ButtonMap.Name(PadLayout.ActionOf(PadSlot.LB), true) == "Y" && ButtonMap.Name(PadLayout.ActionOf(PadSlot.Y), true) == "LB" && ButtonMap.Name("limb_right_leg", true) == "B",
             $"class X={PadLayout.Name(PadSlot.X, true)}, class Y={PadLayout.Name(PadSlot.Y, true)}, right leg={ButtonMap.Name("limb_right_leg", true)}, dash/class Y={ButtonMap.Clash("dash", PadLayout.ActionOf(PadSlot.Y), true)}, jump/class X={ButtonMap.Clash("jump", PadLayout.ActionOf(PadSlot.X), true)}");
         await Pick("dash", false);
         await Tap(Key.K);
@@ -83,7 +84,7 @@ public partial class ButtonMapTest : Node
         await Close();
         Check("The help names the new ones", MoveList.ButtonFor("dash", true) == "Y" && MoveList.ButtonFor("dash", false) == "Mouse 4");
         await Place();
-        bool old = await Dashes(JoyButton.X);
+        bool old = await Dashes(JoyButton.LeftShoulder);
         await Place();
         Check("The new button dashes, the old one doesn't", await Dashes(JoyButton.Y) && !old);
     }
@@ -116,7 +117,7 @@ public partial class ButtonMapTest : Node
         _player.UseClass("Monk");
         await Pick(PadLayout.ActionOf(PadSlot.X), true);
         await Pad(JoyButton.RightShoulder);
-        Check("Class moves trade places", PadLayout.Name(PadSlot.X, true) == "RB" && PadLayout.Name(PadSlot.RB, true) == "X" && ButtonMap.Name("dash", true) == "X", Page.Said);
+        Check("Class moves trade places", PadLayout.Name(PadSlot.X, true) == "RB" && PadLayout.Name(PadSlot.RB, true) == "X" && ButtonMap.Name("dash", true) == "LB", Page.Said);
         await Close();
         foreach (string name in DemoPlayer.ClassNames.Skip(1))
         {
@@ -134,17 +135,17 @@ public partial class ButtonMapTest : Node
             Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = true });
             for (int i = 0; i < frames; i++) { await Frames(1); watch(); }
             Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = false });
-            await Frames(40);
+            for (int i = 0; i < 40; i++) { await Frames(1); watch(); }
         }
-        await Hold(JoyButton.X, 30, () => old |= _player.Classes.Striker.IsBusy);
-        await Hold(JoyButton.RightShoulder, 30, () => now |= _player.Classes.Striker.IsBusy);
-        Check("Karate punches with the new button only", now && !old, $"old {old}, new {now}");
+        await Hold(JoyButton.X, 4, () => now |= _player.Classes.Avoiding != Avoid.None);
+        await Hold(JoyButton.RightShoulder, 4, () => old |= _player.Classes.Avoiding != Avoid.None);
+        Check("Karate ducks with the new button only", now && !old, $"old {old}, new {now}");
         await Pad(JoyButton.RightStick);
         _player.UseClass("Monk");
         await Frames(2);
         var sheet = _player.Classes.Kit.Sheet;
-        string text = _player.Classes.Kit.Label(PadSlot.X);
-        Check("The class sheet follows", sheet[0].Lines.Any(l => l.Part == PadPart.RB && l.Text.Contains(text.Split(' ')[0])), text);
+        string text = _player.Classes.Kit.Label(PadSlot.RB);
+        Check("The class sheet follows", sheet[0].Lines.Any(l => l.Part == PadPart.FaceLeft && l.Text.Contains(text.Split(' ')[0])), text);
         await Pick(ClassController.LockAction, true);
         await Pad(JoyButton.DpadUp);
         await Close();
@@ -189,43 +190,28 @@ public partial class ButtonMapTest : Node
         Reset();
     }
 
-    // A tap changes the view, holding starts over. Apart, each does its own
+    // The view and starting over have no button of their own on the pad: it is the menu's, held, and a line in the menu. They can be given one
     private async Task Back()
     {
         await Pick("camera_view", true);
         await Pad(JoyButton.Paddle1);
-        Check("The view leaves Back to starting over", ButtonMap.Name("camera_view", true) == PadButtons.Name(JoyButton.Paddle1) && ButtonMap.Name("reset", true) == PadButtons.Name(JoyButton.Back), Page.Said);
+        Check("The view takes a free button", ButtonMap.Name("camera_view", true) == PadButtons.Name(JoyButton.Paddle1) && ButtonMap.Name(DemoPlayer.PackAction, true) == PadButtons.Name(JoyButton.Back) && !Page.Said.Contains("Moved"), Page.Said);
         await Close();
         await Place();
         var view = _player.Camera.View;
         await Pad(JoyButton.Paddle1);
         Check("The new button changes the view", _player.Camera.View != view);
-        view = _player.Camera.View;
-        await Pad(JoyButton.Back);
-        Check("A tap on Back starts over", _player.Camera.View == view && _player.GlobalPosition.DistanceTo(Spot) > 3f, $"{_player.GlobalPosition}");
-        Reset();
-        await Place();
-        view = _player.Camera.View;
-        await Pad(JoyButton.Back);
-        Check("Together again, a tap changes the view", _player.Camera.View != view && _player.GlobalPosition.DistanceTo(Spot) < 1f);
         await Pick("dash", true);
         await Pad(JoyButton.Back);
-        Check("Both move when Back is taken", ButtonMap.Name("camera_view", true) == "X" && ButtonMap.Name("reset", true) == "X", Page.Said);
+        Check("The pack moves when Back is taken", ButtonMap.Name(DemoPlayer.PackAction, true) == "LB", Page.Said);
         await Close();
-        view = _player.Camera.View;
-        await Pad(JoyButton.X);
-        Check("And tap and hold go with them", _player.Camera.View != view && _player.GlobalPosition.DistanceTo(Spot) < 1f);
-        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.X, Pressed = true });
-        await Frames(60);
-        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.X, Pressed = false });
-        await Frames(2);
-        // Where there is a pack, as in this hall, the hold opens it, and starting over is in the pause menu
-        var pack = GetTree().Root.GetNodeOrNull<PackScreen>("PackScreen");
-        Check("Held, it opens the pack", _player.HasPack && pack != null && _player.GlobalPosition.DistanceTo(Spot) < 1f, $"{_player.GlobalPosition}, pack {_player.HasPack}");
+        await Pad(JoyButton.LeftShoulder);
+        await ProcessFrames(4);
+        Check("And opens from there", _player.HasPack && GetTree().Root.GetNodeOrNull<PackScreen>("PackScreen") != null);
         Input.ParseInputEvent(new InputEventAction { Action = "ui_cancel", Pressed = true });
-        for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ProcessFrames(3);
         Input.ParseInputEvent(new InputEventAction { Action = "ui_cancel", Pressed = false });
-        for (int i = 0; i < 6; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ProcessFrames(6);
         Check("And it closes again", GetTree().Root.GetNodeOrNull<PackScreen>("PackScreen") == null && !GetTree().Paused);
         Reset();
     }
@@ -233,6 +219,7 @@ public partial class ButtonMapTest : Node
     // The Bard takes the D-pad and the letters while playing, and gives them back to change
     private async Task WhileTheBardPlays()
     {
+        ClassController.SharedControls = false;     // L3 starts the song
         _player.UseClass("Bard");
         await Frames(2);
         await Pad(JoyButton.RightStick);
@@ -253,6 +240,7 @@ public partial class ButtonMapTest : Node
         _player.UseClass("");
         await Frames(2);
         Check("They are there when it stops", ButtonMap.Name("slowmo", true) == "Paddle1" && ButtonMap.Name("slowmo", false) == "X", ButtonMap.Name("slowmo", true));
+        ClassController.SharedControls = true;
         Reset();
     }
 
@@ -260,7 +248,7 @@ public partial class ButtonMapTest : Node
     private async Task Props()
     {
         await Pick("attack", true);
-        await Pad(JoyButton.RightShoulder);
+        await Pad(JoyButton.Paddle3);
         await Close();
         await Place();
         _player.Rotation = Vector3.Zero;
@@ -268,7 +256,7 @@ public partial class ButtonMapTest : Node
         var bottle = Prop.Spawn((Node3D)_player.GetParent(), PropKind.All.First(k => k.Name == "bottle"), Spot + new Vector3(0f, 0f, -0.9f));
         await Frames(10);
         string near = _player.InteractPrompt;
-        await Pad(JoyButton.RightShoulder);
+        await Pad(JoyButton.Paddle3);
         await Frames(10);
         bool left = _player.PropHands.Held == null;     // the button for attack doesn't pick up, whichever it is: that is the one to interact
         await Pad(JoyButton.X);
@@ -340,7 +328,7 @@ public partial class ButtonMapTest : Node
         var reset = Page.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text.StartsWith("Back to"));
         reset.EmitSignal(BaseButton.SignalName.Pressed);
         await Frames(1);
-        Check("Reset brings them all back", before.Split('\n').Except(All().Split('\n')).ToArray() is [] && !ButtonMap.Actions.Any(a => ButtonMap.IsChanged(a, true) || ButtonMap.IsChanged(a, false)) && Page.Cell("dash", true).Text == "X", Page.Said);
+        Check("Reset brings them all back", before.Split('\n').Except(All().Split('\n')).ToArray() is [] && !ButtonMap.Actions.Any(a => ButtonMap.IsChanged(a, true) || ButtonMap.IsChanged(a, false)) && Page.Cell("dash", true).Text == "LB", Page.Said);
         await Close();
     }
 

@@ -38,6 +38,7 @@ public partial class SteerControlsTest : Node
         {
             foreach (string name in FightingLayout.Classes.Order().Where(n => Only == null || Only.Contains(n))) await Each(name);
             foreach (var kind in SteeredWeapon.All.Where(k => k.Pulls && (Only == null || Only.Contains("hauls")))) await Hauls(kind);
+            if (Only == null || Only.Contains("quick")) await Quick();
             if (Only == null || Only.Contains("items")) { foreach (string name in new[] { "Fighter", "Boxer" }) await Throws(name); await Smokes(); await DPad(); }
             if (Only?.Contains("faces") == true) await Faces();
             if (Only?.Contains("turns") == true) await TurnsOver();
@@ -68,7 +69,7 @@ public partial class SteerControlsTest : Node
         if (Classes.InCombat) Classes.StandDown();
         _player.Motor.CancelAll();      // on its feet, whatever the class before was in the middle of: the Capoeirista's last press is a handstand
         _player.UseClass(name);
-        _player.CarrySteered(weapon);
+        if (weapon != null) _player.CarrySteered(weapon); else _player.CarrySteered();
         (_player.GlobalPosition, _player.Velocity, _player.Rotation) = (Open, Vector3.Zero, Vector3.Zero);
         Classes.Self.Restore();
         await Frames(3);
@@ -171,6 +172,7 @@ public partial class SteerControlsTest : Node
             Button(PadLayout.For(PadSlot.RB).Button, true);
             float up = 0f;
             bool rolled = false;
+            _ducked = false;
             for (int i = 0; i < held + 50; i++)
             {
                 if (i == held) Button(PadLayout.For(PadSlot.RB).Button, false);
@@ -178,20 +180,72 @@ public partial class SteerControlsTest : Node
                 await Frames(1);
                 up = Mathf.Max(up, _player.GlobalPosition.Y - from.Y);
                 rolled |= _player.Motor.IsRolling;
+                _ducked |= Classes.Avoiding != Avoid.None;
             }
             return (_player.GlobalPosition - from, up, rolled);
         }
         Forget();
         var step = await Press(-1f, 4);
         var roll = await Press(-1f, 40);
-        var jump = await Press(0f, 4);
+        var duck = await Press(0f, 4);
+        bool low = _ducked;
+        var jump = await Press(0f, 14);
         bool stillSteers = !steering || Classes.BladeHeld;
         var power = await Press(0f, 50);
         Check($"{who}: RB steps, kept down it rolls", step.Went.X is < -0.5f and > -1.9f && !step.Rolled && step.Up < 0.1f && roll.Rolled && roll.Went.X < step.Went.X - 0.5f, $"{step.Went.X:0.00} m, rolled {step.Rolled}; {roll.Went.X:0.00} m, rolled {roll.Rolled}");
-        Check($"{who}: RB standing still jumps, kept down higher", jump.Up is > 0.3f and < 2f && power.Up > jump.Up * 1.5f && stillSteers, $"{jump.Up:0.00} m, {power.Up:0.00} m");
+        Check($"{who}: RB standing still ducks, kept down it jumps, and longer higher", low && duck.Up < 0.1f && jump.Up is > 0.3f and < 2f && power.Up > jump.Up * 1.5f && stillSteers, $"ducks {low}, {duck.Up:0.00} m; {jump.Up:0.00} m, {power.Up:0.00} m");
     }
+    private bool _ducked;
 
     // Hit with the same swing, short and long
+    // A boxer locked on: the right stick and RT, with LT never touched. Quicker than out of the guard, and open meanwhile
+    private async Task Quick()
+    {
+        async Task<(float Dealt, int Frames, float Taken, bool Strong, string Said)> Go(bool guard, float x, float y, int held, bool struck)
+        {
+            await Ready("Boxer", null, false);
+            _foe = Foe(new(0f, 0f, -0.95f));
+            await Frames(5);
+            if (!guard) Classes.Engage(_foe.Combatant);
+            Classes.Self.Restore();
+            if (guard) Axis(JoyAxis.TriggerLeft, 1f);
+            await Frames(20);
+            Stick(x, y); await Frames(20);
+            string said = Classes.FightText(PadSlot.RT);
+            float before = _foe.Combatant.Health, mine = Classes.Self.Health;
+            bool strong = false;
+            Axis(JoyAxis.TriggerRight, 1f);
+            int took = 0;
+            while (took < 90 && _foe.Combatant.Health >= before)
+            {
+                await Frames(1);
+                if (++took == held) Axis(JoyAxis.TriggerRight, 0f);
+                if (struck && took == 4) Classes.Self.Take(new HitInfo { Source = _foe.Combatant, Damage = 20f, Direction = Vector3.Back });
+                strong |= Classes.LimbPower >= 1f;
+            }
+            var result = (before - _foe.Combatant.Health, took, mine - Classes.Self.Health, strong, said);
+            LetGo(); await Frames(30);
+            return result;
+        }
+        var jab = await Go(false, 0f, 0f, 3, false);
+        var quick = await Go(false, 1f, 0f, 3, false);
+        var guarded = await Go(true, 1f, 0f, 3, false);
+        Check("Boxer, locked on: RT alone is a jab or a cross, and a hook lands sooner than out of the guard and as hard", jab.Dealt > 2f && quick.Dealt > 2f && Mathf.Abs(quick.Dealt - guarded.Dealt) < 1.5f && quick.Frames < guarded.Frames, $"jab {jab.Dealt:0.0} after {jab.Frames}, {quick.Dealt:0.0} after {quick.Frames} frames, {guarded.Dealt:0.0} after {guarded.Frames}");
+        var hook = await Go(false, 1f, 0f, 60, false);
+        var hookHeld = await Go(true, 1f, 0f, 60, false);
+        Check("The stick out to the right is a right hook, and kept down it is no stronger", hook.Said.Contains("Right hook") && hook.Dealt > 5f && !hook.Strong && hookHeld.Strong && hookHeld.Dealt > hook.Dealt * 1.3f, $"{hook.Said}: {hook.Dealt:0.0}, out of the guard {hookHeld.Dealt:0.0}");
+        var hit = await Go(false, 1f, 0f, 3, true);
+        await Ready("Boxer", null, false); _foe = Foe(new(0f, 0f, -0.95f)); await Frames(5); Classes.Engage(_foe.Combatant); Classes.Self.Restore(); await Frames(20);
+        float had = Classes.Self.Health;
+        Classes.Self.Take(new HitInfo { Source = _foe.Combatant, Damage = 20f, Direction = Vector3.Back });
+        float plain = had - Classes.Self.Health;
+        Check("Struck in the middle of one, it hurts 30% more", plain > 5f && Mathf.Abs(hit.Taken / plain - ClassController.QuickOpen) < 0.06f, $"{hit.Taken:0.0} and {plain:0.0}");
+        Classes.Self.Restore(); Stick(1f, 0f); await Frames(20);
+        var target = Classes.Target;
+        Check("The stick turns neither the view nor to somebody else", target == _foe.Combatant && Mathf.Abs(Classes.Self.Facing.AngleTo(Vector3.Forward)) < 0.1f);
+        LetGo(); await Frames(5);
+    }
+
     private async Task Power(SteeredWeapon kind)
     {
         async Task<(float Dealt, int Frames)> Hit(int held)

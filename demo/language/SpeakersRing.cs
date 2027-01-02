@@ -52,7 +52,7 @@ public partial class SpeakersRing : Node3D
         });
         Player.GoTo(Site + Start, 0f, Player.Motor.Row.Rating);
         Player.Checkpoint(Site + Start, 0f);
-        Player.Task = "Speakers' ring: talk to anyone. The post in the middle sets how many of their words you know.";
+        Player.Task = TestStations.RingTitle + ": talk to anyone. The post in the middle sets how many of their words you know.";
     }
 
     private Action _repaint;

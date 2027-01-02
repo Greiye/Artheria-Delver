@@ -108,6 +108,7 @@ jobs:
           - familiarity_play_test
           - familiarity_test
           - feel_test
+          - feet_test
           - fix_notes_more_test
           - fix_notes_test
           - game_mode_test
@@ -175,12 +176,14 @@ jobs:
           - town_layout_test
           - town_life_test
           - training_test
+          - tutorial_test
           - trial_test
           - tutorial_parts_test
           - wall_grab_test
           - weapon_drop_test
           - wip_professions_test
           - world_stream_test
+          - yard_test
     steps:
       - uses: actions/checkout@v4
         with:

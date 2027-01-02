@@ -291,7 +291,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (_down <= 0f || !GetsUp || (_down -= dt) > 0f) return;
         Combatant.Raise();
     }
-    protected virtual bool GetsUp => true;
+    protected virtual bool GetsUp => !StaysDown;
+    public bool StaysDown { get; init; }       // beaten, it is
 
     // Where a move of its own puts the body
     protected virtual Transform3D Moved(Transform3D body) => body;

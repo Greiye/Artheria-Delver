@@ -100,7 +100,7 @@ public partial class TownLayoutTest : OpenWorldProbe
         Player.GoTo(World.At(50f, 0.1f, 200f), 0f, 8);
         await Frames(60);
         bool dashed = false;
-        Send(JoyButton.X, true); await Frames(2); Send(JoyButton.X, false);
+        Send(JoyButton.LeftShoulder, true); await Frames(2); Send(JoyButton.LeftShoulder, false);
         for (int i = 0; i < 20; i++) { dashed |= Player.Motor.IsDashing; await Frames(1); }
         Check("and dashes again outside, without a class too", dashed && Player.Motor.DashAction == "dash", $"{Player.Motor.DashAction}");
     }

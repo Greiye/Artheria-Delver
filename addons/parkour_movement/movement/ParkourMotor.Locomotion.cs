@@ -58,7 +58,7 @@ public partial class ParkourMotor
             PlyoChargeStartTime,
             PlyoMaxChargeTime);
 
-        if (InputMap.HasAction(RollAction) && Input.IsActionJustPressed(RollAction))
+        if (InputMap.HasAction(RollAction) && Input.IsActionJustPressed(RollAction) && !(RollByHand && !Body.IsOnFloor() && !spinHeld))
             _locomotionInput.BufferRoll(RollBufferWindow);
         if (PrecisionModeEnabled && InputMap.HasAction(PrecisionModeAction) && Input.IsActionJustPressed(PrecisionModeAction))
         {

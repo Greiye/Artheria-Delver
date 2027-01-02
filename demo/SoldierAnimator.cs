@@ -25,6 +25,7 @@ public partial class SoldierAnimator : Node
 
     public ParkourClasses.KickLegs Kicks { get; private set; }
     private StepFeet _feet;
+    public StepFeet Feet => _feet;
     private float _bodyYaw, _turnFrom, _turnClock = -1f, _feetBehind;
 
     public string Current { get; private set; } = "";
@@ -39,6 +40,7 @@ public partial class SoldierAnimator : Node
     private float _crawlTime;
     private float _strafe;     // -1 or 1 while side-stepping with the body square to the view
     private float _yaw = Mathf.Pi;
+    public float Yaw => _yaw;
     private float _blade;       // boxer stance blade yaw, smoothed
     public float BladeYaw => _blade;
 
@@ -262,6 +264,8 @@ public partial class SoldierAnimator : Node
     {
         var skeleton = _skeleton = (Skeleton3D)Player.Visual.FindChildren("*", "Skeleton3D", true, false)[0];
         foreach (var gait in new[] { "slow_walk", "walk", "jog", "sprint", "crouch_walk" }) _gaits[gait] = PoseClips.GaitSpeed(_anim, skeleton, gait);
+        // The clips are named for the foot that leads, which is the other way from where they go
+        (_gaits["strafe_right"], _gaits["strafe_left"]) = (PoseClips.GaitSpeed(_anim, skeleton, "strafe_right", Vector3.Right), PoseClips.GaitSpeed(_anim, skeleton, "strafe_left", Vector3.Left));
         _gaits["walk_back"] = PoseClips.GaitSpeed(_anim, skeleton, "walk_back", -1f);
         skeleton.AddChild(_inertia = new PoseInertia());
         skeleton.AddChild(Upper = new UpperBody { Motor = motor });
@@ -360,7 +364,7 @@ public partial class SoldierAnimator : Node
         if (motor.IsSqueezing)
         {
             _lock = 0f;
-            Play("strafe_right", speed / 1.6f, 0.2f);
+            Play("strafe_right", Pace("strafe_right", speed), 0.2f);
             return;
         }
         if (motor.IsHandstanding)
@@ -488,7 +492,7 @@ public partial class SoldierAnimator : Node
 
         // Facing the view, stepping back and to the side have their own steps; faster than that, the hips turn and the chest stays square
         if (_backward && speed > 0.15f && !motor.IsBalancing) { Play("walk_back", Mathf.Max(Pace("walk_back", speed), 0.4f), 0.2f); return; }
-        if (_strafe != 0f && speed > 0.15f && !motor.IsBalancing) { Play(_strafe < 0f ? "strafe_left" : "strafe_right", Mathf.Max(speed / 1.6f, 0.4f), 0.2f); return; }
+        if (_strafe != 0f && speed > 0.15f && !motor.IsBalancing) { string side = _strafe < 0f ? "strafe_right" : "strafe_left"; Play(side, Mathf.Max(Pace(side, speed), 0.3f), 0.2f); return; }
 
         // Each gait holds on a little past its threshold, so it doesn't flicker at the edge
         bool Above(float limit, params string[] faster) => speed > limit - (System.Array.IndexOf(faster, Current) >= 0 ? 0.15f : 0f);
@@ -552,7 +556,7 @@ public partial class SoldierAnimator : Node
         float now = Player.GlobalRotation.Y, turned = Mathf.Wrap(now - _bodyYaw, -Mathf.Pi, Mathf.Pi);
         _bodyYaw = now;
         _turned = Mathf.Abs(turned) > 1f ? 0f : turned;
-        bool still = speed < 0.5f && Player.IsOnFloor() && _lock <= 0f && (Current == "idle" || Current is "box_stance" or "karate_front_stance" or "karate_back_stance") && !motor.IsCrouching && !motor.IsBalancing && !motor.IsSkidding
+        bool still = speed < 0.15f && Player.IsOnFloor() && _lock <= 0f && (Current == "idle" || Current is "box_stance" or "karate_front_stance" or "karate_back_stance") && !motor.IsCrouching && !motor.IsBalancing && !motor.IsSkidding
             && !motor.IsBracing && !motor.IsDashing && !motor.IsHolding && !motor.IsOnLedge && !motor.IsMantling && !motor.IsVaulting && !motor.IsFlipping
             && !motor.IsLimbClimbing && !motor.IsRolling && !motor.IsSliding && !motor.IsSqueezing && !motor.IsFallen && !motor.IsRagdolling;
         if (!still || Mathf.Abs(turned) > 1f) // moving, or put somewhere else
@@ -663,8 +667,8 @@ public partial class SoldierAnimator : Node
             // Someone held may have swung off to one side: turned to them, with the legs still going the way it walks
             float aside = Wrestled is { Victim: not null } hold ? Player.Classes.Self.Facing.SignedAngleTo(hold.Toward, Vector3.Up) : 0f;
             Vector3 way = (Player.GlobalBasis.Inverse() * velocity).Rotated(Vector3.Up, -aside);
-            _backward = speed > 0.5f && way.Z > 0.1f && Player.IsOnFloor();
-            float turn = speed < 0.5f ? 0f : Mathf.Atan2(way.X, -way.Z);
+            _backward = speed > 0.15f && way.Z > 0.1f && Player.IsOnFloor();
+            float turn = speed < 0.15f ? 0f : Mathf.Atan2(way.X, -way.Z);
             if (_backward) turn = Mathf.Wrap(turn + Mathf.Pi, -Mathf.Pi, Mathf.Pi);
             if (motor.IsDashing || Current.StartsWith("side_step") || Current == "dodge_back") turn = 0f; // steps aside with the eyes on the target
             else if (!_backward && Player.IsOnFloor() && !motor.IsCrouching && speed > 0.15f && speed < (strafed != 0f ? 3f : 2.6f) && Mathf.Abs(turn) > 1f) (_strafe, turn) = (Mathf.Sign(turn), 0f);
@@ -675,7 +679,7 @@ public partial class SoldierAnimator : Node
         }
         bool drifting = !Player.IsOnFloor() && !mantling && !motor.IsFlipping && !motor.IsWallRunning && !motor.IsWallJumping && !motor.IsVaulting && motor.AirFacing != Vector3.Zero;
         if (drifting) velocity = motor.AirFacing; // steering in the air doesn't turn the body
-        else if (!mantling && !motor.IsFlipping && !motor.IsHandstanding && !motor.IsRolling && speed < 0.5f) return;
+        else if (!mantling && !motor.IsFlipping && !motor.IsHandstanding && !motor.IsRolling && speed < 0.15f) return;
         Vector3 local = motor.IsHandstanding ? Player.GlobalBasis.Inverse() * motor.HandstandFacing : motor.IsFlipping ? Player.GlobalBasis.Inverse() * motor.FlipFacing : motor.IsRolling ? Player.GlobalBasis.Inverse() * motor.RollFacing : motor.IsOnLedge ? Player.GlobalBasis.Inverse() * -motor.LedgeNormal : mantling ? Player.GlobalBasis.Inverse() * -motor.MantleNormal : Player.GlobalBasis.Inverse() * velocity;
         float yaw = Mathf.Atan2(local.X, local.Z);
         if (motor.IsHanging && motor.OneHanded) yaw += OpenAngle(motor);

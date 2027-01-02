@@ -34,6 +34,9 @@ public sealed class FightingLayout
         if (Skills.Count > 0) yield return PadLayer.Of("Fighting +RT", "fighting layout, RT held", Skills.Select(s => (s.Key, Text(s.Value))).ToArray());
     }
 
+    // A mix of classes: each button as it is, and the skills that were put on it
+    public static readonly FightingLayout Straight = new() { Plain = new[] { X, Y, B, LB, LT }.ToDictionary(s => s, s => To(s)), Skills = new Dictionary<PadSlot, FightMove>() };
+
     public static FightingLayout Of(string className) => All.GetValueOrDefault(className);
     public static IEnumerable<string> Classes => All.Keys;
 

@@ -100,12 +100,18 @@ public partial class PauseMenu : CanvasLayer
         _resume = Press(left, "Resume", Close);
         _resume.FocusEntered += () => ShowGroup(-1);
         ClassPicker = new OptionButton { TooltipText = "Class" };
-        foreach (var name in DemoPlayer.ClassNames) ClassPicker.AddItem(name == "None" ? "No class" : DemoPlayer.ListName(name));
-        ClassPicker.ItemSelected += i => { Player.UseClass(DemoPlayer.ClassNames[(int)i]); OptionsStore.Save("class"); Refresh(); };
-        OptionsStore.Register("class", () => Player.HomeClass, v => Player.UseClass(v.AsString()));
+        foreach (var name in DemoPlayer.PickNames) ClassPicker.AddItem(name == "None" ? "No class" : DemoPlayer.ListName(name));
+        ClassPicker.ItemSelected += i => { Player.UseClass(DemoPlayer.PickNames[(int)i]); OptionsStore.Save("class"); Refresh(); };
+        OptionsStore.Register("class", () => Player.HomeClass, v => Player.UseClass(DemoPlayer.YardRules && v.AsString() == "None" ? DemoPlayer.FirstClass : v.AsString()));
         ClassPicker.FocusEntered += () => ShowGroup(-1);
-        _sync.Add(() => ClassPicker.Select(Mathf.Max(0, System.Array.IndexOf(DemoPlayer.ClassNames, Player.HomeClass))));
+        _sync.Add(() => ClassPicker.Select(Mathf.Max(0, System.Array.IndexOf(DemoPlayer.PickNames, Player.HomeClass))));
         left.AddChild(ClassPicker);
+        var screen = new ClassSelectScreen { Name = "ClassSelect", Visible = false };
+        var pictures = Press(left, "Compare classes", () => screen.Open(Player.HomeClass));
+        pictures.FocusEntered += () => ShowGroup(-1);
+        void Shut() { screen.Visible = false; pictures.GrabFocus(); }
+        screen.Chosen = kit => { Player.UseClass(kit); OptionsStore.Save("class"); Refresh(); Shut(); };
+        screen.WentBack = Shut;
         left.AddChild(new HSeparator());
         _reference = Press(left, "Moves and buttons", () => { });
         _reference.ToggleMode = true;
@@ -117,6 +123,7 @@ public partial class PauseMenu : CanvasLayer
         var systems = new SystemsScreen();
         systems.LiveChanged = () => { SystemRegistry.Enforce(Player, liveFlip: true); Refresh(); };
         AddChild(systems);
+        AddChild(screen);
         Player.KeepLooks();
         var pack = Press(left, "Pack", () => { Close(); PackScreen.Open(Player); });
         _sync.Add(() => pack.Visible = Player.HasPack);
@@ -302,7 +309,7 @@ public partial class PauseMenu : CanvasLayer
         AddFlying(Group(left, "Flying moves"));
 
         var enemies = Group(left, "Enemies");
-        Toggle(enemies, "Practice enemies", () => Player.Enemies, on => Player.Enemies = on);
+        Toggle(enemies, "Practice enemies", () => Player.Enemies, on => Player.Enemies = on, persist: !DemoPlayer.YardRules);
         string[] dummies = [DemoPlayer.PlainFew, DemoPlayer.EveryWeapon, .. DemoPlayer.DummyNames.Values];
         Choice(enemies, () => "Which", dummies, () => System.Array.IndexOf(dummies, Player.LineUp), i => Player.LineUp = dummies[i]);
         Slide(enemies, () => $"How eager they are: {(Player.DummyDrive <= 0f ? "they never attack" : $"{Player.DummyDrive * 100f:0}%")}", 0, 100, 10, () => Mathf.Round(Player.DummyDrive * 100f), v => Player.DummyDrive = (float)v / 100f);
@@ -406,7 +413,7 @@ public partial class PauseMenu : CanvasLayer
         };
         _station.FocusExited += () => _stationPressed = false;
         Press(practice, "Go to this station", GoToStation);
-        Press(practice, "New random course", () => { Close(); Course.Go(GD.Randi() % 10000); });
+        Press(practice, "New procedural course", () => { Close(); Course.Go(GD.Randi() % 10000); });
         Toggle(practice, "Slow motion button", () => Player.SlowMotion.Allowed, on => Player.SlowMotion.Allowed = on);
         Slide(practice, () => $"Slow motion speed: {Player.SlowMotion.Scale * 100f:0}%", 10, 90, 5, () => Mathf.Round(Player.SlowMotion.Scale * 100f), v => Player.SlowMotion.Scale = (float)v / 100f);
         Toggle(practice, "Health kits only stop bleeding and splint", () => Player.Kits.Delve, on => Player.Kits.Delve = on);
@@ -476,7 +483,7 @@ public partial class PauseMenu : CanvasLayer
         string[] kinds = [DemoPlayer.AnyClass, .. DemoPlayer.FighterNames.Union(EnemyType.All.Select(e => e.Name))];
         void Percent(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
             Slide(group, () => $"{text}: {now() * 100f:0}%", from, to, 5, () => Mathf.Round(now() * 100f), v => set((float)v / 100f));
-        Toggle(group, "Fighting enemies", () => Player.FoesOn, on => Player.FoesOn = on);
+        Toggle(group, "Fighting enemies", () => Player.FoesOn, on => Player.FoesOn = on, persist: !DemoPlayer.YardRules);
         Choice(group, () => "Their class", [.. kinds.Select(ClassDefinition.LabelOf)], () => System.Array.IndexOf(kinds, Player.FoeKind), i => Player.FoeKind = kinds[i]);
         Slide(group, () => $"How many: {Player.FoeCount}", 1, 8, 1, () => Player.FoeCount, v => Player.FoeCount = (int)v);
         Toggle(group, "Chase", () => tuning.Chase, on => tuning.Chase = on);
@@ -514,7 +521,7 @@ public partial class PauseMenu : CanvasLayer
             Slide(group, () => $"{text}: {now() * 100f:0}%", from, to, 5, () => Mathf.Round(now() * 100f), v => set((float)v / 100f));
         void Metres(string text, int from, int to, System.Func<float> now, System.Action<float> set) =>
             Slide(group, () => $"{text}: {now():0.#} m", from, to, 0.5, () => now(), v => set((float)v));
-        Toggle(group, "Allies", () => Player.AlliesOn, on => Player.AlliesOn = on);
+        Toggle(group, "Allies", () => Player.AlliesOn, on => Player.AlliesOn = on, persist: !DemoPlayer.YardRules);
         Choice(group, () => "Allies' class", [.. kinds.Select(ClassDefinition.LabelOf)], () => System.Array.IndexOf(kinds, Player.AllyKind), i => Player.AllyKind = kinds[i]);
         Slide(group, () => $"Number of allies: {Player.AllyCount}", 1, 6, 1, () => Player.AllyCount, v => Player.AllyCount = (int)v);
         Choice(group, () => "They go for", ["Whoever you fight", "Whoever is nearest to you", "Whoever is nearest to them"], () => (int)tuning.Target, i => tuning.Target = (AllyTarget)i);
@@ -893,12 +900,35 @@ public partial class PauseMenu : CanvasLayer
             if (InPage) { _groups[_group].Entry.GrabFocus(); GetViewport().SetInputAsHandled(); return; }
         }
         if (!back && !e.IsActionPressed("pause")) return;
+        // On the pad it is the camera's too when it is held, so the menu waits for it to be let go
+        if (!Visible && HoldsForView && e is InputEventJoypadButton) { _startHeld = 0f; GetViewport().SetInputAsHandled(); return; }
         if (Visible) Close(); else Open();
         GetViewport().SetInputAsHandled();
     }
 
+    // The pad's menu button: a tap opens the menu, held it is the next view, and kept down longer the other shoulder
+    public const float HoldForView = 0.35f, HoldForShoulder = 0.9f;
+    public static bool HoldsForView { get; set; } = true;
+    private float _startHeld = -1f;
+    private void ReadStart(float dt)
+    {
+        if (_startHeld < 0f) return;
+        if (Visible || GetTree().Paused) { _startHeld = -1f; return; }
+        if (Input.IsActionPressed("pause"))
+        {
+            if ((_startHeld += dt) < HoldForShoulder) return;
+            _startHeld = -1f;
+            Player.SwapShoulder();
+            return;
+        }
+        bool tap = _startHeld < HoldForView;
+        _startHeld = -1f;
+        if (tap) Open(); else Player.NextView();
+    }
+
     public override void _Process(double delta)
     {
+        ReadStart((float)(delta / Mathf.Max(Engine.TimeScale, 0.01)));
         if (Visible) ReadRender((float)delta);
         if (!Visible || _group >= 0) return;
         float scroll = Input.GetAxis("look_up", "look_down") * 900f * (float)delta;
@@ -996,7 +1026,7 @@ public partial class PauseMenu : CanvasLayer
 
         var text = new StringBuilder("[table=3]");
         string group = "";
-        foreach (var move in MoveList.All.Append(SlowMove).Where(m => MoveList.Included(m, motor)).Concat(Player.Classes.Kit == null ? ParkourWeapons.ParkourWeapons.Moves : []))
+        foreach (var move in MoveList.All.Append(SlowMove).Where(m => MoveList.Included(m, motor)).Concat(Player.Classes.Kit == null || Player.Classes.HasBelt ? ParkourWeapons.ParkourWeapons.Moves : []))
         {
             if (move.Group != group)
             {

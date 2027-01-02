@@ -7,7 +7,8 @@ using ParkourMovement;
 namespace ParkourClasses;
 
 // What every combat class of the player has in common. LT held steers the weapon, the fists or the feet with the right stick, and RT strikes from there,
-// harder when it is kept down. No button strikes by itself. RB is the feet: a step or a roll toward the left stick, and with that at rest a jump.
+// harder when it is kept down. A boxer who is locked on punches without LT too (QuickHands). No button strikes by itself. RB is the feet: a step or a roll toward the left stick, and with that at rest a duck,
+// or kept down a jump. LB is the skills (ClassController.Skills.cs).
 // Guns, bows, spells, grabs and throws keep the class's own buttons. Whoever has a Pad keeps all of theirs.
 public partial class ClassController
 {
@@ -15,12 +16,19 @@ public partial class ClassController
     public static bool SharedControls { get; set; } = !OS.GetCmdlineArgs().Any(a => a.Contains("res://tests/"));
     public bool Shares => SharedControls && Pad == null && Kit is { NonCombat: false };
 
-    public const float StillBelow = 0.15f;                          // of the left stick: RB jumps rather than steps
-    public const float TapFor = 0.2f, FullAfter = 0.7f;             // seconds RB is down: up to the first it is a plain jump, by the second the highest
+    public const float StillBelow = 0.15f;                          // of the left stick: RB ducks or jumps rather than steps
+    public const float TapFor = 0.2f, FullAfter = 0.7f;             // seconds RB is down: up to the first it is a duck, from there a jump, by the second the highest
     public const float PowerJumpMost = 1.25f;                        // times a plain jump's speed
     private const float StrikeMemory = 0.25f;
 
-    private bool FistsReady => Shares && KitHasButtons && !Sword.Drawn && !Kit.HandsFull && !Kit.OwnTrigger && !Self.Crawling;
+    private bool FistsReady => Shares && KitHasButtons && !Sword.Drawn && !Kit.HandsFull && !AimsOwn && !Self.Crawling;
+
+    // A boxer locked on with R3 doesn't need the guard up first: the right stick aims and RT punches, quicker than out of the guard. Nothing is blocked
+    // meanwhile, no punch grows into a strong one, and whoever hits them in the middle of one hits harder
+    public const float QuickWindUp = 0.75f, QuickOpen = 1.3f;       // times a punch's wind-up, and times the damage taken during it
+    public bool QuickHands => Kit is BoxerKit && FistsReady && Fighting && !SteerHeld && !_steerLock && FacesTarget && !Throwing && !ChoosingItem && _skillHeld < 0f && !HandTaken && Self.HeldBy == null;
+    private bool _quick;                                            // the punch under way is one of those
+
     private SteeredWeapon Bare => _kicksLow && Kit.KicksLow ? TaekwondoKit.Legs : Kit.SteersBody ?? GlovePath.Kind;
     private bool _kicksLow;                                         // the stick is in the lower half, where a class with both has its kicks
     private static bool IsLow(Vector2 spot) => spot.Y < -0.3f && spot.Length() > 0.35f;
@@ -35,7 +43,12 @@ public partial class ClassController
     private void TickShared(float dt, Vector3 wishDir)
     {
         TickItems(dt);
-        if (!Shares || !InCombat) { (_hopHeld, _strikeWaits, _lent) = (-1f, 0f, false); return; }
+        if (!Shares || !InCombat)
+        {
+            (_strikeWaits, _lent, _steerLock) = (0f, false, false);      // or the next lock would be let go of as if LT had made it
+            if (LooseFeet) TickFeet(dt, wishDir); else _hopHeld = -1f;
+            return;
+        }
         LendSword();
         LockToSteer();
         TickFeet(dt, wishDir);
@@ -66,7 +79,7 @@ public partial class ClassController
     private void LendSword()
     {
         if (_lent && SwordOut && !SteerHeld && !Sword.IsBusy && !Off.IsBusy && Kit.Prop != KitProp.None) SwordOut = _lent = Sword.Drawn = false;
-        if (SwordOut || Carried.Count == 0 || SwordGone > 0f || !FistsReady || Kit.SteersBody != null || !SteerHeld || !Able || Self.Limp(BodyZone.RightArm) || Disarmed > 0f) return;
+        if (SwordOut || Carried.Count == 0 || SwordGone > 0f || !FistsReady || Kit.SteersBody != null || !SteerHeld || !Able || Self.Limp(BodyZone.RightArm) || _disarmed > 0f) return;
         if (Kit.SteersWith is { } own && Carried.Find(i => SteeredWeapon.Of(i).Id == own) is { } fits) Sword.Item = fits;
         else if (!Carried.Contains(Sword.Item)) Sword.Item = Carried[0];
         Striker.Cancel();
@@ -76,9 +89,11 @@ public partial class ClassController
 
     // --- RB
 
-    public bool FeetTake => Shares && KitHasButtons && !Kit.TakesOver(PadSlot.RB);
+    public bool FeetTake => LooseFeet || (Shares && KitHasButtons && !Kit.TakesOver(PadSlot.RB));
+    // Weapons away it ducks and charges a jump all the same, for those to whom the pad's button is no flip. On the keyboard that key crouches
+    private bool LooseFeet => OnlyTrained && !Trained && !InCombat && Shares && !OnKeys && !Kit.NonCombat && Upright;
     public float HopCharge => _hopHeld <= TapFor ? 0f : Mathf.Clamp((_hopHeld - TapFor) / (FullAfter - TapFor), 0f, 1f);
-    public const string HopText = "Jump. Hold: power jump";
+    public const string HopText = "Duck. Hold: charge a jump";
 
     private void TickFeet(float dt, Vector3 wishDir)
     {
@@ -87,13 +102,15 @@ public partial class ClassController
         bool still = StickPush < StillBelow || wishDir.LengthSquared() < 0.01f;
         if (Input.IsActionJustPressed(button) && !Muted(PadSlot.RB))
         {
-            if (!still) { _hopHeld = -1f; Kit.StepAside(wishDir); return; }
+            if (!still) { _hopHeld = -1f; if (InCombat) Kit.StepAside(wishDir); return; }
             _hopHeld = 0f;
         }
         if (_hopHeld < 0f) return;
         if (Input.IsActionPressed(button)) { _hopHeld += dt; StayInCombat(); return; }
-        _hopPower = HopCharge;
+        bool tap = _hopHeld < TapFor;
+        _hopPower = tap ? -1f : HopCharge;
         _hopHeld = -1f;
+        if (tap) { if (CanDodge && Avoiding == Avoid.None) Kit.TryDuck(); return; }
         if (Self.Wounds.LegsHurt == 2 || LimbsBusy || Sword.IsBusy || Off.IsBusy) _hopPower = -1f;
     }
 
@@ -101,7 +118,7 @@ public partial class ClassController
     public bool TakeHop(out float speed)
     {
         speed = Mathf.Lerp(1f, PowerJumpMost, Mathf.Max(_hopPower, 0f));
-        bool now = _hopPower >= 0f && InCombat && Self.Body.IsOnFloor();
+        bool now = _hopPower >= 0f && (InCombat || LooseFeet) && Self.Body.IsOnFloor();
         _hopPower = -1f;
         return now;
     }
@@ -129,21 +146,20 @@ public partial class ClassController
     // How far the one under way is toward being a strong one, 0 to 1
     public float LimbPower => LimbsBusy && (Limb.IsBusy ? Limb : OffLimb) is var limb ? limb.Work.Strong ? 1f : limb.Waiting : 0f;
     public Vector2 LimbSpot { get; private set; }                   // where the stick has them
-    public bool SteersFists => BladeHeld && !Sword.Drawn && Bare.Path is GlovePath;
+    public bool SteersFists => (BladeHeld || QuickHands) && !Sword.Drawn && Bare.Path is GlovePath;
     public bool SteersFeet => BladeHeld && !Sword.Drawn && Bare.Path is KickPath;
 
-    private SteeredWeapon SharedLimb => FistsReady && (SteerHeld || LimbsBusy || _strikeWaits > 0f) ? Bare : null;
+    private SteeredWeapon SharedLimb => FistsReady && (SteerHeld || QuickHands || LimbsBusy || _strikeWaits > 0f) ? Bare : null;
 
     private void SteerLimbs(float dt)
     {
-        bool held = SteerHeld, fists = Limb.Kind.Path is GlovePath;
+        bool held = SteerHeld, quick = QuickHands, fists = Limb.Kind.Path is GlovePath;
         Limb.Pressing = OffLimb.Pressing = held && StrikeDown;
-        if (held)
+        if (held || quick)
         {
-            StayInCombat();
-            Self.Guarding = false;
+            if (held) { StayInCombat(); Self.Guarding = false; }
             Vector2 stick = Throwing ? Vector2.Zero : LookStick * new Vector2(1f, -1f);
-            if (stick.Length() > 0.15f) _byMouse = false;
+            if (stick.Length() > 0.15f || quick) _byMouse = false;
             LimbSpot = _byMouse ? _mouseSpot : stick.Length() > 0.15f ? stick.LimitLength(1f) : Vector2.Zero;
             if (Kit.KicksLow && !LimbsBusy && IsLow(LimbSpot) != _kicksLow)
             {
@@ -159,7 +175,7 @@ public partial class ClassController
             // Both hands in the way of that side and height: the one on that side goes out to it, the other comes part of the way
             Vector2 s = LimbSpot;
             (Limb.Steer, OffLimb.Steer) = (new(s.X > 0f ? s.X : s.X * 0.4f, s.Y), new(s.X < 0f ? -s.X : -s.X * 0.4f, s.Y));
-            Limb.Steering = OffLimb.Steering = true;
+            Limb.Steering = OffLimb.Steering = held || s != Vector2.Zero;      // at rest the hands are where the stance has them
         }
         else foreach (bool left in new[] { false, true })
         {
@@ -168,12 +184,14 @@ public partial class ClassController
             leg.Steer = this_ ? LegSpot : Vector2.Zero;
             leg.Steering = this_ || leg.Spot.Length() > 0.1f;       // still on its way down
         }
-        Limb.Parries = OffLimb.Parries = held;
+        Limb.Parries = OffLimb.Parries = Limb.Blocks = OffLimb.Blocks = held;
+        if (!LimbsBusy) _quick = false;
+        Self.Opened = _quick ? QuickOpen : 1f;
         // Nobody stands on one leg for long
         _onOneLeg = !fists && LimbSpot.Length() > 0.3f ? _onOneLeg + dt : 0f;
         if (_onOneLeg > TaekwondoKit.FreeOnOneLeg && !LimbsBusy) Self.Unbalance(TaekwondoKit.OneLegCosts * dt, 0f);
 
-        _strikeWaits = held && StrikePressed ? StrikeMemory : _strikeWaits - dt;
+        _strikeWaits = (held || quick) && StrikePressed ? StrikeMemory : _strikeWaits - dt;
         if (_strikeWaits <= 0f || !Limb.Able) return;
         bool aimed = Mathf.Abs(LimbSpot.X) > 0.15f, hand = aimed ? LimbSpot.X < 0f : fists ? _leftNext : _leftLimb;
         if (!LimbOn(hand).CanCut || LimbOn(!hand).State is SwordState.WindUp or SwordState.Swing) return;
@@ -191,6 +209,7 @@ public partial class ClassController
         var strike = BoxingFullSpectrum.StrikeFor(kind, left, new(kind == PunchKind.Hook && spot.Y < -0.35f, false, false, 0f, false));
         if (!Self.Spend(BoxingFullSpectrum.Table(kind).Stamina * 0.5f, true)) return;
         _limbReach = LimbReach;
+        _quick = QuickHands;
         ThrowGlove(strike, kind);
     }
 
@@ -232,14 +251,14 @@ public partial class ClassController
     // Where the player has what the class keeps on this button of its own
     public static string SharedButton(string name, PadSlot home, bool pad)
     {
-        if (SharedControls) foreach (var (slot, move) in FirstBar(name)) if (move.Home == home && move.Pick < 0) return PadLayout.Name(slot, pad);
+        if (SharedControls && SkillsOf(name).Exists(m => m.Home == home && m.Pick < 0)) return $"{PadLayout.Name(PadSlot.LB, pad)} held, from the wheel";
         return PadLayout.Name(home, pad);
     }
     public static bool AlwaysStrikes(string name, PadSlot home) => Strikes.TryGetValue(name, out var own) && Array.IndexOf(own, home) >= 0;
     public bool Shut(ClassKit kit, PadSlot home) => kit is MixKit mix ? mix.OwnerOf(home) is { } owner && Shut(owner.Kit, owner.Home) : Shares && !Kit.HandsFull && ((home == PadSlot.LT && !Fighting && !kit.OwnTrigger) || AlwaysStrikes(kit.Definition.Name, home) || kit.Strikes(home));
 
     // For the pages of the gamepad sheet: what every class has, and what this one keeps besides
-    public const string FeetText = "With the left stick: sidestep, held: dodge roll. Standing still: jump, held: power jump";
+    public const string FeetText = "With the left stick: sidestep, held: dodge roll. Standing still: duck, held: charge a jump";
     internal static PadLayer[] Sheet(ClassKit kit)
     {
         string name = kit.Definition.Name, what = kit.SteersBody?.Path switch { KickPath => "kicks", GlovePath => "fists", _ => "weapon" };
@@ -253,10 +272,10 @@ public partial class ClassController
         string strike = what switch { "kicks" => "Kick from there. In the middle: front kick", "fists" => "Punch from there. In the middle: jab, then cross", _ => "Swing from there. In the middle: thrust" } + ". Held: slower and harder";
         var layout = FightingLayout.Of(name);
         var own = kit.Sheet.Length > 0 ? kit.Sheet[0] : null;
-        var bar = FirstBar(name);
-        string Plain(PadSlot slot) => slot == PadSlot.A ? "Duck. At a sprint: slide" : layout == null ? AlwaysStrikes(name, slot) ? "" : own?.TextOf(slot) ?? ""
+        var skills = SkillsOf(name);
+        string Plain(PadSlot slot) => slot == PadSlot.A ? "At a sprint: slide" : layout == null ? AlwaysStrikes(name, slot) ? "" : own?.TextOf(slot) ?? ""
             : slot == PadSlot.RT ? layout.Shoots ? own?.TextOf(slot) ?? "" : ""
-            : bar.GetValueOrDefault(slot) is { } move ? move.Text ?? (move.Pick >= 0 ? kit.QuickText(move.Pick) : null) ?? own?.TextOf(move.Home.Value) ?? ""
+            : slot == PadSlot.LB ? skills.Count == 0 ? "" : "Hold: skills wheel. Tap: the last one again. " + string.Join(", ", skills.Select(m => m.Text ?? (m.Pick >= 0 ? kit.QuickText(m.Pick) : null) ?? own?.TextOf(m.Home.Value) ?? "").Where(t => t != ""))
             : slot == PadSlot.LT && kit.OwnTrigger && layout.Plain.GetValueOrDefault(slot) is { } trigger ? trigger.Text ?? own?.TextOf(trigger.Home.Value) ?? "" : "";
         string steer = PadLayout.Name(PadSlot.LT, true), rt = PadLayout.Name(PadSlot.RT, true);
         var lines = new[] { PadSlot.X, PadSlot.Y, PadSlot.B, PadSlot.A, PadSlot.LB, PadSlot.RT }.Select(s => (s, Plain(s))).Where(l => l.Item2 != "").ToList();

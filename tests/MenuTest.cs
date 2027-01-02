@@ -38,6 +38,21 @@ public partial class MenuTest : Node
 
     private static void Clear() { foreach (var ending in new[] { WeaponBench.Ending, WeaponBench.BowEnding }) foreach (var f in WeaponBench.Newest(CraftedWeapons.Folder, 99, ending)) DirAccess.RemoveAbsolute(f); }
 
+    // Works In Progress, Tutorials, Weapons, and the first class's lesson, all on the pad
+    private async Task Lesson()
+    {
+        async Task Down(string to) { for (int i = 0; i < 12 && Now<StartMenu>().GetViewport().GuiGetFocusOwner()?.Name != to; i++) await Pad(JoyButton.DpadDown); await Pad(JoyButton.A); await Wait(2); }
+        await Down("WorksInProgress"); await Down("Tutorials");
+        Check("The lessons have a page", Now<StartMenu>().Page == StartMenu.LessonsPage, Now<StartMenu>().Page);
+        await Down("Tutorials-Weapons"); await Down("tutorial-Fighter");
+        await Until(() => GetTree().CurrentScene?.GetNodeOrNull<Tutorial>("Tutorial") != null);
+        await Wait(20);
+        Check("A class's lesson opens with the pad", GetTree().CurrentScene?.GetNodeOrNull<Tutorial>("Tutorial") is { Teaches: "Fighter", Step: 0 });
+        StartMenu.Back(GetTree());
+        await Until(() => Now<StartMenu>() != null);
+        await Wait(3);
+    }
+
     private async Task Play()
     {
         var tree = GetTree();
@@ -62,19 +77,18 @@ public partial class MenuTest : Node
         Check("The version is the newest merged pull request", BuildHistory.LatestPr > 0 && BuildHistory.Changes.Contains("#" + BuildHistory.LatestPr)
             && Now<StartMenu>().GetNode<Label>("VersionLabel").Text.EndsWith("PR #" + BuildHistory.LatestPr), $"{BuildHistory.LatestPr}");
 
+        string[] bare = [.. Now<StartMenu>().FindChildren("*", "Button", true, false).Select(b => (string)b.Name).Where(n => (StartMenu.Modules.Any(m => m.Id == n) || StartMenu.Lessons.Any(l => l.Id == n) || n is "Campaign" or "Chapter1" or "WorksInProgress" || n.StartsWith("Tutorials")) && StartMenu.PictureOf(n) == null)];
+        Check("Every place has its picture", bare.Length == 0, string.Join(", ", bare));
+        await Lesson();
+
         foreach (var module in StartMenu.Modules)
         {
             var menu = Now<StartMenu>();
             await Wait(3);
-            bool campaign = module.Id.StartsWith("chapter1"), hall = StartMenu.PageFor(module) == "Training hall";
+            bool campaign = module.Id.StartsWith("chapter1");
             if (!campaign) await Pad(JoyButton.DpadDown);
             await Pad(JoyButton.A);
             if (campaign) await Pad(JoyButton.A);
-            if (hall)
-            {
-                for (int i = 0; i < 20 && Lit() != "TrainingHall"; i++) await Pad(JoyButton.DpadDown);
-                await Pad(JoyButton.A);
-            }
             var page = menu.FindChild(menu.Page.Replace(" ", "") + "Page", true, false).GetChildren().Select(c => (string)c.Name).ToList();
             int n = page.IndexOf(module.Id);
             for (int i = 0; i < n; i++) await Pad(JoyButton.DpadDown);
@@ -88,40 +102,43 @@ public partial class MenuTest : Node
                 for (int i = 0; i < n; i++) await Pad(JoyButton.DpadDown);
                 await Pad(JoyButton.A);
             }
-            if (module.Id == "arena")
-            {
-                // The class screen comes first; A again selects the highlighted archetype.
-                var select = menu.GetNode<ClassSelectScreen>("ClassSelect");
-                Check($"{module.Title}: class screen first", await Until(() => select.Visible));
-                await Pad(JoyButton.A);
-            }
             Check($"{module.Title}: opens", await Until(() => tree.CurrentScene?.SceneFilePath == module.Scene), tree.CurrentScene?.SceneFilePath);
             await Wait(40);
             if (module.Scene == StartMenu.Bench) { await Pad(JoyButton.Start); }
-            else if (module.Id == "skilltree") { await Pad(JoyButton.B); }
             else
             {
                 var player = tree.CurrentScene.GetNode<DemoPlayer>("Player");
                 var stations = tree.CurrentScene.GetNode<TestStations>("Stations");
                 string title = TestStations.All[stations.Current].Title;
-                bool there = module.Id == "random" ? player.Task.StartsWith("Random course")
+                bool there = module.Id == "random" ? player.Task.StartsWith("Procedural Generation Course")
                     : module.Id == "open-world" ? OpenWorld.Now != null && player.GlobalPosition.DistanceTo(OpenWorld.Site + OpenWorld.Start) < 2f
                     : module.Id == "sunken-temple" ? SunkenTemple.Now != null && player.GlobalPosition.DistanceTo(SunkenTemple.Site + SunkenTemple.Start) < 2f
-                    : module.Id == "speakers" ? SpeakersRing.Now != null && player.GlobalPosition.DistanceTo(SpeakersRing.Site + SpeakersRing.Start) < 2f
                     : module.Id.StartsWith("chapter1") ? tree.CurrentScene.GetNodeOrNull<Chapter1>("Chapter1") != null
                     : player.GlobalPosition.DistanceTo(TestStations.All[stations.Current].Position) < 2f;
                 Check($"{module.Title}: stands there", there, $"{title}, {player.GlobalPosition}");
                 if (campaign && n > 0) Check($"{module.Title}: with the weapon picked", player.Classes.Kit?.Definition.Name == DelveIntro.Wares[n].Class && !player.Bare, player.Classes.Kit?.Definition.Name);
                 if (campaign && n == 0) Check("Part 1 starts with empty hands", player.Bare && player.Classes.Kit == null);
-                if (module.Id == "climbing") Check("Limb climbing is on", player.Motor.LimbClimbing);
-                if (module.Id == "arena") Check("With the class picked", player.Classes.Kit?.Definition.Name == StartMenu.ArenaClass);
-                if (module.Id == "buildings") Check("At a building", title.StartsWith("Building yard"), title);
+                if (module.Id == StartMenu.Training) Check("As the Default Fighter", player.Classes.Kit?.Definition.Name == "Fighter", player.Classes.Kit?.Definition.Name);
                 var pause = tree.CurrentScene.GetNode<PauseMenu>("PauseMenu");
                 await Pad(JoyButton.Start);
                 Check($"{module.Title}: pauses", pause.Visible && tree.Paused);
                 pause.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text == "Main menu").EmitSignal(BaseButton.SignalName.Pressed);
             }
             Check($"{module.Title}: back to the menu", await Until(() => Now<StartMenu>() != null) && !tree.Paused && Engine.TimeScale == 1.0);
+        }
+
+        // What had entries of its own before: the same words after --module= still lead there
+        foreach (var door in StartMenu.Doors)
+        {
+            StartMenu.Go(tree, door.Id);
+            await Until(() => tree.CurrentScene?.SceneFilePath == StartMenu.Map && tree.CurrentScene.GetNodeOrNull("CraftedWeapons") != null);
+            await Wait(20);
+            var stations = tree.CurrentScene.GetNode<TestStations>("Stations");
+            var at = TestStations.All[stations.Current];
+            Check($"{door.Title}: still a door to it", (stations.Current > 0 || door.Id == "parkour") && tree.CurrentScene.GetNode<DemoPlayer>("Player").GlobalPosition.DistanceTo(at.Position) < 2f, at.Title);
+            tree.Paused = false;
+            StartMenu.Back(tree);
+            await Until(() => Now<StartMenu>() != null);
         }
 
         // Make a knife with the gamepad's cursor on the bench

@@ -13,6 +13,9 @@ public partial class TestStations : Node3D
 
     public readonly record struct Station(string Title, string Hint, int Rating, Vector3 Position, float Yaw);
 
+    public const string ClimbsTitle = "Landmark climbs", RingTitle = "Speakers' ring";
+    private static readonly Vector3 LimbWall = new(18.5f, 0.1f, -10f);
+
     public static readonly Station[] All =
     [
         new("Walk, run, sprint", "Tilt the stick or hold Alt / Shift", 8, new(0f, 0.1f, 0f), 0f),
@@ -57,8 +60,9 @@ public partial class TestStations : Node3D
         new("Ragdoll: move a limb, grab", "Hold {ragdoll} to go limp, then hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg}: the limb reaches where you look, and a hand holds on to what it touches", 10, new(-7.8f, 0.1f, 30.5f), -Mathf.Pi / 2f),
         new("Prone, face up", "Hold {slide} to lie down, then {dash} rolls onto the back. Aim, shoot or throw from there", 10, new(12f, 0.1f, 36f), -Mathf.Pi / 2f),
         new("Hand on the wall", "Walk along close to the wall", 8, new(31.4f, 0.1f, 17f), 0f),
-        new("Push an enemy", "No class or weapons needed: run into one. It costs stamina, and a hit you take just after hurts half as much again", 9, new(-6f, 0.1f, 36.5f), 0f),
-        new("Limb climbing", "Turn it on in the pause menu, then {jump} at the wall. Push to climb; hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} and steer to place one limb. Green holds are good, red ones poor, bare wall holds nothing. Easy on the left, hard on the right", 10, new(18.5f, 0.1f, -10f), 0f),
+        new("Push an enemy", "As Parkour or Gymnast, with the practice enemies called: run into one. It costs stamina, and a hit you take just after hurts half as much again", 9, new(-6f, 0.1f, 36.5f), 0f),
+        new("Limb climbing", "{jump} at the wall. Push to climb; hold {limb_left_hand}, {limb_right_hand}, {limb_left_leg} or {limb_right_leg} and steer to place one limb. Green holds are good, red ones poor, bare wall holds nothing. Easy on the left, hard on the right", 10, LimbWall, 0f),
+        new(ClimbsTitle, "Nine climbs, from an old tree to Stephansdom, with checkpoints and medal times. The pause menu has the same list, under Timed trials", 8, LimbWall, 0f),
         new("Automatic vault", "Turn on auto vault in the pause menu, then just run at the walls (agility 12 and up)", 12, new(-32f, 0.1f, 26f), -Mathf.Pi / 2f),
         new("Pistol", "Draw with {pistol}. Shoot the targets, then try it while sliding, jumping and flipping past", 14, new(12f, 0.1f, 36f), -Mathf.Pi / 2f),
         new("Knife", "Draw with {knife}. Slash the target, or aim and attack to throw", 14, new(19f, 0.1f, 36f), -Mathf.Pi / 2f),
@@ -80,18 +84,20 @@ public partial class TestStations : Node3D
         new("Beyond your ability", "Agility 4: try a flip, a dash, a slide. You can attempt anything, and mostly crash", 4, new(8f, 0.1f, 28f), -Mathf.Pi / 2f),
         new("Clumsy running", "Rating 1: run or sprint and try to stay up", 1, new(-30f, 0.1f, 30f), -Mathf.Pi / 2f),
         new("Clumsy landing", "Rating 1: step off the edge", 1, new(-16f, 4.1f, -14f), Mathf.Pi / 2f),
-        new("Class arena", "Pick a class in the pause menu, then lock on with {shared_lock}. One of them walks about, one has a knife the Grappler can take", 8, DemoPlayer.Arena, 0f),
-        new("Sword yard", "With any class, {shared_sword} draws the sword. Hold {sword_steer} and the right stick or the mouse steers the blade, {sword_strike} swings from there, harder if you keep it down. The post attacks from every side, the lamp shows which", 8, DemoPlayer.SwordYard, 0f),
-        new("Enemies that fight", "They chase, attack, block and dodge with classes of their own. Pick a class yourself, then lock on with {shared_lock}. The pause menu has their switches", 8, DemoPlayer.FoeArena, 0f),
+        new("Class arena", "Press the red button to call them, then lock on with {shared_lock}. The pause menu has the classes. One of them walks about, one has a knife the Grappler can take", 8, DemoPlayer.Arena, 0f),
+        new("Weapon racks", "Walk up to a weapon and take it with {interact}. Steered weapons on the long rack, what one class alone fights with on the other, armor and orbs beside them", 8, new(-9.8f, 0.1f, 4.5f), Mathf.Pi / 2f),
+        new("Sword yard", "Take a sword from the racks: with any class {shared_sword} draws it. Hold {sword_steer} and the right stick or the mouse steers the blade, {sword_strike} swings from there, harder if you keep it down. The post attacks from every side, the lamp shows which", 8, DemoPlayer.SwordYard, 0f),
+        new("Enemies that fight", "They chase, attack, block and dodge with classes of their own. Press the red button to call them, then lock on with {shared_lock}. The pause menu has their switches", 8, DemoPlayer.FoeArena, 0f),
         new("Dojo: summon enemy / ally", "Stand at a button and press {interact}: one fighter of your current class, 8 per side, 10 minutes each. Lever sets summoned enemies passive", 8, Dojo.Center + new Vector3(0f, 0f, 13.5f), 0f),
         new("Stick speed test", "Press {interact} at the stand: how fast your thumb plays the Bard's wheel, and how late your TV and pad are", 8, StickStand + new Vector3(0f, 0.1f, 1.7f), 0f),
         new("Music stand", "Press {interact} at the stand: get the Bard's songs ready, four for fights and two rituals. More are on sheet music around the hall", 8, SongStand + new Vector3(-1.2f, 0.1f, 1.7f), 0f),
-        new("Allies beside you", "Two allies follow you and fight whoever you lock on to with {shared_lock}. They have a green ring and arrow. The pause menu has their switches", 8, DemoPlayer.AllyArena, 0f),
+        new("Allies beside you", "Press the button for allies: two follow you and fight whoever you lock on to with {shared_lock}. They have a green ring and arrow. The pause menu has their switches", 8, DemoPlayer.AllyArena, 0f),
         new("Props", "With nothing in hand, {interact} picks up what glows. A light one: {attack} swings it, hold {aim} and {attack} to throw it, tap {aim} to put it down. A crate or barrel is only thrown. All of it breaks", 10, DemoPlayer.PropYard + new Vector3(0f, 0.1f, 1.5f), 0f),
         new(TavernCampaign.Title, "Walk through the tavern, beat the waves in the back room, then the boss", 8, TavernCampaign.Start, Mathf.Pi),
         .. BuildingYard.Stations(),
         .. TestYard.Stations(),
         StatusYard.Station,
+        new(RingTitle, "Seven peoples, seven languages. Talk to anyone; the post in the middle sets how many of their words you know", 8, SpeakersRing.Site + SpeakersRing.Start, 0f),
         .. BasketballCourt.Stations(),
         .. RopeCourse.Stations(),
         .. WipBay.Stations(),       // last: these put a class on, which then has the say over agility
@@ -159,14 +165,27 @@ public partial class TestStations : Node3D
         AddChild(root);
     }
 
-    private bool _lent;
+    // The courses: to run them takes the Parkour class, and some need something in hand. The first station is only walking
+    private static readonly int Courses = System.Array.FindIndex(All, s => s.Title == "Class arena");
+    public static bool IsCourse(int index) => (index > 0 && index < Courses) || All[index].Title.StartsWith("Building yard") || RopeCourse.Has(All[index].Position);
+    public static string Needs(int index) => All[index].Title switch
+    {
+        "Pistol" or "Prone, face up" or "Moving targets" or "Shooting from a ledge" => "pistol",
+        "Knife" or "Knife climb" => "throwing_knives",
+        _ => null,
+    };
+
+    private bool _lent, _limbs;
 
     public void Go(int index)
     {
+        bool ring = All[index].Title == RingTitle;
+        if (ring && !(SystemRegistry.IsOn("languages") && SystemRegistry.IsOn("dialogue"))) { Player.Flash("The speakers' ring needs the languages and dialogue systems"); return; }
+        if (ring && SpeakersRing.Now == null) SpeakersRing.Open(Player);
         Current = index;
         Player.Task = $"{All[index].Title}: {All[index].Hint}";
-        if (All[index].Position == DemoPlayer.FoeArena) Player.FoesOn = true;
-        if (All[index].Position == DemoPlayer.AllyArena) Player.FoesOn = Player.AlliesOn = true;
+        if (All[index].Position == DemoPlayer.FoeArena && !DemoPlayer.YardRules) Player.FoesOn = true;
+        if (All[index].Position == DemoPlayer.AllyArena && !DemoPlayer.YardRules) Player.FoesOn = Player.AlliesOn = true;
         if (All[index].Position == TavernCampaign.Start) TavernCampaign.Open(Player);
         // The rope course lends its gear, and takes it back on the way to another station
         if (RopeCourse.Has(All[index].Position)) (_lent, Player.WearsLine, Player.WearsGloves) = (_lent || !Player.WearsLine || !Player.WearsGloves, true, true);
@@ -175,6 +194,15 @@ public partial class TestStations : Node3D
         // perceptible on first arrival instead of a sign about a menu.
         if (All[index].Position == WipBay.SwordStation) Player.UseClass("Sword-rider");
         if (All[index].Position == WipBay.TricksterStation) Player.UseClass("Literal Trickster");
+        if (DemoPlayer.YardRules)
+        {
+            Player.RunAs(IsCourse(index) ? All[index].Rating : null);
+            if (Needs(index) is { } tool && Player.Pack?.Find(tool) == null) Player.Shoulder(PackKind.Named(tool));
+            bool limbs = All[index].Title == "Limb climbing";
+            if (limbs || _limbs) Player.Motor.LimbClimbing = limbs;
+            _limbs = limbs;
+        }
         Player.GoTo(All[index].Position, All[index].Yaw, All[index].Rating);
+        if (All[index].Title == ClimbsTitle) ClimbPicker.Open(Player);
     }
 }

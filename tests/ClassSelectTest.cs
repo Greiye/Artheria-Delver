@@ -37,7 +37,7 @@ public partial class ClassSelectTest : Node
         Check("And a row for the other twenty of the skill tree's combat classes, each with what it steers and its skills", ClassSelectScreen.Others.Length == 20
             && ClassSelectScreen.Others.All(o => ClassSelectScreen.Made(o) is { } made && made.Kit == o && made.Starting.Text.Contains("LT steers") && made.Loadout.Length <= 4),
             string.Join(", ", ClassSelectScreen.Others.Select(o => $"{o} {ClassSelectScreen.Made(o).Loadout.Length}")));
-        Check("Spec content", a[0].Starting.Name == "Dodge Roll" && a[0].Loadout.Select(x => x.Name).SequenceEqual(["Guard", "War Cry", "Skills"])
+        Check("Spec content", a[0].Starting.Name == "Dodge Roll" && a[0].Loadout.Select(x => x.Name).SequenceEqual(["Guard", "Focus", "Skills"])
             && a[1].Loadout.Select(x => x.Name).SequenceEqual(["Snap Shot", "Read the Ground", "Piton & Line Arrows"])
             && a[2].Starting.Name == "Sidestep" && a[2].Loadout.Select(x => x.Name).SequenceEqual(["Flow", "Takedown", "Wall Knives"])
             && a[3].Starting.Name == "Blink" && a[3].Loadout.Select(x => x.Name).SequenceEqual(["Spell Ring", "Set Alight", "Quick Bolt"]));
@@ -47,19 +47,18 @@ public partial class ClassSelectTest : Node
         var tree = GetTree();
         await Wait(2);
         tree.CurrentScene = null;   // outlive the scenes this opens
-        tree.ChangeSceneToFile(StartMenu.Scene);
-        await Until(() => tree.CurrentScene is StartMenu);
-        var menu = (StartMenu)tree.CurrentScene;
-        await Wait(3);
+        tree.ChangeSceneToFile(StartMenu.Map);
+        await Until(() => tree.CurrentScene is not null && tree.CurrentScene.GetNodeOrNull("PauseMenu") != null);
+        await Wait(10);
+        var player = tree.CurrentScene.GetNode<DemoPlayer>("Player");
+        var menu = tree.CurrentScene.GetNode<PauseMenu>("PauseMenu");
         var screen = menu.GetNode<ClassSelectScreen>("ClassSelect");
         Check("Hidden until it is picked", !screen.Visible);
-
-        // Works In Progress, then down to it with the pad
-        await Pad(JoyButton.DpadDown);
+        await Pad(JoyButton.Start);
+        var entry = menu.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text == "Compare classes");
+        entry.GrabFocus();
         await Pad(JoyButton.A);
-        for (int i = 0; i < 20 && menu.GetViewport().GuiGetFocusOwner()?.Name != "arena"; i++) await Pad(JoyButton.DpadDown);
-        await Pad(JoyButton.A);
-        Check("Class screen opens first", await Until(() => screen.Visible));
+        Check("The pause menu opens it", await Until(() => screen.Visible));
         var labels = screen.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text).ToArray();
         Check("Title and bundle line", labels.Contains("Choose Your Class")
             && labels.Contains("These are starting skill bundles. Mix abilities and moves as you build your character."));
@@ -83,7 +82,7 @@ public partial class ClassSelectTest : Node
         // Back returns to the menu with its entry still focused.
         await Pad(JoyButton.B);
         Check("Back hides the screen", await Until(() => !screen.Visible));
-        Check("Back goes back to its entry", menu.GetViewport().GuiGetFocusOwner()?.Name == "arena",
+        Check("Back goes back to its entry", menu.GetViewport().GuiGetFocusOwner() == entry,
             menu.GetViewport().GuiGetFocusOwner()?.Name);
 
         // Pick again, move to Assassin with the keyboard, select with Enter:
@@ -98,10 +97,8 @@ public partial class ClassSelectTest : Node
         Check("Keyboard moves the highlight", screen.Highlighted == 2, screen.Highlighted.ToString());
         Send(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = true }); await Wait(2);
         Send(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = false });
-        Check("Select starts the arena", await Until(() => tree.CurrentScene?.SceneFilePath == StartMenu.Map));
         await Wait(10);
-        var player = tree.CurrentScene.GetNode<DemoPlayer>("Player");
-        Check("Assassin applies the Rogue kit", player.Classes.Kit?.Definition.Name == "Rogue"
-            && StartMenu.ArenaClass == "Rogue", player.Classes.Kit?.Definition.Name);
+        Check("Select goes back to the menu", !screen.Visible && menu.Visible);
+        Check("Assassin applies the Rogue kit", player.Classes.Kit?.Definition.Name == "Rogue", player.Classes.Kit?.Definition.Name);
     }
 }

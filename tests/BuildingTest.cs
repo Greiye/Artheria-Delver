@@ -406,7 +406,7 @@ public partial class BuildingTest : Node
         var space = _player.GetWorld3D().DirectSpaceState;
         bool Hits(Vector3 from, Vector3 to) => space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to)).Count > 0;
         var yard = TestYard.Stations();
-        var hall = TestStations.All.Where(s => s.Position != TavernCampaign.Start && !yard.Concat(WipBay.Stations()).Concat(BasketballCourt.Stations()).Concat(RopeCourse.Stations()).Append(StatusYard.Station).Any(y => y.Title == s.Title)).ToArray();
+        var hall = TestStations.All.Where(s => s.Position != TavernCampaign.Start && s.Title != TestStations.RingTitle && !yard.Concat(WipBay.Stations()).Concat(BasketballCourt.Stations()).Concat(RopeCourse.Stations()).Append(StatusYard.Station).Any(y => y.Title == s.Title)).ToArray();
         var outside = hall.Where(s => new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back }.Any(d => !Hits(s.Position + Vector3.Up, s.Position + Vector3.Up + d * 200f))).Select(s => s.Title).ToArray();
         Check("Every yard station is within the walls", outside.Length == 0, outside.Length == 0 ? $"{hall.Length} stations" : string.Join(", ", outside));
         var roofed = yard.Where(s => Hits(s.Position + Vector3.Up * 2f, s.Position + Vector3.Up * 30f)).Select(s => s.Title).ToArray();

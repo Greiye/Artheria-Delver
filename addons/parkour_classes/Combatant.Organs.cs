@@ -217,7 +217,7 @@ public partial class Combatant
 
     // --- blunt blows
 
-    public const float WindedShare = 0.5f, WindPerForce = 2f;       // of the health while there is breath to lose instead, and the stamina that takes
+    public const float WindedShare = 0.5f, WindPerForce = 1.2f;       // of the health while there is breath to lose instead, and the stamina that takes
     public const float Winding = 8f, Bruising = 10f, Concussing = 15f, Cracking = 18f, Felling = 24f;       // force. Cracking breaks a rib, and ruptures what is hurt already
     public const float WindedFor = 2.5f, DazedFor = 4f, OutFor = 3f, DazedPace = 0.8f, DazedGrip = 0.45f;   // seconds; shares
     private const float RibsFrom = 1.17f, IntoLung = 0.25f;         // metres up; the chance that a rib that is cracked already goes in

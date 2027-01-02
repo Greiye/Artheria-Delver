@@ -16,10 +16,11 @@ public partial class Combatant
     public bool Finishable => KnockedOut && !IsAlive;   // out cold on the floor, and breathing
     public event Action<HitInfo> Finished;
 
-    public void GoDown()
+    // yields: given up rather than beaten, as with a point at the throat. That is always on the knees
+    public void GoDown(bool yields = false)
     {
         if (!IsAlive || Downed) return;
-        if (!KneelsDown)
+        if (!KneelsDown && !yields)
         {
             KnockedOut = true;
             WentDown?.Invoke();

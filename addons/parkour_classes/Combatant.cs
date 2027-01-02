@@ -42,7 +42,7 @@ public partial class Combatant : Node3D
     [Export] public CharacterStats Stats { get; set; } = new();     // strength, endurance, wisdom, charisma, intellect, willpower
 
     public float Health { get; set; } = 100f;
-    public float Stamina { get; set; } = 100f;
+    public float Stamina { get; set; } = StaminaPool;
     public float MostStamina { get; set; } = StaminaPool;       // the character's own: see DodgeRules for how it grows
     public const float StaminaPool = 60f, StaminaCeiling = 90f;
     public float StaminaCap { get; set; } = 1f;                 // the share of it that can be had just now

@@ -121,6 +121,7 @@ public partial class ClassEnemy : CombatDummy
     {
         float dt = (float)delta;
         Rise(dt);
+        if (Motor.IsRagdolling && Combatant.IsAlive) Motor.CancelAll();        // brought round by something other than time
         if (_away || Motor.IsRagdolling) { if (Squad.Brains[0] == Brain) Squad.Tick(dt); if (!_away) Velocity = Vector3.Zero; return; }      // the first of them keeps time for the rest
         KeepLow(dt);
         Tune();

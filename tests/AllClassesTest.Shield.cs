@@ -20,7 +20,7 @@ public partial class AllClassesTest
         Check("LT raises the shield", kit.IsRaised && Self.Guarding && !kit.IsLow, $"raised {kit.IsRaised}, low {kit.IsLow}, guarding {Self.Guarding}");
         var head = Self.Take(Blow(20f, BodyZone.Head));
         Check("High, it stops a blow to the head outright", head == HitResult.Blocked && Self.Health == Self.MaxHealth, $"{head}, {Self.Health}");
-        Check("A block costs stamina", Self.Stamina is > 80f and < 95f, $"{Self.Stamina:0}");
+        Check("A block costs stamina", Self.Stamina > Self.FullStamina - 20f && Self.Stamina < Self.FullStamina - 5f, $"{Self.Stamina:0}");
         var leg = Self.Take(Blow(10f, BodyZone.LeftLeg));
         Check("High, the legs are open", leg == HitResult.Hit && Self.Health < Self.MaxHealth, $"{leg}, {Self.Health}");
         Self.Restore();

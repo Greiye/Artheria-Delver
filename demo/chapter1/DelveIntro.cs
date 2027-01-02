@@ -611,10 +611,10 @@ public partial class DelveIntro : Node3D
                 Flee(dt);
                 break;
             case Beat.Mend:
-                Task("He went for help. See to your wounds ({pause}, Treat wounds), then open the back room door");
+                Task("He went for help. See to your wounds ({heal}, or Treat wounds in the pause menu), then open the back room door");
                 break;
             case Beat.Rest:
-                Task("See to your wounds ({pause}, Treat wounds). The yard door is yours to open");
+                Task("See to your wounds ({heal}). The yard door is yours to open");
                 break;
             case Beat.WaveTwo:
                 Hunt(dt);
@@ -752,6 +752,8 @@ public partial class DelveIntro : Node3D
         _front.Open = false;
         Player.Checkpoint(GlobalPosition + AtTheBar, -Mathf.Pi / 2f);
         Rouse();
+        // Three bandages for the evening, to wind on by hand between the fights
+        (Player.Kits.Most, Player.Kits.Count) = (Math.Max(Player.Kits.Most, Bandages), Math.Max(Player.Kits.Count, Bandages));
         _screen.Say("\"Here's fine.\"", "");
     }
 
@@ -759,6 +761,7 @@ public partial class DelveIntro : Node3D
 
     // The one who only watched runs for the back room and shuts the door behind him, with the camera on him. If he was beaten too, they heard it anyway
     public const float FleeFor = 5f;
+    public const int Bandages = 3;
     private void CallForHelp()
     {
         (Now, _flee) = (Beat.Call, 0f);

@@ -245,6 +245,7 @@ public partial class FightingLayoutTest : Node
 
     private async Task Beaten()
     {
+        Combatant.KneelsDown = true;        // the choice between the two is for someone on their knees
         foreach (var (slot, killed) in new[] { (PadSlot.X, true), (PadSlot.Y, false) })
         {
             await Stand("Gunslinger", true);
@@ -261,6 +262,7 @@ public partial class FightingLayoutTest : Node
             await Frames(5);
             Check($"Someone beaten: {slot} held {(killed ? "kills" : "knocks out")}", down && !foe.IsAlive && foe.KnockedOut != killed && _strikes.Count == 1, $"down {down}, alive {foe.IsAlive}, out {foe.KnockedOut}");
         }
+        Combatant.KneelsDown = false;
     }
 
     private async Task Holding()

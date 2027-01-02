@@ -189,7 +189,7 @@ public partial class TempoTest : Node
         Self.Resting = true;
         await Until(() => !Self.Tired, 200);
         float fresh = CombatTempo.Apply(new Strike(1f, 1f, 5f, 0.1f, 0.2f), Self).WindUp;
-        Check("Blows are slower until there is breath again", Near(slow / fresh, 1.3f, 0.01f) && Self.Stamina >= 30f, $"{slow:0.00}, {fresh:0.00} s, {Self.Stamina:0} stamina");
+        Check("Blows are slower until there is breath again", Near(slow / fresh, 1.3f, 0.01f) && Self.Stamina >= Self.FullStamina * DodgeRules.TiredBelow, $"{slow:0.00}, {fresh:0.00} s, {Self.Stamina:0} stamina");
     }
 
     private async Task Grows()

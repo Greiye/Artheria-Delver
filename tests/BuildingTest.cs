@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using BuildingModule;
@@ -94,6 +95,31 @@ public partial class BuildingTest : Node
             && temple.Solids.Count(b => b.Part == "ruinSteps" && Mathf.Abs(b.At.Basis.Y.Z) > 0.3f) == 2, $"{temple.Visuals.Count} drawn, {temple.Solids.Count} solid");
         Check("The yard is whole", yard.Data.Skipped.Count == 0 && yard.Data.Markers.Count(m => m.Kind == "station") == 17 && bodies == 20, $"{yard.Data.Solids.Count} solids in {bodies} bodies");
         Check("The training yard's own floors get its ground", new[] { "../Course/Floor", "../Course/FloorEast" }.All(f => _yard.GetNode<CsgBox3D>(f).Material == YardModel.Ground), "both");
+        var big = Pictures(_yard.GetTree().Root).Where(t => Mathf.Max(t.GetWidth(), t.GetHeight()) > 64).Select(t => t.ResourcePath).Where(path => path != "" && !NotYetPixels.Any(path.Contains)).Distinct().ToArray();
+        Check("No picture on the yard's things is larger than a pixel tile", big.Length == 0, string.Join(", ", big));
+    }
+
+    // What still has larger pictures than the pixel style's 64. Only ever take lines out
+    private static readonly string[] NotYetPixels = 
+    {
+        "ground_noise",                                         // stays: it has no pixels to see
+        "open_world/textures/planks", "open_world/textures/dirt",   // poles and floors of tents
+        "delta_atlas", "furniturebits", "prototypebits",        // building pieces and props
+        "models/kori", "models/soldier",                        // people
+    };
+
+    private static IEnumerable<Texture2D> Pictures(Node root)
+    {
+        foreach (var thing in root.FindChildren("*", "GeometryInstance3D", true, false).Cast<GeometryInstance3D>())
+        {
+            var mesh = (thing as MeshInstance3D)?.Mesh ?? (thing as MultiMeshInstance3D)?.Multimesh?.Mesh;
+            var paints = new List<Material> { thing.MaterialOverride, thing is CsgShape3D ? thing.Get("material").AsGodotObject() as Material : null };
+            for (int i = 0; i < (mesh?.GetSurfaceCount() ?? 0); i++) paints.Add((thing as MeshInstance3D)?.GetSurfaceOverrideMaterial(i) ?? mesh.SurfaceGetMaterial(i));
+            foreach (var paint in paints)
+                if (paint is BaseMaterial3D plain) foreach (var picture in new[] { plain.AlbedoTexture, plain.NormalTexture }) { if (picture != null) yield return picture; }
+                else if (paint is ShaderMaterial own && own.Shader != null)
+                    foreach (var uniform in own.Shader.GetShaderUniformList()) if (own.GetShaderParameter(uniform.AsGodotDictionary()["name"].AsString()).AsGodotObject() is Texture2D picture && picture.ResourcePath != "") yield return picture;
+        }
     }
 
     private async Task Props()

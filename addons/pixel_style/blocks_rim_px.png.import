@@ -2,29 +2,27 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dfwyw3piae06y"
-path.s3tc="res://.godot/imported/castle_wall_slates_nor_gl_1k.jpg-755fabfa3513eafe4e64a2e73c1cfe76.s3tc.ctex"
-path.etc2="res://.godot/imported/castle_wall_slates_nor_gl_1k.jpg-755fabfa3513eafe4e64a2e73c1cfe76.etc2.ctex"
+uid="uid://c0lxlt8pipmg3"
+path="res://.godot/imported/blocks_rim_px.png-8c2caaf6ab1a5a7c801b62732a526dbb.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://demo/textures/castle_wall_slates_nor_gl_1k.jpg"
-dest_files=["res://.godot/imported/castle_wall_slates_nor_gl_1k.jpg-755fabfa3513eafe4e64a2e73c1cfe76.s3tc.ctex", "res://.godot/imported/castle_wall_slates_nor_gl_1k.jpg-755fabfa3513eafe4e64a2e73c1cfe76.etc2.ctex"]
+source_file="res://addons/pixel_style/blocks_rim_px.png"
+dest_files=["res://.godot/imported/blocks_rim_px.png-8c2caaf6ab1a5a7c801b62732a526dbb.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

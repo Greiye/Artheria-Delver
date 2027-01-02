@@ -25,6 +25,7 @@ forbidden. `demo/` may reference every addon; addons must never reference
 | `addons/building_module` | `BuildingModule` | machines (by path) | BuildingModule `.building.json` reader |
 | `addons/machines` | — (GDScript) | — | machines and traps of buildings, copied from Artheria-Architect |
 | `addons/capture_tool` | `CaptureTool` | — | photo / clip capture |
+| `addons/pixel_style` | — (shader) | — | 9-slice pixel rims for boxes and posts, see `YardModel.Rim` |
 | `addons/parkour_movement` | `ParkourMovement` | — | agility-rated parkour motor |
 | `addons/parkour_weapons` | `ParkourWeapons` | parkour_movement | carried weapons, familiarity |
 | `addons/weapon_crafting` | `WeaponCrafting` | parkour_weapons (`WeaponFamiliarity` only) | crafting bench + pure core |

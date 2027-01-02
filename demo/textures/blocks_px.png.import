@@ -2,22 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8o6ixbslqtdk"
-path.s3tc="res://.godot/imported/wood_planks_dirt_diff_1k.jpg-9952547aa886c8b873ee9c53db38fe1b.s3tc.ctex"
-path.etc2="res://.godot/imported/wood_planks_dirt_diff_1k.jpg-9952547aa886c8b873ee9c53db38fe1b.etc2.ctex"
+uid="uid://dvju6ay8sdbsf"
+path="res://.godot/imported/blocks_px.png-a528411b3ce6f311c348b4e094a94e7d.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://demo/textures/wood_planks_dirt_diff_1k.jpg"
-dest_files=["res://.godot/imported/wood_planks_dirt_diff_1k.jpg-9952547aa886c8b873ee9c53db38fe1b.s3tc.ctex", "res://.godot/imported/wood_planks_dirt_diff_1k.jpg-9952547aa886c8b873ee9c53db38fe1b.etc2.ctex"]
+source_file="res://demo/textures/blocks_px.png"
+dest_files=["res://.godot/imported/blocks_px.png-a528411b3ce6f311c348b4e094a94e7d.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

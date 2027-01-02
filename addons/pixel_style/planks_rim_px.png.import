@@ -2,29 +2,27 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwlrhbq0i6jd0"
-path.s3tc="res://.godot/imported/wood_planks_dirt_nor_gl_1k.jpg-526e9e8eff5cb4d4f828ec59d2e3a10a.s3tc.ctex"
-path.etc2="res://.godot/imported/wood_planks_dirt_nor_gl_1k.jpg-526e9e8eff5cb4d4f828ec59d2e3a10a.etc2.ctex"
+uid="uid://d2dekxnchpdik"
+path="res://.godot/imported/planks_rim_px.png-41d1c1632f09841a01949147c8ba9428.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://demo/textures/wood_planks_dirt_nor_gl_1k.jpg"
-dest_files=["res://.godot/imported/wood_planks_dirt_nor_gl_1k.jpg-526e9e8eff5cb4d4f828ec59d2e3a10a.s3tc.ctex", "res://.godot/imported/wood_planks_dirt_nor_gl_1k.jpg-526e9e8eff5cb4d4f828ec59d2e3a10a.etc2.ctex"]
+source_file="res://addons/pixel_style/planks_rim_px.png"
+dest_files=["res://.godot/imported/planks_rim_px.png-41d1c1632f09841a01949147c8ba9428.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

@@ -57,7 +57,7 @@ public partial class OverlayTest : Node
         }
         Check("A push of a stick, and it is the gamepad's", _player.UsingPad);
         pad.Read();
-        Check("On foot", pad.TextOf(PadPart.FaceTop) == "Jump" && pad.TextOf(PadPart.FaceBottom).StartsWith("Crouch") && pad.TextOf(PadPart.Up) == "Mode, Heal (hold)" && pad.TextOf(PadPart.Right).StartsWith("Weapon") && pad.TextOf(PadPart.Start) == "Menu" && pad.TextOf(PadPart.R3) == "", All(pad));
+        Check("On foot", pad.TextOf(PadPart.FaceTop) == "Jump" && pad.TextOf(PadPart.FaceBottom).StartsWith("Crouch") && pad.TextOf(PadPart.Up) == "Heal" && pad.TextOf(PadPart.Right).StartsWith("Mode, Weapon") && pad.TextOf(PadPart.Start) == "Menu. Hold: view, longer: shoulder" && pad.TextOf(PadPart.R3) == "", All(pad));
         await Shot("1-on-foot");
         var wrong = new List<string>();
         foreach (string name in DemoPlayer.ClassNames.Skip(1))

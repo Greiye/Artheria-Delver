@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using BuildingModule;
@@ -94,6 +95,42 @@ public partial class BuildingTest : Node
             && temple.Solids.Count(b => b.Part == "ruinSteps" && Mathf.Abs(b.At.Basis.Y.Z) > 0.3f) == 2, $"{temple.Visuals.Count} drawn, {temple.Solids.Count} solid");
         Check("The yard is whole", yard.Data.Skipped.Count == 0 && yard.Data.Markers.Count(m => m.Kind == "station") == 17 && bodies == 20, $"{yard.Data.Solids.Count} solids in {bodies} bodies");
         Check("The training yard's own floors get its ground", new[] { "../Course/Floor", "../Course/FloorEast" }.All(f => _yard.GetNode<CsgBox3D>(f).Material == YardModel.Ground), "both");
+        var big = Pictures(_yard.GetTree().Root).Where(t => Mathf.Max(t.GetWidth(), t.GetHeight()) > 64).Select(t => t.ResourcePath).Where(path => path != "" && !NotYetPixels.Any(path.Contains)).Distinct().ToArray();
+        Check("No picture on the yard's things is larger than a pixel tile", big.Length == 0, string.Join(", ", big));
+
+        // What tools/nine_slice.mjs measured comes through the import and a sword made into one mesh, and nothing is off the sheet
+        var jeep = GD.Load<PackedScene>(SteamJeep.JeepModel.Source).Instantiate();
+        var rimmed = jeep.FindChildren("*", "MeshInstance3D", true, false).Select(n => ((MeshInstance3D)n).Mesh).Append(YardModel.Make("barrel").Mesh).Append(YardModel.Make("timber-tower").Mesh).Append(ParkourClasses.LooseWeapon.OneMesh(ParkourWeapons.WeaponModels.Sword())).ToArray();
+        bool Measured(Mesh mesh, int i) => mesh.SurfaceGetArrays(i) is var a && a[(int)Mesh.ArrayType.Custom0].AsFloat32Array().Length == 4 * a[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length
+            && a[(int)Mesh.ArrayType.TexUV2].AsVector2Array().All(t => t.X > -0.01f && t.X < 15.01f && Mathf.Abs(t.X - Mathf.Round(t.X)) < 0.01f && Mathf.Abs(t.Y) < 8.01f);
+        var lost = rimmed.Where(m => !Enumerable.Range(0, m.GetSurfaceCount()).Any(i => Measured(m, i))).ToArray();
+        Check("Every rimmed model has its faces measured", rimmed.Length == 39 && lost.Length == 0, $"{rimmed.Length} meshes, without: {lost.Length}");
+        jeep.Free();
+    }
+
+    // What still has larger pictures than the pixel style's 64. Only ever take lines out
+    private static readonly string[] NotYetPixels = 
+    {
+        "pixel_style/sheet",                                    // stays: sixteen such tiles in one
+        "ground_noise",                                         // stays: it has no pixels to see
+        "marks/body_marks",                                     // stays: a mask of 32 pixel cells for the marks on bodies, not a picture
+        "open_world/textures/planks", "open_world/textures/dirt",   // poles and floors of tents
+        "delta_atlas", "furniturebits", "prototypebits",        // building pieces and props
+        "models/kori", "models/soldier",                        // people
+    };
+
+    private static IEnumerable<Texture2D> Pictures(Node root)
+    {
+        foreach (var thing in root.FindChildren("*", "GeometryInstance3D", true, false).Cast<GeometryInstance3D>())
+        {
+            var mesh = (thing as MeshInstance3D)?.Mesh ?? (thing as MultiMeshInstance3D)?.Multimesh?.Mesh;
+            var paints = new List<Material> { thing.MaterialOverride, thing is CsgShape3D ? thing.Get("material").AsGodotObject() as Material : null };
+            for (int i = 0; i < (mesh?.GetSurfaceCount() ?? 0); i++) paints.Add((thing as MeshInstance3D)?.GetSurfaceOverrideMaterial(i) ?? mesh.SurfaceGetMaterial(i));
+            foreach (var paint in paints)
+                if (paint is BaseMaterial3D plain) foreach (var picture in new[] { plain.AlbedoTexture, plain.NormalTexture }) { if (picture != null) yield return picture; }
+                else if (paint is ShaderMaterial own && own.Shader != null)
+                    foreach (var uniform in own.Shader.GetShaderUniformList()) if (own.GetShaderParameter(uniform.AsGodotDictionary()["name"].AsString()).AsGodotObject() is Texture2D picture && picture.ResourcePath != "") yield return picture;
+        }
     }
 
     private async Task Props()
@@ -442,7 +479,7 @@ public partial class BuildingTest : Node
         var space = _player.GetWorld3D().DirectSpaceState;
         bool Hits(Vector3 from, Vector3 to) => space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to)).Count > 0;
         var yard = TestYard.Stations();
-        var hall = TestStations.All.Where(s => s.Position != TavernCampaign.Start && !yard.Concat(WipBay.Stations()).Concat(BasketballCourt.Stations()).Concat(RopeCourse.Stations()).Append(StatusYard.Station).Any(y => y.Title == s.Title)).ToArray();
+        var hall = TestStations.All.Where(s => s.Position != TavernCampaign.Start && s.Title != TestStations.RingTitle && !yard.Concat(WipBay.Stations()).Concat(BasketballCourt.Stations()).Concat(RopeCourse.Stations()).Append(StatusYard.Station).Any(y => y.Title == s.Title)).ToArray();
         var outside = hall.Where(s => new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back }.Any(d => !Hits(s.Position + Vector3.Up, s.Position + Vector3.Up + d * 200f))).Select(s => s.Title).ToArray();
         Check("Every yard station is within the walls", outside.Length == 0, outside.Length == 0 ? $"{hall.Length} stations" : string.Join(", ", outside));
         var roofed = yard.Where(s => Hits(s.Position + Vector3.Up * 2f, s.Position + Vector3.Up * 30f)).Select(s => s.Title).ToArray();

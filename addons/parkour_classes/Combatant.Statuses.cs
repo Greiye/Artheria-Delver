@@ -29,6 +29,8 @@ public partial class Combatant
     public float Wet { get => Statuses[Condition.Wet]; set => Statuses[Condition.Wet] = Mathf.Min(1f, value); }
     public float Chilled { get => Statuses[Condition.Chilled]; set => Statuses[Condition.Chilled] = Mathf.Min(1f, value); }
 
+    public float WetTo { get; private set; } = 9f;  // how far up, in metres on someone who stands
+    public bool ShowsWet { get; set; }              // its own look does, so that StatusLook need not
     public bool Insulated { get; set; }             // a shock does nothing to it
 
     public const float FreezeTime = 3f, Unfreezable = 4f, ThawedTo = 0.4f, Struggled = 0.15f, ShatterPoise = 10f;   // seconds, seconds after, chill left, seconds each push is worth
@@ -52,13 +54,14 @@ public partial class Combatant
         Afflicted?.Invoke(Condition.Burning);
     }
 
-    // 1 is through and through, as in a pool
-    public void Soak(float much = 1f)
+    // 1 is through and through, as in a pool. Up to this height, which is all of them unless they stood in it
+    public void Soak(float much = 1f, float upTo = 9f)
     {
         if (much <= 0f || !IsAlive) return;
         Burning -= much * WetBurn;
         if (much >= 1f) Burning = 0f;
         bool new_ = Wet < 0.1f;
+        WetTo = new_ ? upTo : Mathf.Max(WetTo, upTo);
         Wet = Mathf.Max(Wet, much);
         if (new_) Afflicted?.Invoke(Condition.Wet);
     }

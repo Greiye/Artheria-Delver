@@ -12,7 +12,11 @@ public partial class RandomCourse : Node3D
     [Export] public float Width { get; set; } = 44f;
 
     // Names: how the obstacle's nodes in the test map begin. From, Yaw: where the player comes to it from.
-    public readonly record struct Obstacle(string Title, string Names, Vector3 From, float Yaw);
+    // Make: one that is not on the map that way, built here instead: on the ground ahead of the player, who comes along -Z
+    // Gear: what is lent for it, from its start to its end
+    public readonly record struct Obstacle(string Title, string Names, Vector3 From = default, float Yaw = 0f, Func<Node3D[]> Make = null, Lent Gear = Lent.None);
+    public enum Lent { None, Line, Gloves, Limbs }
+    public const string Title = "Procedural Generation Course";
 
     private const float East = -Mathf.Pi / 2f;
 
@@ -46,6 +50,11 @@ public partial class RandomCourse : Node3D
         new("Squeeze", "Squeeze", new(41f, 0f, 8f), East),
         new("Window", "Window", new(39f, 0f, 14f), East),
         new("Falling", "Fall", new(-28f, 0f, 16f), -East),
+        new("Rope swing", "", Make: () => [Block("SwingStep_1", 0f, 1.5f, -2.5f, 5f, 1.5f), Block("SwingStep_2", 0f, 3f, -4f, 5f, 1.5f), Block("SwingRoof", 0f, 4.5f, -7f, 5f, 4.5f),
+            Block("SwingWall_L", -7.5f, 13f, -26f, 3f, 40f), Block("SwingWall_R", 7.5f, 13f, -26f, 3f, 40f)], Gear: Lent.Line),
+        new("Grapple pull", "", Make: () => [Block("PullTower", 0f, 5f, -14f, 5f, 5f)], Gear: Lent.Line),
+        new("Plain wall", "", Make: () => [Block("GloveWall", 0f, 5f, -3f, 9f, 2f)], Gear: Lent.Gloves),
+        new("Limb climbing", "", Make: () => [new ClimbingWall { Name = "LimbWall", Size = new(8f, 4.5f), Position = new(0f, 0f, -2f) }], Gear: Lent.Limbs),
     };
 
     public ulong Seed { get; private set; }
@@ -61,6 +70,7 @@ public partial class RandomCourse : Node3D
         foreach (var child in GetChildren()) child.Free();
         _order.Clear();
         _placed.Clear();
+        _lends.Clear();
         Seed = seed;
         var rng = new RandomNumberGenerator { Seed = seed };
         var left = new List<Obstacle>(All);
@@ -78,7 +88,13 @@ public partial class RandomCourse : Node3D
             var from = new Transform3D(new Basis(Vector3.Up, obstacle.Yaw), obstacle.From).AffineInverse();
             var group = new Node3D { Name = obstacle.Title.Replace(' ', '_') };
             Aabb? size = null;
-            foreach (var node in source.GetChildren().OfType<Node3D>().Where(n => names.Any(p => n.Name.ToString().StartsWith(p))).ToArray())
+            foreach (var made in obstacle.Make?.Invoke() ?? [])
+            {
+                var bounds = made.Transform * Bounds(made);
+                size = size?.Merge(bounds) ?? bounds;
+                group.AddChild(made);
+            }
+            if (obstacle.Names != "") foreach (var node in source.GetChildren().OfType<Node3D>().Where(n => names.Any(p => n.Name.ToString().StartsWith(p))).ToArray())
             {
                 source.RemoveChild(node);
                 node.Owner = null;
@@ -94,6 +110,7 @@ public partial class RandomCourse : Node3D
             AddChild(group);
             _order.Add(obstacle.Title);
             _placed.Add(group);
+            if (obstacle.Gear != Lent.None) _lends.Add((obstacle.Gear, Start.X + at - 2f, Start.X + at - box.Position.Z + 1f));
             group.AddChild(Sign($"{_order.Count} of {All.Length}: {obstacle.Title}", new Vector3(0f, 2.9f, 0f)));
             at += Mathf.Max(0f, -box.Position.Z) + 5f;
         }
@@ -109,9 +126,34 @@ public partial class RandomCourse : Node3D
     public void Go(ulong seed)
     {
         Build(seed);
-        Player.Task = $"Random course {seed}: every obstacle once";
+        if (DemoPlayer.YardRules) Player.RunAs(Player.Motor.Row.Rating);
+        Player.Task = $"{Title} {seed}: every obstacle once. The line, the gloves and limb climbing are lent where they are needed";
         Player.GoTo(Start + new Vector3(0.5f, 0.1f, 0f), East, Player.Motor.Row.Rating);
     }
+
+    private readonly List<(Lent Gear, float From, float To)> _lends = new();
+    private Lent _lent;
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_lends.Count == 0 && _lent == Lent.None) return;
+        Vector3 at = Player.GlobalPosition;
+        var gear = Lent.None;
+        if (Mathf.Abs(at.Z - Start.Z) < Width * 0.5f) foreach (var (what, from, to) in _lends) if (at.X > from && at.X < to) gear = what;
+        if (gear == _lent) return;
+        Wear(_lent, false);
+        Wear(_lent = gear, true);
+    }
+
+    private void Wear(Lent gear, bool on)
+    {
+        if (gear == Lent.Line) Player.WearsLine = on;
+        else if (gear == Lent.Gloves) Player.WearsGloves = on;
+        else if (gear == Lent.Limbs) Player.Motor.LimbClimbing = on;
+    }
+
+    // On the ground, by its middle
+    private static CsgBox3D Block(string name, float x, float high, float z, float wide, float deep)
+        => new() { Name = name, Size = new(wide, high, deep), Position = new(x, high * 0.5f, z), UseCollision = true, Material = YardModel.Block };
 
     private static Label3D Sign(string text, Vector3 at) => new()
     {
@@ -129,6 +171,7 @@ public partial class RandomCourse : Node3D
             case CsgPolygon3D slab:
                 float minX = slab.Polygon.Min(p => p.X), maxX = slab.Polygon.Max(p => p.X), maxY = slab.Polygon.Max(p => p.Y);
                 return new Aabb(new Vector3(minX, 0f, -slab.Depth), new Vector3(maxX - minX, maxY, slab.Depth));
+            case ClimbingWall wall: return new Aabb(new Vector3(wall.Size.X * -0.5f, 0f, -wall.Thickness), new Vector3(wall.Size.X, wall.Size.Y, wall.Thickness + 0.1f));
             case ParkourMovement.ZipLine line: return new Aabb(Vector3.Zero, Vector3.Zero).Expand(line.End);
         }
         foreach (var shape in node.GetChildren().OfType<CollisionShape3D>())

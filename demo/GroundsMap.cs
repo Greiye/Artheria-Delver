@@ -16,7 +16,7 @@ public partial class GroundsMap : Control
     {
         CustomMinimumSize = new Vector2(520f, 500f);
         FocusMode = FocusModeEnum.All;
-        foreach (var s in TestStations.All) _ground = _ground.Size == Vector2.Zero ? new Rect2(Flat(s.Position), Vector2.One) : _ground.Expand(Flat(s.Position));
+        foreach (var s in TestStations.All.Where(s => !Far(s))) _ground = _ground.Size == Vector2.Zero ? new Rect2(Flat(s.Position), Vector2.One) : _ground.Expand(Flat(s.Position));
         _ground = _ground.Grow(6f);
         _blocks = [.. Course.GetChildren().OfType<Node3D>().Select(n => { var box = n.Transform * RandomCourse.Bounds(n); return new Rect2(box.Position.X, box.Position.Z, box.Size.X, box.Size.Z); }).Where(r => r.Size.X < 60f && r.Size.Y < 60f && _ground.Intersects(r))];
         FocusEntered += QueueRedraw;
@@ -27,7 +27,9 @@ public partial class GroundsMap : Control
     private static Vector2 Flat(Vector3 v) => new(v.X, v.Z);
     private float Zoom => Mathf.Min(Size.X / _ground.Size.X, (Size.Y - 44f) / _ground.Size.Y);
     private Vector2 At(Vector2 world) => (world - _ground.Position) * Zoom;
-    private static Vector2 Spot(int i) => Flat(TestStations.All[i].Position);
+    // A place of its own, far off: on the edge of the map, on the side it lies
+    private static bool Far(TestStations.Station s) => Flat(s.Position).Length() > 600f;
+    private Vector2 Spot(int i) => Far(TestStations.All[i]) ? Flat(TestStations.All[i].Position).Clamp(_ground.Position + Vector2.One * 3f, _ground.End - Vector2.One * 3f) : Flat(TestStations.All[i].Position);
 
     public void Pick(int index) { Picked = index; QueueRedraw(); }
 

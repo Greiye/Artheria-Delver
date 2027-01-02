@@ -11,22 +11,21 @@ public partial class RebuildShots : Node
         string Arg(string name) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(name + "="))?[(name.Length + 1)..];
         string shot = Arg("shot"), path = Arg("out");
         var tree = GetTree();
-        if (shot is "menu" or "classes")
+        if (shot == "menu")
         {
             await Frames(2);
             tree.CurrentScene = null;       // outlive the scene this opens
             tree.ChangeSceneToFile(StartMenu.Scene);
             for (int i = 0; i < 200 && tree.CurrentScene is not StartMenu; i++) await Frames(1);
             await Frames(10);
-            // Works In Progress, and for the classes on to the arena and down its screen's rows
+            // Works In Progress
             await Press(JoyButton.DpadDown); await Press(JoyButton.A);
-            if (shot == "classes")
-            {
-                for (int i = 0; i < 20 && tree.CurrentScene.GetViewport().GuiGetFocusOwner()?.Name != "arena"; i++) await Press(JoyButton.DpadDown);
-                await Press(JoyButton.A);
-                for (int i = 0; i < 4; i++) await Press(JoyButton.DpadDown);
-                await Press(JoyButton.DpadRight);
-            }
+        }
+        else if (shot == "classes")
+        {
+            var screen = new ClassSelectScreen();
+            AddChild(screen);
+            screen.Open(ClassSelectScreen.Others[1]);
         }
         else
         {

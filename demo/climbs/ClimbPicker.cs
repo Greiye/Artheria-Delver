@@ -1,7 +1,7 @@
 using System.Linq;
 using Godot;
 
-// The list of landmark climbs, over the map. Back goes to the start menu, or to the climb that was going on.
+// The list of landmark climbs, over the map. Back goes to where the player stands.
 public partial class ClimbPicker : CanvasLayer
 {
     public DemoPlayer Player { get; init; }
@@ -56,12 +56,7 @@ public partial class ClimbPicker : CanvasLayer
         else if (e.IsActionPressed("pause")) Close();       // and the pause menu opens on the same press
     }
 
-    private void Back()
-    {
-        bool climbing = Player.GetParent().GetChildren().OfType<ClimbLevel>().Any();
-        Close();
-        if (!climbing) StartMenu.Back(GetTree());
-    }
+    private void Back() => Close();
 
     private void Close()
     {

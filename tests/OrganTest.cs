@@ -32,7 +32,7 @@ public partial class OrganTest : Node
         (_player.UseFamiliarity, _player.Motor.ClumsyMovement, _player.Enemies) = (false, false, false);
         Wounds.Roll = () => 0.999f;
         Usual();
-        try { await Effects(); await Marks(); await Ends(); await Yours(); await Steps(); await Aiming(); await Downed(); await Blades(); await Speech(); await Sight(); await Kits(); await Switches(); await Moment(); }
+        try { await Effects(); await Marks(); await Ends(); await Yours(); await Steps(); await Aiming(); await Downed(); await Blades(); await Speech(); await Sight(); await Kits(); await Armored(); await Blunt(); await Switches(); await Moment(); }
         catch (Exception e) { Check("No exception", false, e.ToString()); }
         GD.Print(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         GetTree().Quit(_failures == 0 ? 0 : 1);
@@ -484,6 +484,129 @@ public partial class OrganTest : Node
         Check("A kit is worth using on a jaw alone", _player.Kits.WhyNot() != "Not hurt", _player.Kits.WhyNot());
         Self.Restore();
         Check("But not on nothing", _player.Kits.WhyNot() == "Not hurt", _player.Kits.WhyNot());
+    }
+
+    private static Armor[] In(params string[] ids) => Armor.All.Where(a => ids.Contains(a.Id)).ToArray();
+
+    private async Task Armored()
+    {
+        var ways = new (string, string[], float X, float Y, float Depth, bool Edge, bool Hurt)[]
+        {
+            ("An arrow stops at plate", ["plate_suit"], -0.04f, 1.29f, Depths.Arrow, false, false),
+            ("It goes through leather", ["leather_suit"], -0.04f, 1.29f, Depths.Arrow, false, true),
+            ("A spear goes through plate", ["plate_suit"], -0.04f, 1.29f, 0.4f, false, true),
+            ("So does a bullet", ["plate_suit"], -0.04f, 1.29f, Depths.Bullet, false, true),
+            ("A halberd's cut stops at plate", ["plate_suit"], 0.06f, 1.13f, 0.09f, true, false),
+            ("And reaches the liver through leather", ["leather_suit"], 0.06f, 1.13f, 0.09f, true, true),
+            ("The neck is open between the two", ["plate_suit", "plate_helmet"], 0f, 1.51f, Depths.Stab, false, true),
+        };
+        foreach (var (name, worn, x, y, depth, edge, hurt) in ways)
+        {
+            await Face(3f);
+            Foe.Worn = In(worn);
+            Vector3 nod = y < 1.47f ? Vector3.Zero : _foe.ToLocal((Foe.PointOn(Small.LeftEye) + Foe.PointOn(Small.RightEye)) * 0.5f) - new Vector3(0f, 1.665f, -0.095f);     // the neck goes with the head
+            Foe.Take(Shot(_foe.GlobalTransform * (new Vector3(x, y, -0.3f) + nod), _foe.GlobalBasis.Z, depth) with { Cuts = true, Along = edge ? Vector3.Right : null });
+            Check(name, Foe.Organs.Hurt == hurt && Foe.Health < Foe.MaxHealth && (hurt || !Foe.Bleeding), $"{Foe.Health:0}, {Foe.Summary()}");
+        }
+        foreach (var (id, edge, point, crush) in new[] { ("sword", 0.04f, 0.3f, 0f), ("spear", 0.03f, 0.4f, 0f), ("axe", 0.08f, 0f, 1f), ("mace", 0f, 0f, 1.3f), ("warhammer", 0f, 0f, 1.7f), ("staff", 0f, 0f, 1f) })
+        {
+            var kind = SteeredWeapon.Named(id);
+            Check($"How deep a {id} goes", kind.Edge == edge && kind.Point == point && (crush == 0f || kind.Crush == crush), $"{kind.Edge}, {kind.Point}, {kind.Crush}");
+        }
+        // Swung for real
+        foreach (var (id, worn, bleeds) in new[] { ("sword", "", true), ("sword", "plate_suit", false), ("mace", "", false) })
+        {
+            _player.UseClass("Fighter");
+            _player.CarrySteered(id);
+            await Face(1.3f);
+            Foe.Worn = In(worn);
+            if (!Classes.Sword.Drawn) Classes.ToggleSword();
+            await Frames(20);
+            HitInfo felt = null;
+            Foe.Struck += (hit, _, _) => felt ??= hit;
+            await Push("look_up"); await Push("look_right");
+            await Tap(ClassController.SwingAction);
+            await Until(() => felt != null, 90);
+            Check($"A {id} on {(worn == "" ? "bare skin" : "plate")} {(bleeds ? "cuts" : "draws no blood")}", felt != null && felt.Cuts == bleeds && felt.Depth > 0f == bleeds && (id == "mace") == felt.Crush > 1f, $"{felt?.Cuts}, {felt?.Depth}, {felt?.Crush}");
+            if (Classes.SwordOut) Classes.ToggleSword();
+        }
+    }
+
+    private HitInfo Thump(float x, float y, float damage, float crush = 1f)
+        => new() { Source = Self, Damage = damage, Crush = crush, Direction = _foe.GlobalBasis.Z, At = _foe.GlobalTransform * new Vector3(x, y, -0.11f) };
+
+    private async Task Blunt()
+    {
+        async Task<(float Health, float Stamina)> Felt(HitInfo hit) { float h = Foe.Health, s = Foe.Stamina; Foe.Take(hit); await Task.CompletedTask; return (h - Foe.Health, s - Foe.Stamina); }
+        foreach (var (name, damage, crush, health, stamina) in new[] { ("front kick", 8f, 1f, 4f, 16f), ("back kick", 20f, 1f, 10f, 40f), ("mace", 18f, 1.3f, 9f, 46.8f), ("warhammer", 18f, 1.7f, 9f, 61.2f) })
+        {
+            await Face(3f);
+            var (h, s) = await Felt(Thump(0f, 1.13f, damage, crush));
+            Check($"A {name} takes breath first", Mathf.Abs(h - health) < 0.6f && Mathf.Abs(s - stamina) < 0.6f && Foe.Breathless > 2f, $"{h} health, {s} stamina, breathless {Foe.Breathless:0.0}");
+        }
+        await Face(3f);
+        Foe.Stamina = 0f;
+        var (spent, _) = await Felt(Thump(0f, 1.13f, 18f));
+        Check("With no breath left it is all health", spent == 18f, $"{spent}");
+
+        await Face(3f);
+        Foe.Take(Thump(0.06f, 1.13f, 10f));
+        bool bruised = Foe.Organs.State("liver") == 1 && !Foe.Bleeding && Foe.Stunned > 0.7f && Foe.Summary().Contains("Liver bruised");
+        string first = Foe.Summary();
+        Foe.Take(Thump(0.06f, 1.13f, 12f));
+        bool still = Foe.Organs.State("liver") == 1;
+        Foe.Take(Thump(0.06f, 1.13f, 18f));
+        Check("A blow to the liver bruises it, and only a hard one after that ruptures it", bruised && still && Foe.Organs.State("liver") == 2 && Foe.Bleeding, $"{first}; {still}; {Foe.Summary()}");
+        await Face(3f);
+        Foe.Take(Thump(0.06f, 1.13f, 9f));
+        Check("A light one bruises nothing", !Foe.Organs.Hurt, Foe.Summary());
+
+        await Face(3f);
+        Foe.Take(Thump(0.08f, 1.3f, 18f));
+        bool cracked = Foe.Organs.CrackedRib && Foe.FullStamina == Foe.MostStamina * 0.8f && Foe.Organs.State("right lung") == 0;
+        Organs.Roll = () => 0.1f;
+        Foe.Take(Thump(0.08f, 1.3f, 18f));
+        bool into = Foe.Organs.State("right lung") == 2;
+        Foe.Dress(true);
+        bool kept = Foe.Organs.CrackedRib;
+        Foe.Dress(false);
+        Check("A hard one to the chest cracks a rib, the next may put it in a lung, and a kit sees to it", cracked && into && kept && !Foe.Organs.CrackedRib, $"{cracked}, {into}, {kept}");
+        Usual();
+
+        await Face(3f);
+        var (head, _) = await Felt(Thump(0f, 1.69f, 15f) with { At = null, On = [BodyZone.Head] });
+        Check("A hard one to the head dazes, and takes its full health", Foe.Dazed > 3f && Foe.Asleep <= 0f && Foe.Trembles < 0.6f && Foe.HurtPace < 0.9f && head >= 15f, $"{Foe.Dazed:0.0}, {head}");
+        await Frames(250);
+        Check("It passes", Foe.Dazed <= 0f, $"{Foe.Dazed:0.0}");
+        await Face(3f);
+        Foe.Take(Thump(0f, 1.69f, 24f) with { At = null, On = [BodyZone.Head] });
+        Check("A harder one puts them out", Foe.Asleep > 2.5f, $"{Foe.Asleep:0.0}");
+        await Face(3f);
+        Foe.Worn = In("plate_helmet");
+        Foe.Take(Thump(0f, 1.69f, 20f) with { At = null, On = [BodyZone.Head] });
+        Check("A helmet takes the edge off that", Foe.Dazed <= 0f && Foe.Asleep <= 0f, $"{Foe.Dazed:0.0}");
+        await Face(3f);
+        Foe.Worn = In("plate_suit");
+        Foe.Take(Thump(0.08f, 1.3f, 18f, 1.7f));
+        Check("A warhammer cracks a rib through plate", Foe.Organs.CrackedRib, Foe.Summary());
+
+        // A boxer's left to the body
+        _player.UseClass("Boxer");
+        await Face(1.1f);
+        Foe.Take(new HitInfo { Source = Self, Damage = 10f, Crush = 1f, Drain = 30f, Boxing = true, BodyShot = true, LeftHand = true, Direction = _foe.GlobalBasis.Z });
+        Check("A boxer's left hook to the body finds the liver", Foe.Organs.State("liver") == 1 && Foe.MaxHealth - Foe.Health == 10f && Mathf.Abs(Foe.Stamina - 70f) < 0.5f, $"{Foe.Health:0}, {Foe.Stamina:0}, {Foe.Summary()}");
+
+        Organs.Rules.Blunt = false;
+        await Face(3f);
+        var (old, none) = await Felt(Thump(0.06f, 1.13f, 18f));
+        Check("Switched off, it is only damage", old == 18f && none == 0f && !Foe.Organs.Hurt, $"{old}, {none}");
+        Usual();
+
+        _player.Enemies = true;
+        await Frames(10);
+        foreach (var mode in new[] { DummyMode.Leather, DummyMode.Plate, DummyMode.PlateSword })
+            Check($"One stands in the yard: {DemoPlayer.DummyNames[mode]}", _player.Dummies.Count(d => d.Mode == mode && d.Combatant.Worn.Length == 2 && d.IsOnFloor() && d.GlobalPosition.Y < 0.2f) == 1, "");
+        _player.Enemies = false;
     }
 
     private async Task Switches()

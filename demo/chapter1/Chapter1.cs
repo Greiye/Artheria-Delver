@@ -15,7 +15,7 @@ public partial class Chapter1 : Node3D
 {
     public enum Phase { Intro, Haggle, Floor1, Floor2, Golem, Gold, Floor3, Done }
     public static readonly Vector3 Site = new(280f, 0f, 0f);
-    public const string Title = "Chapter 1: Project Delve";
+    public const string Title = "Chapter 1: Project Delver";
 
     public DemoPlayer Player { get; init; }
     public Phase Now { get; private set; } = Phase.Intro;
@@ -53,6 +53,8 @@ public partial class Chapter1 : Node3D
             SystemRegistry.Log("chapter1", "not opened: system is off");
             return null;
         }
+        player.LeaveYard();
+        player.Story = true;
         var map = player.GetParent();
         if (map.GetNodeOrNull<Chapter1>("Chapter1") is { } old) return old;
         var chapter = new Chapter1 { Name = "Chapter1", Player = player, Position = Site, Part = Mathf.Clamp(part, 1, 4) };

@@ -26,7 +26,7 @@ public partial class ParkourMotor
 
     private void HurtByLanding(float speed)
     {
-        Pain(LandingHurt(speed, Mathf.Max(0f, _takeoffY - Body.GlobalPosition.Y)) * (IsRolling ? 1f - RollSaves : 1f), "landing");
+        Pain(LandingHurt(speed, Mathf.Max(0f, _takeoffY - Body.GlobalPosition.Y)) * (1f - RollSaved), "landing");
     }
 
     private float LandingHurt(float speed, float drop) => Mathf.Max(0f, speed - SafeFallSpeed - 0.08f * (Row.Rating - AgilityTable.Normal)) * HurtPerSpeed * (1f + HurtPerMetre * drop);

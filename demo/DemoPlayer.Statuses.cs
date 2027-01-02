@@ -32,7 +32,7 @@ public partial class DemoPlayer
     private void TickStatuses()
     {
         var self = Classes.Self;
-        Camera.Tremble = self.Shaking;
+        Camera.Tremble = Mathf.Max(self.Shaking, self.Dazed > 0f ? 0.8f : 0f);
         if (self.Frozen <= 0f) return;
         // Any button counts once for each press
         bool down = Input.IsAnythingPressed();

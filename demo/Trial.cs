@@ -121,7 +121,7 @@ public partial class Trial : CanvasLayer
             PixelSize = 0.0008f, FontSize = 40, OutlineSize = 12, Modulate = new Color(1f, 0.85f, 0.3f),
         });
 
-        Player.UseClass("None");
+        if (!DemoPlayer.YardRules) Player.UseClass("None"); else Player.RunAs(Run.Rating);
         (_hadRating, _hadMode) = (Player.Motor.Agility.Rating, Player.Motor.Mode);
         Player.Motor.Agility.Rating = Run.Rating;
         Player.Motor.Mode = LocomotionMode.Parkour;
@@ -145,7 +145,7 @@ public partial class Trial : CanvasLayer
     {
         if (Player.Task != _task) { QueueFree(); return; }      // gone to a station or another course
         if (Finished) return;
-        Counts &= Player.Motor.Agility.Rating == Run.Rating && Player.Classes.Kit == null && !Player.Motor.AllowMagic;
+        Counts &= Player.Motor.Agility.Rating == Run.Rating && (Player.Classes.Kit == null || DemoPlayer.YardRules && Player.Classes.Trained) && !Player.Motor.AllowMagic;
 
         Vector3 at = Player.GlobalPosition;
         // Real seconds, so slow motion is no help

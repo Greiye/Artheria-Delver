@@ -208,8 +208,13 @@ public partial class Combatant : Node3D
         Wounds.Useless = limb => HasSmall && Parts.Useless(limb);
     }
 
+    // Where nobody can hurt anybody, a town: no blow from or to there does a thing. Falls, fire and water still do. Null is nowhere
+    public static Func<Vector3, bool> Peace { get; set; }
+    private static bool Safe(Combatant who) => Peace != null && IsInstanceValid(who?.Body) && Peace(who.Body.GlobalPosition);
+
     public HitResult Take(HitInfo hit)
     {
+        if (hit.Source != null && (Safe(this) || Safe(hit.Source))) return HitResult.None;
         if (!IsAlive || (hit.Source != null && (Downed || (hit.Source != this && hit.Source.Team == Team)))) return HitResult.None;
         if (Submerged || hit.Source is { Submerged: true })
         {

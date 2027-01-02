@@ -14,7 +14,7 @@ public partial class Building : Node3D
     [Export(PropertyHint.Layers3DPhysics)] public uint Layer { get; set; } = 1;
     [Export] public Vector2 Rooms { get; set; }                 // only from here to here, front to back in the file's metres. None: all of it
     [Export] public bool Furniture { get; set; } = true;
-    // Dungeon props as real GLB models; off draws placeholder boxes instead (A/B benchmark,
+    // Props as real models; off draws placeholder boxes instead (A/B benchmark,
     // any-device fallback). Either way props keep their box collision.
     [Export] public bool PropModels { get; set; } = true;
 
@@ -77,47 +77,25 @@ public partial class Building : Node3D
         if ((Liquids = BuildingLiquids.Of(data)) != null) AddChild(Liquids);
     }
 
-    // One load per model file, shared by every instance and building: clones of a PackedScene
-    // share mesh resources, so a room of barrels costs one barrel of memory.
-    private static readonly Dictionary<string, PackedScene> PropScenes = new();
-
-    private static PackedScene PropScene(BuildingPropDef def)
-    {
-        if (!PropScenes.TryGetValue(def.Path, out var scene))
-        {
-            scene = ResourceLoader.Exists(def.Path) ? GD.Load<PackedScene>(def.Path) : null;
-            if (scene == null) GD.PushWarning($"Building prop model missing: {def.Path} (placeholder box instead)");
-            PropScenes[def.Path] = scene;
-        }
-        return scene;
-    }
-
     private static readonly Color PropWood = new("#7a5232");
 
     private void DrawProps(BuildingFile data)
     {
         var body = AddBody("wood");
+        var copies = new PropCopies();
         foreach (var prop in data.Props)
         {
-            var size = new Vector3(prop.Def.FootX * BuildingProps.Cell, prop.Def.Height, prop.Def.FootZ * BuildingProps.Cell);
-            var box = new BuildingBox(prop.At.TranslatedLocal(new(0f, size.Y * 0.5f, 0f)), size, PropWood, PropWood, "wood", prop.Type) { Material = "wood" };
-            var shape = AddBox(body, box);
-            Node3D stands;
-            PackedScene scene = PropModels ? PropScene(prop.Def) : null;
-            if (scene?.Instantiate() is Node3D model)
-            {
-                model.Transform = prop.At * new Transform3D(Basis.FromScale(Vector3.One * prop.Def.Scale), Vector3.Zero);
-                AddChild(stands = model);
-            }
-            else
-                AddChild(stands = new MeshInstance3D
-                {
-                    Mesh = new BoxMesh { Size = size },
-                    MaterialOverride = DeltaTextures.Paint(PropWood), // placeholder prop: wood tile
-                    Transform = box.At,
-                });
-            _things.Add(new(box, shape, stands));
+            var (def, holder) = (prop.Def, prop.Def.Holders?.GetValueOrDefault(prop.Face));
+            var whole = def.Box;
+            foreach (var part in holder?.Boxes ?? []) whole = whole.Merge(part);
+            BuildingBox Boxed(Aabb of) => new(prop.At.TranslatedLocal(of.GetCenter()), of.Size, PropWood, PropWood, "wood", prop.Type) { Material = "wood" };
+            var box = Boxed(whole);
+            var shapes = (def.Solids ?? [def.Box, .. holder?.Boxes ?? []]).Select(solid => AddBox(body, Boxed(solid))).ToArray();
+            var parts = PropModels ? BuildingProps.Parts(def, prop.Face, prop.Paint) : [];
+            if (parts.Count == 0) parts = [new(new BoxMesh { Size = whole.Size }, new(Basis.Identity, whole.GetCenter()), DeltaTextures.Paint(PropWood))];     // placeholder: wood tile
+            _things.Add(new(box, shapes, prop.At, parts, parts.Select(part => copies.Add(part.Mesh, part.Material, prop.At * part.At)).ToArray()));
         }
+        copies.Build(this);
     }
 
     private StaticBody3D AddBody(string surface)

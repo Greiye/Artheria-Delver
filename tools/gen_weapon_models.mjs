@@ -4,7 +4,7 @@
 // and texture coordinates with the grain along the weapon. WeaponModels.Part puts the textures on.
 // The same .marmor files make Artheria: Architect's Armory (its tools/marmor); change both.
 // The vehicles are made the same way: *.marmor in their own addon, with the parts that move as nodes round their own pivot (PIVOTS).
-// Run: node tools/gen_weapon_models.mjs [name], then godot --headless --path . --import
+// Run: node tools/gen_weapon_models.mjs [name], python3 tools/cull_hidden.py <the .glb>, then godot --headless --path . --import
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

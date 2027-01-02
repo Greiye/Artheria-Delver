@@ -207,10 +207,10 @@ public partial class BlockHpTest : Node
     {
         var made = await Put(Slab(8, 1, 1, 8) + ",\"decor\":[{\"type\":\"propBarrel\",\"pos\":{\"x\":1.25,\"y\":0.5,\"z\":1.25},\"yaw\":0},{\"type\":\"propCrate\",\"pos\":{\"x\":3,\"y\":0.5,\"z\":3},\"yaw\":0}]", Open);
         Vector3 barrel = made.ToGlobal(made.Data.Props[0].At.Origin) + Vector3.Up * 0.25f, crate = made.ToGlobal(made.Data.Props[1].At.Origin) + Vector3.Up * 0.3f;
-        int nodes = made.GetChildren().OfType<Node3D>().Count(n => n is not StaticBody3D and not CpuParticles3D);
+        int nodes = made.GetChildren().OfType<Node3D>().Count(n => n is not StaticBody3D and not CpuParticles3D && n.Visible);
         int blows = Blows(made, barrel, Vector3.Down, 45f);
         await Frames(3);
-        int left = made.GetChildren().OfType<Node3D>().Count(n => n is not StaticBody3D and not CpuParticles3D);
+        int left = made.GetChildren().OfType<Node3D>().Count(n => n is not StaticBody3D and not CpuParticles3D && n.Visible);
         Check("A barrel of the building breaks, model and all", blows is > 0 and < 5 && left == nodes - 1 && Ray(barrel + Vector3.Left, barrel + Vector3.Right, out _) == null && Ray(crate + Vector3.Left * 2f, crate, out _) is BuildingWall, $"{blows} blows, {nodes} to {left} nodes");
     }
 

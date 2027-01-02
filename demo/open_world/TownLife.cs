@@ -49,6 +49,7 @@ public partial class TownLife : Node3D
             _next[way].Add(other);
             _next[other].Add(way);
         }
+        AddChild(new BlobShadows { Name = "Blobs" });
         for (int i = 0; i < Most; i++)
         {
             var body = new Townsfolk { Town = true, MakesRoomFor = Movers, Shirt = Shirts[i % Shirts.Length], Pants = Breeches[i % Breeches.Length], Size = 0.92f + 0.12f * ((i * 7) % 10) / 10f };

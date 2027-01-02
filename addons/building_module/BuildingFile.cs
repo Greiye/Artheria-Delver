@@ -18,7 +18,11 @@ public sealed record BuildingShape(char Shape, Transform3D At, float[] Dims, Col
 
 // A dungeon prop placed in the sandbox: real GLB model, see BuildingProps. At is its floor
 // position and yaw; the model origin is floor-centre, as in the sandbox.
-public sealed record BuildingProp(string Type, Transform3D At, BuildingPropDef Def);
+public sealed record BuildingProp(string Type, Transform3D At, BuildingPropDef Def)
+{
+    public string Face { get; init; } = "";     // what it was put on, if not what it is made for: floor, wall or ceiling
+    public string Paint { get; init; } = "";
+}
 
 // Gameplay data from the sandbox: entrance, loot, objective, station…
 public sealed record BuildingMarker(string Kind, Vector3 Position, JsonElement Data)
@@ -84,8 +88,9 @@ public sealed class BuildingFile
         if (wrapped && Text(root, "name") is { Length: > 0 } name) file.Name = name;
         file.ReadBoxes(world);
         if (file.Solids.Count == 0) throw new FormatException("The building file has no blocks, walls or pieces");
-        if (wrapped && root.TryGetProperty("fittings", out var fittings)) file.ReadFittings(fittings);
-        file.ReadProps(world);
+        bool baked = wrapped && root.TryGetProperty("fittings", out _);
+        if (baked) file.ReadFittings(root.GetProperty("fittings"));
+        file.ReadProps(world, baked);
         file.ReadLiquids(world);
         if (wrapped && root.TryGetProperty("machines", out var machines)) file.Machines = machines.GetRawText();
         foreach (var m in Rows(world, "markers"))
@@ -217,17 +222,20 @@ public sealed class BuildingFile
     // Dungeon props ride in the save's decor rows; ordinary furniture is already baked into
     // fittings, so only prop types are picked up here. A prop this reader doesn't know is
     // named in Skipped like any unknown piece; other decor is left to the fittings bake.
-    private void ReadProps(JsonElement world)
+    private void ReadProps(JsonElement world, bool baked)
     {
         foreach (var d in Rows(world, "decor"))
         {
             if (d.ValueKind != JsonValueKind.Object) continue;
             string type = Text(d, "type");
-            if (!type.StartsWith("prop") || (d.TryGetProperty("pos", out var spot) && !Within(Number(spot, "z")))) continue;
-            if (!BuildingProps.TryGet(type, out var def)) { Skipped.Add(type); continue; }
+            if (d.TryGetProperty("pos", out var spot) && !Within(Number(spot, "z"))) continue;
+            // Files of the web version have all furniture but the dungeon props baked into their fittings
+            bool prop = type.StartsWith("prop");
+            if (!prop && baked) continue;
+            if (!BuildingProps.TryGet(type, out var def)) { if (!type.Contains('_')) Skipped.Add(type); continue; }      // machine parts are mech_, logic_ and so on
             Vector3 pos = d.TryGetProperty("pos", out var p) && p.ValueKind == JsonValueKind.Object
                 ? new(Number(p, "x"), Number(p, "y"), Number(p, "z")) : Vector3.Zero;
-            Props.Add(new(type, new(new Basis(Vector3.Up, Number(d, "yaw")), pos), def));
+            Props.Add(new(type, new(new Basis(Vector3.Up, Number(d, "yaw")), pos), def) { Face = Text(d, "face"), Paint = Text(d, "paint") });
         }
     }
 

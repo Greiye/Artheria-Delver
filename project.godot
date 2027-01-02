@@ -15,6 +15,14 @@ config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 
 DialogueManager="*res://addons/dialogue_manager/dialogue_manager.gd"
 
+[dialogue_manager]
+
+runtime/advanced/uses_dotnet=true
+
+[display]
+
+window/handheld/orientation=4
+
 [dotnet]
 
 project/assembly_name="ParkourMovement"
@@ -904,3 +912,9 @@ hud_all={
 [internationalization]
 
 locale/translations_pot_files=PackedStringArray("res://dialogue/act1/chapter01_tavern.dialogue", "res://dialogue/common.dialogue", "res://dialogue/act1/delve_intro.dialogue", "res://dialogue/underwater/guide.dialogue", "res://dialogue/languages/speakers.dialogue", "res://dialogue/open_world/dealer.dialogue", "res://dialogue/open_world/coffeekeeper.dialogue")
+
+[rendering]
+
+textures/vram_compression/import_etc2_astc=true
+scaling_3d/scale.mobile=0.75
+anti_aliasing/quality/msaa_3d.mobile=0

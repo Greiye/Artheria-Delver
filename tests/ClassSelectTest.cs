@@ -20,6 +20,7 @@ public partial class ClassSelectTest : Node
 
     public override async void _Ready()
     {
+        PauseMenu.OpensBook = false;    // this is about the menu the book keeps its options in
         GetWindow().ContentScaleSize = new(1152, 648);
         GetWindow().ContentScaleMode = Window.ContentScaleModeEnum.CanvasItems;
         try { await Play(); } catch (Exception e) { _bad++; GD.Print("FAIL  " + e); }

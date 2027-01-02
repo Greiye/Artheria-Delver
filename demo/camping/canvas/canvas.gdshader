@@ -3,7 +3,7 @@ render_mode cull_disabled, specular_disabled;
 
 // Tent cloth. It is never see-through: the cutaway takes away whole pieces of it instead. UV is in metres, COLOR the stripe, UV2.x the way
 // across a panel from seam to seam (0.5 where there is none).
-uniform sampler2D cloth : filter_linear_mipmap_anisotropic, repeat_enable;      // red: light, green: stains, blue: runs
+uniform sampler2D cloth : filter_nearest_mipmap, repeat_enable;      // red: light, green: stains, blue: runs
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 dirt : source_color = vec3(0.42, 0.36, 0.28);
 uniform float worn : hint_range(0.0, 1.0) = 0.3;
@@ -26,9 +26,9 @@ void vertex() { at = VERTEX; }
 void fragment() {
 	float line = mix(top + 1.0, mix(keep, stub, smoothstep(-slope, slope, dot(at.xz, toward))), cut);
 	if (at.y > line) discard;
-	vec3 t = texture(cloth, UV * 0.5).rgb;
+	vec3 t = texture(cloth, UV * 0.5).rgb;      // 64 pixels over 2 m
 	float blotch = smoothstep(0.62 - 0.35 * worn, 0.95, t.g * 0.7 + t.b * 0.4);
-	float mud = hem > 0.0 ? 1.0 - smoothstep(0.0, hem, at.y + (t.g - 0.5) * hem * 1.6) : 0.0;
+	float mud = hem > 0.0 ? 1.0 - smoothstep(0.0, hem, floor(at.y * 32.0) / 32.0 + (t.g - 0.5) * hem * 1.6) : 0.0;
 	float seam = seams - seams * smoothstep(0.012, 0.03, min(UV2.x, 1.0 - UV2.x));
 	vec3 color = tint * COLOR.rgb * t.r;
 	color = mix(color, color * dirt * 1.5, clamp(blotch * worn + mud * (0.6 + 0.3 * worn), 0.0, 0.9));

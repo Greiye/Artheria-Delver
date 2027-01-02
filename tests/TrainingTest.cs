@@ -210,7 +210,7 @@ public partial class TrainingTest : Node
         }
         _player.GlobalPosition = Open;
         _player.DummyDrive = 0f;
-        await Frames(30);
+        await Frames(150);      // what they had begun they still finish
         var hammer = all.Single(d => d.Mode == DummyMode.Hammer);
         _player.GlobalPosition = hammer.GlobalPosition + hammer.Combatant.Facing * 1.4f;
         Self.Restore();

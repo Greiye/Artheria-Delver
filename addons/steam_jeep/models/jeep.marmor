@@ -180,4 +180,3 @@ winch_rope = torus(0.12, 0.028, segs=14, rings=6) | rot(0, 90, 0) | array(6, (0.
 winch_caps = both(cyl(0.17, 0.05, segs=12, axis=x, at=(0.2, -2.31, 0.86))) | dark() | pivot((0,-2.31,0.86))
 winch_crank = plus(bx(0.03,0.04,0.2,0.24,-2.31,0.93), cyl(0.02,0.08,segs=8,axis=x,at=(0.28,-2.31,1.02))) | steel() | pivot((0,-2.31,0.86))
 hook_claw = torus(0.06, 0.02, segs=12, rings=6) | rot(0, 90, 0) | move(0, -2.5, 0.84) | steel() | pivot((0,-2.5,0.84))
-bake(resolution=2048)

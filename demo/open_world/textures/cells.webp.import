@@ -4,15 +4,16 @@ importer="2d_array_texture"
 type="CompressedTexture2DArray"
 uid="uid://d2h58m2pxokq0"
 path.s3tc="res://.godot/imported/cells.webp-5ebea6c7b31a971dd7f8f196125ff735.s3tc.ctexarray"
+path.etc2="res://.godot/imported/cells.webp-5ebea6c7b31a971dd7f8f196125ff735.etc2.ctexarray"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://demo/open_world/textures/cells.webp"
-dest_files=["res://.godot/imported/cells.webp-5ebea6c7b31a971dd7f8f196125ff735.s3tc.ctexarray"]
+dest_files=["res://.godot/imported/cells.webp-5ebea6c7b31a971dd7f8f196125ff735.s3tc.ctexarray", "res://.godot/imported/cells.webp-5ebea6c7b31a971dd7f8f196125ff735.etc2.ctexarray"]
 
 [params]
 

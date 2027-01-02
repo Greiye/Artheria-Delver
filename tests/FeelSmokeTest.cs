@@ -61,25 +61,25 @@ public partial class FeelSmokeTest : Node
         Check("Enemies are there without a class", foes.Length == 8 && Classes.Kit == null, $"{foes.Length}");
         static MeshInstance3D Piece(Node of, string name) => of.FindChildren(name, "MeshInstance3D", true, false).OfType<MeshInstance3D>().FirstOrDefault();
         MeshInstance3D mine = Piece(_player.Visual, "KORI"), theirs = Piece(foes[0], "body_Cube");
-        static Color? Coat(MeshInstance3D of) => of.GetSurfaceOverrideMaterial(0) is StandardMaterial3D { DetailEnabled: true } paint ? paint.DetailAlbedo.GetImage().GetPixel(0, 0) : null;
-        var red = (theirs?.GetSurfaceOverrideMaterial(0) as StandardMaterial3D)?.AlbedoColor ?? Colors.Black;
+        static Color? Coat(MeshInstance3D of) => BodyLook.Under(of) is StandardMaterial3D { DetailEnabled: true } paint ? paint.DetailAlbedo.GetImage().GetPixel(0, 0) : null;
+        var red = (theirs == null ? null : BodyLook.Under(theirs))?.AlbedoColor ?? Colors.Black;
         _player.Outfit = Outfit.LabCoat;     // the coat first; closet_test has the fitted outfit
         _player.Dress();
         Check("The player is KORI, and they are soldiers in red shirts", mine != null && Coat(mine) == null && foes.All(f => Piece(f, "KORI") == null && Piece(f, "body_Cube") != null) && red.R > 3f * red.G && red.R > 3f * red.B, $"{red}");
         var springs = _player.Visual.FindChildren("*", "SpringBoneSimulator3D", true, false).Cast<SpringBoneSimulator3D>().ToDictionary(x => x.Name.ToString(), x => x.SettingCount);
         Check("KORI's hair, coat and chest swing on springs", springs.GetValueOrDefault("HairSprings") == 15 && springs.GetValueOrDefault("CoatSprings") == 10 && springs.GetValueOrDefault("ChestSprings") == 2, string.Join(", ", springs));
-        Check("A soldier's own pants, face and boots", new[] { "leg_hi_l*", "head_*", "foot_l*" }.All(n => Piece(foes[0], n).GetSurfaceOverrideMaterial(0) == null), "undyed");
+        Check("A soldier's own pants, face and boots", new[] { "leg_hi_l*", "head_*", "foot_l*" }.All(n => BodyLook.Under(Piece(foes[0], n)) == null), "undyed");
         var worn = new List<(string Name, Color Shirt)> { ("Enemy", red) };
         foreach (string name in DemoPlayer.ClassNames.Skip(1)) { _player.UseClass(name); worn.Add((name, Coat(mine) ?? red)); }
         static float Apart(Color a, Color b) => new Vector3(a.R - b.R, a.G - b.G, a.B - b.B).Length();
         var alike = (from a in worn from b in worn where a.Name != b.Name orderby Apart(a.Shirt, b.Shirt) select (a.Name, b.Name, Gap: Apart(a.Shirt, b.Shirt))).First();
         Check("Every class has a coat of its own", alike.Gap > 0.2f, $"closest: {alike}");
-        var cloth = ((StandardMaterial3D)mine.GetSurfaceOverrideMaterial(0)).AlbedoTexture.GetImage().GetPixel(152, 562);
+        var cloth = BodyLook.Under(mine).AlbedoTexture.GetImage().GetPixel(152, 562);
         Check("The dye goes on bleached cloth", cloth.S < 0.02f && cloth.V > 0.75f, $"{cloth}");
         var dyed = _player.Visual.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(m => m.GetSurfaceOverrideMaterialCount() > 0 && m.GetSurfaceOverrideMaterial(0) == mine.GetSurfaceOverrideMaterial(0));
         Check("What KORI holds keeps its own look", dyed.All(m => m.Name.ToString().StartsWith("KORI")), string.Join(", ", dyed.Select(m => m.Name)));
         _player.UseClass("None");
-        Check("Without a class it is KORI's own coat again", Coat(mine) == null && mine.GetActiveMaterial(0) is StandardMaterial3D { DetailEnabled: false }, "");
+        Check("Without a class it is KORI's own coat again", BodyLook.Under(mine) == null, "");
         var roamer = foes.Single(f => f.Mode == DummyMode.Roam);
         Vector3 home = roamer.GlobalPosition;
         float far = 0f, still = 0f;

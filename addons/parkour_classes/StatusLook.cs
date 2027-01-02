@@ -66,7 +66,7 @@ public partial class StatusLook : Node3D
             CombatFx.Beam(this, mid + Off(), mid + Off(), new(0.65f, 0.85f, 1f), 0.1f, 0.012f);
         }
 
-        Coat(f.Wet, f.Chilled, f.Frozen > 0f);
+        Coat(f.ShowsWet ? 0f : f.Wet, f.Chilled, f.Frozen > 0f);
         Hold(f.Frozen > 0f);
     }
 

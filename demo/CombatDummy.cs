@@ -87,6 +87,7 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         PoseClips.AddTo(_anim, skeleton);
         foreach (var name in new[] { "idle", "guard", "walk", "crawl", "prone_aim" }) _anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
         _pace = PoseClips.GaitSpeed(_anim, skeleton, "walk") * _model.Scale.X;
+        Outfits.Chart();
         WoundMarks.On(Combatant, skeleton);
         if (Mode is DummyMode.Leather or DummyMode.Plate or DummyMode.PlateSword)
         {
@@ -308,7 +309,8 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
         if (IsOnFloor() && !_floored && !IsCrawling && (_walked += metres) > StepLength)
         {
             _walked = 0f;
-            string on = GetLastSlideCollision() is { } floor ? HitSounds.SurfaceOf(floor.GetCollider()) : "";
+            string on = "";
+            for (int i = 0; i < GetSlideCollisionCount(); i++) if (GetSlideCollision(i) is { } touched && touched.GetNormal().Y > 0.7f) on = HitSounds.SurfaceOf(touched.GetCollider());     // the floor, not what it brushes past
             Stepped?.Invoke(on == "" ? "stone" : on);
         }
     }
@@ -317,15 +319,23 @@ public partial class CombatDummy : CharacterBody3D, IDamageable
     private Vector3 Roam(float dt)
     {
         Vector3 to = (_goal - GlobalPosition) with { Y = 0f };
-        if (to.Length() < 0.3f || (_rest > 0f && IsOnWall()))
+        if (to.Length() < 0.3f || _blocked > 0.5f)
         {
             if ((_rest -= dt) > 0f) return Vector3.Zero;
             _rest = (float)GD.RandRange(0.4, 1.4);
             _goal = _home + Vector3.Forward.Rotated(Vector3.Up, GD.Randf() * Mathf.Tau) * RoamRadius * (float)GD.RandRange(0.4, 1.0);
+            // Pressed between a crate and the floor no way is free: a little step up
+            if (_blocked > 0.5f) GlobalPosition += Vector3.Up * 0.02f;
+            _blocked = 0f;
             return Vector3.Zero;
         }
+        // By how little it gets on, not by touching a wall: it would touch that still when it sets off again, and never leave
+        _blocked = ((GlobalPosition - _wasAt) with { Y = 0f }).Length() < 0.3f * RoamSpeed * Combatant.Pace * dt ? _blocked + dt : 0f;
+        _wasAt = GlobalPosition;
         return Go(_goal, dt);
     }
+    private float _blocked;
+    private Vector3 _wasAt;
 
     // Its weapon was knocked away: walks over and picks up the nearest of its sort, then goes back to its place
     private const float FetchRange = 8f, ArmsReach = 0.8f;

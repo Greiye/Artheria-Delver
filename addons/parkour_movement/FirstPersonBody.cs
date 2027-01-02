@@ -13,6 +13,8 @@ public sealed class FirstPersonBody
     private readonly Vector3 _eyeInChest;
     private readonly Quaternion _chestRest;
     private readonly List<MeshInstance3D> _heads = new();
+    private readonly HashSet<int> _headBones = new();
+    private readonly Dictionary<MeshInstance3D, (Mesh Body, MeshInstance3D Head)> _split = new();
 
     public static FirstPersonBody Find(Node3D visual)
     {
@@ -32,10 +34,9 @@ public sealed class FirstPersonBody
         _chestRest = rest.Basis.GetRotationQuaternion();
         skeleton.SkeletonUpdated += () => _drawn = skeleton.GetBoneGlobalPose(chest) * _eyeInChest;
 
-        var headBones = new HashSet<int>();
         for (int i = 0; i < skeleton.GetBoneCount(); i++)
-            for (int b = i; b >= 0; b = skeleton.GetBoneParent(b)) if (b == head) headBones.Add(i);
-        foreach (var node in visual.FindChildren("*", "MeshInstance3D", true, false)) Split((MeshInstance3D)node, headBones);
+            for (int b = i; b >= 0; b = skeleton.GetBoneParent(b)) if (b == head) _headBones.Add(i);
+        foreach (var node in visual.FindChildren("*", "MeshInstance3D", true, false)) Split((MeshInstance3D)node);
     }
 
     public Vector3 Eye => _skeleton.GlobalTransform * (_skeleton.GetBoneGlobalPose(_chest) * _eyeInChest);
@@ -54,15 +55,29 @@ public sealed class FirstPersonBody
             head.CastShadow = hide ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : GeometryInstance3D.ShadowCastingSetting.On;
     }
 
-    private void Split(MeshInstance3D instance, HashSet<int> headBones)
+    // Other clothes are another mesh, with its head on: that one is split as well
+    public void Refit()
+    {
+        foreach (var (instance, (body, head)) in _split.ToArray())
+        {
+            if (!GodotObject.IsInstanceValid(instance) || instance.Mesh == body) continue;
+            _heads.Remove(head);
+            _split.Remove(instance);
+            head.GetParent().RemoveChild(head);
+            head.QueueFree();
+            Split(instance);
+        }
+    }
+
+    private void Split(MeshInstance3D instance)
     {
         // Rigid pieces hang from a bone of their own
         if (instance.GetParent() is BoneAttachment3D held)
         {
-            if (headBones.Contains(_skeleton.FindBone(held.BoneName))) _heads.Add(instance);
+            if (_headBones.Contains(_skeleton.FindBone(held.BoneName))) _heads.Add(instance);
             return;
         }
-        if (Cut(instance, _skeleton, headBones) is not var (body, bodyMaterials, headMesh, headMaterials)) return;
+        if (Cut(instance, _skeleton, _headBones) is not var (body, bodyMaterials, headMesh, headMaterials)) return;
         if (headMesh.GetSurfaceCount() == 0) return;
         if (body.GetSurfaceCount() == 0) { _heads.Add(instance); return; }
 
@@ -72,6 +87,7 @@ public sealed class FirstPersonBody
         instance.Mesh = body;
         for (int s = 0; s < bodyMaterials.Count; s++) instance.SetSurfaceOverrideMaterial(s, bodyMaterials[s]);
         _heads.Add(headInstance);
+        _split[instance] = (body, headInstance);
     }
 
     // Another mesh on the same bones
@@ -114,7 +130,8 @@ public sealed class FirstPersonBody
             List<int> keep = new(), take = new();
             for (int t = 0; t + 2 < indices.Length; t += 3)
                 (Moved(indices[t]) && Moved(indices[t + 1]) && Moved(indices[t + 2]) ? take : keep).AddRange(new[] { indices[t], indices[t + 1], indices[t + 2] });
-            var flags = per == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0;
+            // With whatever else each vertex carries
+            var flags = (per == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0) | (Mesh.ArrayFormat)((long)mesh.SurfaceGetFormat(s) & 0xFFFL << (int)Mesh.ArrayFormat.FormatCustomBase);
             foreach (var (part, target, materials) in new[] { (keep, rest, restWore), (take, cut, partWore) })
             {
                 if (part.Count == 0) continue;

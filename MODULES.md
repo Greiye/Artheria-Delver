@@ -25,6 +25,7 @@ forbidden. `demo/` may reference every addon; addons must never reference
 | `addons/building_module` | `BuildingModule` | machines (by path) | BuildingModule `.building.json` reader |
 | `addons/machines` | — (GDScript) | — | machines and traps of buildings, copied from Artheria-Architect |
 | `addons/capture_tool` | `CaptureTool` | — | photo / clip capture |
+| `addons/pixel_style` | — (shader) | — | 9-slice pixel rims for boxes and posts, see `YardModel.Rim`; and for finished models through `nine_model.tres` and `sheet.png`, measured by `tools/nine_slice.mjs` |
 | `addons/parkour_movement` | `ParkourMovement` | — | agility-rated parkour motor |
 | `addons/parkour_weapons` | `ParkourWeapons` | parkour_movement | carried weapons, familiarity |
 | `addons/weapon_crafting` | `WeaponCrafting` | parkour_weapons (`WeaponFamiliarity` only) | crafting bench + pure core |
@@ -36,6 +37,7 @@ forbidden. `demo/` may reference every addon; addons must never reference
 | `addons/world_stream` | `WorldStream` | — (engine only) | hand-made cells that load and unload by distance |
 | `addons/rideables` | `Rideables` | — (engine only) | horse, rowboat, benches, ferries and lifts |
 | `addons/paper_journal` | `PaperJournal` | — (engine only) | a blank book to draw in |
+| `addons/field_book` | `FieldBook` | — (engine only) | a menu that is a parchment book held in first person: tabs, turning pages, pages made of rows; nothing is redrawn while it lies still |
 | `addons/swimming` | `Swimming` | — (engine only) | where there is water, breath, moving in three directions, the look and sound under water, tail and fish motion |
 | `addons/steam_motorcycle` | `SteamMotorcycles` | rideables, steam_power | steam motorcycle: two-wheel driving, falling, its model |
 | `addons/steam_power` | `SteamPower` | — (engine only) | boiler, steam engine, smoke, steam and their sounds, for any vehicle |

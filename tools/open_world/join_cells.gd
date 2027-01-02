@@ -32,14 +32,16 @@ func _init() -> void:
 			for i in mesh.mesh.get_surface_count(): add(joined["ground" if flat else "things"], mesh.mesh, i, paint(mesh, i), where, corner)
 			names.append(str(cell.get_path_to(mesh)))
 		for part: String in joined:
-			if joined[part][0].is_empty(): continue
+			var none: bool = joined[part][0].is_empty()
+			if none and part != "ground": continue
 			var arrays := []
 			arrays.resize(Mesh.ARRAY_MAX)
 			for i in [[Mesh.ARRAY_VERTEX, 0], [Mesh.ARRAY_NORMAL, 1], [Mesh.ARRAY_TEX_UV, 2], [Mesh.ARRAY_COLOR, 3], [Mesh.ARRAY_INDEX, 4]]: arrays[i[0]] = joined[part][i[1]]
 			var made := ArrayMesh.new()
-			made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			made.surface_set_material(0, load(LOOK))
-			if part == "ground":        # every cell has one
+			if not none:
+				made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+				made.surface_set_material(0, load(LOOK))
+			if part == "ground":        # every cell has one, empty where the floor has a material of its own (the woods)
 				made.set_meta("joins", names)
 				made.set_meta("from", FileAccess.get_file_as_string(CELLS.path_join(file)).replace("\r", "").md5_text())
 			print("%s %s: %d triangles, %d things, %s" % [file, part, arrays[Mesh.ARRAY_INDEX].size() / 3, names.size(), error_string(ResourceSaver.save(made, TO.path_join("%s_%s_%s.res" % [part, at[1], at[2]]), ResourceSaver.FLAG_COMPRESS))])

@@ -239,6 +239,8 @@ public partial class FieldBookTest : Node
         await Frames(2);
         Check("And forgets it when something else is picked", !page.Rows.Any(r => r.Note.Contains("again")));
 
+        OptionsPage.WoundCare = null;
+        page.Refill();
         page.Go(0);
         await Key("ui_accept");
         Check("Wound care waits for its game", Reader.IsOpen && !Reader.Closing && page.Title == "Options");
@@ -249,7 +251,7 @@ public partial class FieldBookTest : Node
         await Until(() => !Reader.IsOpen);
         await Frames(2);
         Check("Once it is there, it is opened with the book away", treated == _player && !GetTree().Paused);
-        OptionsPage.WoundCare = null;
+        OptionsPage.WoundCare = player => WoundCareScreen.Open(player);
 
         await Open("Options");
         await Into("Closet");

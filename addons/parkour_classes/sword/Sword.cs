@@ -101,6 +101,7 @@ public partial class Sword : Node
     private float _time, _length, _pace = 1f, _rest, _bounced;
     private Transform3D _start;
     private readonly HashSet<Combatant> _struck = new();
+    private readonly HashSet<IBystander> _brushed = new();
     private PhysicsRayQueryParameters3D _ray;
 
     public override void _EnterTree() => All.Add(this);
@@ -159,7 +160,7 @@ public partial class Sword : Node
         _queued = _hurt = _committed = false;
         _hung = null;
         _mayGrow = Pressing && (work == Plain || work.Grows) && from != Vector2.Zero;
-        _struck.Clear(); _slipped = false;
+        _struck.Clear(); _brushed.Clear(); _slipped = false;
         _start = Pose;
         Enter(SwordState.WindUp, WindUpNow * _pace);
         return true;
@@ -373,6 +374,14 @@ public partial class Sword : Node
                 if (feet.DistanceTo(body.Origin) > 3.5f || BladePose.Gap(hilt, tip, feet + Vector3.Up * 0.25f, feet + Vector3.Up * Mathf.Max(0.3f, foe.Height - 0.2f), out float along, out _) > foe.Radius * 0.85f) continue;
                 Strike(foe, body * Along(Pose, along), _from == Vector2.Zero ? null : body.Basis * (Along(Pose, along) - Along(Path.Strike(_from, t - 0.05f), along)));
             }
+            if (Bystanders.OnLine(Fighter, Kind.Body is { } mine_ ? body * Along(Pose, mine_.StrikesFrom) : hilt, tip, Kind.Body?.Thick ?? Thickness, _brushed, out Vector3 there) is { } who)
+            {
+                _brushed.Add(who);
+                bool edge = Kind.Cuts;
+                Vector3 swing = body.Basis * (Along(Pose, 1f) - Along(Path.Strike(_from, Mathf.Max(0f, t - 0.05f)), 1f));
+                who.Mark(new HitInfo { Damage = (_work.Deals ?? (_from == Vector2.Zero ? ThrustDamage : Damage)) * _work.Damage, At = there, Direction = Fighter.Facing, Path = (there - hilt).Normalized(), Kick = Kind.Body is { Leg: true }, Cuts = edge, Crush = edge ? 0f : 1f, Along = edge && _from != Vector2.Zero ? swing : null });
+                if (who.Hard || Kind.Body != null) { _bounced = t; Met?.Invoke(BladeMeeting.Wall, true, there); Rebound(who.Hard ? 0.4f : 0.12f); return; }
+            }
             if (Kind.Bends || Flung) continue;
             if (!Wall(Kind.Body is { } fist ? body * Along(Pose, fist.StrikesFrom) : body * Pose.Origin, tip, out Vector3 at, out Vector3 normal)) continue;
             if (_met is Prop prop) { prop.TakeBlow(_work.Deals ?? (_from == Vector2.Zero ? ThrustDamage : Damage), at, -normal); if (prop.IsBroken || !prop.Kind.Solid) continue; }
@@ -402,6 +411,7 @@ public partial class Sword : Node
         using var hit = Fighter.Body.GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         (at, normal) = hit.Count > 0 ? (hit[RayHit.Position].AsVector3(), hit[RayHit.Normal].AsVector3()) : (default, default);
         _met = hit.Count > 0 ? hit[RayHit.Collider].AsGodotObject() : null;
+        if (!Flung && (_met as Node)?.GetParent() is IBystander { Hard: false }) return false;     // nor are people walls
         return hit.Count > 0 && (_met is Prop || _met is CollisionObject3D body && (body.CollisionLayer & WorldMask) != 0 || _met is not CollisionObject3D);
     }
 

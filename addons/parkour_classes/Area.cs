@@ -35,6 +35,7 @@ public static class Area
         var struck = new List<Combatant>();
         Prop.Blast(self, at, radius, hit.Damage, arc, facing);
         Structures.Blast(self, at, radius, hit.Damage, arc, facing);
+        Bystanders.Blast(self, at, radius, hit, arc, facing);
         foreach (var foe in Within(self, at, radius))
         {
             Vector3 out_ = (foe.Body.GlobalPosition - at) with { Y = 0f };

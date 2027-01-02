@@ -2,7 +2,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
-// One picture of a screen the class rebuild changed, by the same presses in any version: shot=book, menu, classes or pack.
+// One picture of a screen the class rebuild changed, by the same presses in any version: shot=book, menu, classes, pack or orbs.
 // Run with a display: godot --rendering-driver vulkan --resolution 1280x720 --fixed-fps 60 --path . res://tests/rebuild_shots.tscn -- shot=book out=/tmp/book.png
 public partial class RebuildShots : Node
 {
@@ -34,7 +34,16 @@ public partial class RebuildShots : Node
             var player = map.GetNode<DemoPlayer>("Player");
             player.Enemies = false;
             await Frames(20);
-            if (shot == "book")
+            if (shot == "orbs")      // the stand with the spell orbs, and what hangs behind it
+            {
+                map.FindChild("Armory", true, false).GetParent().SetProcess(false);     // the stations hide themselves with the HUD
+                foreach (CanvasLayer layer in tree.Root.FindChildren("*", "CanvasLayer", true, false)) layer.Visible = false;
+                var camera = new Camera3D { Fov = 55f };
+                AddChild(camera);
+                camera.LookAtFromPosition(new(-10.2f, 1.75f, 1.6f), new(-12.5f, 1.55f, 1.6f));
+                camera.MakeCurrent();
+            }
+            else if (shot == "book")
             {
                 var library = (Library)map.FindChild("Library", true, false);
                 (player.GlobalPosition, player.Rotation, player.Velocity) = (library.BookGlobal(1) + new Vector3(0f, 0.1f, -1.4f), new(0f, Mathf.Pi, 0f), Vector3.Zero);

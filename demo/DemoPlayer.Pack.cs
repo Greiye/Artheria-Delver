@@ -200,7 +200,7 @@ public partial class DemoPlayer
             else Classes.Carry(steered);
         }
         CarryOrbs([.. AllOrbs.Where(o => PlaceOf(o.Id) is { Quick: true })]);
-        if (_gear == null) AddChild(_gear = new PackGear { InHand = () => Classes.SwordOut || Classes.Sword.Drawn ? SteeredWeapon.Of(Classes.Sword.Item).Id : Classes.InCombat ? ToolOf(Classes.Kit?.InHand)?.Id : Weapons.Current switch { Weapon.Pistol => "pistol", Weapon.Hammer => WeaponFamiliarity.Hammer, _ => "" } });
+        if (_gear == null) AddChild(_gear = new PackGear { InHand = () => Orbs.Held != SpellOrbs.OrbKind.None ? HeldOrbItem?.Id : Classes.SwordOut || Classes.Sword.Drawn ? SteeredWeapon.Of(Classes.Sword.Item).Id : Classes.InCombat ? ToolOf(Classes.Kit?.InHand)?.Id : Weapons.Current switch { Weapon.Pistol => "pistol", Weapon.Hammer => WeaponFamiliarity.Hammer, _ => "" } });
         _gear.Wear(Weapons.Skeleton, Bags, Outside);
         Armor[] worn = [.. new[] { Suit?.Armor, Helmet?.Armor }.Where(a => a != null)];
         if (worn.SequenceEqual(Classes.Self.Worn)) return;

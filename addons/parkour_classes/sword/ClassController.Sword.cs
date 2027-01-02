@@ -242,6 +242,7 @@ public partial class ClassController
     // What the sword has a button for, or null when it hasn't
     public string SwordLabel(PadSlot slot) => slot == PadSlot.LB && BladeHeld && Items is { HasAny: true } ? Throwing ? "Let go: throw" : $"Hold: throw a {Items.Now.Name.ToLower()}" : FeetTake && slot == PadSlot.RB ? StickPush < StillBelow ? HopText : InCombat ? FightingLayout.StepText : "" : BladeHeld && !Sword.Drawn ? slot == PadSlot.LT ? null : slot == PadSlot.RT || (OnKeys && slot == PadSlot.X) ? LimbStrike(LimbSpot) + (LimbSpot.Length() > 0.35f ? ". Hold: power" : "") : ""
         : QuickHands && (slot == PadSlot.RT || (OnKeys && slot == PadSlot.X)) ? LimbStrike(LimbSpot)
+        : HandTaken && slot is PadSlot.LT or PadSlot.RT or PadSlot.X ? ""
         : FistsReady && slot == PadSlot.LT ? Bare.Path is KickPath ? "Hold: steer your kicks" : "Hold: steer your fists" : BladeHeld && (slot == PadSlot.RT || (OnKeys && slot == PadSlot.X)) ? Sword.Steer.Length() > 0.35f ? "Swing. Hold: power swing" : "Thrust"
         : BladeOut && slot == PadSlot.RT ? Bound != null ? SwordLabel(PadSlot.X) : "" : BladeHeld && slot != PadSlot.LT ? "" : VerbOn(slot) switch
     {

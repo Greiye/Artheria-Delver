@@ -56,6 +56,7 @@ public sealed record PackKind(string Id, string Name, Vector2I Size, Func<Node3D
     [
         new("orb_sonar", "Sonar Orb", Vector2I.One, () => Orb(new(0.2f, 0.9f, 1f))) { Note = "On the weapon wheel. RT held raises it, let go uses it" },
         new("orb_lidar", "Lidar Orb", Vector2I.One, () => Orb(new(0.3f, 1f, 0.5f))) { Note = "On the weapon wheel. RT held raises it, let go uses it" },
+        new("orb_missile", "Magic Missile Orb", Vector2I.One, () => Orb(SpellOrbs.MissileSpell.Magic.Color)) { Note = "On the weapon wheel. RT held raises it, let go casts it. Bends toward whoever you look at" },
     ];
 
     public static readonly PackKind[] Tents =

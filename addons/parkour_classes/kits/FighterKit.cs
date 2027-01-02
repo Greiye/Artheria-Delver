@@ -98,7 +98,7 @@ public class FighterKit : ClassKit
     internal protected override bool TakesOver(PadSlot slot) => (Palette && !Host.Shares && slot is PadSlot.X or PadSlot.Y or PadSlot.B or PadSlot.LB) || base.TakesOver(slot);
     public override string WeaponInHand => Weapons is { Knives: 0 } ? Fists : Weapons?.IdOf(ParkourWeapons.Weapon.Knife) ?? Knife;
 
-    public override void Enter() { _chain = 0; Weapons?.Draw(ParkourWeapons.Weapon.Knife); }
+    public override void Enter() { _chain = 0; if (!Host.HandTaken) Weapons?.Draw(ParkourWeapons.Weapon.Knife); }
 
     public override void Exit()
     {
@@ -115,7 +115,7 @@ public class FighterKit : ClassKit
         if (Weapons != null && Leads)
         {
             Weapons.AimOverride = Host.Target != null ? Host.Target.Aimed : null;
-            if (!Weapons.IsRaised && !Host.SwordOut && Host.Disarmed <= 0f) Weapons.Draw(ParkourWeapons.Weapon.Knife); // a fresh one, or one picked up
+            if (!Weapons.IsRaised && !Host.SwordOut && !Host.HandTaken && Host.Disarmed <= 0f) Weapons.Draw(ParkourWeapons.Weapon.Knife); // a fresh one, or one picked up
         }
         if (!Host.CanAct) return;
 

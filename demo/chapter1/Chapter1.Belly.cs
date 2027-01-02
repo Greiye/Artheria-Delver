@@ -21,7 +21,7 @@ public partial class Chapter1
     public bool GateShut { get; private set; }
     public int PitFalls { get; private set; }
 
-    private readonly EnemyTuning _hunter = new() { GetUp = true, Sight = 60f, Speed = 1.25f, Mind = false, Health = 0.8f };
+    private readonly EnemyTuning _hunter = new EnemyTuning { GetUp = true, Sight = 60f, Speed = 1.25f, Mind = false, Health = 0.8f }.Eased();
     private Route _belly;
     private Node3D _gate;
     private bool _chased;

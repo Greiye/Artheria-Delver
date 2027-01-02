@@ -224,7 +224,7 @@ public partial class AllyTest : Node
         await With("Fighter", 1);
         var menu = _player.GetParent().GetNode<PauseMenu>("PauseMenu");
         menu.Open();
-        string State() => string.Join(" ", typeof(AllyTuning).GetProperties().Where(p => p.CanWrite && p.Name is not (nameof(EnemyTuning.Mind) or nameof(EnemyTuning.Flees) or nameof(EnemyTuning.Panics) or nameof(EnemyTuning.Tough) or nameof(EnemyTuning.Kneel) or nameof(EnemyTuning.Surround) or nameof(EnemyTuning.HealChance) or nameof(EnemyTuning.LearnRepeats) or nameof(EnemyTuning.Noises) or nameof(EnemyTuning.Cover) or nameof(EnemyTuning.Furniture))).Select(p => $"{p.Name}={p.GetValue(Tuning)}")) + $" On={_player.AlliesOn} Count={_player.AllyCount} Kind={_player.AllyKind}";
+        string State() => string.Join(" ", typeof(AllyTuning).GetProperties().Where(p => p.CanWrite && p.Name is not (nameof(EnemyTuning.Mind) or nameof(EnemyTuning.Flees) or nameof(EnemyTuning.Panics) or nameof(EnemyTuning.Tough) or nameof(EnemyTuning.Kneel) or nameof(EnemyTuning.Blows) or nameof(EnemyTuning.Surround) or nameof(EnemyTuning.HealChance) or nameof(EnemyTuning.LearnRepeats) or nameof(EnemyTuning.Noises) or nameof(EnemyTuning.Cover) or nameof(EnemyTuning.Furniture))).Select(p => $"{p.Name}={p.GetValue(Tuning)}")) + $" On={_player.AlliesOn} Count={_player.AllyCount} Kind={_player.AllyKind}";
         var page = menu.FindChildren("*", "CheckButton", true, false).Cast<CheckButton>().Single(b => b.Text == "Allies").GetParent();
         var dead = "";
         var touched = new System.Collections.Generic.HashSet<string>();

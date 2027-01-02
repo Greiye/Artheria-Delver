@@ -20,7 +20,7 @@ public partial class Hold : Node
     [Export] public float EscapeAt { get; set; } = 6f;
     [Export] public float EscapeRate { get; set; } = 1.5f;          // per second at full stamina, halved while pinned
     [Export] public float LongestHold { get; set; } = 6f;           // seconds without pinning
-    [Export] public float PinCost { get; set; } = 22f;              // stamina per second
+    [Export] public float PinCost { get; set; } = 13f;              // stamina per second
     [Export] public float GripBreakDamage { get; set; } = 12f;
     [Export] public float ThrowSpeed { get; set; } = 14.4f;
     [Export] public float ThrowTime { get; set; } = 0.4f;

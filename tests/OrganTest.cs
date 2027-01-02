@@ -538,7 +538,7 @@ public partial class OrganTest : Node
     private async Task Blunt()
     {
         async Task<(float Health, float Stamina)> Felt(HitInfo hit) { float h = Foe.Health, s = Foe.Stamina; Foe.Take(hit); await Task.CompletedTask; return (h - Foe.Health, s - Foe.Stamina); }
-        foreach (var (name, damage, crush, health, stamina) in new[] { ("front kick", 8f, 1f, 4f, 16f), ("back kick", 20f, 1f, 10f, 40f), ("mace", 18f, 1.3f, 9f, 46.8f), ("warhammer", 18f, 1.7f, 9f, 61.2f) })
+        foreach (var (name, damage, crush, health, stamina) in new[] { ("front kick", 8f, 1f, 4f, 9.6f), ("back kick", 20f, 1f, 10f, 24f), ("mace", 18f, 1.3f, 9f, 28.08f), ("warhammer", 18f, 1.7f, 9f, 36.72f) })
         {
             await Face(3f);
             var (h, s) = await Felt(Thump(0f, 1.13f, damage, crush));
@@ -594,7 +594,7 @@ public partial class OrganTest : Node
         _player.UseClass("Boxer");
         await Face(1.1f);
         Foe.Take(new HitInfo { Source = Self, Damage = 10f, Crush = 1f, Drain = 30f, Boxing = true, BodyShot = true, LeftHand = true, Direction = _foe.GlobalBasis.Z });
-        Check("A boxer's left hook to the body finds the liver", Foe.Organs.State("liver") == 1 && Foe.MaxHealth - Foe.Health == 10f && Mathf.Abs(Foe.Stamina - 70f) < 0.5f, $"{Foe.Health:0}, {Foe.Stamina:0}, {Foe.Summary()}");
+        Check("A boxer's left hook to the body finds the liver", Foe.Organs.State("liver") == 1 && Foe.MaxHealth - Foe.Health == 10f && Mathf.Abs(Foe.Stamina - (Foe.MostStamina - 30f)) < 0.5f, $"{Foe.Health:0}, {Foe.Stamina:0}, {Foe.Summary()}");
 
         Organs.Rules.Blunt = false;
         await Face(3f);

@@ -145,7 +145,7 @@ public partial class ClassController
     // They give up, and it is up to you what then
     public void Spare(Combatant foe)
     {
-        foe.GoDown();
+        foe.GoDown(true);
         Recover(0.3f);
         Say("They give up");
         if (Target == foe) Target = Nearest(NextTargetRange);

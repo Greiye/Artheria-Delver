@@ -189,6 +189,7 @@ jobs:
           - weapon_drop_test
           - wip_professions_test
           - world_stream_test
+          - wound_care_test
           - yard_test
     steps:
       - uses: actions/checkout@v4

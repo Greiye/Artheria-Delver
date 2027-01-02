@@ -6,6 +6,7 @@ using Godot;
 // Several at once: -- out=/tmp/a.png,/tmp/b.png from=0,3,9;0,9,40 to=0,1,-10;0,0,0     plain=1 leaves out the HUD
 // menu=System opens the pause menu at that category, row=Brightness picks the row that starts so (spaces as _), press=Measure presses a button of it
 // game=1 has the yard as the game does, with no class without a rack
+// pad=1 has the HUD speak of the pad
 // For tools/progress.sh. Needs a display and --fixed-fps 60
 public partial class HallShot : Node
 {
@@ -17,6 +18,7 @@ public partial class HallShot : Node
         var map = GD.Load<PackedScene>("res://demo/parkour_test.tscn").Instantiate<Node3D>();
         AddChild(map);
         for (int i = 0; i < 20; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        if (Arg("pad", "0") == "1") Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.Paddle1, Pressed = true });
         if (Arg("plain", "0") == "1") foreach (var layer in GetTree().Root.FindChildren("*", "CanvasLayer", true, false)) ((CanvasLayer)layer).Visible = false;
         if (Arg("menu", "") is { Length: > 0 } category)
         {

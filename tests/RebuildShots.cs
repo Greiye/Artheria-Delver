@@ -2,7 +2,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
-// One picture of a screen the class rebuild changed, by the same presses in any version: shot=book, menu, classes or pack.
+// One picture of a screen the class rebuild changed, by the same presses in any version: shot=book, title, menu, classes or pack.
 // Run with a display: godot --rendering-driver vulkan --resolution 1280x720 --fixed-fps 60 --path . res://tests/rebuild_shots.tscn -- shot=book out=/tmp/book.png
 public partial class RebuildShots : Node
 {
@@ -11,7 +11,7 @@ public partial class RebuildShots : Node
         string Arg(string name) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(name + "="))?[(name.Length + 1)..];
         string shot = Arg("shot"), path = Arg("out");
         var tree = GetTree();
-        if (shot == "menu")
+        if (shot is "menu" or "title")
         {
             await Frames(2);
             tree.CurrentScene = null;       // outlive the scene this opens
@@ -19,7 +19,7 @@ public partial class RebuildShots : Node
             for (int i = 0; i < 200 && tree.CurrentScene is not StartMenu; i++) await Frames(1);
             await Frames(10);
             // Works In Progress
-            await Press(JoyButton.DpadDown); await Press(JoyButton.A);
+            if (shot == "menu") { await Press(JoyButton.DpadDown); await Press(JoyButton.A); }
         }
         else if (shot == "classes")
         {

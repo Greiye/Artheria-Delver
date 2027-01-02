@@ -35,6 +35,7 @@ public partial class WoundMarks : Node
 
     private const int Size = BodyChart.Size, Blows = 0, Cuts = 1, Blood = 2, Dirt = 3, Cell = 32;
     private const int Gash = 10, Hole = 11, Blow = 12, Soak = 13, Clod = 14, Tear = 15;
+    private static readonly Random Dice = new(7);      // its own, so that how a mark looks never changes what an enemy does
     private const float Tick = 0.125f, LongestRun = 0.34f;
     private static byte[] _stamps;                              // the R of body_marks.png
 
@@ -73,7 +74,7 @@ public partial class WoundMarks : Node
             string name = Skeleton.GetBoneName(i);
             for (int n = 0; n < _bones.Length; n++) if (name.EndsWith(BodyChart.Names[n]) && (name.Length == BodyChart.Names[n].Length || !char.IsLetter(name[^(BodyChart.Names[n].Length + 1)]))) _bones[n] = i;
         }
-        _next = GD.Randf() * Tick;
+        _next = Dice.NextSingle() * Tick;
         Fighter.ShowsWet = true;
         Fighter.Wounds.Hurt += Add;
         Fighter.Raised += Clean;
@@ -171,6 +172,7 @@ public partial class WoundMarks : Node
     {
         if (_binds == null) return false;
         if (Painted != null) return true;
+        _look.Dress();      // the clothes may have been changed this very moment
         var worn = new System.Collections.Generic.List<(ArrayMesh, Skin)>();
         foreach (var mesh in _look.Meshes) if (mesh.Mesh is ArrayMesh m) worn.Add((m, mesh.Skin));
         if (worn.Count == 0) return false;
@@ -197,7 +199,7 @@ public partial class WoundMarks : Node
         Vector3 from = -(hit?.Path ?? hit?.Direction ?? -Fighter.Facing);
         var (first, last) = BonesOf(zone);
         Vector3? touched = hit?.At is { } at && at.DistanceTo(Now(first) * (_binds[(int)first].AffineInverse().Origin)) < 1.2f ? at : null;
-        var any = (Bone)GD.RandRange((int)first, (int)last);
+        var any = (Bone)Dice.Next((int)first, (int)last + 1);
         float least = float.MaxValue, hair = float.MaxValue;
         int spot = -1;
         Transform3D back = default;
@@ -210,7 +212,7 @@ public partial class WoundMarks : Node
             else
             {
                 Vector3 joint = _binds[(int)bone].AffineInverse().Origin;
-                point = joint + side * 0.15f * Map.Metre + Vector3.Up * (float)GD.RandRange(-0.08, 0.08) * Map.Metre;
+                point = joint + side * 0.15f * Map.Metre + Vector3.Up * (Dice.NextSingle() * 0.16f - 0.08f) * Map.Metre;
                 if (bone == Bone.Head) point.Y += 0.1f * Map.Metre;
             }
             float shy = 0.06f * Map.Metre * Map.Metre;
@@ -223,7 +225,7 @@ public partial class WoundMarks : Node
             }
         }
         if (spot < 0 || Mathf.Sqrt(least) - Mathf.Sqrt(hair) > 0.1f * Map.Metre) return (-1, default);      // only hair there
-        Vector3 up = Map.Normal[spot], way = hit?.Along is { } along ? back.Basis * along : up.Cross(Vector3.Up).Rotated(up, GD.Randf() * Mathf.Tau);
+        Vector3 up = Map.Normal[spot], way = hit?.Along is { } along ? back.Basis * along : up.Cross(Vector3.Up).Rotated(up, Dice.NextSingle() * Mathf.Tau);
         way -= up * way.Dot(up);
         return (spot, way.LengthSquared() > 1e-6f ? way.Normalized() : up.Cross(Mathf.Abs(up.Y) < 0.9f ? Vector3.Up : Vector3.Right).Normalized());
     }

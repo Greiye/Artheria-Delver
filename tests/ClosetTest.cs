@@ -72,6 +72,8 @@ public partial class ClosetTest : Node
         Pick(closet.Tops, 4);
         Pick(closet.Leggings, 2);
         Check("What is picked is put on", Triangles(Kori.Mesh) == Triangles(fitted) && Same(Dye(Chest.X, Chest.Y), Outfits.Tops[4].Color) && Same(Dye(Thigh.X, Thigh.Y), Outfits.Leggings[2].Color));
+        _player.Classes.Self.Take(new HitInfo { Damage = 5f, Direction = Vector3.Back, NeverKills = true });      // before the marks have seen the new clothes
+        Check("A hit right then marks them", _player.FindChildren("*", "", true, false).OfType<WoundMarks>().First().On(BodyZone.Torso).Blows > 0f);
         _player.UseClass("Fighter");
         Check("A picked color stays over the class's", Same(Dye(Chest.X, Chest.Y), Outfits.Tops[4].Color));
         Pick(closet.Body, 1);
